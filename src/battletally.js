@@ -34,7 +34,7 @@ function killedIds(events) {
 }
 
 /** Still in the fight and not broken: the summary's still standing, the strength bar's fit (battlebar.js). */
-export function standing(fighter) {
+export function stillStanding(fighter) {
   return inFight(fighter) && !fighter.panicked;
 }
 
@@ -92,7 +92,7 @@ export function battleTally(world) {
       crawling: count((fighter) => fighter.crawling && fighter.state !== 'out' && !fighter.fled),
       fled: count((fighter) => fighter.fled),
       rallied: rallies.filter((id) => world.fighters[id].corner === corner).length,
-      standing: count(standing),
+      standing: count(stillStanding),
     };
   }
   return tally;

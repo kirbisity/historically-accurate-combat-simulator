@@ -1,10 +1,10 @@
 // Battle Mode's strength bar (spec goal 7, mock-up E), its numbers: for the player's side and the enemy's, the men each began
 // with, the men still fit to fight, and the lost (wounded, dead and routed, one number), the dead among them for the bar's
 // darker grey; and the enemies the player has put out with his own hand. Read off the world as it stands, with
-// battletally.js's own definitions (standing, killed, the finisher of each man), so the bar during the battle and the
+// battletally.js's own definitions (stillStanding, killed, the finisher of each man), so the bar during the battle and the
 // summary at its end always agree. The page draws it (battlebarview.js); nothing here touches the page.
 
-import { isDeath, lyingDown, noteFinisher, standing } from './battletally.js';
+import { isDeath, lyingDown, noteFinisher, stillStanding } from './battletally.js';
 
 /**
  * What the events have said so far, kept per world and read on from where it left off: the bar is read every frame, and a
@@ -12,7 +12,7 @@ import { isDeath, lyingDown, noteFinisher, standing } from './battletally.js';
  */
 const eventsRead = new WeakMap();
 
-function readEvents(world) {
+function barEvents(world) {
   let read = eventsRead.get(world);
   // (A new list of events, or the same list emptied and grown again: the last event read is no longer where it was.)
   if (!read || read.events !== world.events || read.seen > world.events.length || (read.seen > 0 && world.events[read.seen - 1] !== read.last)) {
@@ -32,7 +32,7 @@ function readEvents(world) {
  * The strength bar's counts, from `playerCorner`'s side ('red' or 'blue': the player's side is "mine" whichever colour it
  * plays): { mine, theirs, kills }, each side { start, fit, lost, dead }:
  * - start: its men at the start, the general's guards among them;
- * - fit: still in the fight and not broken (battletally.js standing: not down and out, not fled, not crawling off, not
+ * - fit: still in the fight and not broken (battletally.js stillStanding: not down and out, not fled, not crawling off, not
  *   running);
  * - lost: start − fit, the wounded out of it, the dead and the routed together;
  * - dead: the killed among the lost (battleTally's killed: dead, or down for good on the field), the bar's darker grey.
@@ -40,7 +40,7 @@ function readEvents(world) {
  * he woke as after him), each man counted once, to the first blow that finished him (battletally.js noteFinisher).
  */
 export function battleCounts(world, playerCorner, played = new Set()) {
-  const read = readEvents(world);
+  const read = barEvents(world);
   const theirCorner = playerCorner === 'red' ? 'blue' : 'red';
   const side = (corner) => {
     let start = 0;
@@ -49,7 +49,7 @@ export function battleCounts(world, playerCorner, played = new Set()) {
     for (const fighter of world.fighters) {
       if (fighter.corner !== corner) continue;
       start += 1;
-      if (standing(fighter)) fit += 1;
+      if (stillStanding(fighter)) fit += 1;
       else if (read.killed.has(fighter.id) || lyingDown(fighter)) dead += 1;
     }
     return { start, fit, lost: start - fit, dead };

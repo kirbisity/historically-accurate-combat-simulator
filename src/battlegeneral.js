@@ -42,7 +42,8 @@ export function demote(world, corner) {
   world.commanders[corner] = null;
 }
 
-const floorAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
+// Where a man stands on the floor, [x, z] (not terrain.js floorAt, the floor's height: the bundle is one scope).
+const spotOf = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 
 /**
  * The man the player wakes as when `fallen` dies: the nearest of his side still on his feet (not fled, not crawling), or null.
@@ -50,7 +51,7 @@ const floorAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 
  * the command by dying beside him).
  */
 export function handOffTarget(world, fallen) {
-  const at = floorAt(fallen);
+  const at = spotOf(fallen);
   const general = world.commanders?.[fallen.corner] ?? null;
   let best = null;
   let least = Infinity;
@@ -95,7 +96,7 @@ function bump(fighter) {
  * (Agincourt's 35 stay 35: the guards are of them.)
  */
 function drawGuards(world, general, count) {
-  const at = floorAt(general);
+  const at = spotOf(general);
   const apart = (fighter) => Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
   // (Not the man any body of ranks forms on, whichever it is: formation.js formUp.)
   const kept = new Set([general.id, world.standards?.[general.corner]?.leader, ...Object.values(world.formations ?? {}).map((formation) => formation.leader)]);
@@ -118,7 +119,7 @@ function drawGuards(world, general, count) {
 
 /** A custom battle's guards: new men (guardInputs) in a ring round him, the first before him, facing as he does. */
 function addGuards(world, general, count) {
-  const at = general.mount ? general.mount.at : floorAt(general);
+  const at = general.mount ? general.mount.at : spotOf(general);
   const ring = general.mount ? Math.max(BATTLE_GENERAL.ring, mountFootprint(general.body.inputs).length) : BATTLE_GENERAL.ring;
   const guards = [];
   for (let index = 0; index < count; index += 1) {
