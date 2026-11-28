@@ -66,11 +66,11 @@ export function guardInputs(general) {
   return inputs;
 }
 
-/** A name not yet in the fight, after `name` (the way main.js numbers a name used twice). */
+/** A name not yet in the fight: `name` numbered whole ("Sir John 2", not "Sir 2"). */
 function freshName(world, name) {
   const taken = new Set(world.fighters.map((fighter) => fighter.body.inputs.name));
   let fresh = name;
-  for (let count = 2; taken.has(fresh); count += 1) fresh = `${name.split(' ')[0]} ${count}`;
+  for (let count = 2; taken.has(fresh); count += 1) fresh = `${name} ${count}`;
   return fresh;
 }
 
@@ -92,9 +92,12 @@ function bump(fighter) {
 function drawGuards(world, general, count) {
   const at = floorAt(general);
   const apart = (fighter) => Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
-  const kept = new Set([general.id, world.standards?.[general.corner]?.leader, world.formations?.[general.corner]?.leader]);
-  // (Nor a gun's crew: their post is at the gun.)
-  const men = world.fighters.filter((fighter) => fighter.corner === general.corner && !kept.has(fighter.id) && fighter.gunCrew === undefined);
+  // (Not the man any body of ranks forms on, whichever it is: formation.js formUp.)
+  const kept = new Set([general.id, world.standards?.[general.corner]?.leader, ...Object.values(world.formations ?? {}).map((formation) => formation.leader)]);
+  // Nor a gun's crew (their post is at the gun), a man not yet in the fight (dormant, or one levelmode drives), nor one
+  // lying hidden where his general is not (an ambush he is not in).
+  const able = (fighter) => fighter.gunCrew === undefined && !fighter.dormant && !fighter.driven && Boolean(fighter.hidden) === Boolean(general.hidden);
+  const men = world.fighters.filter((fighter) => fighter.corner === general.corner && !kept.has(fighter.id) && able(fighter));
   const sameArm = (fighter) => Boolean(fighter.mount) === Boolean(general.mount);
   men.sort((a, b) => Number(sameArm(b)) - Number(sameArm(a)) || apart(a) - apart(b));
   const guards = men.slice(0, count);

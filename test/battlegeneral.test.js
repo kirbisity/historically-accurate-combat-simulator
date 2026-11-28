@@ -2,27 +2,50 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBody, P } from '../src/body.js';
 import { armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
-import { canCommand } from '../src/command.js';
+import { canCommand, giveOrder } from '../src/command.js';
+import { newOrders } from '../src/control.js';
 import { CUSTOM_BATTLE, customSetup, settleBattle } from '../src/custombattle.js';
 import { placeFighter, seededRandom } from '../src/physics.js';
+import { placeMounted } from '../src/physics/mounted.js';
 import { battleOf } from '../src/scenarios.js';
-import { createSim, simLevel } from '../src/sim.js';
+import { applyAction, createRecorder, createSim, newCommand, replayRecording, simLevel, stepSim, worldHash } from '../src/sim.js';
 import { thinkAll } from '../src/ai.js';
 
 const at = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 const apart = (a, b) => Math.hypot(at(a)[0] - at(b)[0], at(a)[1] - at(b)[1]);
 const sideOf = (world, corner) => world.fighters.filter((fighter) => fighter.corner === corner);
 
-/** A custom battle of `count` a side (knights against ashigaru spears), each side in a block of its own, as the setup screen draws one. */
-function customWorld(count, { battleMode = true, seed = 4 } = {}) {
+/**
+ * A custom battle's setup, `count` a side (knights against ashigaru spears), each side in a block of its own, as the setup
+ * screen draws one; the red general (the first red man, played) on horse, behind his block, if `mounted`.
+ */
+function customBattle(count, { battleMode = true, seed = 4, mounted = false } = {}) {
   const block = (unit, x) => Array.from({ length: count }, (_, index) => ({ unit, at: [x + (index % 2) * (x < 0 ? -1.2 : 1.2), (Math.floor(index / 2) - count / 4) * 1.1] }));
-  const battle = settleBattle({ map: 'field', factions: { red: 'knights', blue: 'japanese' }, sides: { red: { men: block('plate', -6) }, blue: { men: block('ashigaruSpear', 6) } } });
+  const red = block('plate', -6);
+  if (mounted) red[0] = { unit: 'plate.horse', at: [-13, 0] };
+  const battle = settleBattle({ map: 'field', factions: { red: 'knights', blue: 'japanese' }, sides: { red: { men: red }, blue: { men: block('ashigaruSpear', 6) } } });
   const muster = customSetup(battle);
   const setup = { mode: 'level', scenario: CUSTOM_BATTLE.key, muster, seed, place: 'field', general: { corner: 'red', index: 0 }, battleMode };
   const level = simLevel(setup);
   const cast = level.cast();
   setup.entries = ['red', 'blue'].flatMap((corner) => cast[corner].map((inputs) => ({ inputs, corner })));
+  return { setup, level };
+}
+
+/** That custom battle's world. */
+function customWorld(count, options = {}) {
+  const { setup, level } = customBattle(count, options);
   return createSim(setup, level);
+}
+
+/** A man stood at (x, z), on foot or on his horse. */
+const standAt = (fighter, x, z) => (fighter.mount ? placeMounted(fighter, x, z, fighter.yaw) : placeFighter(fighter, x, z));
+/** Where a man is on the floor: his horse's place if he rides. */
+const ground = (fighter) => (fighter.mount ? fighter.mount.at : at(fighter));
+/** The red general of a custom battle and his first guard. */
+function generalAndGuard(world) {
+  const general = world.fighters[world.commanders.red];
+  return { general, guard: sideOf(world, 'red').find((fighter) => fighter.guardOf === general.id) };
 }
 
 /** A set battle's world (scenarios.js), the first red man played, in Battle Mode or not. */
@@ -159,6 +182,125 @@ test('without Battle Mode: no commanders, no bump, no guards', () => {
   const plain = setBattle('agincourt', { battleMode: false });
   assert.equal(plain.commanders, undefined);
   assert.ok(isCommander(plain, plain.fighters[0]), 'anyone may command outside Battle Mode');
-  // (armGenerals is Battle Mode's alone: called only by createSim with `battleMode`.)
-  assert.equal(typeof armGenerals, 'function');
+  // armGenerals is what makes a fight Battle Mode's: on the same world, its commanders, bump and guards.
+  const red = sideOf(plain, 'red');
+  const skill = red[0].body.skill;
+  armGenerals(plain, { playerCorner: 'red', playerIndex: 0 });
+  assert.equal(plain.commanders.red, red[0].id);
+  assert.equal(red[0].body.skill, Math.min(1, skill * BATTLE_GENERAL.skill));
+  assert.equal(red.filter((fighter) => fighter.guardOf === red[0].id).length, guardCount(red.length));
+  assert.equal(isCommander(plain, red[1]), false);
+});
+
+test('a guard goes for an enemy upon his general first, wherever that takes him', () => {
+  const world = customWorld(20);
+  const { general, guard } = generalAndGuard(world);
+  const foe = sideOf(world, 'blue')[0];
+  // (The guard past keep on the far side, out of the foe's reach: only the threat sends him on rather than back.)
+  standAt(foe, general.root[0] + 2, general.root[1]);
+  standAt(guard, general.root[0] - (BATTLE_GENERAL.keep + 1), general.root[1]);
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.equal(world.generals.red.threat, foe.id, 'the man within AI.general threat of him');
+  assert.ok(world.generals.red.guards.includes(guard.id), 'his own guard first');
+  assert.equal(guard.focus, foe.id);
+  assert.ok(guard.move > 0, 'he goes at him');
+  assert.equal(guard.guardWay, undefined, 'not merely called back to his general');
+});
+
+test('a guard goes in when his general charges, and is called back past keep', () => {
+  const world = customWorld(20);
+  const { general, guard } = generalAndGuard(world);
+  // By him and idle: he stands.
+  standAt(guard, general.root[0] - 1.5, general.root[1] + 1);
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.equal(guard.move, 0, 'idle by him');
+  // The general at a run: the guard goes in with him, on his own footwork.
+  general.running = true;
+  general.move = 1;
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.ok(guard.move > 0, 'he charges with him');
+  assert.equal(guard.guardWay, undefined);
+  // Charging, but past keep: back to him at a run.
+  standAt(guard, general.root[0] - (BATTLE_GENERAL.keep + 2), general.root[1]);
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.ok(guard.goTo && Math.hypot(guard.goTo[0] - at(general)[0], guard.goTo[2] - at(general)[1]) < 0.5, 'to him');
+  assert.ok(guard.running);
+  // His Charge given (standing still himself): they go in as well.
+  general.running = false;
+  general.move = 0;
+  assert.ok(giveOrder(world, general, 'charge', { dir: [1, 0] }));
+  standAt(guard, general.root[0] - 1.5, general.root[1] + 1);
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.ok(guard.move > 0, 'on his Charge');
+});
+
+test('a guard with a man on him fights where he is, but no further than keep from his general', () => {
+  const world = customWorld(20);
+  const { general, guard } = generalAndGuard(world);
+  const foe = sideOf(world, 'blue')[0];
+  // (The foe beyond AI.general threat of the general: on the guard, not on him.)
+  standAt(guard, general.root[0] - 4.3, general.root[1]);
+  standAt(foe, general.root[0] - 5.3, general.root[1]);
+  guard.focus = foe.id;
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.equal(world.generals.red.threat, null);
+  assert.equal(guard.guardWay, undefined, 'within keep: he fights him');
+  standAt(guard, general.root[0] - (BATTLE_GENERAL.keep + 1.5), general.root[1]);
+  standAt(foe, general.root[0] - (BATTLE_GENERAL.keep + 2.5), general.root[1]);
+  guard.focus = foe.id;
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.ok(guard.goTo && Math.hypot(guard.goTo[0] - at(general)[0], guard.goTo[2] - at(general)[1]) < 0.5, 'past keep: back to him');
+});
+
+test('a mounted general\'s guards ride, and ride back to him', () => {
+  const world = customWorld(20, { mounted: true });
+  const { general, guard } = generalAndGuard(world);
+  assert.ok(general.mount, 'the general rides');
+  assert.ok(guard.mount, 'his guard rides as he does');
+  assert.equal(world.horses.length, sideOf(world, 'red').filter((fighter) => fighter.mount).length);
+  // Far off: his horse's goal is toward the general, at a canter.
+  const there = ground(general);
+  standAt(guard, there[0] - 10, there[1] + 4);
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  const horse = guard.mount;
+  const way = [there[0] - horse.at[0], there[1] - horse.at[1]];
+  const length = Math.hypot(way[0], way[1]);
+  // (A heading's way on the floor is [cos, -sin].)
+  const along = (Math.cos(horse.goal.heading) * way[0] - Math.sin(horse.goal.heading) * way[1]) / length;
+  assert.ok(along > 0.99, `heading toward him (${along.toFixed(3)})`);
+  assert.equal(horse.goal.speed, horse.paces.canter);
+  // Beside him: reined in.
+  standAt(guard, there[0], there[1] + 2.2);
+  thinkAll(world, 1 / 60, new Set([general.id]));
+  assert.equal(guard.mount.goal.speed, 0);
+});
+
+test('a Battle Mode custom battle (guards added, horses and all) replays bit for bit from its recording', () => {
+  const { setup, level } = customBattle(20, { mounted: true, seed: 9 });
+  const world = createSim(setup, level);
+  const orders = newOrders();
+  const recorder = createRecorder(setup, { orders: () => orders, world, hashEvery: 30 });
+  const player = world.commanders.red;
+  for (let index = 0; index < 120; index += 1) {
+    if (index === 60) {
+      const action = { kind: 'order', fighter: player, order: 'charge', dir: [1, 0] };
+      recorder.action(action);
+      applyAction(world, action, orders);
+      recorder.actionDone();
+    }
+    const command = newCommand();
+    command.mode = 'level';
+    command.player = player;
+    command.stick = { keys: index % 60 < 30 ? ['w'] : [], axes: { ahead: [1, 0], right: [0, 1] }, running: false, throttle: 0 };
+    recorder.step(command);
+    stepSim(world, command, orders);
+    recorder.stepDone(world);
+  }
+  const recording = JSON.parse(JSON.stringify(recorder.finish(world)));
+  assert.equal(recording.setup.battleMode, true);
+  const again = replayRecording(recording, { newOrders });
+  assert.deepEqual(again.parted, []);
+  assert.equal(again.hash, worldHash(world));
+  assert.equal(again.world.fighters.length, world.fighters.length);
+  assert.deepEqual(again.world.commanders, world.commanders);
 });
