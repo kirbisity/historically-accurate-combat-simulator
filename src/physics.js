@@ -213,6 +213,8 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     // On a scaling ladder (physics/ladders.js: { ladder (its index), up (m climbed), top (his hands free over the walk's
     // edge) }), and the place at a lying ladder's foot he is sent to raise it from ({ ladder, at: [x, z] }).
     climbing: undefined, ladderPost: undefined,
+    // An order just given (command.js giveOrder: { since, until }, s): his weapon raised overhead till then (rallyPose).
+    rally: undefined,
     aiRetargetAt: undefined, aiCombo: undefined, aiComboStep: undefined, aiComboZone: undefined, aiStrategy: undefined, aiStrategyFor: undefined,
     aiStrategySince: undefined, aiPressure: undefined, aiCadence: undefined, aiBreather: undefined, aiLastGap: undefined, aiLastHit: undefined, aiBurst: undefined, aiRoom: null, aiGuardSeen: undefined, aiPunished: undefined,
     aiFelt: undefined, aiDealt: undefined, aiCrawlAge: undefined, aiCrawlTo: undefined, aiEscapeAge: undefined, aiEscape: undefined,
@@ -3370,6 +3372,8 @@ function updateIntent(world, fighter, dt) {
     }
   }
   if (fighter.ease && fighter.state === 'up' && !fighter.punch && !fighter.kneel) easePose(fighter, intent);
+  // An order given: his weapon raised overhead a moment, rallying his men (command.js giveOrder).
+  if (fighter.rally) rallyPose(world, fighter, intent);
   if (fighter.slip > 0) {
     // Aimed past where the head ends up: the muscles drive harder towards a
     // far target, and a slip must clear head and glove (~18 cm) in ~0.1 s.
@@ -3418,6 +3422,46 @@ function easePose(fighter, intent) {
     intent.offArm = null;
     intent.guardTight = false;
   }
+}
+
+/**
+ * The rallying gesture (`fighter.rally`, set as he gives an order: command.js giveOrder): his weapon raised overhead, the hand
+ * over his shoulder near the arm's full length and a little before it, the blade pointed up (WORLD.rally); a two-hander in
+ * both hands, the grip over the middle of his head where both arms reach it and the off hand on it as at his guard; with no
+ * weapon, his fist. Eased up from his guard and back down to it. Not made at all while he strikes, defends, holds or is held,
+ * stoops, crawls, reloads or is down: the order goes out the same, the gesture only is not seen. From the saddle the same: the
+ * hand goes from where his shoulder is (`desired`, the pose he was last given), whatever the horse lifts him to.
+ */
+function rallyPose(world, fighter, intent) {
+  const spec = WORLD.rally;
+  const rally = fighter.rally;
+  if (world.time >= rally.until) {
+    fighter.rally = null;
+    return;
+  }
+  const busy = fighter.punch || fighter.defence || fighter.crawling || fighter.clinch || fighter.pickup || fighter.pin || fighter.throwing || fighter.netted || fighter.caught || fighter.climbing || fighter.kneel || fighter.reloading || fighter.finisher;
+  if (fighter.state !== 'up' || busy || !fighter.desired) return;
+  const rising = (world.time - rally.since) / spec.rise;
+  const falling = (rally.until - world.time) / spec.fall;
+  const linear = Math.max(0, Math.min(1, rising, falling));
+  const share = linear * linear * (3 - 2 * linear);
+  const weapon = fighter.weapon?.held ? fighter.weapon : null;
+  const side = weapon?.main ?? 'r';
+  const both = Boolean(weapon) && intent.twoHanded;
+  const L = fighter.body.lengths;
+  const arm = (L.upperArm + L.forearmToFist) * spec.reach;
+  const shoulder = fighter.desired[P[`${side}Shoulder`]];
+  const ahead = spec.ahead * arm;
+  const across = both ? -shoulder[2] : 0;
+  const raised = [shoulder[0] + ahead, shoulder[1] + Math.sqrt(Math.max(0, arm * arm - ahead * ahead - across * across)), shoulder[2] + across];
+  const key = `${side}Hand`;
+  intent[key] = intent[key] ? vec.lerp(intent[key], raised, share) : raised;
+  if (!weapon) return;
+  const up = vec.normalize(spec.dir);
+  intent.bladeDir = intent.bladeDir ? vec.normalize(vec.lerp(intent.bladeDir, up, share)) : up;
+  // (A polearm's rear hand is not pushed out before him: that is for its guard and its thrust.)
+  intent.polearmRear = null;
+  if (both) intent[`${weapon.off}Hand`] = vec.add(intent[key], vec.scale(intent.bladeDir, offHandAlong(weapon.spec, weapon.half) * offHandSide(weapon)));
 }
 
 /**

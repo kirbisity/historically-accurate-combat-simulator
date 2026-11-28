@@ -243,6 +243,14 @@ export function orderOver(world, corner, group = 'all') {
 }
 
 /**
+ * The order's giver, if he commands his side, raises his weapon overhead a moment, rallying his men (`rally`, physics.js
+ * rallyPose: WORLD.rally). Looks only: nothing the men do reads it.
+ */
+function rally(world, by) {
+  if (canCommand(world, by)) by.rally = { since: world.time, until: world.time + WORLD.rally.seconds };
+}
+
+/**
  * Give his side an order: `kind` one of COMMAND_ORDERS, `by` the man giving
  * it, `dir` ([x, z], for a charge) the way to go, `group` the arm it goes to
  * (COMMAND_GROUPS: 'all', the default, his whole side). 'free' takes the order back.
@@ -252,6 +260,7 @@ export function giveOrder(world, by, kind, { dir = null, group = 'all' } = {}) {
   world.groupCommands ??= {};
   if (kind === 'form' && !world.formPlaces?.[by.corner]) return null;
   if (!ordersFor(world, by.corner, group).some((entry) => entry.kind === kind)) return null;
+  rally(world, by);
   const arms = (world.groupCommands[by.corner] ??= {});
   if (group === 'horse') orderHorse(world, by.corner, kind);
   if (kind === 'free') {
@@ -385,6 +394,7 @@ function shapePlaces(world, by, kind, way, group = 'all') {
  * and its giver (`world.fireBy`) for the call heard as the shot is let go (audio/firecall.js).
  */
 export function giveFireOrder(world, by, hold) {
+  rally(world, by);
   world.holdFire ??= {};
   world.holdFire[by.corner] = Boolean(hold);
   for (const fighter of world.fighters) if (fighter.corner === by.corner && fighter !== by && hearsOrders(world, fighter)) fighter.holdFire = Boolean(hold);

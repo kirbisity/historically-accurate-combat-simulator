@@ -1185,6 +1185,11 @@ export const WORLD = {
   walk: { stance: { blade: 0, crouch: 0, width: 0.5, lean: 0.03, guardHeight: 0 }, strideHz: 0.9, runStrideHz: 1.5 },
   // Level mode, tending a wound (a bandage going on): the pose, as shares of a full dip and lean (the stoop over the hands at his side).
   tend: { dip: 0.04, lean: 0.12 },
+  // The rallying gesture (command.js giveOrder, giveFireOrder; physics.js rallyPose): an order given, its giver raises his
+  // weapon overhead for `seconds`, as a commander rallying his men, the hand eased up over `rise` s and back to his guard over
+  // the last `fall` s. Held `reach` of his arm's length from the shoulder, `ahead` of that length before it (a little
+  // forward of straight up, where the arm is strong and the men before him see it), the blade pointed `dir` (up, tipped forward).
+  rally: { seconds: 1, rise: 0.2, fall: 0.3, reach: 0.93, ahead: 0.25, dir: [0.2, 1, 0] },
   // Level mode, a matchlock's damp or sabotaged powder (only in a stage's world; Battle Mode guns keep the shot's own `misfire`).
   // - misfire: the chance, per shot, that the charge does not fire. It is the old redstone-cut powder of the lore: one in
   //   four is bad (the Dunnottar note: "third misfire this week"), a hard but not hopeless gunner.
