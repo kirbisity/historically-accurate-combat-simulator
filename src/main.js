@@ -180,9 +180,12 @@ const state = {
   // The man played on each side: which of its fighters (the first, unless a setup chose another).
   lead: { red: 0, blue: 0 },
   // Battle Mode: the last hand-off of the man played (keepHandOff): when he fell (`at`, real seconds), the man he woke as
-  // (`to`, an id, or null: nobody left, or not yet), and when he woke (`woke`, real seconds, null while he is dying). Null
-  // until his first fall in the fight.
+  // (`to`, an id, or null: nobody left, or not yet), when he woke (`woke`, real seconds, null while he is dying), and the
+  // fade it began from (`from`: a death in the last wake's fade-out goes on from there). Null until his first fall in the fight.
   handOff: null,
+  // The men played as the bout was set up (newBoutSteps): a hand-off changes `lead`, and Restart or Retry go back to these,
+  // so the general of the bout begun again is the man the player began as, not the man he last woke as.
+  boutLead: null,
   // How many on each side: 1 to 8, not necessarily the same.
   teamSizes: { red: 1, blue: 1 },
   // The sandbox's place: the ring, the Colosseum, or the subway platform.
@@ -529,6 +532,7 @@ function* newBoutSteps() {
   const arena = scenario?.arena ?? PLACE_ARENAS[place];
   // In a battle the man played is his side's general, drawn up in the middle of his arm (physics.js centreGeneral); the sandbox already stands its lead in the middle.
   const general = scenario && state.game !== 'tutorial' ? { corner: state.playSide, index: state.lead[state.playSide] ?? 0 } : null;
+  state.boutLead = { ...state.lead };
   yield 'world';
   // Battle Mode (a set battle or the custom battle, not a level-mode stage): the generals' bump and their guards (battlegeneral.js).
   const battleMode = state.game === 'level' && Boolean(scenario) && !scenario.stage;
@@ -1265,9 +1269,11 @@ function keepHandOff(world) {
   // (A fall before any hand-off, or of the man woken as last time.)
   if (!handOff || (handOff.woke !== null && handOff.to === me.id)) {
     if (me.state !== 'out' && !me.fled) return;
-    state.handOff = { at: realSeconds(), to: null, woke: null };
-    // No input while he dies: the controls away, the keys and orders let go.
+    state.handOff = { at: realSeconds(), to: null, woke: null, from: handOffFade() };
+    // No input while he dies: the controls away, the keys (and the run held on Shift) and orders let go.
     fightKeys.clear();
+    walkHeld.clear();
+    state.walkRunning = false;
     state.orders = newOrders();
     fightControls.setActive(false);
     return;
@@ -1288,18 +1294,24 @@ function keepHandOff(world) {
   }
 }
 
+/** The men played as the bout was set up, back in `lead` (Restart, Retry: keepHandOff may have moved the player's side on). */
+function leadAsBegun() {
+  if (state.boutLead) state.lead = { ...state.boutLead };
+}
+
 /** Whether the player's input is off for a death: while he dies, and for good once there is nobody left to wake as. */
 function handOffHolds() {
   return Boolean(state.handOff) && (state.handOff.woke === null || state.handOff.to === null);
 }
 
-/** The faint's share of the fade (0 clear to 1 dark): eased in over `faint` s, back out over `wake` s once he wakes. */
+/** The faint's share of the fade (0 clear to 1 dark): eased in over `faint` s (from where it stood), back out over `wake` s once he wakes. */
 function handOffFade() {
   const handOff = state.handOff;
   if (!handOff || state.mode !== 'play') return 0;
   if (handOff.woke === null) {
     const share = Math.min(1, (realSeconds() - handOff.at) / HAND_OFF.faint);
-    return share * share * (3 - 2 * share);
+    const from = handOff.from ?? 0;
+    return from + (1 - from) * share * share * (3 - 2 * share);
   }
   return Math.max(0, 1 - (realSeconds() - handOff.woke) / HAND_OFF.wake);
 }
@@ -2233,6 +2245,7 @@ $('#restart').addEventListener('click', () => {
     return;
   }
   loadInto(nextLoadInfo(), function* restart() {
+    leadAsBegun();
     yield* newBoutSteps();
     state.paused = false;
     labelKeyed($('#pause'), 'fight.pause');
@@ -2245,7 +2258,10 @@ $('#banner').addEventListener('click', (event) => {
 });
 $('#banner-again').addEventListener('click', () => loadInto(nextLoadInfo(), () => (state.next ? state.next.run() : newBoutSteps())));
 $('#banner-menu').addEventListener('click', () => goHome());
-$('#banner-retry').addEventListener('click', () => loadInto(nextLoadInfo(), newBoutSteps));
+$('#banner-retry').addEventListener('click', () => loadInto(nextLoadInfo(), function* retry() {
+  leadAsBegun();
+  yield* newBoutSteps();
+}));
 $('#open-menu').addEventListener('click', () => goHome());
 
 // The sandbox's tools sit in a panel behind the Sandbox button at the top: a tap opens it, another (or Esc, or a tap outside, or the choice of Watch / Play / Build) closes it.
@@ -2684,6 +2700,11 @@ canvas.addEventListener('pointerdown', (press) => {
 canvas.addEventListener('pointermove', (move) => {
   if (!pointers.has(move.pointerId)) return;
   const [x, y] = pointers.get(move.pointerId);
+  // (While he dies the camera is held on him: no turn, no zoom.)
+  if (state.mode === 'play' && handOffHolds()) {
+    pointers.set(move.pointerId, [move.clientX, move.clientY]);
+    return;
+  }
   if (pointers.size === 1) {
     tapper.move(move.clientX, move.clientY);
     scene.orbit.yaw -= (move.clientX - x) * 0.008;
@@ -2708,6 +2729,7 @@ canvas.addEventListener('pointercancel', (up) => {
 });
 canvas.addEventListener('wheel', (wheel) => {
   wheel.preventDefault();
+  if (state.mode === 'play' && handOffHolds()) return;
   // A trackpad's pinch arrives as a wheel with ctrl held, in small steps.
   zoomView(Math.exp(wheel.deltaY * (wheel.ctrlKey ? 0.015 : 0.002)));
 }, { passive: false });
