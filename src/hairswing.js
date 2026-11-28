@@ -20,11 +20,30 @@
 // never cuts through the head between two nodes. What lies on the scalp does
 // not move.
 //
-// Cheap: chains of six nodes, no allocation a frame, one pass over the hair's
-// vertices; only for the fighters drawn in full (a crowd's heads have no
+// How each chain swings comes from what the hair on it physically is (its
+// `matter`: how it is bound, how thick, its texture) and how long it hangs,
+// by one rule (HAIR_SWING.rule, hairSwingOf): its stiffness from how its
+// bending stiffness stands to its own weight's lever (a cantilever's
+// gravity-bending number), its damping from the strands rubbing, the wind it
+// catches from its drag over its mass. Loose long hair is the softest and
+// catches the most air; a plait is a heavy rope that bends as one; a curl
+// springs; a knot and cropped hair have no chain and do not move.
+//
+// The wind is the place's (clothwind.js AIR_NOW: the same air the banners fly
+// in, gusting), less the hair's own speed through it (a man running drags his
+// hair back), with a flutter on it that quickens as the wind rises.
+//
+// After the chains, every vertex that moves is kept out of the neck and the
+// body's capsules itself (not only the chains' nodes: the sheet and tubes
+// between them would cut through a shoulder the nodes lie either side of).
+//
+// Cheap: chains of six to ten nodes, no allocation a frame, one pass over the
+// hair's vertices; only for the fighters drawn in full (a crowd's heads have no
 // hair geometry), and off under a helmet unless something hangs below it.
 
 /* global THREE */
+
+import { AIR_NOW } from './clothwind.js';
 
 export const HAIR_SWING = {
   // Bend back towards the rest shape, per substep (0..1), at the root; the tips keep `tipShare` of it (they swing freely).
@@ -59,7 +78,71 @@ export const HAIR_SWING = {
   wet: { stiffness: 0.25, damping: 5, cling: 0.3, reach: 0.9 },
   // A head moved more than this in one frame (m; a sprint's head moves 0.15 m a frame at 30 fps) was placed, not moved.
   jump: 0.4,
+  // A moving vertex is laid this far (m) off a collider's surface past its clearance: off the skin, not in its plane.
+  skin: 0.003,
+  // The rule each chain's swing comes from (hairSwingOf), from what its hair is: `bound` how it is held (loose; gathered
+  // below a tie, a tail; plaited; a loc, felted; a ribbon, silk), its `thickness` (m: a sheet's depth, a plait's or rope's
+  // width) and `texture`, and the length it hangs free.
+  rule: {
+    // Keratin's density (kg/m³), air's, and a lock's drag coefficient across the wind.
+    density: 1300,
+    air: 1.2,
+    drag: 1.1,
+    // How much of a bundle's volume is hair (the rest air between strands): loose hair lies open, a tail is drawn together, a
+    // plait is packed, a loc is felted solid. A ribbon is its cloth (packing 1, its thickness the silk's: ribbonThickness).
+    packing: { loose: 0.25, gathered: 0.45, plait: 0.7, loc: 0.8, ribbon: 1 },
+    ribbonThickness: 0.0003,
+    silk: 1350,
+    // How far the strands bend as one solid (a share of a solid rod's stiffness, against loose hair's): a tail's strands
+    // slide past one another below the tie (it swings more freely than loose hair of its length); a plait's are locked by the
+    // crossings and bend as one rope; a loc is felted through; silk has next to no stiffness at its thinness.
+    bind: { loose: 1, gathered: 0.02, plait: 3, loc: 3, ribbon: 0.0005 },
+    // Each texture: how much more it holds its shape (a curl is a spring: curly and coiled hair stand off the head and spring
+    // back) and how much more it is damped (curled strands catch on each other).
+    texture: { straight: { hold: 1, damp: 1 }, wavy: { hold: 1.3, damp: 1.2 }, curly: { hold: 2, damp: 1.6 }, coily: { hold: 3.5, damp: 2.2 } },
+    // The reference the rest is fitted to: loose straight hair hanging 30 cm, a 5 mm sheet, whose gravity-bending number is
+    // `bending` (giving the 0.07 stiffness its swing was set to by eye against film of long hair turning).
+    reference: { length: 0.3, thickness: 0.005, bending: 0.28 },
+    // The stiffness per substep runs from `soft` (the gravity-bending number near nothing: it hangs) to `firm` (a short stiff
+    // lock that holds its cut and only bounces), as B / (1 + B).
+    soft: 0.02,
+    firm: 0.25,
+    // Velocity lost per substep to the strands rubbing (loose hair settles in about a second; a plait swings on as a rope; a
+    // ribbon is damped by the air, not by itself).
+    friction: { loose: 0.04, gathered: 0.03, plait: 0.018, loc: 0.04, ribbon: 0.012 },
+    // How much of the root's bend the tip keeps (the tips swing freely; a plait bends as one; a ribbon's end flies).
+    tipShare: { loose: 0.25, gathered: 0.1, plait: 0.35, loc: 0.3, ribbon: 0.05 },
+  },
+  // The flutter on the wind a lock feels (turbulence in the air near a body): `share` of the wind's speed along it and
+  // `across` across, at a rate rising with the wind (`hz` per m/s, plus `still` Hz), each chain in its own phase; so a light
+  // gusting breeze stirs loose hair without a storm. A lock flutters a few times a second in a fresh breeze.
+  flutter: { share: 0.35, across: 0.3, hz: 0.45, still: 0.4 },
 };
+
+/**
+ * A chain's swing from what its hair is (HAIR_SWING.rule): `matter` { bound, thickness (m), texture, volume }, `length` the
+ * length it hangs (m). Its stiffness (per substep, 0..1) from its gravity-bending number B = E I / (w L³): for a bundle of
+ * width d, packing φ and binding share β, I/w goes as β d² / φ, so B = B_ref β (d / d_ref)² (φ_ref / φ) (L_ref / L)³ times the
+ * texture's hold; its damping from the strands' friction (times the texture's); its drag (per m, the wind's acceleration
+ * over the square of the air's speed past it) ½ ρ_air C_d / (ρ φ d).
+ */
+export function hairSwingOf(matter, length) {
+  const rule = HAIR_SWING.rule;
+  const bound = rule.packing[matter.bound] ? matter.bound : 'loose';
+  const texture = rule.texture[matter.texture] ?? rule.texture.straight;
+  const packing = rule.packing[bound];
+  const thickness = bound === 'ribbon' ? rule.ribbonThickness : Math.max(1e-4, matter.thickness);
+  const { reference } = rule;
+  const bending = reference.bending * rule.bind[bound] * texture.hold
+    * ((bound === 'ribbon' ? matter.thickness : thickness) / reference.thickness) ** 2
+    * (rule.packing.loose / packing) * (reference.length / Math.max(0.01, length)) ** 3;
+  return {
+    stiffness: rule.soft + (rule.firm - rule.soft) * (bending / (1 + bending)),
+    damping: rule.friction[bound] * texture.damp,
+    tipShare: matter.volume ? 1 : rule.tipShare[bound],
+    drag: (0.5 * rule.air * rule.drag) / ((bound === 'ribbon' ? rule.silk : rule.density * packing) * thickness),
+  };
+}
 
 /**
  * Swing for a head's hair meshes (children of the head's group, in its space; each geometry's `userData.swing`: per vertex
@@ -85,12 +168,17 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     }
     // The nodes cut behind the face (most): kept behind it. (A fringe hangs in front of the brow and is left there.)
     const behind = spec.rest.map((p) => p.x < face.x);
+    // Its swing from what its hair is and how long it hangs (hairSwingOf; the head's group is at the body's own scale, so
+    // the rest's lengths are metres); a spec's own numbers, if given, over it.
+    const swing = spec.matter ? hairSwingOf(spec.matter, length) : { stiffness: config.stiffness, tipShare: config.tipShare, damping: config.damping, drag: 0 };
     return {
-      count, rest, segments, length, behind, ring: Boolean(spec.ring), ahead: spec.ahead,
-      stiffness: spec.stiffness ?? config.stiffness, tipShare: spec.tipShare ?? config.tipShare, damping: spec.damping ?? config.damping,
+      count, rest, segments, length, behind, ring: Boolean(spec.ring), shell: Boolean(spec.shell), ahead: spec.ahead, matter: spec.matter ?? null,
+      stiffness: spec.stiffness ?? swing.stiffness, tipShare: spec.tipShare ?? swing.tipShare, damping: spec.damping ?? swing.damping, drag: swing.drag,
+      // Its flutter's own phase.
+      phase: Math.random() * Math.PI * 2,
       world: new Float32Array(count * 3), previous: new Float32Array(count * 3), raw: new Float32Array(count * 3), offsets: new Float32Array(count * 3),
       // Each link's turn from its rest direction (a 3×3 matrix, column-major), for the pieces that turn with their chain.
-      turns: spec.ring ? null : new Float32Array(count * 9),
+      turns: spec.ring || spec.shell ? null : new Float32Array(count * 9),
       started: false,
     };
   });
@@ -119,6 +207,8 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   const turn = new THREE.Quaternion();
   const turnMatrix = new THREE.Matrix4();
   const neck = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0 };
+  const localColliders = [];
+  const localPool = [];
   let scale = 1;
   const lastHead = new THREE.Vector3(Infinity, 0, 0);
   let enabled = true;
@@ -203,8 +293,12 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   const x = new THREE.Vector3();
   const target = new THREE.Vector3();
   const other = new THREE.Vector3();
+  // The air past the hair this substep: the wind (world m/s) with its flutter, set in update.
+  const air = { x: 0, z: 0, speed: 0, rate: 0 };
+  let clock = 0;
   function step(h, colliders) {
     const gravity = -config.gravity * h * h;
+    const flutter = config.flutter;
     for (const chain of chains) {
       const { count, rest, world, previous, segments } = chain;
       if (!chain.started) {
@@ -219,11 +313,31 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       v.fromArray(rest, 0).applyMatrix4(matrix).toArray(world, 0);
       const keep = 1 - Math.min(0.9, chain.damping * (1 + (config.wet.damping - 1) * wet));
       const set = 1 + (config.wet.stiffness - 1) * wet;
+      // The wind on it: the air (with its flutter along and across, quickening as the wind rises) less each node's own
+      // speed, its drag the square of that over the chain's mass (hairSwingOf `drag`), more towards the free end.
+      const sway = air.speed > 1e-3 ? Math.sin(clock * air.rate * Math.PI * 2 + chain.phase) : 0;
+      const sway2 = air.speed > 1e-3 ? Math.sin(clock * air.rate * Math.PI * 2 * 1.7 + chain.phase * 1.3) : 0;
+      const ux = air.x * (1 + flutter.share * sway) - air.z * flutter.across * sway2;
+      const uz = air.z * (1 + flutter.share * sway) + air.x * flutter.across * sway2;
+      const pull = chain.drag * h * (1 - (wet > 0 ? 0.8 * wet : 0));
       for (let k = 1; k < count; k += 1) {
         const i = k * 3;
+        let rx = 0;
+        let ry = 0;
+        let rz = 0;
+        if (pull > 0) {
+          rx = ux - (world[i] - previous[i]) / h;
+          ry = -(world[i + 1] - previous[i + 1]) / h;
+          rz = uz - (world[i + 2] - previous[i + 2]) / h;
+          const speed = Math.hypot(rx, ry, rz);
+          const share = Math.min(1, pull * speed) * (k / (count - 1)) ** 0.5;
+          rx *= share * h;
+          ry *= share * h;
+          rz *= share * h;
+        }
         for (let axis = 0; axis < 3; axis += 1) {
           const now = world[i + axis];
-          world[i + axis] = now + (now - previous[i + axis]) * keep + (axis === 1 ? gravity : 0);
+          world[i + axis] = now + (now - previous[i + axis]) * keep + (axis === 1 ? gravity : 0) + (axis === 0 ? rx : axis === 1 ? ry : rz);
           previous[i + axis] = now;
         }
       }
@@ -242,9 +356,12 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           v.subVectors(x, q);
           const span = v.length() || 1e-6;
           x.copy(q).addScaledVector(v, (segments[k] * scale) / span);
-          keepOffHead(x, chain.behind[k], chain.ahead === undefined ? Infinity : chain.rest[i] + chain.ahead);
-          if (neck.radius) pushOutOfCapsule(x, neck.a, neck.b, neck.radius);
-          for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') pushOutOfCapsule(x, collider.a, collider.b, collider.radius);
+          // (A volume's shell chains lie inside the hair over the head: they spring, they do not collide.)
+          if (!chain.shell) {
+            keepOffHead(x, chain.behind[k], chain.ahead === undefined ? Infinity : chain.rest[i] + chain.ahead);
+            if (neck.radius) pushOutOfCapsule(x, neck.a, neck.b, neck.radius);
+            for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') pushOutOfCapsule(x, collider.a, collider.b, collider.radius);
+          }
           if (wet > 0.05 && pass === config.passes - 1) clingTo(x, previous, i, colliders, config.wet.cling * wet);
           x.toArray(world, i);
         }
@@ -321,9 +438,26 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         neck.b.copy(headCollider.a);
         neck.radius = headCollider.radius * config.neck;
       }
+      // The air now (clothwind.js AIR_NOW, the place's gusting wind) and the flutter's rate for its speed.
+      air.x = AIR_NOW.x;
+      air.z = AIR_NOW.z;
+      air.speed = AIR_NOW.speed;
+      air.rate = config.flutter.still + config.flutter.hz * air.speed;
+      clock += Math.min(dt, config.maxStep);
       const steps = config.substeps;
       const h = Math.min(dt, config.maxStep) / steps;
       for (let s = 0; s < steps; s += 1) step(h, colliders);
+      // The colliders in the head's space, for the vertices (the neck's and the body's capsules but the legs).
+      localColliders.length = 0;
+      const local = (a, b, radius) => {
+        const entry = localPool[localColliders.length] ?? (localPool[localColliders.length] = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0 });
+        entry.a.copy(a).applyMatrix4(inverse);
+        entry.b.copy(b).applyMatrix4(inverse);
+        entry.radius = (radius * config.clearance + config.skin) / scale;
+        localColliders.push(entry);
+      };
+      if (neck.radius) local(neck.a, neck.b, neck.radius);
+      for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') local(collider.a, collider.b, collider.radius);
       // Each node's swing, in the head's space (its world place brought back, less its rest), eased towards its neighbours'
       // on a hang; a piece's link turns.
       for (const chain of chains) {
@@ -382,6 +516,25 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             px += weight * (bx + o[k * 3] + (o[k * 3 + 3] - o[k * 3]) * f + m[n] * ox + m[n + 3] * oy + m[n + 6] * oz);
             py += weight * (by + o[k * 3 + 1] + (o[k * 3 + 4] - o[k * 3 + 1]) * f + m[n + 1] * ox + m[n + 4] * oy + m[n + 7] * oz);
             pz += weight * (bz + o[k * 3 + 2] + (o[k * 3 + 5] - o[k * 3 + 2]) * f + m[n + 2] * ox + m[n + 5] * oy + m[n + 8] * oz);
+          }
+          // Kept out of the neck and the body (each vertex itself: the surface between two chains' nodes would cut a
+          // shoulder they lie either side of).
+          for (let c = 0; c < localColliders.length; c += 1) {
+            const { a, b, radius } = localColliders[c];
+            const wx = b.x - a.x;
+            const wy = b.y - a.y;
+            const wz = b.z - a.z;
+            const span = wx * wx + wy * wy + wz * wz;
+            const t = span > 1e-12 ? Math.max(0, Math.min(1, ((px - a.x) * wx + (py - a.y) * wy + (pz - a.z) * wz) / span)) : 0;
+            const dx = px - (a.x + wx * t);
+            const dy = py - (a.y + wy * t);
+            const dz = pz - (a.z + wz * t);
+            const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance >= radius || distance < 1e-6) continue;
+            const out = radius / distance;
+            px = a.x + wx * t + dx * out;
+            py = a.y + wy * t + dy * out;
+            pz = a.z + wz * t + dz * out;
           }
           array[i] = px;
           array[i + 1] = py;
