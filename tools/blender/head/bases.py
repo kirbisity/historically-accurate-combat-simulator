@@ -43,6 +43,8 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import grid as gridtool
 from headview import VIEW, camera, draw, project, normals_of, atlas_colours
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'photofaces'))
+from ft_wings import wing_ratio, widened
 
 # The bases and the reference sets each is anchored on (the sets' ids: refs.py). Why these five: of the 29 sets' mean
 # shapes, three groups stand clear of each other (sub-Saharan African; East Asian; European with West Asian, which the
@@ -96,6 +98,9 @@ FIELD = dict(
     # Where the template's point finds no point of the mean head facing as it does within `reach` (head radii), or its
     # move differs from the middle one of its neighbourhood (`window` points) by more than `stray`, it takes its neighbours'.
     reach=0.15, facing=0.3, window=5, stray=0.02,
+    # Where the template's ears are on the atlas: from this far round to this far, between these rows (the ears' place is
+    # tied on the two heads by the point of each that stands furthest out: Atlas).
+    ears=(0.18, 0.36, 0.38, 0.78),
     soft=2.5,             # the field (never the head) is smoothed over this many of its points (5 mm): at 1.5 two broad-nosed men of the 232 faces had a nostril's wall turned over
 )
 SOCKET = dict(
@@ -328,7 +333,15 @@ class Atlas:
         ways = ways[(ways[:, 0] < 0.1) | (ways[:, 1] > 0.75)]
         along = lambda cloud: cloud[cKDTree(cloud / np.linalg.norm(cloud, axis=1, keepdims=True)).query(ways)[1]]
         outer = laid[(facing * laid).sum(1) > 0]; ours, theirs = along(ground.reshape(-1, 3)), along(outer)
-        warp = warp_of(np.concatenate([marks, ours]), np.concatenate([self.to_head(theirs_marks) - marks, theirs - ours]), CORRECT['smoothing'])
+        # and the ears: the point of each ear that stands furthest out to its side, on the template and on the mean head
+        # (the face's landmarks stop at the cheek, and the way from the centre is not the same on two heads for a thing
+        # as small as an ear: without this a profile's ear was laid a centimetre and a half in front of the template's)
+        # (looked for where the ears are, FIELD.ears: lower down the template's widest point is its neck's foot)
+        beside = (np.abs(self.dus)[None] > FIELD['ears'][0]) & (np.abs(self.dus)[None] < FIELD['ears'][1]) & ((self.rows > FIELD['ears'][2]) & (self.rows < FIELD['ears'][3]))[:, None]
+        fine = head.fine[np.ix_(self.rows_at, self.columns_at)][beside]; level = outer[(outer[:, 1] > fine[:, 1].min()) & (outer[:, 1] < fine[:, 1].max())]
+        ears_ours = np.array([fine[np.argmax(side * fine[:, 2])] for side in (-1, 1)]); ears_theirs = np.array([level[np.argmax(side * level[:, 2])] for side in (-1, 1)])
+        log(f'ears: the template\'s stand out at {np.round(ears_ours[1], 2)}, the mean head\'s at {np.round(ears_theirs[1], 2)} (forward, up, to the side; head radii)')
+        warp = warp_of(np.concatenate([marks, ours, ears_ours]), np.concatenate([self.to_head(theirs_marks) - marks, theirs - ours, ears_theirs - ears_ours]), CORRECT['smoothing'])
         moved = ground.reshape(-1, 3) + warp(ground.reshape(-1, 3))
         distance, ids = cKDTree(laid).query(moved, k=6)
         agree = (facing[ids] * normals.reshape(-1, 1, 3)).sum(-1) > FIELD['facing']
@@ -539,7 +552,12 @@ def main(work, repo):
     measures = json.load(open(f'{work}/measures.json')); sets = sorted(measures['picks'])
     faces, fronts, picks = (load_fits(f'{work}/fb-{kind}') for kind in ('faces', 'fronts', 'picks'))
     topology = Topology(glob.glob(f'{work}/fb-faces/fb-*.npz')[0])
-    face_marks = {name: np.array(measures['faces'][name]['points'])[:, :2] for name in faces}; close_marks = {name: np.array(measures['fronts'][name]['points'])[:, :2] for name in fronts}
+    # (the nose's wings where the photograph has them: the detector's lean to an average nose: tools/photofaces/ft_wings.py)
+    def marks_of_photo(points, path):
+        points = np.array(points)[:, :2]
+        return widened(points, wing_ratio(np.asarray(Image.open(path).convert('L')).astype(float) / 255, points))
+    face_marks = {name: marks_of_photo(measures['faces'][name]['points'], f'{work}/refs/comp/{name}.jpg') for name in faces}
+    close_marks = {name: marks_of_photo(measures['fronts'][name]['points'], f'{work}/refs/master/{name}-front.jpg') for name in fronts}
     base_of = {name: base for base, anchors in BASES.items() for name in anchors}; base_ids = list(BASES)
     ids_of = lambda name, code: [f'{name}-{code}{k}' for k in range(1, 5)]
     balanced = lambda value: np.mean([np.mean([value[face] for name in BASES[base] for face in ids_of(name, code)], 0) for base in base_ids for code in SEXES.values()], 0)

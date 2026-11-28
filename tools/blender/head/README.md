@@ -47,7 +47,8 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
     node <repo>/tools/headrings.mjs > rings.js && mv rings.js <repo>/src/headrings-data.js   # (not straight into the file: the tool reads it)
     node <repo>/tools/facefits.mjs fits.json        # writes src/facebases-data.js
     $PY $H/unwrap.py . sides         # sides/<faceId>.png: each picked person's profile on the atlas
-    python3 -I <repo>/tools/photofaces/ft_build.py $R <landmarks.json> faces --sides=sides --shade=shade.npy   # the faces' maps (tools/photofaces/README.md)
+    $PY $H/fronts.py . fronts        # fronts/<set>-<m|w>.npz: each set's head as seen from the front
+    python3 -I <repo>/tools/photofaces/ft_build.py $R <landmarks.json> faces --fronts=fronts --sides=sides --shade=shade.npy   # the faces' maps (tools/photofaces/README.md)
     Blender -b --python $H/blend.py -- . <repo> male ../hacs-heads-male.blend renders
     Blender -b --python $H/blend.py -- . <repo> female ../hacs-heads-female.blend renders
     node --test <repo>/test/headlattice.test.js <repo>/test/facebases.test.js <repo>/test/facecustom.test.js
@@ -82,13 +83,18 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
   triangle turns over (it counts them, on every face and base). FaceBuilder's heads are first corrected by what the
   photographs measure (measures.txt has the figures): they keep about two thirds of a face's departure from the mean, so
   the departure is made half as large again (`EXPRESS`); their landmarks are moved, in each photograph's own camera,
-  to where the face detector finds them, less the two's standing disagreement; their profile is moved onto the
+  to where the face detector finds them, less the two's standing disagreement (the nose's wings where the photograph's
+  nostrils put them, tools/photofaces/ft_wings.py: the detector leans to an average nose); their profile is moved onto the
   photograph's outline; and the eyes are set deeper or flatter by the socket's light (`SOCKET`). A base head is the mean
   of its anchor sets' faces (all four a set and sex), with the sex's departure the same for every base. A set's shares of
   the bases are the mix of bases nearest its mean head in FaceBuilder's space, the anchor sets' own variation left out
   (`SHARES`); the log gives, per set and sex, how far the mean head lies from that mix. Sheets: `person-<person>.jpg`
   (each fitted head against its own photographs), `bases-<sex>.jpg`, `bases-grazing.jpg` (a raking light: creases
   show), `bases-sexes.jpg` (each base's man beside its woman), `man-sculpt-base-people.jpg`.
+- `fronts.py`: the front view of the head each set's faces wear (the set's mix of the bases), a sex at a time: where every
+  point of the atlas is seen from the front, and where the face detector's landmarks lie on a drawing of the bare
+  template. ft_build.py lays each photograph on its head through it (the atlas's rows are not level over the head:
+  beside the nose they climb two centimetres).
 - `unwrap.py`: each picked person's profile photograph laid on the atlas through that person's fitted head and the
   profile's own camera (fields.npz), both sides alike: the sides, ears and under-jaw skin of the faces' maps.
 - `headview.py`: the 95 mm camera and the drawing of a head that bases.py fits and checks with.

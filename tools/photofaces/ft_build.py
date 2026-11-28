@@ -36,6 +36,7 @@ from scipy.ndimage import gaussian_filter, grey_closing, map_coordinates
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ft_sources import SETS, picks  # noqa: E402
+from ft_wings import wing_ratio, widened  # noqa: E402
 
 
 def place_distance(a, b):
@@ -57,11 +58,18 @@ U_CORNER = 0.055
 # landmarks near the photo's, `WARP_SMOOTH` how loosely (the detector's landmarks jitter by a pixel or two, and on a
 # bare head a little more; held exactly, the picture creases between two that disagree). A texel is painted from the
 # front where its skin faces the front at all (`FACING`: the cosine, from none of it to all).
-# Not the lids' edges (the eyes' landmarks but their corners): the head model's eye is a closed lid's surface with the eye
-# painted on it (photoface.js draws a blink over it), and a photo's open eye drawn to a closed one's edges is a slit. The
-# corners set where the eye is and how wide; how far it is open is the photo's own.
+# Not the eye's own landmarks but its corners (EYE_RINGS: the lids' edges and the two rings of landmarks round them, the
+# lids' creases and the socket's rim): the head model's eye is a closed lid's surface with the eye painted on it
+# (photoface.js draws a blink over it), and on a drawing of it the detector finds a closed eye's rings, three quarters
+# the height of an open one's (lid creases 0.4 to 0.5 of the eye's length apart on the heads, 0.55 to 0.75 in the
+# photos): a photo's eye drawn to them is a slit. The corners set where the eye is and how long; its height is the
+# photo's own.
 WARP_SMOOTH = 1e-3
 EYE_CORNERS = (33, 133, 263, 362)
+EYE_RINGS = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246, 130, 25, 110, 24, 23, 22, 26, 112, 243, 190, 56, 28, 27, 29, 30, 247,
+             226, 31, 228, 229, 230, 231, 232, 233, 244, 189, 221, 222, 223, 224, 225, 113,
+             263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466, 359, 255, 339, 254, 253, 252, 256, 341, 463, 414, 286, 258, 257, 259, 260, 467,
+             446, 261, 448, 449, 450, 451, 452, 453, 464, 413, 441, 442, 443, 444, 445, 342]
 FACING = (0.0, 0.15)
 NEUTRAL = 0.45  # the cheeks' grey (low, so whites of the eyes can be brighter than a dark skin: up to 1/NEUTRAL of it)
 # Light flattened: the face's broad luminance (a blur of `DELIGHT_SIGMA` texels) divided out, `DELIGHT` of it, no shadow
@@ -89,6 +97,12 @@ UNDER_BROW = {'gap': 0.02, 'lid': 1.2, 'sigma': 4.0, 'across': 0.04}
 # One-sided light divided out over this blur (texels), each texel moved by no more than ASYM_RANGE.
 ASYM_SIGMA = 5
 ASYM_RANGE = (0.75, 1.33)
+# A lock of hair's shadow on the forehead is darker than a one-sided light: where the forehead (over the brows, so it is
+# not a brow) is darker than its mirror image by more than FOREHEAD_TOL of it, it is the mirror image's skin.
+FOREHEAD_TOL = 0.88
+# A beard does not end at the chin's edge: under the chin it goes on for BEARD_UNDER (a share of the atlas's height:
+# three centimetres), thinning to the neck's skin (the chin's own beard laid on again, upside down, fading out).
+BEARD_UNDER = 0.07
 # The sockets' and the nose's sides' shade lifted: over a blur of `sigma` texels, by no more than `range`, `share` of it;
 # `socket` the sockets' reach about each eye (Gaussian, shares of the atlas's width and height), `nose` the bridge's half
 # width (share of the width), from the eyes' row to the nostrils'.
@@ -168,8 +182,9 @@ RELIEF_SET = 0.2
 # The ear (about `ear`: its middle and its spread, shares of the atlas's width and height: the head model's) keeps
 # skin as dark as `ear_floor` of the cheeks: its hollows are shade, and are the ear. Round it, from `hair` round the
 # head (shares of the width: where the sideburn begins), is where hair falls: skin there is read as strictly as over
-# the forehead (UPPER_FLOOR), and a beard is kept as the man's own only this side of it.
-SIDES = {'ear': (0.26, 0.565, 0.022, 0.09), 'ear_floor': 0.3, 'hair': (0.17, 0.21)}
+# the forehead (UPPER_FLOOR), and a beard is kept as the man's own only this side of it. `feather`: the blur (texels:
+# a centimetre and a half, so the join is some four centimetres wide) of the front's edge where the side takes over.
+SIDES = {'ear': (0.272, 0.575, 0.022, 0.09), 'ear_floor': 0.3, 'hair': (0.17, 0.21), 'feather': 24}
 # Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
 # given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
 # `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
@@ -249,7 +264,7 @@ def project(front, points):
     the azimuth of each column. `front`: the head's front view (fronts.py: `xy`, `facing`, `marks`); `points`: the
     photo's landmarks."""
     middle, span = points[:468].mean(axis=0), float(np.hypot(*(points[IRIS[1]] - points[IRIS[0]])))
-    held = np.setdiff1d(np.arange(468), [i for eye in EYES for i in eye if i not in EYE_CORNERS])
+    held = np.setdiff1d(np.arange(468), [i for i in EYE_RINGS if i not in EYE_CORNERS])
     warp = RBFInterpolator(front['marks'][held].astype(float), (points[held] - middle) / span, kernel='thin_plate_spline', smoothing=WARP_SMOOTH)
     h, w = front['xy'].shape[:2]
     at = warp(front['xy'].reshape(-1, 2).astype(float)).reshape(h, w, 2) * span + middle
@@ -338,7 +353,8 @@ def build(fid, entry, closeup, out):
     img = np.asarray(Image.open(entry['source']).convert('RGB'), dtype=np.float32) / 255
     flat_pts, centre, angle = levelled(pts)
     mark = marks_of(flat_pts)
-    sx, sy, facing, az = project(np.load(entry['front']), pts[:, :2])
+    # (The nose's wings where the photo has them, not where the detector's lean to an average nose puts them: ft_wings.py.)
+    sx, sy, facing, az = project(np.load(entry['front']), widened(pts[:, :2], wing_ratio(lum(img), pts)))
     # Keep to the face's own cell (the grids' neighbours, the sheets' gutters).
     x0, y0, x1, y1 = entry['box']
     inside = ((sx > x0 + 1) & (sx < x1 - 2) & (sy > y0 + 1) & (sy < y1 - 2)).astype(np.float32)
@@ -362,7 +378,8 @@ def build(fid, entry, closeup, out):
         if both.sum() > 200:
             bright = lambda image: image[both][lum(image)[both] >= np.median(lum(image)[both])]
             side_rgb = side_rgb * (np.median(bright(face), axis=0) / np.maximum(np.median(bright(side_rgb), axis=0), 1e-3))
-        take = side_on * (1 - oval)
+        # (Over a broad feather, SIDES.feather: the two photographs differ in light, and a narrow join shows as an edge down the cheek.)
+        take = side_on * (1 - smoothstep(0.35, 0.95, blur(oval, SIDES['feather'])))
         face = face * (1 - take[..., None]) + side_rgb * take[..., None]
         cover = np.maximum(oval, side_on)
         u0, r0, du, dr = SIDES['ear']
@@ -409,6 +426,12 @@ def build(fid, entry, closeup, out):
     # crease) are finer than the blur and stay too.
     lo = blur(lum(flat) * cover + ref * (1 - cover), ASYM_SIGMA)
     flat = flat * np.clip(np.sqrt(lo[:, ::-1] / np.maximum(lo, 1e-3)), *ASYM_RANGE)[..., None]
+    # A lock of hair's shadow on the forehead (FOREHEAD_TOL): the mirror image's skin.
+    over_brows = smoothstep(R_BROW * H - 0.02 * H, R_BROW * H - 0.045 * H, YY) * oval * oval[:, ::-1]
+    soft = blur(lum(flat), 2.0)
+    shadowed = smoothstep(FOREHEAD_TOL, FOREHEAD_TOL - 0.08, soft / np.maximum(soft[:, ::-1], 1e-3)) * over_brows
+    shadowed = np.clip(blur(shadowed, 3.0) * 1.5, 0, 1)[..., None]
+    flat = flat * (1 - shadowed) + flat[:, ::-1] * shadowed
     # The strip between the brow and the eye, where the photographed shade under the brow lies (UNDER_BROW).
     eye_open = sample(polygon_mask(img.shape, [P[EYES[0]], P[EYES[1]]]), sx, sy)
     flat = under_brow(flat, ref, eye_open)
@@ -490,6 +513,12 @@ def build(fid, entry, closeup, out):
     neck = smoothstep(CR + 0.02 * H, H - 0.02 * H, YY)
     toward = near * (1 - neck)
     albedo = albedo * toward[..., None] + skin * (1 - toward[..., None])
+    # A beard goes on under the chin, thinning (BEARD_UNDER), where no photograph shows what is there.
+    if bearded:
+        chin, reach = int((R_CHIN + 0.01) * H), int(BEARD_UNDER * H)
+        under = np.arange(chin, min(H, chin + reach))
+        thin = ((1 - (under - chin) / reach) ** 2)[:, None] * (1 - past_face[under]) * (1 - keep[under])
+        albedo[under] = albedo[under] * (1 - thin[..., None]) + albedo[2 * chin - under - 1] * thin[..., None]
     # The skin carried on has the face's own grain (GRAIN), fading out down the neck (the body's skin has its own).
     fine = lum(flat) / ref - blur(lum(flat) / ref, GRAIN['sigma'])
     size = GRAIN['patch']

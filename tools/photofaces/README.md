@@ -19,9 +19,10 @@ Python 3.11 with numpy, scipy and Pillow; `ft_landmarks.py` needs MediaPipe too 
 
 1. `v/bin/python -I tools/photofaces/ft_landmarks.py <refs> face_landmarker.task <work>`: finds every face (the 232 grid
    faces, and the master sheets' close-ups and profiles) and its 478 landmarks: `<work>/landmarks.json`.
-2. `python3 -I tools/photofaces/ft_build.py <refs> <work>/landmarks.json <work>/out --sides=<sides> --shade=<work>/shade.npy`:
-   lays each face on the head atlas. `<sides>` is the folder `tools/blender/head/unwrap.py` writes (the profiles on the
-   atlas; without it the sides are the face's own skin carried on). `--shade` names the light the photographs share: a
+2. `python3 -I tools/photofaces/ft_build.py <refs> <work>/landmarks.json <work>/out --fronts=<fronts> --sides=<sides> --shade=<work>/shade.npy`:
+   lays each face on the head atlas. `<fronts>` is the folder `tools/blender/head/fronts.py` writes (each set's head seen
+   from the front: needed), `<sides>` the folder `tools/blender/head/unwrap.py` writes (the profiles on the atlas;
+   without it the sides are the face's own skin carried on). `--shade` names the light the photographs share: a
    full build with no such file yet runs twice, the first time to find it and write it, and a build of a few faces
    afterwards reads it. Writes
    `<faceId>-albedo.jpg` (1024 x 512), `<faceId>-normal.jpg` (768 x 384, its fine relief and its lids), `rough.png`, `manifest.json`
@@ -44,9 +45,13 @@ a beard (`ft_build.py` `BEARDED`).
 
 - `ft_sources.py`: the data the others read: the sets (file, group, labels, place on the map), the grids' rows, the master
   sheets' cells, `picks.txt`, and the profiles that drifted.
-- `ft_build.py`, a face at a time: the photo levelled by its eyes and projected onto the cylindrical atlas through the
-  landmarks (the eyes, nostrils, lip line and chin at the atlas's fixed rows, the nose's wings and the mouth's corners drawn
-  to the head model's: `src/photoface.js` `PHOTO_ATLAS`); its broad light divided out (over its skin alone, then again
+- `ft_wings.py`: the nose's width read off the photograph (its nostrils' outer ends and a wing's wall): the detector's
+  wing landmarks lean to an average nose. Used here and by `tools/blender/head/bases.py`.
+- `ft_build.py`, a face at a time: the photo laid on the atlas as a camera in front of the face's head would project it:
+  drawn onto the head's front view by its landmarks (a thin plate's warp to where the same detector finds them on the
+  bare head; the eye's own landmarks but its corners left out, so an open eye is not drawn to the model's closed lid),
+  each texel taking the colour where its point on the head is seen (the features land on the model's:
+  `src/photoface.js` `PHOTO_ATLAS`); its broad light divided out (over its skin alone, then again
   down the cheeks' sides); what is not skin by colour and brightness (hair, scarves, hoods, a lock over the forehead,
   thin strands, glasses' frames on the faces in `GLASSES`) taken out and filled from the skin round it; the light all the
   photographs share (the middle face's skin lightness: `COMMON`) divided out, so the nose's sides and the sockets are not
