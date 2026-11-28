@@ -32,6 +32,7 @@ import { bleedingFast } from './maiming.js';
 import { horseHealth } from './physics/mounted.js';
 import { getLang, t, tname } from './i18n.js';
 import { uiIconHtml, uiIconMarkup } from './uiicons.js';
+import { isCommander } from './battlegeneral.js';
 
 // A button's mark by the name of its drawn icon (uiicons.js): set again only when the name changes (this is asked every frame).
 // With no drawing of that name, `plain` (a typographic mark) or nothing.
@@ -138,7 +139,7 @@ export function installFightControls(root, hooks) {
   crawl.setAttribute('aria-label', t('touch.crawl'));
   crawl.dataset.i18nAria = 'touch.crawl';
   const status = root.appendChild(uiElement('div', 'player-status'));
-  status.innerHTML = `<div class="top"><span class="name"></span><span class="tag"></span></div><div class="bar health"><i></i><b class="due" hidden></b></div><div class="bar stamina"><i></i></div><div class="bar nausea" hidden data-i18n-title="page.nausea" title="${t('page.nausea')}"><i></i></div><div class="bar chill" hidden data-i18n-title="page.chill" title="${t('page.chill')}"><i></i></div><div class="bar adrenaline" data-i18n-title="touch.adrenaline" title="${t('touch.adrenaline')}"><i></i></div><div class="horse-row" hidden title="${t('touch.horse')}">${uiIconHtml('horse', 'glyph')}<div class="bar horse-bar"><i></i></div></div>`;
+  status.innerHTML = `<div class="top"><span class="name"></span><span class="gen" hidden>${uiIconHtml('crown')}<span></span></span><span class="tag"></span></div><div class="bar health"><i></i><b class="due" hidden></b></div><div class="bar stamina"><i></i></div><div class="bar nausea" hidden data-i18n-title="page.nausea" title="${t('page.nausea')}"><i></i></div><div class="bar chill" hidden data-i18n-title="page.chill" title="${t('page.chill')}"><i></i></div><div class="bar adrenaline" data-i18n-title="touch.adrenaline" title="${t('touch.adrenaline')}"><i></i></div><div class="horse-row" hidden title="${t('touch.horse')}">${uiIconHtml('horse', 'glyph')}<div class="bar horse-bar"><i></i></div></div>`;
   // Adrenaline: a hair-thin line under stamina, a tick where his weapon's art comes within reach (weaponarts.js ARTS.ready).
   status.querySelector('.adrenaline').style.setProperty('--ready', `${ARTS.ready * 100}%`);
   const marker = root.appendChild(uiElement('div', 'target-marker'));
@@ -597,6 +598,11 @@ export function installFightControls(root, hooks) {
     const bleeding = bleedingFast(me);
     const tag = me.state === 'down' ? 'down' : me.pin ? 'holding' : me.dazed > 0 ? 'dazed' : me.stagger > 0 ? 'reeling' : me.reloading ? 'loading' : bleeding ? 'bleeding' : null;
     status.querySelector('.tag').textContent = tag ? t(`touch.tag.${tag}`) : '';
+    // Battle Mode: the GENERAL crown while the man he plays commands his side (battlegeneral.js isCommander).
+    const general = status.querySelector('.gen');
+    const commands = Boolean(world.battleMode) && isCommander(world, me);
+    if (general.hidden === commands) general.hidden = !commands;
+    if (commands && general.lastElementChild.textContent !== t('bar.general')) general.lastElementChild.textContent = t('bar.general');
     // (With its ghost: how far his health is still falling, from the blows he has taken: paintHealth.)
     paintHealth(status.querySelector('.health'), me, true);
     status.querySelector('.health').classList.toggle('bleeding', bleeding);

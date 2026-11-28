@@ -27,7 +27,9 @@ import { introPlaying, playIntro, skipIntro, stepIntro } from './intro.js';
 import { breakRun, contextAction, keyThrottle, MOVE_KEYS, moveName, newOrders, swingAt } from './control.js';
 import { installFightControls, TOUCH } from './touch.js';
 import { nextScreenFrame, screenBox } from './screenbox.js';
-import { handOffTarget } from './battlegeneral.js';
+import { handOffTarget, isCommander } from './battlegeneral.js';
+import { battleCounts } from './battlebar.js';
+import { installBattleBar } from './battlebarview.js';
 import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
@@ -186,6 +188,9 @@ const state = {
   // The men played as the bout was set up (newBoutSteps): a hand-off changes `lead`, and Restart or Retry go back to these,
   // so the general of the bout begun again is the man the player began as, not the man he last woke as.
   boutLead: null,
+  // Battle Mode: every man the player has played this bout (ids: the general he began as and each man he woke as after a fall,
+  // keepHandOff), whose kills are his on the strength bar ("by your hand"). Emptied with each new bout and on Restart.
+  played: new Set(),
   // How many on each side: 1 to 8, not necessarily the same.
   teamSizes: { red: 1, blue: 1 },
   // The sandbox's place: the ring, the Colosseum, or the subway platform.
@@ -581,6 +586,7 @@ function* presentWorldSteps(place, arena, scenario) {
   // (A new fight: no hand-off in it yet; controls a death had put away are back if he plays.)
   if (state.handOff) fightControls.setActive(state.mode === 'play');
   state.handOff = null;
+  state.played = new Set();
 }
 
 /** Rebuild the fighters' models, for a new bout or a new shading style. */
@@ -1265,6 +1271,7 @@ function keepHandOff(world) {
   if (!world.battleMode || state.mode !== 'play') return;
   const me = player();
   if (!me) return;
+  state.played.add(me.id);
   const handOff = state.handOff;
   // (A fall before any hand-off, or of the man woken as last time.)
   if (!handOff || (handOff.woke !== null && handOff.to === me.id)) {
@@ -1918,13 +1925,27 @@ function consumeEvents() {
 
 // ---- HUD and log ----------------------------------------------------------
 
+// Battle Mode's strength bar across the top (battlebarview.js), in place of the cards' lists of men.
+const battleBar = installBattleBar($('#strength'));
+
 function renderHud() {
+  const world = state.world;
+  // Battle Mode: the strength bar instead of the lists of men, and only the player's own side's card, on the left whichever
+  // colour he plays (boxer.css .hud.battle); the man on it the one he plays now, the GENERAL crown while he commands.
+  const battle = Boolean(world?.battleMode);
+  $('.hud').classList.toggle('battle', battle);
+  document.body.classList.toggle('battle-bar', battle);
   for (const corner of ['red', 'blue']) {
-    const team = (state.world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
+    const team = (world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
     if (!team.length) continue;
+    const mine = battle && corner === state.playSide;
     // The card follows the lead; a team fight lists everyone under it.
-    const fighter = team[0];
+    const fighter = mine ? player() : team[0];
     const card = $(`#hud-${corner}`);
+    card.classList.toggle('mine', mine);
+    const general = card.querySelector('.gen');
+    const commands = mine && isCommander(world, fighter);
+    if (general.hidden === commands) general.hidden = !commands;
     // The sandbox shows each lead's fighting rating (roster.js: ∝ inferred K/D; Maximus is 100).
     const rating = state.game === 'sandbox' ? ratingOf(fighter.body.inputs) : null;
     hudText(card.querySelector('.name'), rating ? `${tname(fighter.body.inputs.name)} · ${rating}` : tname(fighter.body.inputs.name));
@@ -1948,7 +1969,8 @@ function renderHud() {
     card.querySelector('.health').classList.toggle('bleeding', bleedingFast(fighter));
     let roster = card.querySelector('.roster');
     if (!roster) roster = card.appendChild(Object.assign(document.createElement('div'), { className: 'roster' }));
-    roster.hidden = team.length < 2;
+    roster.hidden = team.length < 2 || battle;
+    if (battle) continue;
     // (Parsed again only when a man's state has changed: a battle's side of 250 names was parsed every frame.)
     const html = team.map((member) => {
       const status = member.state === 'out' ? 'out' : member.state === 'up' ? 'up' : 'down';
@@ -1959,6 +1981,15 @@ function renderHud() {
       roster.drawnHtml = html;
     }
   }
+  if (battle) {
+    const theirs = state.playSide === 'red' ? 'blue' : 'red';
+    battleBar.update({
+      counts: battleCounts(world, state.playSide, state.played),
+      mineCorner: state.playSide,
+      names: { mine: sideName(state.playSide), theirs: sideName(theirs) },
+      playing: state.mode === 'play',
+    });
+  } else battleBar.hide();
   const time = state.world?.time ?? 0;
   hudText($('#clock'), `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`);
 }

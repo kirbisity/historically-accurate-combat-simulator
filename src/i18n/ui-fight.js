@@ -118,6 +118,13 @@ export const UI_FIGHT = {
   // ---- Battle Mode: the order bar greyed for a man who is not his side's general (fightui/command.js) ----
   'fight.generalFallen': { en: 'Your general has fallen', zh: '主将阵亡' },
   'fight.onlyGeneral': { en: 'Only the general commands', zh: '只有主将能下令' },
+  // ---- Battle Mode: the strength bar across the top (battlebarview.js) and the crown on the player's own card ----
+  'bar.you': { en: 'You', zh: '我方' },
+  'bar.enemy': { en: 'Enemy', zh: '敌方' },
+  'bar.fit': { en: 'fit', zh: '能战' },
+  'bar.lost': { en: 'lost', zh: '折损' },
+  'bar.byHand': { en: '{n} by your hand', zh: '亲手斩 {n}' },
+  'bar.general': { en: 'General', zh: '主将' },
   'fight.overdrawn': { en: 'Stamina overdrawn: {share}% of the way to a faint', zh: '体力透支：昏厥的路已走了 {share}%' },
   'fight.helmOff': { en: 'The helm comes off', zh: '头盔被打掉了' },
   'fight.mustering': { en: 'Mustering the armies… {done} / {total}', zh: '大军集结中… {done} / {total}' },
