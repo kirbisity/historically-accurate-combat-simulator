@@ -2,12 +2,17 @@
 // once in his guard (main.js drawPortrait) by tools/portraits.mjs into two sheets in assets/portraits/: `small` (64×80,
 // for the armour cards and the unit strips) and `card` (150×190, the Deadliest Warrior card in the middle). A card then
 // shows its picture at once instead of drawing it live. The bundle puts the sheets in PORTRAIT_SHEET_EMBED as data URLs
-// (tools/bundle.js); unbundled they are fetched. Where they lie is PORTRAIT_INDEX (portraits-data.js, the tool's too).
-// Each man's print (portraitPrint, of his inputs) is kept with him: a man changed since (the player's own, or a kit
-// re-made without the tool run again) no longer matches, and is drawn live as before.
+// (tools/bundle.js; a custom page, none: its cards drawn live); unbundled they are fetched. Where they lie is
+// PORTRAIT_INDEX (portraits-data.js, the tool's too).
+// Each man's print (portraitPrint: his inputs and the kit, headgear, style and weapons they resolve to) is kept with him:
+// a man changed since (the player's own, or a kit or weapon re-made without the tool run again) no longer matches, and
+// is drawn live as before. A change to the drawing code alone it cannot see: run the tool again after one.
 
 import { PORTRAIT_INDEX } from './portraits-data.js';
 import { seededRandom } from './physics.js';
+import { HEADGEAR, outfitOf } from './outfits.js';
+import { STYLES } from './moves.js';
+import { SHIELDS, WEAPONS } from './weapons.js';
 
 const PORTRAIT_SHEET_EMBED = null;
 
@@ -25,9 +30,27 @@ export function portraitFor(key, size) {
   return { url: sheetUrl(size), x: (at % columns) * w, y: Math.floor(at / columns) * h, w, h };
 }
 
-/** A short print of a man's inputs (FNV-1a over their JSON): the same man, the same print. */
+/**
+ * What a man's picture is drawn from: his inputs, the kit they resolve to (outfits.js outfitOf: the set's traits and the
+ * design's colours and pieces as drawn), his headgear, his style and every weapon and shield it names (one level down too,
+ * as a paired weapon is), so a kit or a weapon re-made changes it as surely as the man himself changing.
+ */
+function drawnFrom(inputs) {
+  const style = STYLES[inputs.style] ?? null;
+  const named = new Set();
+  const gather = (value, depth) => {
+    for (const each of Object.values(value ?? {})) {
+      if (typeof each === 'string' && (WEAPONS[each] || SHIELDS[each])) named.add(each);
+      else if (depth && each && typeof each === 'object') gather(each, depth - 1);
+    }
+  };
+  gather(style, 1);
+  return { inputs, outfit: outfitOf(inputs), headgear: (inputs.accessories ?? []).map((key) => HEADGEAR[key] ?? key), style, arms: [...named].sort().map((key) => [key, WEAPONS[key] ?? SHIELDS[key]]) };
+}
+
+/** A short print of what a man's picture is drawn from (FNV-1a over its JSON): the same man in the same kit, the same print. */
 export function portraitPrint(inputs) {
-  const text = JSON.stringify(inputs);
+  const text = JSON.stringify(drawnFrom(inputs));
   let hash = 0x811c9dc5;
   for (let at = 0; at < text.length; at += 1) hash = Math.imul(hash ^ text.charCodeAt(at), 0x01000193) >>> 0;
   return hash.toString(36);
@@ -59,6 +82,8 @@ function sheetImage(size) {
 export function sheetPortrait(key, inputs) {
   if (typeof Image === 'undefined' || PORTRAIT_INDEX.prints[key] !== portraitPrint(inputs)) return null;
   const size = cellsOf.card.has(key) ? 'card' : 'small';
+  // (A bundled page without this sheet, a custom page's: nothing to fetch, drawn live.)
+  if (PORTRAIT_SHEET_EMBED && !PORTRAIT_SHEET_EMBED[size]) return null;
   const cell = portraitFor(key, size);
   if (!cell) return null;
   return sheetImage(size).then((image) => {

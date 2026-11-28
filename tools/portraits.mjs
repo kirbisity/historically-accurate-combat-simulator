@@ -2,8 +2,9 @@
 // (scenarios.js ARMIES, portraits.js rankModel) and every armour set's model (outfits.js pickableSets, main.js setModel),
 // each drawn alone in his guard as a card draws him live (main.js drawPortrait, 300×380), shrunk and packed into two WebP
 // sheets in assets/portraits/: `small.webp` (64×80, everyone) and `card.webp` (150×190, the Deadliest Warrior men), and
-// where each lies, with each man's print, into src/portraits-data.js. Run it again when a man's kit or a set changes (a man
-// changed since keeps being drawn live: his print no longer matches).
+// where each lies, with each man's print, into src/portraits-data.js.
+// Re-run it after a kit, weapon or drawing change, as with the posters: till then a man whose kit or weapons changed is drawn
+// live (his print, portraits.js, no longer matches), and a change to the drawing code alone leaves the sheets out of date.
 // Usage: python3 tools/serve.py 8964 &   then   node tools/portraits.mjs [--port 8964] [--debug 9364] [--quality 0.8] [--chrome <path>]
 // It starts its own Chrome on the debug port and stops it after.
 

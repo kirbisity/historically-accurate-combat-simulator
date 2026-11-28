@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WARRIORS } from '../src/roster.js';
 import { ARMIES } from '../src/scenarios.js';
-import { pickableSets } from '../src/outfits.js';
+import { OUTFITS, outfitOf, pickableSets } from '../src/outfits.js';
+import { STYLES } from '../src/moves.js';
+import { WEAPONS } from '../src/weapons.js';
 import { PORTRAIT_INDEX } from '../src/portraits-data.js';
 import { portraitFor, portraitPrint, rankModel } from '../src/portraits.js';
 
@@ -38,4 +40,32 @@ test('a man drawn as the sheet has him matches its print; one changed does not',
   const [army, { ranks }] = Object.entries(ARMIES)[0];
   const [rank, spec] = Object.entries(ranks)[0];
   assert.equal(portraitPrint(rankModel(spec)), PORTRAIT_INDEX.prints[`rank:${army}/${rank}`]);
+});
+
+test('a kit or a weapon re-made changes the print of the men drawn in it, and puts back gives the same print again', () => {
+  const warrior = WARRIORS.find((each) => STYLES[each.inputs.style]?.weapon);
+  const before = portraitPrint(warrior.inputs);
+  assert.equal(portraitPrint(structuredClone(warrior.inputs)), before);
+  // A colour of his design, changed in place (as an edit to outfits.js would), then put back.
+  const { kind, design } = outfitOf(warrior.inputs);
+  const designs = OUTFITS[kind].designs;
+  const kept = designs[design];
+  const piece = Object.keys(kept).find((key) => kept[key]?.color);
+  designs[design] = { ...kept, [piece]: { ...kept[piece], color: '#ff00ff' } };
+  try {
+    assert.notEqual(portraitPrint(warrior.inputs), before);
+  } finally {
+    designs[design] = kept;
+  }
+  assert.equal(portraitPrint(warrior.inputs), before);
+  // His weapon made longer, then put back.
+  const weapon = WEAPONS[STYLES[warrior.inputs.style].weapon];
+  const length = weapon.length;
+  weapon.length = (length ?? 1) + 0.1;
+  try {
+    assert.notEqual(portraitPrint(warrior.inputs), before);
+  } finally {
+    weapon.length = length;
+  }
+  assert.equal(portraitPrint(warrior.inputs), before);
 });

@@ -142,10 +142,10 @@ function strip(name) {
     if (!source.includes(THUMB_EMBED_LINE)) throw new Error(`src/battlethumbs.js: no '${THUMB_EMBED_LINE}' to fill`);
     source = source.replace(THUMB_EMBED_LINE, thumbEmbed());
   }
-  // (Not on a custom page, a test bed kept under its budget: there the cards draw their portraits live, as before the sheets.)
-  if (name === 'portraits' && !custom) {
+  // (A custom page, a test bed kept under its budget, gets none, `{}`: there the cards draw their portraits live, as before the sheets.)
+  if (name === 'portraits') {
     if (!source.includes(PORTRAIT_EMBED_LINE)) throw new Error(`src/portraits.js: no '${PORTRAIT_EMBED_LINE}' to fill`);
-    source = source.replace(PORTRAIT_EMBED_LINE, portraitEmbed());
+    source = source.replace(PORTRAIT_EMBED_LINE, custom ? 'const PORTRAIT_SHEET_EMBED = {};' : portraitEmbed());
   }
   if (name === 'audio/samples') {
     if (!source.includes(SAMPLE_EMBED_LINE)) throw new Error(`src/audio/samples.js: no '${SAMPLE_EMBED_LINE}' to fill`);
