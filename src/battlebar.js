@@ -14,15 +14,16 @@ const eventsRead = new WeakMap();
 
 function readEvents(world) {
   let read = eventsRead.get(world);
-  // (A new list of events, or a shorter one: read it again from the start.)
-  if (!read || read.events !== world.events || read.seen > world.events.length) {
-    read = { events: world.events, seen: 0, killed: new Set(), finisher: new Map() };
+  // (A new list of events, or the same list emptied and grown again: the last event read is no longer where it was.)
+  if (!read || read.events !== world.events || read.seen > world.events.length || (read.seen > 0 && world.events[read.seen - 1] !== read.last)) {
+    read = { events: world.events, seen: 0, last: null, killed: new Set(), finisher: new Map() };
     eventsRead.set(world, read);
   }
   for (; read.seen < world.events.length; read.seen += 1) {
     const event = world.events[read.seen];
     if (isDeath(event)) read.killed.add(event.fighter);
     noteFinisher(read.finisher, event, world.fighters);
+    read.last = event;
   }
   return read;
 }
@@ -35,10 +36,10 @@ function readEvents(world) {
  *   running);
  * - lost: start − fit, the wounded out of it, the dead and the routed together;
  * - dead: the killed among the lost (battleTally's killed: dead, or down for good on the field), the bar's darker grey.
- * kills: the enemies finished by `playedIds`, the men the player has played this battle (main.js: the general and every man
+ * kills: the enemies finished by `played` (a Set of ids), the men the player has played this battle (main.js: the general and every man
  * he woke as after him), each man counted once, to the first blow that finished him (battletally.js noteFinisher).
  */
-export function battleCounts(world, playerCorner, playedIds = []) {
+export function battleCounts(world, playerCorner, played = new Set()) {
   const read = readEvents(world);
   const theirCorner = playerCorner === 'red' ? 'blue' : 'red';
   const side = (corner) => {
@@ -53,7 +54,6 @@ export function battleCounts(world, playerCorner, playedIds = []) {
     }
     return { start, fit, lost: start - fit, dead };
   };
-  const played = new Set(playedIds);
   let kills = 0;
   for (const [id, by] of read.finisher) if (by !== null && played.has(by) && world.fighters[id]?.corner === theirCorner) kills += 1;
   return { mine: side(playerCorner), theirs: side(theirCorner), kills };

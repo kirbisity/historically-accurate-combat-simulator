@@ -155,6 +155,17 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
 }
 
 /**
+ * Whether the world was armed (armGenerals) with the `index`th man of `corner` as that side's general, the man played. The
+ * page asks it as the player takes a side over a world already made (main.js takeSide): a world made for the other side's
+ * player has that side's standard leader in command here, and is made again for the side taken. Not in Battle Mode: true.
+ */
+export function armedFor(world, corner, index = 0) {
+  if (!world.battleMode) return true;
+  const side = world.fighters.filter((fighter) => fighter.corner === corner);
+  return world.commanders?.[corner] === (side[index] ?? side[0])?.id;
+}
+
+/**
  * Once a think (ai.js keepGenerals): a commander fallen is demoted for good, his guards let go to fight on loose. The man
  * played falls only out of the fight (down and out, or fled: crawling by his own choice is not falling); an AI commander
  * as an AI general does (out, fled, crawling off, or broken and running).

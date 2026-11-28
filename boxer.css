@@ -2295,7 +2295,10 @@ html:lang(zh) .story-chapter, html:lang(zh) .story-prompt, html:lang(zh) .boss-t
    under it, the player's own kills under the diamond. His side always on the left, in its own colour (--mine), and only his
    own card under it; what stood at the top (the clock, the order bar, the camera's note) moves down by the bar's height. */
 body.battle-bar { --strength-h: 50px; }
-.strength { grid-column: 1 / -1; grid-row: 1; min-width: 0; --mine: var(--red); --theirs: var(--blue); text-shadow: 0 1px 3px rgba(var(--pit), 0.9); }
+.strength { position: relative; z-index: 5; grid-column: 1 / -1; grid-row: 1; min-width: 0; --mine: var(--red); --theirs: var(--blue); text-shadow: 0 1px 3px rgba(var(--pit), 0.9); }
+/* (A faint dark wash behind it, fading down, and above the field's floating words (#icons) and the marks drawn in the
+   picture: a name or a caption passing behind the bar does not read through its words.) */
+.strength::before { content: ''; position: absolute; z-index: -1; left: -12px; right: -60px; top: calc(-10px - env(safe-area-inset-top, 0px)); bottom: -10px; background: linear-gradient(rgba(var(--pit), 0.62), rgba(var(--pit), 0.38) 70%, rgba(var(--pit), 0)); pointer-events: none; }
 .hud.battle .clock { grid-column: 2; grid-row: 2; }
 .hud.battle .card.mine { grid-column: 1; grid-row: 2; }
 .hud.battle .card:not(.mine) { display: none; }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBody, P } from '../src/body.js';
-import { armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
+import { armedFor, armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
 import { canCommand, giveOrder, ordersBarred } from '../src/command.js';
 import { newOrders } from '../src/control.js';
 import { CUSTOM_BATTLE, customSetup, settleBattle } from '../src/custombattle.js';
@@ -412,4 +412,16 @@ test('an ordinary man of Battle Mode is refused every order, the new Original to
   }
   assert.ok(giveOrder(world, general, 'original'));
   assert.equal(world.commands.red.kind, 'original');
+});
+
+test('armed for the side played: a world made for red\'s player is not armed for blue\'s, and one made for blue is', () => {
+  const red = customWorld(20);
+  assert.equal(armedFor(red, 'red', 0), true);
+  assert.equal(armedFor(red, 'blue', 0), false, 'blue led by its standard leader, not the man the player would take');
+  const { setup, level } = customBattle(20);
+  setup.general = { corner: 'blue', index: 0 };
+  const blue = createSim(setup, level);
+  assert.equal(armedFor(blue, 'blue', 0), true);
+  assert.equal(blue.commanders.blue, sideOf(blue, 'blue')[0].id);
+  assert.equal(armedFor(customWorld(20, { battleMode: false }), 'blue', 0), true, 'outside Battle Mode there is nothing to arm');
 });

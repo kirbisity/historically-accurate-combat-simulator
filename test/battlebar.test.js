@@ -39,7 +39,7 @@ test('lost is one number: three enemies put out and one fled make four lost, thr
   const blue = sideOf(world, 'blue');
   for (const man of blue.slice(0, 3)) kill(world, man, me);
   Object.assign(blue[3], { fled: true, dormant: true });
-  const counts = battleCounts(world, 'red', [me.id]);
+  const counts = battleCounts(world, 'red', new Set([me.id]));
   assert.equal(counts.theirs.lost, 4);
   assert.equal(counts.theirs.dead, 3);
   assert.equal(counts.theirs.fit, counts.theirs.start - 4);
@@ -119,8 +119,8 @@ test('by your hand: only the men played this battle, only enemies, each man coun
   kill(world, blue[0], other);
   // One of his own: no kill of an enemy.
   kill(world, sideOf(world, 'red')[6], general);
-  assert.equal(battleCounts(world, 'red', [general.id]).kills, 2, 'the general\'s: one killed, one knocked cold');
-  assert.equal(battleCounts(world, 'red', [general.id, soldier.id]).kills, 3, 'and the man he woke as after the hand-off');
+  assert.equal(battleCounts(world, 'red', new Set([general.id])).kills, 2, 'the general\'s: one killed, one knocked cold');
+  assert.equal(battleCounts(world, 'red', new Set([general.id, soldier.id])).kills, 3, 'and the man he woke as after the hand-off');
   assert.equal(battleCounts(world, 'red').kills, 0, 'nobody played (watched): no kills');
 });
 
@@ -129,8 +129,25 @@ test('the counts follow the events as they come: a later death is counted on the
   const [me] = sideOf(world, 'red');
   const blue = sideOf(world, 'blue');
   kill(world, blue[0], me);
-  assert.equal(battleCounts(world, 'red', [me.id]).kills, 1);
+  assert.equal(battleCounts(world, 'red', new Set([me.id])).kills, 1);
   kill(world, blue[1], me);
-  assert.equal(battleCounts(world, 'red', [me.id]).kills, 2);
-  assert.equal(battleCounts(world, 'red', [me.id]).theirs.dead, 2);
+  assert.equal(battleCounts(world, 'red', new Set([me.id])).kills, 2);
+  assert.equal(battleCounts(world, 'red', new Set([me.id])).theirs.dead, 2);
+});
+
+test('the same list of events emptied and grown again past where it was read: read again from the start, nothing skipped', () => {
+  const world = customWorld(20);
+  const [me] = sideOf(world, 'red');
+  const blue = sideOf(world, 'blue');
+  kill(world, blue[0], me);
+  kill(world, blue[1], me);
+  assert.equal(battleCounts(world, 'red', new Set([me.id])).kills, 2);
+  // (Emptied in place, then as many blows and three kills by another man: longer than before, the player's two gone with the old list.)
+  const other = sideOf(world, 'red')[1];
+  const before = world.events.length;
+  world.events.length = 0;
+  for (let index = 0; index < before; index += 1) world.events.push({ kind: 'landed', fighter: blue[9].id, attacker: other.id, time: world.time });
+  for (const man of blue.slice(2, 5)) world.events.push({ kind: 'killed', fighter: man.id, attacker: other.id, time: world.time });
+  assert.equal(battleCounts(world, 'red', new Set([me.id])).kills, 0);
+  assert.equal(battleCounts(world, 'red', new Set([other.id])).kills, 3);
 });

@@ -27,7 +27,7 @@ import { introPlaying, playIntro, skipIntro, stepIntro } from './intro.js';
 import { breakRun, contextAction, keyThrottle, MOVE_KEYS, moveName, newOrders, swingAt } from './control.js';
 import { installFightControls, TOUCH } from './touch.js';
 import { nextScreenFrame, screenBox } from './screenbox.js';
-import { handOffTarget, isCommander } from './battlegeneral.js';
+import { armedFor, handOffTarget, isCommander } from './battlegeneral.js';
 import { battleCounts } from './battlebar.js';
 import { installBattleBar } from './battlebarview.js';
 import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, hasShot, holdingFire } from './command.js';
@@ -1939,10 +1939,12 @@ function renderHud() {
     const team = (world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
     if (!team.length) continue;
     const mine = battle && corner === state.playSide;
-    // The card follows the lead; a team fight lists everyone under it.
-    const fighter = mine ? player() : team[0];
     const card = $(`#hud-${corner}`);
     card.classList.toggle('mine', mine);
+    // (The enemy's card is hidden in a battle: not painted.)
+    if (battle && !mine) continue;
+    // The card follows the lead; a team fight lists everyone under it.
+    const fighter = mine ? player() : team[0];
     const general = card.querySelector('.gen');
     const commands = mine && isCommander(world, fighter);
     if (general.hidden === commands) general.hidden = !commands;
@@ -3460,6 +3462,16 @@ function takeSide(side) {
   // The footer's own buttons do the switching (hidden in a battle, there in the sandbox).
   const button = side === 'watch' ? $('#modes button[data-value="watch"]') : $(`#modes button[data-value="play"]${side === 'blue' ? '[data-side="blue"]' : ':not([data-side])'}`);
   button.click();
+  // Battle Mode: the world was made, behind the picker, with the general of the side played before (newBoutSteps: `general`
+  // is state.playSide's lead). Taking the other side, it is made again for this one, so the man he plays is its general,
+  // bumped and guarded, through the bout's own setup (a recording of it replays the same).
+  const world = state.world;
+  if (side !== 'watch' && world?.battleMode && !armedFor(world, side, state.lead[side] ?? 0)) {
+    loadInto(nextLoadInfo(), function* rearm() {
+      yield* newBoutSteps();
+      state.paused = false;
+    });
+  }
 }
 
 /** The fight behind the menus: two random gladiators in the Colosseum, one after another. */
@@ -3483,6 +3495,8 @@ function enterLevel(key, setup = null) {
 
 function* enterLevelSteps(key, setup = null) {
   setGame('level', { text: t('fight.retry'), textKey: 'fight.retry', retry: true, run: () => chooseLevel(key, setup) });
+  // (A setup that chose the man played: his side's general from the first, not a world made again once his side is taken.)
+  if (setup?.lead) state.playSide = setup.lead.corner;
   yield* chooseLevelSteps(key, setup);
   if (!setup?.lead) {
     askSide();
