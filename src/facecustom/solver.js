@@ -162,7 +162,10 @@ export const FACE_SCULPT = {
   mouthWidth: [faceGrow('mouth', 0, 0, 0.4)],
   mouthProtrusion: [faceMove('mouth', 0.08, 0, 0)],
   mouthSlant: [faceMove('corner', 0, 0.055, 0)],
-  lipThickness: [faceMove('lipUpper', 0.005, 0.03, 0), faceMove('lipLower', 0.005, -0.035, 0)],
+  // (The lips' height grown about the lip line, not the two lips moved apart: moved, a thin-lipped head's lips at 0 were
+  // drawn through each other at the line, a dozen and a half triangles turned over on the women's head; grown, they thin
+  // towards the line and never cross it. 0.32: a lip's 3 mm a unit of throw at neutral, as the move was on a full lip.)
+  lipThickness: [faceGrow('lips', 0, 0.32, 0)],
   lipFullness: [faceMove('lipUpper', 0.045, 0, 0), faceMove('lipLower', 0.05, 0, 0)],
   lipSize: [faceGrow('lips', 0.25, 0.45, 0.35)],
   jawWidth: [faceMove('jawSide', 0, 0, 0.11)],

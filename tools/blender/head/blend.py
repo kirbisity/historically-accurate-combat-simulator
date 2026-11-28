@@ -10,7 +10,7 @@ args = sys.argv[sys.argv.index('--') + 1:]
 work, repo, sex, out, renders = args[:5]
 BLEND = dict(
     radius=0.1,           # metres a head radius: the mesh is life size (a head 20.6 cm long)
-    rows=0.9,             # the mesh ends at this row of the atlas, just under the jaw line where the game closes the head: under it is the cut neck
+    rows=0.885,            # the mesh ends at this row of the atlas, just under the jaw line where the game closes the head: under it is the cut neck
     lens=95, sensor=36,   # the cameras (the at-blender-head skill's lens)
     frame=3.6,            # the picture's height at the head's centre, head radii (headview.py VIEW.frame)
     size=640,
@@ -18,7 +18,7 @@ BLEND = dict(
     faces=dict(westEurasian='england', eastAsian='china', african='westAfrica', southeastAsian='thailand', amerindian='peru'),
 )
 data = np.load(f'{work}/heads-{sex}.npz')
-bases = [name for name in data.files if name not in ('uv', 'template')]
+bases = [name for name in data.files if name not in ('uv', 'template', 'plain')]
 uv = data['uv']; rows = int((1 - uv[:, 0, 1] < BLEND['rows']).sum()); columns = uv.shape[1]
 
 def to_blender(points):
@@ -29,7 +29,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 mesh = bpy.data.meshes.new(f'hacs-head-{sex}')
 vertices = to_blender(data['template'][:rows]).reshape(-1, 3)
-faces = [(r * columns + c, r * columns + (c + 1) % columns, (r + 1) * columns + (c + 1) % columns, (r + 1) * columns + c) for r in range(rows - 1) for c in range(columns)]
+# (Without the cut under the jaw, `plain` low on the head: its points are the sculpts' necks' cut ends, and stood out of the mesh as spikes.)
+cut = (data['plain'][:rows] > 0.5) & (1 - uv[:rows, :, 1] > 0.8)
+faces = [(r * columns + c, r * columns + (c + 1) % columns, (r + 1) * columns + (c + 1) % columns, (r + 1) * columns + c) for r in range(rows - 1) for c in range(columns)
+         if not (cut[r, c] or cut[r, (c + 1) % columns] or cut[r + 1, c] or cut[r + 1, (c + 1) % columns])]
 mesh.from_pydata(vertices.tolist(), [], faces)
 layer = mesh.uv_layers.new(name='atlas')
 for polygon in mesh.polygons:
@@ -55,6 +58,7 @@ picture = nodes.new('ShaderNodeTexImage'); tint = nodes.new('ShaderNodeMixRGB');
 relief = nodes.new('ShaderNodeTexImage'); bump = nodes.new('ShaderNodeNormalMap'); bump.uv_map = 'atlas'
 links.new(picture.outputs['Color'], tint.inputs[1]); links.new(tint.outputs['Color'], shader.inputs['Base Color'])
 links.new(relief.outputs['Color'], bump.inputs['Color']); links.new(bump.outputs['Normal'], shader.inputs['Normal'])
+nodes.active = picture
 mesh.materials.append(material)
 images = {}
 for base in bases:

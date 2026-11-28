@@ -49,17 +49,19 @@ def normals_of(surface):
     N = np.cross(Pu, Pv); N *= np.sign((N * surface).sum(-1, keepdims=True) + 1e-12)
     return N / np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-12)
 
-def draw(surface, normals, albedo, skin=(0.78, 0.6, 0.5), view='front', size=None, background=(0.55, 0.57, 0.6), keep=None, unlit=False):
+def draw(surface, normals, albedo, skin=(0.78, 0.6, 0.5), view='front', size=None, background=(0.55, 0.57, 0.6), keep=None, unlit=False, light=None, ambient=None):
     """The head drawn: (picture [size, size, 3] 0..255, index [size, size] of the atlas point seen at each pixel or -1, camera).
     `albedo`: the atlas's colours over the surface ([rows, columns, 3], 0..1, relative to the skin), or None for bare skin.
     `keep`: the points drawn ([rows, columns] of yes and no), all of them if not given. `unlit`: the colours as they are
-    (a photograph laid on the head carries its own light)."""
+    (a photograph laid on the head carries its own light). `light`, `ambient`: another light than VIEW's (a grazing one
+    shows a crease that a full one hides)."""
     cam = camera(view, size); size = cam['size']; H, W = surface.shape[:2]
     xy, depth = project(surface.reshape(-1, 3), cam)
-    light = np.array(VIEW['light']); light = light / np.linalg.norm(light)
-    if view == 'side': light = np.array([light[2], light[1], light[0]])
+    given = light is not None; ambient = VIEW['ambient'] if ambient is None else ambient
+    light = np.array(VIEW['light'] if light is None else light, float); light = light / np.linalg.norm(light)
+    if view == 'side' and not given: light = np.array([light[2], light[1], light[0]])
     n = normals.reshape(-1, 3); facing = -(n @ cam['look'])
-    lit = VIEW['ambient'] + (1 - VIEW['ambient']) * np.clip(n @ light, 0, 1) / max(light @ -cam['look'], 0.3)
+    lit = ambient + (1 - ambient) * np.clip(n @ light, 0, 1) / max(light @ -cam['look'], 0.3)
     if unlit: lit = np.ones(len(n))
     colour = np.asarray(skin)[None] * (albedo.reshape(-1, 3) if albedo is not None else 1.0) * lit[:, None]
     px = np.round(xy[:, 0]).astype(int); py = np.round(xy[:, 1]).astype(int)

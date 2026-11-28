@@ -1,10 +1,12 @@
-# Blender -b --python facebuilder.py -- <refs folder (refs.py)> <out folder> [<set>-<m|w> ...]
-# A head fitted to each of the master sheets' people by KeenTools FaceBuilder (the add-on must be installed and licensed:
+# Blender -b --python facebuilder.py -- <refs folder (refs.py)> <out folder> <which> [<name> ...]
+# <which>: `picks` (the master sheets' people, each from the close-up front and the profile), `fronts` (the same people from
+# the close-up alone: what the profile adds is the difference) or `faces` (every one of the composites' 232 faces, from
+# its front). A head fitted to each by KeenTools FaceBuilder (the add-on must be installed and licensed:
 # a paid add-on with a 15-day trial; its core is closed, its Blender side is GPL and this drives the same calls its Auto
 # Align button makes). For each person the close-up front and the profile are two views of one head: the face is found in
 # each (detect_faces), the head posed to it (detect_face_pose), FaceBuilder's own preset pins put on it and the head's
-# shape solved for them (add_preset_pins_and_solve). Writes <out>/fb-<person>.npz: the neutral head (points, faces, UVs,
-# FaceBuilder's own space), and for each view that aligned its camera (model and projection matrices, picture size), its
+# shape solved for them (add_preset_pins_and_solve). Writes <out>/fb-<name>.npz: the neutral head (points, faces,
+# FaceBuilder's own space, the same points in the same order for everyone), and for each view that aligned its camera (model and projection matrices, picture size), its
 # pins and how far each pin's place on the head falls from where it was put on the picture (the residuals: pixels).
 # Nothing here goes through the viewport, so it runs without a window. All people if none are named. A person named
 # `texture:<person>` also gets FaceBuilder's own texture from the two views (<out>/fb-<person>-texture.png, unwrapped on
@@ -23,7 +25,9 @@ FB = dict(
     texture=dict(size=2048, angles=10.0, expand=0.1, cull=True),
 )
 args = sys.argv[sys.argv.index('--') + 1:]
-refs, out = args[:2]; textured = [name[8:] for name in args[2:] if name.startswith('texture:')]; wanted = [name.replace('texture:', '') for name in args[2:]]
+refs, out, which = args[:3]; textured = [name[8:] for name in args[3:] if name.startswith('texture:')]; wanted = [name.replace('texture:', '') for name in args[3:]]
+# The photographs of each view, by what is fitted.
+VIEWS = dict(picks=dict(front='master/{}-front.jpg', profile='master/{}-profile.jpg'), fronts=dict(front='master/{}-front.jpg'), faces=dict(front='comp/{}.jpg'))[which]
 module = [m.__name__ for m in addon_utils.modules() if 'keentools' in m.__name__][0]
 pkt = importlib.import_module(module + '.blender_independent_packages.pykeentools_loader').module()
 
@@ -49,8 +53,8 @@ def fit(person):
     views = Views(); builder = pkt.FaceBuilder(views)
     builder.set_use_emotions(FB['emotions']); builder.set_varying_focal_length_estimation()
     found = {}
-    for keyframe, view in ((1, 'front'), (2, 'profile')):
-        path = f'{refs}/master/{person}-{view}.jpg'
+    for keyframe, view in enumerate(VIEWS, 1):
+        path = f'{refs}/' + VIEWS[view].format(person)
         if not os.path.exists(path) or (view == 'profile' and person in FB['drifted']): continue
         pixels, size = picture(path); views.sizes[keyframe] = size
         builder.set_centered_geo_keyframe(keyframe)
@@ -80,7 +84,7 @@ def fit(person):
         posed = [(state['keyframe'], view) for view, state in found.items() if state['posed']]
         def frame(index):
             keyframe, view = posed[index]; loaded = pkt.texture_builder.FrameData()
-            loaded.geo = builder.applied_args_model_at(keyframe); loaded.image = picture(f'{refs}/master/{person}-{view}.jpg')[0]
+            loaded.geo = builder.applied_args_model_at(keyframe); loaded.image = picture(f'{refs}/' + VIEWS[view].format(person))[0]
             loaded.model = builder.model_mat(keyframe); loaded.view = np.eye(4); loaded.projection = builder.projection_mat(keyframe)
             return loaded
         class Quiet(pkt.ProgressCallback):
@@ -93,7 +97,7 @@ def fit(person):
     print('FB', person, len(data['points']), 'points;', '; '.join(report), flush=True)
 
 os.makedirs(out, exist_ok=True)
-people = wanted or sorted(os.path.basename(path)[:-10] for path in glob.glob(f'{refs}/master/*-front.jpg'))
+people = wanted or sorted(os.path.basename(path)[:-len(VIEWS['front'].split('{}')[1])] for path in glob.glob(f'{refs}/' + VIEWS['front'].format('*')))
 for person in people:
     try: fit(person)
     except Exception as error: print('FB', person, 'FAILED', repr(error), flush=True)
