@@ -58,6 +58,7 @@ import { createLoadScreen } from './loadscreen.js';
 import { tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, factionOf, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
+import { sheetPortrait } from './portraits.js';
 import { withInfo } from './infopop.js';
 import { addIcon, dramaCamera, momentFor, momentPlaying, resetDrama, startMoment, timeScale, updateIcons } from './drama.js';
 import { beginCrowdBatches, CROWD_VIEW, endCrowdBatches } from './crowdview.js';
@@ -4170,10 +4171,12 @@ function setModel(kind, key) {
 let portraitView = null;
 let portraitQueue = Promise.resolve();
 
-/** A picture of a fighter in his guard, drawn off-screen once and kept (a data URL). */
+/** A picture of a fighter in his guard, kept (a data URL): cut from the pre-drawn sheets where he is in them (portraits.js), else drawn off-screen once. */
 function portrait(key, inputs) {
   if (portraits.has(key)) return portraits.get(key);
-  const made = (portraitQueue = portraitQueue.then(() => new Promise((done) => setTimeout(() => done(drawPortrait(inputs)), 0))));
+  const drawn = () => (portraitQueue = portraitQueue.then(() => new Promise((done) => setTimeout(() => done(drawPortrait(inputs)), 0))));
+  // (A sheet that will not load: drawn live, as a man not in it is.)
+  const made = sheetPortrait(key, inputs)?.catch(drawn) ?? drawn();
   portraits.set(key, made);
   return made;
 }
@@ -4745,6 +4748,9 @@ const boxer = window.boxer = {
   },
   // The intro: end it now (true if it was playing), as Skip does; or play it again.
   skipIntro,
+  // A fighter's portrait drawn live (never from the sheets), and the man an armour set's portrait shows: tools/portraits.mjs draws the sheets with them.
+  drawPortrait: (inputs) => drawPortrait(inputs),
+  setModel,
   playIntro: () => playIntro(introStage, () => goHome()),
   // Cheaper scenery (scenerylod.js) on or off, to compare in the same page; no argument: whether it is on. `sceneryLodStats` says what was swapped in the place shown.
   sceneryLod: (on) => {
