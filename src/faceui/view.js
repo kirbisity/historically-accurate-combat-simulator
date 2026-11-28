@@ -4,7 +4,7 @@
 // the preset's baseline, and the preset file out and in (a download and an upload, a copy and a paste). Reached from the home
 // screen and from the character creator's Look step (menu.js), and on a page of its own (facecustom.html).
 
-import { ETHNICITY_PRESETS, FACE_SLIDERS, MAKEUP_LOOKS, normalizeFace, randomFace, similarFaces } from './core.js';
+import { ETHNICITY_PRESETS, FACE_GROUPS, FACE_SETS, FACE_SLIDERS, faceSetOf, faceIdSex, MAKEUP_LOOKS, normalizeFace, photoFaceFile, randomFace, setPhotoFace, similarFaces } from './core.js';
 import { faceStage, FACE_STAGE } from './stage.js';
 import {
   FACE_UI, faceText, facePreset, keepMakeup, makeupControlValue, parseFaceText, readFaceStore, resetGroup, resetMakeup, resetSlider, slidersByGroup, sliderValue,
@@ -20,8 +20,13 @@ export const FACE_VIEW = {
   noteMs: 2400,
   // The file a download is saved as.
   fileName: 'hacs-face.json',
-  // The sections open when the screen first opens: the variations and the head's overall shape (the rest folded, so the sidebar starts short).
-  openGroups: ['similar', 'general'],
+  // The sections open when the screen first opens: the photo faces, the variations and the head's overall shape (the rest
+  // folded, so the sidebar starts short).
+  openGroups: ['photo', 'similar', 'general'],
+  // The photo faces' thumbnails: one sprite (assets/faces/picker.jpg, tools/photofaces/ft_picker.py), a row a set in
+  // facecatalog.js's order, the four men then the four women across, each cell this size (px).
+  pickerFile: 'picker.jpg',
+  pickerCell: [64, 80],
   // Where the sidebar becomes a bottom sheet (boxer.css, the face customizer's phone rule: the same width).
   phoneQuery: '(max-width: 720px)',
 };
@@ -61,6 +66,8 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
   let wear = kept?.wear ?? false;
   let seed = 1;
   let settleTimer = 0;
+  // The set the photo-face picker shows (photoSection): the face's own until another is picked.
+  let pickerSet = null;
   const openGroups = new Set(FACE_VIEW.openGroups);
   let sheetOpen = true;
 
@@ -100,7 +107,7 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
     views.replaceChildren(...Object.keys(FACE_STAGE.views).map((name) => faceEl('button', { type: 'button', textContent: t(`face.view.${name}`), dataset: { view: name }, onclick: () => stage.snap(name) })));
     if (backButton) backButton.textContent = t('common.back');
     sliderControls.clear();
-    panel.replaceChildren(head(), presetRow(), toolRow(), similarSection(), ...slidersByGroup(FACE_SLIDERS).map(groupSection), makeupSection(), fileSection(), useRow());
+    panel.replaceChildren(head(), presetRow(), toolRow(), photoSection(), similarSection(), ...slidersByGroup(FACE_SLIDERS).map(groupSection), makeupSection(), fileSection(), useRow());
     panel.classList.toggle('folded', !sheetOpen);
     stage.resize();
     paintThumbs();
@@ -128,6 +135,35 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
     return faceEl('section', { className: 'face-row face-tools' },
       faceEl('button', { type: 'button', className: 'face-random', icon: 'die', textContent: t('face.randomize'), onclick: () => adopt(keepMakeup(randomFace(Math.random, { preset: face.preset, sex: face.sex }), face)) }),
       faceEl('button', { type: 'button', className: 'face-reset-all', icon: 'reload', textContent: t('face.reset'), onclick: () => adopt(keepMakeup(facePreset(face.preset, face.sex), face)) }));
+  }
+
+  /**
+   * The photo faces (every face of every set, facecatalog.js): a set picked from its group, its eight faces as thumbnails; a
+   * face picked is worn (its maps, and its head's shape where the game keys one on it), and its sex is the face's.
+   */
+  function photoSection() {
+    const sets = Object.keys(FACE_SETS);
+    pickerSet = FACE_SETS[pickerSet] ? pickerSet : faceSetOf(face.photo) ?? ETHNICITY_PRESETS[face.preset].regions[0];
+    const select = faceEl('select', { className: 'face-photo-set', ariaLabel: t('face.photoSet'), onchange: () => { pickerSet = select.value; draw(); } },
+      ...Object.entries(FACE_GROUPS).map(([group, label]) => faceEl('optgroup', { label: pick({ en: label.label, zh: label.labelZh }) },
+        ...Object.entries(FACE_SETS).filter(([, set]) => set.group === group).map(([id, set]) => new Option(pick({ en: set.label, zh: set.labelZh }), id)))));
+    select.value = pickerSet;
+    const set = FACE_SETS[pickerSet];
+    const row = sets.indexOf(pickerSet);
+    const [cellW, cellH] = FACE_VIEW.pickerCell;
+    const sprite = `url("${photoFaceFile(FACE_VIEW.pickerFile)}")`;
+    const ids = [...set.faces.male, ...set.faces.female];
+    const grid = faceEl('div', { className: 'face-photo-grid' }, ...ids.map((id, col) => {
+      const sex = faceIdSex(id);
+      const label = t('face.photoPick', { set: pick({ en: set.label, zh: set.labelZh }), sex: t(`face.${sex}`), n: (col % 4) + 1 });
+      const cell = faceEl('span', { className: 'face-photo-cell' });
+      // (The sprite drawn at the cell's own size, so its place in it is in cells: a percentage of the rest.)
+      Object.assign(cell.style, { backgroundImage: sprite, backgroundSize: `800% ${sets.length * 100}%`, backgroundPosition: `${(col / 7) * 100}% ${(row / Math.max(1, sets.length - 1)) * 100}%` });
+      return faceEl('button', { type: 'button', className: `face-photo${face.photo === id ? ' on' : ''}`, ariaLabel: label, title: label, ariaPressed: String(face.photo === id), dataset: { face: id },
+        onclick: () => adopt(setPhotoFace({ ...face, sex }, id)) }, cell);
+    }));
+    grid.style.setProperty('--face-photo-aspect', `${cellW} / ${cellH}`);
+    return groupFrame('photo', t('face.photo'), [faceEl('label', { className: 'face-photo-set-row' }, faceEl('span', { textContent: t('face.photoSet') }), select), grid]);
   }
 
   function similarSection() {
@@ -260,7 +296,8 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
     stage.setFace(face);
     const presetSelect = panel.querySelector('.face-preset');
     const presetChanged = presetSelect && presetSelect.value !== face.preset;
-    if (presetChanged || panel.querySelector('.face-sex .on')?.dataset.sex !== face.sex) draw();
+    const photoChanged = (panel.querySelector('.face-photo.on')?.dataset.face ?? null) !== (face.photo ?? null);
+    if (presetChanged || photoChanged || panel.querySelector('.face-sex .on')?.dataset.sex !== face.sex) draw();
     else for (const [id, controls] of sliderControls) for (const control of controls) control.value = sliderValue(face, id);
     settle();
   }

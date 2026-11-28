@@ -1,74 +1,30 @@
 // The base heads and who is how much of each: what shape a face's head is (headlattice.js builds it; headgrid-data.js holds
 // the base heads' points).
 //
-// A base head is the average head of an ancestral group, a sex at a time, fitted to reference faces of that group
-// (tools/blender/head/bases.py: front landmarks and profiles). There are five (FACE_BASES); the sex is its own axis, the
-// same for every base, so a base reads as the same ancestry on a man and on a woman. The reference faces come in sets (29:
-// a people each, four men and four women), and a set is so much of each base (baseWeightsFor: the mix nearest the set's
-// mean face); a face of the set is that mix with its own departures from it, as the face customiser's sliders
-// (FACE_SHAPE_SLIDERS: fitted to that face's own photograph, tools/facefits.mjs).
+// A base head is the average head of an ancestral group, a sex at a time, from heads fitted to the reference faces of that
+// group (tools/blender/head/bases.py). There are five (FACE_BASES); the sex is its own axis, the same for every base, so a
+// base reads as the same ancestry on a man and on a woman. The reference faces come in sets (facecatalog.js: 29, a people
+// each, four men and four women), and a set is so much of each base (baseWeightsFor: the mix nearest the set's mean
+// head); a face of the set is that mix with its own departures from it, as the face customiser's sliders
+// (FACE_SHAPE_SLIDERS: fitted to that face's own head, tools/facefits.mjs).
 //
-// A photo cast (photoface.js photoFaceFor) says which face a fighter has: `cast.set` (the set's id), `cast.faceId`
-// (`<set>-m1`..`-m4`, `<set>-w1`..`-w4`: left to right in the set's sheet) and `cast.sex`. shapeForCast gives the head
-// builder what it needs for it. A cast with no set (a composite of a region: faceregions.js) is shaped as the set nearest
-// its region on the map.
+// A photo cast (photoface.js photoFaceFor) says which face a fighter has: `cast.set`, `cast.faceId` and `cast.sex`.
+// shapeForCast gives the head builder what it needs for it.
 //
 // Plain data and arithmetic (no three.js), so it runs in Node.
 
-import { REGION_PLACES } from './faceregions.js';
+import { toOrigin } from './faceregions.js';
+import { FACE_SETS } from './facecatalog.js';
 import { FACE_BASE_DATA } from './facebases-data.js';
 
 /** The base heads' ids (headgrid-data.js has a lattice for each, a sex at a time). */
 export const FACE_BASES = FACE_BASE_DATA.bases;
 
-/**
- * Where each reference set's people are from (latitude, longitude, degrees): for the region with no set of its own, which
- * takes the nearest. A set of a people of one country stands at that country's place in faceregions.js REGION_PLACES; the
- * three historical sets where their people lived (Graeco-Roman between Greece and Italy, the Jurchen in Manchuria, the
- * pre-colonial Andeans in the Peruvian highlands).
- */
-export const FACE_SET_PLACES = {
-  british: [52, -1], dutch: [52, 5], finnish: [62, 26], french: [47, 2], german: [51, 10], irish: [53, -8], russian: [56, 38], spanish: [40, -4],
-  swedish: [60, 15], swiss: [47, 8], afghan: [34, 66], iranian: [32, 53], uzbek: [41, 64], chinese: [35, 110], japanese: [36, 138], korean: [37, 127],
-  mongolian: [47, 105], filipino: [13, 122], thai: [15, 101], blackSouthAfrican: [-29, 25], ethiopian: [9, 39], westAfrican: [8, -2],
-  africanAmerican: [33, -84], mexican: [23, -102], puertoRican: [18, -66], whiteAmerican: [39, -95], graecoRoman: [40, 18], jurchen: [45, 127],
-  preColonialAndean: [-13, -72],
-};
-
-/** The reference sets' ids. */
-export const FACE_SETS = Object.keys(FACE_SET_PLACES);
-
-/**
- * The regions whose people are not their neighbours on the map, and the set that stands for them instead of the nearest:
- * Taiwan's are Han Chinese (the Philippines are nearer); Argentina's and Brazil's came over the sea (Argentina's mostly from
- * Spain and Italy; Brazil's from Portugal, West Africa and its own first peoples, as Puerto Rico's from Spain, West Africa
- * and the Taino), where the nearest set on the map is the pre-colonial Andean one.
- */
-const FACE_REGION_SETS = { taiwan: 'chinese', argentina: 'spanish', brazil: 'puertoRican' };
-
 const FACE_SEX_CODES = { male: 'm', female: 'w' };
 const faceBaseSex = (sex) => (sex === 'female' ? 'female' : 'male');
 
-/** Great-circle distance between two places ([latitude, longitude], degrees), radians. */
-function facePlaceDistance(a, b) {
-  const [lat1, lon1] = a.map((value) => (value * Math.PI) / 180);
-  const [lat2, lon2] = b.map((value) => (value * Math.PI) / 180);
-  return Math.acos(Math.min(1, Math.max(-1, Math.sin(lat1) * Math.sin(lat2) + Math.cos(lat1) * Math.cos(lat2) * Math.cos(lon1 - lon2))));
-}
-
-/** The reference set that stands for a region (faceregions.js REGION_PLACES): its own, else the nearest on the map; null for no such region. */
-export function setForRegion(region) {
-  if (FACE_REGION_SETS[region]) return FACE_REGION_SETS[region];
-  const place = REGION_PLACES[region];
-  if (!place) return null;
-  let best = null;
-  let least = Infinity;
-  for (const [set, at] of Object.entries(FACE_SET_PLACES)) {
-    const distance = facePlaceDistance(place, at);
-    if (distance < least) [best, least] = [set, distance];
-  }
-  return best;
-}
+/** The reference set that stands for an origin: itself if it is a set, an old region's set (faceregions.js toOrigin); null for neither. */
+export const setForRegion = (region) => toOrigin(region);
 
 /** Shares of the bases made whole: none below zero, summing to one; an even share of every base for none that count. */
 export function wholeBaseWeights(weights) {
@@ -90,8 +46,8 @@ export function mixBaseWeights(parts) {
 }
 
 /**
- * The shares of the bases of a face drawn from regions (faceregions.js): the first region's set's, with `blend` of the
- * second's (the share of the second composite in the face: photoface.js). A region the map does not have counts for nothing.
+ * The shares of the bases of a head that stands for several origins (sets, or old regions: faceregions.js toOrigin): the
+ * first's, with `blend` of the second's. An origin there is no set for counts for nothing.
  */
 export function regionBaseWeights(regions, sex, blend = 0) {
   const sets = (regions ?? []).map(setForRegion).filter(Boolean);
@@ -111,22 +67,20 @@ export function leadingBase(weights) {
   return FACE_BASES.reduce((best, base) => ((weights?.[base] ?? 0) > (weights?.[best] ?? 0) ? base : best), FACE_BASES[0]);
 }
 
-/** The faces of a set for a sex: `<set>-m1`..`-m4` or `-w1`..`-w4`. */
-export const setFaceIds = (setId, sex) => [1, 2, 3, 4].map((index) => `${setId}-${FACE_SEX_CODES[faceBaseSex(sex)]}${index}`);
+/** The faces of a set for a sex (facecatalog.js): `<set>-m1`..`-m4` or `-w1`..`-w4`. */
+export const setFaceIds = (setId, sex) => FACE_SETS[setId]?.faces[faceBaseSex(sex)] ?? [1, 2, 3, 4].map((index) => `${setId}-${FACE_SEX_CODES[faceBaseSex(sex)]}${index}`);
 
 /**
  * What the head builder needs for a photo cast: { set, faceId, weights ({ base: share }), sliders ({ slider: value } or
  * null), relief (the base whose relief map the head wears) }.
  *
- * A cast with a set (`cast.set`, `cast.faceId`, `cast.sex`) has that set's shares and that face's own sliders. A cast
- * without one is shaped from its regions (`cast.regions`, else its two composites', the second's share `cast.blend`): the
- * sets nearest them on the map, and, so that the men of one region are not one head, the sliders of one of the first
- * set's four faces of his sex, dealt by the cast's own seed (`cast.detail.seed`: the same face for the same fighter). A
- * made face (`cast.custom`: facecustom/) has no sliders here: its own are the fighter's; and a cast that carries its own
- * shares (`cast.weights`: a made face's, facecustom/schema.js faceBaseWeights) has those.
+ * A cast has a set, a face and a sex (`cast.set`, `cast.faceId`, `cast.sex`): its set's shares and its face's own
+ * sliders. A made face (`cast.custom`: facecustom/) has no sliders here, its own are the fighter's, and carries its own
+ * shares (`cast.weights`: facecustom/schema.js faceBaseWeights). A cast of origins alone (`cast.regions`) is shaped as
+ * its first two origins' sets.
  */
 export function shapeForCast(cast) {
-  const sex = faceBaseSex(cast?.sex ?? cast?.primary?.sex);
+  const sex = faceBaseSex(cast?.sex);
   if (cast?.weights) {
     const weights = wholeBaseWeights(cast.weights);
     return { set: cast.set ?? null, faceId: null, weights, sliders: null, relief: leadingBase(weights) };
@@ -135,10 +89,7 @@ export function shapeForCast(cast) {
     const weights = baseWeightsFor(cast.set, sex);
     return { set: cast.set, faceId: cast.faceId ?? null, weights, sliders: cast.custom ? null : FACE_SHAPE_SLIDERS[cast.faceId] ?? null, relief: leadingBase(weights) };
   }
-  const regions = cast?.regions ?? [cast?.primary?.region, cast?.secondary?.region].filter(Boolean);
+  const regions = cast?.regions ?? [];
   const weights = regionBaseWeights(regions, sex, regions.length > 1 ? cast?.blend ?? 0 : 0);
-  const set = setForRegion(regions[0]);
-  const faces = set ? setFaceIds(set, sex) : [];
-  const faceId = faces.length && !cast?.custom ? faces[Math.floor(Math.abs(cast?.detail?.seed ?? 0)) % faces.length] : null;
-  return { set, faceId, weights, sliders: faceId ? FACE_SHAPE_SLIDERS[faceId] ?? null : null, relief: leadingBase(weights) };
+  return { set: setForRegion(regions[0]), faceId: null, weights, sliders: null, relief: leadingBase(weights) };
 }

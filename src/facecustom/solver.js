@@ -725,8 +725,8 @@ export function customHeadMesh(faceInput, opts = {}) {
 /**
  * A made face's head on its own (the customiser's preview, a portrait): `{ group, mesh, setFace(face), setExpression(weights),
  * dispose(), stats }`. `opts`: customHeadMesh's, and `cast` (the photo cast its maps come from; not given, the face's own
- * is made here, photoface.js customPhotoCast: its preset's regions' composites, made again when setFace changes the
- * preset or the sex, and once the photo faces have loaded if they had not; null, or no photo faces, the procedural
+ * is made here, photoface.js customPhotoCast: its photo face, or its preset's, made again when setFace changes the
+ * face, the preset or the sex, and once the photo faces have loaded if they had not; null, or no photo faces, the procedural
  * maps), `material` (one to use as it is). The mesh is the head alone, in the head's local space (x
  * forward, y up), no hair, ears or neck. `setFace` re-solves the same mesh in place; `setExpression` ({ fury, fear, shout,
  * calm, pain, smirk, ... } each 0..1: FACE_EXPRESSIONS) costs a few thousand additions and one buffer upload, and nothing

@@ -2,26 +2,31 @@
 // its relief and a roughness map, in place of the drawn anime eyes, brows and
 // mouth. On unless the page is opened with #faces=off (the drawn faces).
 //
-// The faces are regional "average face" composites (frontal photos): each is
-// projected offline (tools/photofaces/avg_build.py) into one canonical
-// cylindrical atlas (PHOTO_ATLAS: the face at the middle, the eyes, lip line
-// and chin at fixed places, the back of the head at both edges), the rest of
-// the head synthesised as skin, its light flattened, and its colour stored
-// relative to its own cheeks: the game multiplies it by the fighter's skin, so
-// face and body match. One set of texture coordinates on the head (photohead.js)
-// fits every face.
+// The faces are the face sets' portraits (facecatalog.js: 29 peoples, four men
+// and four women each, AI-generated, none a real person): each is laid offline
+// (tools/photofaces/, its README) on one canonical cylindrical atlas
+// (PHOTO_ATLAS: the face at the middle, the eyes, lip line and chin at fixed
+// places, the back of the head at both edges), the rest of the head filled
+// from its own skin, its light flattened, hair, cloth and beard taken out, and
+// its colour stored relative to its own cheeks: the game multiplies it by the
+// fighter's skin, so face and body match. Each has a normal map of its fine
+// relief too (creases, lips, brow hairs), laid over the head model's own.
+// One set of texture coordinates on the head (photohead.js) fits every face.
 //
 // Who gets which face: faceregions.js (by culture and kit, or the fighter's
-// own `faceRegion`), two regions blended per fighter, with his skin and
-// proportions jittered by a seed, so an army is not one man cloned.
+// own `faceRegion`) gives his origin's set, and a face of it is dealt by a
+// seed, with his skin and proportions jittered a little.
 //
-// The atlases are in assets/faces/ (PHOTO_FACES.base), each face's maps
-// fetched when a fighter first wears it; the single-file bundle carries them
-// as data URLs (PHOTO_FACE_EMBED). Missing, the heads stay drawn.
+// The maps are in assets/faces/ (PHOTO_FACES.base), each face's fetched when a
+// fighter first wears it (a battle loads only the faces its fighters wear,
+// and only for the heads drawn in full: a crowd's are painted from the
+// manifest's thumbnails); the single-file bundle carries them as data URLs
+// (PHOTO_FACE_EMBED), decoded only when worn. Missing, the heads stay drawn.
 
 /* global THREE */
 import { hasOrigin, nearestRegion, regionGroup, regionsFor, REGION_DETAIL, toneShift } from './faceregions.js';
 import { shapeForCast } from './facebases.js';
+import { FACE_SETS, faceIdSex } from './facecatalog.js';
 import { luminance, shadeColor } from './skintones.js';
 import { SCALP_GLSL } from './photohair.js';
 import { PHOTO_HEAD } from './photohead.js';
@@ -38,9 +43,9 @@ export const PHOTO_ATLAS = { eyeU: 0.0668, earU: 0.258, eyeRow: 0.44, mouthRow: 
 
 export const PHOTO_FACES = {
   base: 'assets/faces/',
-  // How much a fighter varies: the second region's share of his face, his skin's brightness and warmth, his face's width and
-  // the height of his eyes and mouth (atlas rows).
-  vary: { blend: [0.15, 0.45], bright: 0.06, warm: 0.03, width: 0.06, eyeRow: 0.008, mouthRow: 0.012 },
+  // How much a fighter varies about his face: his skin's brightness and warmth, his face's width and the height of his eyes and
+  // mouth (atlas rows). (His head's shape is his face's own: facebases.js.)
+  vary: { bright: 0.06, warm: 0.03, width: 0.06, eyeRow: 0.008, mouthRow: 0.012 },
   // The face's ambient light, scaled (setPhotoFill, env config.js faceFill). 1: the head is lit as the body is. At 1.8
   // (and the open air's 1.5), with the scatter below on the head alone, a head stood paler and warmer than the neck under
   // it: the albedos at the join are the same (lowest eighth of the head against the neck's top, a man and a woman of BMI
@@ -54,19 +59,25 @@ export const PHOTO_FACES = {
   // light on the body's skin (skinScatter): skin is one tissue, and on the head alone it warmed the face turned from the sun.
   scatter: 0.5,
   normalScale: 1,
-  // A made face (facecustom/): the second region's share of it (the middle of `vary.blend`: what casting deals at random,
-  // fixed, so a face is the same face every time it is built), and the painted detail a dealt face draws by lot at about
-  // the middle of its lot (freckles on those peoples who freckle, a few moles, a light skin's ruddiness).
-  custom: { blend: 0.3, freckles: 0.3, moles: 0.006, redness: 0.4 },
+  // A made face (facecustom/): the painted detail a dealt face draws by lot, at about the middle of its lot (freckles on those
+  // peoples who freckle, a few moles, a light skin's ruddiness), fixed, so a face is the same face every time it is built.
+  custom: { freckles: 0.3, moles: 0.006, redness: 0.4 },
+  // How much of each face's own fine relief (its -normal.png, from its photo) is laid over the head model's relief map.
+  fineRelief: 1,
+  // A face whose photo has a beard or moustache in it (manifest `beard`: tools/photofaces/ft_build.py BEARDED): the share of
+  // the shader's own stubble painted over it (the photo's is there already).
+  beardStubble: 0.3,
 };
 
 const photoManifest = { faces: null, neutral: 0.8, thumb: [32, 16] };
-/** The regions there are faces of for a sex (the character creator's origins), or null: photo faces off, or not loaded yet. */
+/** The origins (face sets) there are faces of for a sex (the character creator's origins), or null: photo faces off, or not loaded yet. */
 export function photoFaceRegions(sex) {
   if (!photoFacesOn() || !photoManifest.faces) return null;
-  const wanted = sex === 'female' ? 'female' : 'male';
-  return Object.values(photoManifest.faces).filter((face) => face.sex === wanted).map((face) => face.region);
+  return photoSetsOf(sex === 'female' ? 'female' : 'male');
 }
+
+/** A face's manifest entry ({ sex, set, slot, skin, hair, thumb, ... }), or null: not loaded, or no such face. */
+export const photoFaceEntry = (faceId) => photoManifest.faces?.[faceId] ?? null;
 
 const photoTextures = new Map();
 let photoWanted = null;
@@ -88,6 +99,8 @@ export function photoFacesOn() {
 const PHOTO_FACE_EMBED = null;
 /** Where a face file is read from: the bundle's data URL, or the folder. */
 const photoFile = (file) => PHOTO_FACE_EMBED?.[file] ?? `${PHOTO_FACES.base}${file}`;
+/** Where one of the faces' files is (the customiser's picker's thumbnails, picker.jpg: tools/photofaces/ft_picker.py). */
+export const photoFaceFile = (file) => photoFile(file);
 
 /** Turn photo faces on or off (the next heads built follow it); loads the manifest on the way on. */
 export function setPhotoFaces(on) {
@@ -98,7 +111,7 @@ export function setPhotoFaces(on) {
 
 /** Load the faces' manifest (once): which faces there are, their skin and hair, a thumbnail each; resolves to how many. */
 export function loadPhotoFaces() {
-  photoLoading ??= fetch(photoFile('manifest.json')).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null).then((data) => {
+  photoLoading ??= Promise.all([null, fetch(photoFile('manifest.json')).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null)]).then(([, data]) => {
     if (!data) return 0;
     photoManifest.neutral = data.neutral;
     photoManifest.thumb = data.thumb;
@@ -159,16 +172,20 @@ export function resetPhotoCasting() {
 
 /**
  * The face a fighter is drawn with (the same for the same inputs, every time it is asked), or null (photo faces off, the manifest
- * not loaded, a machine or an ape). `{ primary, secondary, blend, skin, hair, jitter, detail }`: two faces of his sex
- * blended, his skin colour (the face's maps are relative to it), his hair's (greying with age), the jitter of his proportions,
- * and the detail the shader paints (stubble, freckles, moles, redness, age lines). His head's shape is read off the cast
- * (facebases.js shapeForCast).
+ * not loaded, a machine or an ape). `{ id, faceId, set, sex, face, skin, hair, jitter, detail }`: his own
+ * (`look.faceId`, one of facecatalog.js's of his sex) or one face of his origin's set (faceregions.js regionsFor: his own, his kit's, his skin tone's; one set of them, then one of its four faces of
+ * his sex, each as likely: the master sheets' pick no likelier than the rest), his skin colour (the face's maps are relative to
+ * it; its photo's, a little jittered), his hair's (greying with age), the jitter of his proportions and the detail the
+ * shader paints (stubble, freckles, moles, redness, age lines). His head's shape is read off the cast (its set, face and
+ * sex: facebases.js shapeForCast).
+ * The draws are from a generator seeded by his name and his place in the fight's casting (resetPhotoCasting), never from the
+ * simulation's random stream: the look of a fight never changes how it is fought.
  */
 export function photoFaceFor(inputs, outfitRegion = null) {
   if (!photoFacesOn() || !photoManifest.faces) return null;
   if (!hasOrigin(inputs)) return null;
-  // A made face (`look.faceCustom`, facecustom/schema.js) is cast from its preset's regions, not dealt one. (It takes its
-  // turn in the fight's count all the same, so the men built after it are dealt the faces they always were.)
+  // A made face (`look.faceCustom`, facecustom/schema.js) is cast from its own face (or its preset's), not dealt one. (It takes
+  // its turn in the fight's count all the same, so the men built after it are dealt the faces they always were.)
   if (inputs.look?.faceCustom) {
     const key = faceToJSON(inputs.look.faceCustom);
     const had = photoCustomCasts.get(inputs);
@@ -180,23 +197,24 @@ export function photoFaceFor(inputs, outfitRegion = null) {
   }
   if (photoCasts.has(inputs)) return photoCasts.get(inputs);
   const sex = inputs.sex === 'female' ? 'female' : 'male';
-  const available = Object.values(photoManifest.faces).filter((face) => face.sex === sex).map((face) => face.region);
+  const available = photoSetsOf(sex);
   const random = photoSeeded(photoHash(inputs.name) + photoCastCount * 7919);
   photoCastCount += 1;
-  const regions = regionsFor(inputs, outfitRegion).map((region) => nearestRegion(region, available));
-  const first = regions[Math.floor(random() * regions.length) % regions.length];
-  // The second: another of his culture's, else the nearest of the same group (faceregions.js), else the nearest of all.
-  const others = regions.filter((region) => region !== first);
-  const kin = available.filter((region) => region !== first && regionGroup(region) === regionGroup(first));
-  const second = others.length ? others[Math.floor(random() * others.length)] : nearestRegion(first, kin.length ? kin : available.filter((region) => region !== first));
+  const sets = regionsFor(inputs, outfitRegion).map((region) => nearestRegion(region, available));
+  const dealtSet = sets[Math.floor(random() * sets.length) % sets.length];
+  const faces = photoFacesOf(dealtSet, sex);
+  const dealt = faces[Math.floor(random() * faces.length) % faces.length];
+  // (A fighter may name his own face, `look.faceId`: a character who is always the same person. The draws are made all the
+  // same, so the rest of his casting is what it would be.)
+  const own = inputs.look?.faceId;
+  const faceId = own && photoManifest.faces[own] && faceIdSex(own) === sex ? own : dealt;
+  const set = photoManifest.faces[faceId].set;
+  const face = photoManifest.faces[faceId];
   const vary = PHOTO_FACES.vary;
-  const primary = photoManifest.faces[`${sex}-${first}`];
-  const secondary = photoManifest.faces[`${sex}-${second}`] ?? primary;
-  const blend = vary.blend[0] + random() * (vary.blend[1] - vary.blend[0]);
-  const skin = new THREE.Color(primary.skin).lerp(new THREE.Color(secondary.skin), blend);
+  const skin = new THREE.Color(face.skin);
   const hsl = skin.getHSL({});
   skin.setHSL(hsl.h + (random() - 0.5) * 2 * vary.warm * 0.1, hsl.s * (1 + (random() - 0.5) * 2 * vary.warm), hsl.l * (1 + (random() - 0.5) * 2 * vary.bright));
-  // An origin chosen with a lighter or darker skin than its own (faceregions.js toneShift): the composite's skin made lighter or
+  // An origin chosen with a lighter or darker skin than its own (faceregions.js toneShift): the photo's skin made lighter or
   // darker by the ratio of the two shades' brightness, its hue kept, so it stays this face's skin, a shade off. (Not the ratio
   // channel by channel: the ladder's tones differ in hue too, and a yellow tone over a pink one turned a light Korean pink.)
   // (No draw from `random`: the rest of his casting is the same whatever his tone.)
@@ -208,67 +226,90 @@ export function photoFaceFor(inputs, outfitRegion = null) {
   }
   const age = inputs.age ?? 30;
   const grey = Math.min(1, Math.max(0, (age - 42) / 30)) * 0.75;
-  const hair = new THREE.Color(primary.hair).lerp(new THREE.Color(secondary.hair), blend).lerp(new THREE.Color(0x9a958e), grey);
+  const hair = new THREE.Color(face.hair).lerp(new THREE.Color(0x9a958e), grey);
   const jitter = { width: (random() - 0.5) * 2 * vary.width, eyeRow: (random() - 0.5) * 2 * vary.eyeRow, mouthRow: (random() - 0.5) * 2 * vary.mouthRow };
-  // What the shader paints: stubble by the region and age (and full where he wears a beard), freckles on fair skin of freckled
-  // regions, a few moles, ruddiness on light skin, age lines.
+  // What the shader paints: stubble by the people and age (and full where he wears a beard), freckles on fair skin of freckled
+  // peoples, a few moles, ruddiness on light skin, age lines.
   const light = Math.min(1, Math.max(0, (skin.getHSL({}).l - 0.45) / 0.25));
-  const group = regionGroup(first);
   const facialHair = inputs.look?.facialHair ?? 'none';
-  const beardy = (REGION_DETAIL.beard[group] ?? 0.5) * (0.6 + 0.4 * Math.min(1, age / 35));
+  const beardy = (REGION_DETAIL.beard[regionGroup(set)] ?? 0.5) * (0.6 + 0.4 * Math.min(1, age / 35));
   const detail = {
     seed: random() * 100,
-    stubble: sex === 'male' ? Math.min(1, (facialHair === 'none' ? 0.25 + 0.35 * random() : 0.85) * beardy * (facialHair === 'none' ? 1 : 1.4)) : 0,
-    freckles: (REGION_DETAIL.freckles[first] ?? 0) * light * (random() < 0.6 ? 0.3 + 0.7 * random() : 0),
+    stubble: sex === 'male' ? Math.min(1, (facialHair === 'none' ? 0.25 + 0.35 * random() : 0.85) * beardy * (facialHair === 'none' ? 1 : 1.4)) * (face.beard ? PHOTO_FACES.beardStubble : 1) : 0,
+    freckles: (REGION_DETAIL.freckles[set] ?? 0) * light * (random() < 0.6 ? 0.3 + 0.7 * random() : 0),
     moles: 0.002 + 0.01 * random(),
     redness: light * (0.25 + 0.4 * random()),
     wrinkles: Math.min(1, Math.max(0, (age - 35) / 35, ((inputs.bodyFat ?? 0.15) - 0.25) * 1.2)),
   };
-  // (His head's shape is not dealt here: facebases.js shapeForCast reads it off the cast, his regions' shares of the base heads.)
-  const cast = { id: `${primary.key}+${secondary.key}`, primary, secondary, blend, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter, detail, age };
+  const cast = { id: faceId, faceId, set, sex, face, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter, detail, age };
   photoCasts.set(inputs, cast);
   return cast;
 }
 const photoCustomCasts = new WeakMap();
+
+/** The sets with faces of a sex in the manifest (the origins a creator offers). */
+function photoSetsOf(sex) {
+  return Object.keys(FACE_SETS).filter((set) => photoFacesOf(set, sex).length);
+}
+/** A set's faces of a sex that the manifest has. */
+function photoFacesOf(set, sex) {
+  return (FACE_SETS[set]?.faces[sex] ?? []).filter((id) => photoManifest.faces?.[id]);
+}
+
 /**
- * The cast of a made face (facecustom/schema.js): its preset's regions' composites (the first its own, the second blended in
- * at facecustom's fixed share: the nearest there is of each, for the sex), their skin at the face's tone, the face's own
- * shares of the base heads (`weights`; the sliders are the fighter's own departures: facecustom/solver.js), and the
- * detail a man of that people and age is painted with. The same for the same face, every time. Null as photoFaceFor's is.
+ * The face a made face wears (facecustom/schema.js `photo`): its own if it names one the manifest has, the one of its set and
+ * number for the other sex if the face was made for the other (a made face may be worn by a fighter of either), else its
+ * preset's first set's pick (the master sheets' face of that people). Null with no faces loaded.
+ */
+export function customFaceId(face, sex) {
+  if (!photoManifest.faces) return null;
+  const own = face.photo && photoManifest.faces[face.photo] ? face.photo : null;
+  if (own && faceIdSex(own) === sex) return own;
+  if (own) {
+    const twin = own.replace(/-[mw](\d)$/, `-${sex === 'female' ? 'w' : 'm'}$1`);
+    if (photoManifest.faces[twin]) return twin;
+  }
+  const available = photoSetsOf(sex);
+  const set = nearestRegion(ETHNICITY_PRESETS[face.preset].regions[0], available);
+  const pick = FACE_SETS[set]?.picks?.[sex];
+  return pick && photoManifest.faces[pick] ? pick : photoFacesOf(set, sex)[0] ?? null;
+}
+
+/**
+ * The cast of a made face (facecustom/schema.js): its face (customFaceId), its skin at the face's tone (its head is its
+ * preset's own mix of the base heads, its sliders the fighter's own departures: facecustom/solver.js), and the detail a
+ * man of that people and age is painted with. The same for the same face, every time. Null as photoFaceFor's is.
  * `who`: { sex, name (seeds the freckles' and stubble's lay), age, bodyFat, facialHair }.
  */
 export function customPhotoCast(faceInput, who = {}) {
   if (!photoFacesOn() || !photoManifest.faces) return null;
   const face = normalizeFace(faceInput);
   const sex = (who.sex ?? face.sex) === 'female' ? 'female' : 'male';
-  const available = Object.values(photoManifest.faces).filter((entry) => entry.sex === sex).map((entry) => entry.region);
-  const regions = ETHNICITY_PRESETS[face.preset].regions.map((region) => nearestRegion(region, available));
-  const first = regions[0];
-  const second = regions.find((region) => region !== first) ?? first;
-  const primary = photoManifest.faces[`${sex}-${first}`];
-  const secondary = photoManifest.faces[`${sex}-${second}`] ?? primary;
-  const blend = second === first ? 0 : PHOTO_FACES.custom.blend;
+  const faceId = customFaceId(face, sex);
+  if (!faceId) return null;
+  const entry = photoManifest.faces[faceId];
+  const set = entry.set;
   const tone = surfaceValues(face.surface).tone;
-  const mixed = new THREE.Color(primary.skin).lerp(new THREE.Color(secondary.skin), blend);
-  const skin = new THREE.Color(...tonedSkin([mixed.r, mixed.g, mixed.b], tone));
+  const base = new THREE.Color(entry.skin);
+  const skin = new THREE.Color(...tonedSkin([base.r, base.g, base.b], tone));
   const age = who.age ?? 30;
   const grey = Math.min(1, Math.max(0, (age - 42) / 30)) * 0.75;
-  const hair = new THREE.Color(primary.hair).lerp(new THREE.Color(secondary.hair), blend).lerp(new THREE.Color(0x9a958e), grey);
-  const random = photoSeeded(photoHash(`${who.name ?? ''}|${face.preset}`));
+  const hair = new THREE.Color(entry.hair).lerp(new THREE.Color(0x9a958e), grey);
+  const random = photoSeeded(photoHash(`${who.name ?? ''}|${faceId}`));
   const light = Math.min(1, Math.max(0, (skin.getHSL({}).l - 0.45) / 0.25));
   const facialHair = who.facialHair ?? 'none';
-  const beardy = (REGION_DETAIL.beard[regionGroup(first)] ?? 0.5) * (0.6 + 0.4 * Math.min(1, age / 35));
+  const beardy = (REGION_DETAIL.beard[regionGroup(set)] ?? 0.5) * (0.6 + 0.4 * Math.min(1, age / 35));
   const detail = {
     seed: random() * 100,
-    stubble: sex === 'male' ? Math.min(1, (facialHair === 'none' ? 0.4 : 0.85) * beardy * (facialHair === 'none' ? 1 : 1.4)) : 0,
-    freckles: (REGION_DETAIL.freckles[first] ?? 0) * light * PHOTO_FACES.custom.freckles,
+    stubble: sex === 'male' ? Math.min(1, (facialHair === 'none' ? 0.4 : 0.85) * beardy * (facialHair === 'none' ? 1 : 1.4)) * (entry.beard ? PHOTO_FACES.beardStubble : 1) : 0,
+    freckles: (REGION_DETAIL.freckles[set] ?? 0) * light * PHOTO_FACES.custom.freckles,
     moles: PHOTO_FACES.custom.moles,
     redness: light * PHOTO_FACES.custom.redness,
     wrinkles: Math.min(1, Math.max(0, (age - 35) / 35, ((who.bodyFat ?? 0.15) - 0.25) * 1.2)),
   };
-  return { id: `${primary.key}+${secondary.key}`, primary, secondary, blend, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter: { width: 0, eyeRow: 0, mouthRow: 0 }, weights: faceBaseWeights(face, sex), detail, age, tone, custom: face };
+  const cast = { id: faceId, faceId, set, sex, face: entry, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter: { width: 0, eyeRow: 0, mouthRow: 0 }, weights: faceBaseWeights(face, sex), detail, age, tone, custom: face };
+  return cast;
 }
-
 /**
  * Makeup on the photo head (facecustom/makeup.js: the parts and the looks), drawn in the skin's shader at the atlas's own
  * landmarks (PHOTO_ATLAS), so it sits on any face's maps and any head's shape. Faces without makeup draw with the shader they
@@ -355,7 +396,7 @@ function makeupGLSL() {
   vec3 mkBase = texelColor.rgb;
   float mkRedness = texelColor.r / max(texelColor.g, 1e-3);
   // Foundation: the skin's detail smoothed to its blur, its colour cast greyed to the skin's own, off the beard's stubble.
-  vec3 mkEven = mapTexelToLinear(mix(texture2D(map, vUv, ${f(m.blurBias)}), texture2D(faceMap2, vUv, ${f(m.blurBias)}), faceBlend)).rgb;
+  vec3 mkEven = mapTexelToLinear(texture2D(map, vUv, ${f(m.blurBias)})).rgb;
   float mkCover = faceMkBase.x * faceArea.a * (1.0 - faceArea.r * faceStubble) * mkBare;
   mkBase = mkEven + (mkBase - mkEven) * (1.0 - ${f(m.hideDetail)} * mkCover);
   mkBase = mix(mkBase, vec3(mkLum(mkBase)), ${f(m.evenTone)} * mkCover);
@@ -459,11 +500,11 @@ function makeupLidGLSL() {
 }
 
 const PHOTO_SHADER_HEAD = `
-uniform sampler2D faceMap2;
+uniform sampler2D faceFine;
+uniform float faceFineGain;
 uniform sampler2D faceDetail;
 uniform sampler2D faceWrinkleMap;
 uniform sampler2D facePores;
-uniform float faceBlend;
 uniform float faceLid;
 uniform float faceSeed;
 uniform float faceStubble;
@@ -513,9 +554,9 @@ vec3 mkLay(vec3 base, vec3 pigment, float a) {
 #endif`;
 
 /**
- * The head's material for a face: lit (standard), the two faces' albedos blended in the shader with the fighter's detail painted
- * over them (shared masks: detail.png, wrinkles.png, pores.png; avg_shared.py), the first face's normal map with age lines and
- * pores, the shared roughness map, the body's marks and the face's shadow per vertex (photohead.js), a blink (the eyelids drawn
+ * The head's material for a face: lit (standard), the face's albedo with the fighter's detail painted over it (shared masks:
+ * detail.png, wrinkles.png, pores.png; tools/photofaces/ft_shared.py), the head model's relief map with the face's own fine
+ * relief (its -normal.png, PHOTO_FACES.fineRelief), age lines and pores over it, the shared roughness map, the body's marks and the face's shadow per vertex (photohead.js), a blink (the eyelids drawn
  * down over the eyes: `userData.lid`, 0 open to 1 shut), a fill on the face's ambient light (PHOTO_FACES.fill) and the sun's
  * light let a way through the skin (PHOTO_FACES.scatter). Its colour is the fighter's skin (over the atlas' neutral). In a crowd
  * (`painted`) its colours are per vertex instead (paintFromFace).
@@ -529,10 +570,10 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   }
   const material = new THREE.MeshStandardMaterial({
     color: colour,
-    map: photoTexture(`${cast.primary.key}-albedo.jpg`),
-    // (On the head model the relief of the base head his own is most of, baked over its lattice: tools/blender/head/bases.py.
-    // Each face's own map is the drawn head's.)
-    normalMap: photoTexture(PHOTO_HEAD.model.on ? `relief-${cast.primary.sex}-${shapeForCast(cast).relief}.png` : `${cast.primary.key}-normal.png`),
+    map: photoTexture(`${cast.faceId}-albedo.jpg`),
+    // (On the head model the relief of the base head his own is most of, baked over its lattice (tools/blender/head/bases.py),
+    // and the face's fine relief laid over it in the shader; on the drawn head the face's alone.)
+    normalMap: photoTexture(PHOTO_HEAD.model.on ? `relief-${cast.sex}-${shapeForCast(cast).relief}.png` : `${cast.faceId}-normal.png`),
     roughnessMap: photoTexture('rough.png'),
     roughness: 1,
     metalness: 0,
@@ -549,7 +590,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const tint = new THREE.Vector3(...['r', 'g', 'b'].map((c) => Math.min(1, Math.max(0.12, hair[c] / Math.max(0.05, skin[c])))));
   const d = cast.detail;
   const uniforms = {
-    faceMap2: { value: photoTexture(`${cast.secondary.key}-albedo.jpg`) }, faceBlend: { value: cast.blend }, faceLid: { value: 0 },
+    faceFine: { value: photoTexture(`${cast.faceId}-normal.png`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceLid: { value: 0 },
     faceDetail: { value: photoTexture('detail.png') }, faceWrinkleMap: { value: photoTexture('wrinkles.png') }, facePores: { value: pores },
     faceSeed: { value: d.seed }, faceStubble: { value: d.stubble }, faceFreckles: { value: d.freckles }, faceMoles: { value: d.moles },
     faceRedness: { value: d.redness }, faceWrinkles: { value: d.wrinkles }, faceFill: { value: PHOTO_FACES.fill }, faceHairTint: { value: tint },
@@ -563,6 +604,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const lidTone = (photoManifest.neutral * 0.92).toFixed(3);
   const normals = THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;
 	vec4 faceMask = texture2D( faceDetail, vUv );
+	mapN.xy += ( texture2D( faceFine, vUv ).xy * 2.0 - 1.0 ) * faceFineGain;
 	mapN.xy += ( texture2D( faceWrinkleMap, vUv ).xy * 2.0 - 1.0 ) * faceWrinkles * 0.2;
 	mapN.xy += ( texture2D( facePores, vUv * vec2( 40.0, 20.0 ) ).xy * 2.0 - 1.0 ) * 0.5 * faceMask.a;
 	float scalpN = faceScalp( vUv );
@@ -572,7 +614,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>${PHOTO_SHADER_HEAD}`)
-      .replace('#include <map_fragment>', `vec4 texelColor = mix(texture2D(map, vUv), texture2D(faceMap2, vUv), faceBlend);
+      .replace('#include <map_fragment>', `vec4 texelColor = texture2D(map, vUv);
 #ifdef FACE_MAKEUP
 float faceMkRough = 1.0;
 #endif
@@ -622,12 +664,12 @@ roughnessFactor = clamp(roughnessFactor * faceMkRough, 0.05, 1.0);
   // (The scalp's hairs are filtered by their size on screen: fwidth, core in WebGL 2, an extension in WebGL 1.)
   material.extensions = { derivatives: true };
   // (The made-up variant keyed apart: FACE_MAKEUP in its defines.)
-  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface4|makeup1' : 'photoface4');
+  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface5|makeup1' : 'photoface5');
   material.userData.photoFace = cast.id;
   material.userData.lid = uniforms.faceLid;
   material.userData.fill = uniforms.faceFill;
   material.userData.scalp = uniforms;
-  material.userData.faceTextures = [uniforms.faceMap2.value, uniforms.faceDetail.value, uniforms.faceWrinkleMap.value, pores];
+  material.userData.faceTextures = [uniforms.faceFine.value, uniforms.faceDetail.value, uniforms.faceWrinkleMap.value, pores];
   material.userData.makeup = uniforms;
   if (makeup) setPhotoMakeup(material, makeup);
   return material;
@@ -718,7 +760,7 @@ export function skinScatter(material) {
 }
 
 /**
- * Paint a geometry's vertices from a face's thumbnails (the two blended) at their texture coordinates, times the skin and times
+ * Paint a geometry's vertices from a face's thumbnail at their texture coordinates, times the skin and times
  * what the vertex colours already hold (the body's marks and the face's shadow): a crowd's heads. `makeup`: a look to paint
  * on it in broad strokes (none by default).
  */
@@ -739,7 +781,7 @@ export function paintFromFace(geometry, cast, makeup = null) {
   for (let index = 0; index < uv.count; index += 1) {
     const a = sample(uv.getX(index), uv.getY(index));
     for (let channel = 0; channel < 3; channel += 1) {
-      const value = cast.primary.thumb[a + channel] * (1 - cast.blend) + cast.secondary.thumb[a + channel] * cast.blend;
+      const value = cast.face.thumb[a + channel];
       const mark = before ? before.array[index * 3 + channel] : 1;
       colours[index * 3 + channel] = Math.min(1, value * scale * [skin.r, skin.g, skin.b][channel] * mark);
     }

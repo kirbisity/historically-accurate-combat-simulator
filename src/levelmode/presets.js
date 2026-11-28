@@ -21,7 +21,7 @@ export const LEVEL_PRESETS = {
   forger: {
     name: 'Rodelero', style: 'longsword', sex: 'female', heightCm: 169, frame: 'small', age: 28, exercise: 0.67, calories: 2630, skill: 0.5,
     outfit: { kind: 'footman', design: 4, colors: { top: '#1c1c20', bottom: '#1c1c20' }, bareHead: true }, accessories: [],
-    look: { skinTone: 'porcelain', hairStyle: 'long', hairColor: '#6b4a2a', facialHair: 'none', eyeColor: 'brown', faceShape: null, faceRegion: 'france', skinShade: 0.25, hairNatural: '#6b4a2a' },
+    look: { skinTone: 'porcelain', hairStyle: 'long', hairColor: '#6b4a2a', facialHair: 'none', eyeColor: 'brown', faceShape: null, faceRegion: 'french', skinShade: 0.25, hairNatural: '#6b4a2a' },
   },
 
   // ---- The garrison, c. 1500 -----------------------------------------------------------------

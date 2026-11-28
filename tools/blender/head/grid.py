@@ -7,7 +7,7 @@ from scipy.sparse.linalg import spsolve
 from PIL import Image
 
 # Where the photo atlas keeps each landmark: [share of the way round from the face's middle, row down from the crown].
-# The eye, nose-foot, mouth and chin rows are the atlas's own (src/photoface.js PHOTO_ATLAS, tools/photofaces/avg_build.py);
+# The eye, nose-foot, mouth and chin rows are the atlas's own (src/photoface.js PHOTO_ATLAS, tools/photofaces/ft_build.py);
 # the rest are read off the mean of the atlases.
 ATLAS_MIDLINE = dict(hairline=0.22, brow=0.385, eye=0.443, tip=0.578, noseFoot=0.605, lipTop=0.670, mouth=0.695,
                      lowerLip=0.72, lipFold=0.762, chinFront=0.82, chin=0.88)
