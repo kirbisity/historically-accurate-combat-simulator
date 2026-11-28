@@ -10,7 +10,7 @@ args = sys.argv[sys.argv.index('--') + 1:]
 work, repo, sex, out, renders = args[:5]
 BLEND = dict(
     radius=0.1,           # metres a head radius: the mesh is life size (a head 20.6 cm long)
-    rows=0.93,            # the mesh ends at this row of the atlas: under it is the cut neck
+    rows=0.9,             # the mesh ends at this row of the atlas, just under the jaw line where the game closes the head: under it is the cut neck
     lens=95, sensor=36,   # the cameras (the at-blender-head skill's lens)
     frame=3.6,            # the picture's height at the head's centre, head radii (headview.py VIEW.frame)
     size=640,

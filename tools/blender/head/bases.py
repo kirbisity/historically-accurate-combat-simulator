@@ -10,13 +10,18 @@
 #      are laid out on the same atlas, point for point, so they can be mixed: a person's template is their mean, with
 #      `sexDetail` of the sculpt of his or her own sex left in it, and round the eyes the mix that the photograph's own
 #      socket light asks for (TEMPLATE.socket: the deep-set sculpt for sockets in shadow, the flat one for lit ones).
-#   2. The fit. The fronts' landmarks are brought to one pose and size (a Procrustes fit in space: the detector's depth
-#      tells which way a head is turned); a profile's outline is laid on the mean template's own profile. The template is
-#      drawn as a photograph would show it (headview.py, 95 mm), the same detector finds the same landmarks on the drawing,
-#      and the head is warped (the smoothest warp of space through the landmarks' moves) until the detector sees on it what
-#      it saw on the person's photograph, and its profile lies on the person's. Front landmarks say where a point is across
-#      and up the face; the profile says how far forward the middle line is; the socket light how deep the eyes are set.
-#      Nothing else in the photographs says how far forward a point off the middle line is: the cheeks stay the template's.
+#   2. The fit. A person's head is FaceBuilder's (facebuilder.py: a statistical head model solved to the front and the
+#      profile, fb-<person>.npz). The template is drawn as a photograph would show it (headview.py, 95 mm), a face
+#      detector finds its landmarks on the drawing, and the template is warped (the smoothest warp of space through the
+#      landmarks' moves) until each landmark's point lies on FaceBuilder's head where the same landmark lies on the
+#      person's photograph; then the face's surface is laid on FaceBuilder's surface (SCAN). The atlas stays where it was
+#      on the template, so the photo atlas's eyes, nose and mouth lie on the fitted head's. Only the face is taken: from
+#      the ears back the head is the template's (SCAN.keep).
+#      A person with no FaceBuilder head is fitted from the photographs alone (fit_head): the detector's landmarks say
+#      where a point is across and up the face, the profile's outline (laid on the template's own) how far forward the
+#      middle line is, the socket light how deep the eyes are set, and nothing says how far forward the cheeks are. That
+#      was the first route; its heads all kept the template's look (the detector's landmarks are drawn towards an average
+#      face), and it is kept for a reference set that FaceBuilder has not been run on.
 #   3. The bases. A base's head for a sex is the mean of its anchor people's fitted heads of both sexes, plus the sex's
 #      own departure, the same for every base (TARGETS.additive): the sex is its own axis, so a base reads as the same
 #      ancestry on a man and on a woman.
@@ -56,7 +61,7 @@ TEMPLATE = dict(
     # whatever of that the landmarks do not reach stays in every base of that sex: at 1 the women's bases all kept the
     # woman's sculpt's flat mid-face. A third keeps a man's heavier brow and a woman's fuller cheek.
     sexDetail=0.3,
-    rowsDrawn=0.93,       # the head is drawn down to this row: under it is the cut neck
+    rowsDrawn=0.9,        # the head is drawn down to this row, just under the jaw line where the game closes it: under it is the cut neck
     # Round the eyes (between these rows, this far round from the middle, fading over `soft`) the mix is the photograph's:
     # the man's sculpt (eyes set deep under the brow) for sockets as dark as `deep` (measure.py socket_light: the darkest
     # twentieth of the close-ups), the woman's (flat) for ones as light as `flat` (the lightest twentieth), between them by
@@ -86,7 +91,7 @@ FIT = dict(
     # Where the photographs say nothing the head stays the template's: these are held still. The back of the head and the
     # crown (x under `back`, or above `crown`), for every direction; for depth (forward), every front landmark further
     # than `side` (head radii) from the middle line as well: the profile moves the nose, the lips and the chin, not the cheeks.
-    back=-0.15, crown=0.95, side=0.36, holds=140, browRow=0.4, fade=0.15,
+    back=-0.15, crown=0.95, side=0.36, holds=140, browRow=0.4, fade=0.15, neck=0.93,
     skin=(0.80, 0.62, 0.52),
 )
 SHARES = dict(
@@ -102,11 +107,12 @@ OUT = dict(mesh=4, scale=10000)   # the meshes for Blender: every `mesh`-th poin
 
 # ---- the reference faces ---------------------------------------------------------------------------------------------
 
-def similarity(a, b):
-    """The scale, turn and shift that take points `a` nearest to `b` (least squares): b ~ k * a @ r + t."""
+def similarity(a, b, mirror=False):
+    """The scale, turn and shift that take points `a` nearest to `b` (least squares): b ~ k * a @ r + t. `mirror`: the
+    turn may be a mirror's (between two frames of opposite hands)."""
     ca, cb = a.mean(0), b.mean(0); A, B = a - ca, b - cb
     u, s, vt = np.linalg.svd(A.T @ B); r = u @ vt
-    if np.linalg.det(r) < 0: u[:, -1] *= -1; s[-1] *= -1; r = u @ vt
+    if np.linalg.det(r) < 0 and not mirror: u[:, -1] *= -1; s[-1] *= -1; r = u @ vt
     k = s.sum() / (A ** 2).sum()
     return k, r, cb - k * ca @ r
 
@@ -266,20 +272,24 @@ class Detector:
         self.raw = raw[:, :2]            # (the landmarks' own pixels on the drawing: for laying a photograph over it)
         return frame, points, step, image
 
-def holds(head):
-    """Points of the head that the photographs say nothing of (FIT.back, FIT.crown): spread evenly, both sides."""
+def holds(head, neck=True, back=None):
+    """Points of the head that the photographs say nothing of (behind `back`, FIT.back unless given, and over FIT.crown;
+    the cut neck too unless `neck` is off): spread evenly, both sides."""
+    back = FIT['back'] if back is None else back
     step = max(1, int(np.sqrt(head.fine.shape[0] * head.fine.shape[1] / 2 / (FIT['holds'] * 6))))
     points = head.ground[step // 2::step, head.ground.shape[1] // 2::step].reshape(-1, 3)
-    points = points[((points[:, 0] < FIT['back']) | (points[:, 1] > FIT['crown'])) & (points[:, 1] > -1.1)]
+    low = np.repeat(head.rows[step // 2::step], head.ground[step // 2::step, head.ground.shape[1] // 2::step].shape[1]) > FIT['neck']
+    # (And the cut neck, all round: under the face nothing is known, and a warp left free there runs on as it left the jaw.)
+    points = points[(((points[:, 0] < back) | (points[:, 1] > FIT['crown'])) & (points[:, 1] > -1.1)) | (low & neck)]
     points = points[np.linspace(0, len(points) - 1, min(len(points), FIT['holds'])).astype(int)]
     return np.concatenate([points, points * [1, 1, -1]])
 
-def warp_of(centres, moves):
+def warp_of(centres, moves, smoothing=None):
     """The smoothest move of space (least bending) that passes near each centre's move: a function of points [n, 3]."""
     centres, index = np.unique(np.round(centres, 5), axis=0, return_index=True)
     # (The cubic kernel: the linear one, which bends least in space, comes to a point at every centre, and a row of
     # centres along the profile that disagree by a tenth of a millimetre was a row of pimples down the forehead.)
-    field = RBFInterpolator(centres, np.asarray(moves)[index], kernel='cubic', smoothing=FIT['smoothing'], degree=1)
+    field = RBFInterpolator(centres, np.asarray(moves)[index], kernel='cubic', smoothing=FIT['smoothing'] if smoothing is None else smoothing, degree=1)
     return field
 
 def apply_warp(head, fields):
@@ -344,6 +354,149 @@ def fit_head(start, detector, front_target, profile_target, rows, log):
         across = warp_of(np.concatenate([points, line3, still]), np.concatenate([gain * move[:, 1], np.zeros(len(line3)), np.zeros(len(still))]))
         head = apply_warp(head, (forward, up, across))
     return best[1], best[2]
+
+# ---- a head fitted by FaceBuilder as the target -------------------------------------------------------------------------
+
+SCAN = dict(
+    # The landmarks' warp: draw, detect, move the landmarks' points onto the scan's, `rounds` times. Passed well clear of
+    # (`smoothing`): where the detector puts a landmark on the photograph and on the drawing differ by a few millimetres,
+    # and on a nose's side that is as much again in depth. It places the features; the surface is laid after.
+    rounds=1, smoothing=3e-3,
+    # Then the face's surface is laid on the scan's: each point moved along the scan's normal onto the scan's surface
+    # nearest it (`snaps` times, the move smoothed over `soft` points of the fine picture: 4 mm), no further than `reach`
+    # (head radii), where the scan's surface faces as the head's does (their normals within `facing`).
+    snaps=2, soft=9.0, reach=0.12, facing=0.5, whole=2, every=24, hold=-0.6,
+    # The face and the head's sides before the ears: this far round from its middle (fading over `fade`) and between these
+    # rows (hairline to the chin's underside, fading over `rowFade`), and not round the ears' places and the cut (the
+    # template's own `plain`, spread a little). Behind
+    # that the head is the template's as the landmarks' warp left it: the scan has a neck and ears where the game's head
+    # is closed and bare, and the hair and the helmets are drawn round the template's skull.
+    round=0.27, fade=0.12, rows=(0.2, 0.88), rowFade=0.04,
+    ear=dict(x=(-0.5, 0.3), y=(-0.75, 0.25), out=0.55),
+    # What is kept of each step (fit_to_scan): the share round from the face's middle over which it fades from all to none,
+    # and the rows it is kept between (fading over `fade` after each).
+    keep=dict(landmarks=dict(round=(0.24, 0.34), rows=(0.1, 0.89), fade=0.05), surface=dict(round=(0.13, 0.25), rows=(0.19, 0.86), fade=0.04)),     # head radii, the head's own frame: from behind the ear to the cheekbone's back, the jaw's angle to the temple
+)
+
+class Scan:
+    """A person's head as FaceBuilder fitted it (facebuilder.py's fb-<person>.npz), with its views' cameras."""
+    def __init__(self, path):
+        data = np.load(path); self.points = data['points'].astype(float); faces = data['faces']
+        triangles = np.concatenate([faces[:, :3], faces[faces[:, 3] != faces[:, 2]][:, [0, 2, 3]]])
+        normal = np.zeros_like(self.points); cross = np.cross(self.points[triangles[:, 1]] - self.points[triangles[:, 0]], self.points[triangles[:, 2]] - self.points[triangles[:, 0]])
+        for corner in range(3): np.add.at(normal, triangles[:, corner], cross)
+        self.normals = normal / np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+        if (self.normals * (self.points - self.points.mean(0))).sum(1).mean() < 0: self.normals = -self.normals
+        self.views = {view: dict(model=data[f'{view}_model'], projection=data[f'{view}_projection'], size=data[f'{view}_size']) for view in ('front', 'profile') if f'{view}_model' in data}
+        self.to_head = None
+    def pixels(self, view, points):
+        """Where points of the scan's own space fall in a view's photograph: pixels [n, 2] (x right, y down), and whether each faces the camera needs the normals: see `seen`."""
+        cam = self.views[view]; clip = np.concatenate([points, np.ones((len(points), 1))], 1) @ cam['model'].T @ cam['projection'].T
+        xy = clip[:, :2] / clip[:, 3:4]
+        return np.stack([xy[:, 0], cam['size'][1] - xy[:, 1]], 1)
+    def seen(self, view):
+        """The scan's points that face a view's camera."""
+        cam = self.views[view]; turned = self.normals @ cam['model'][:3, :3].T
+        return turned[:, 2] > 0.15
+    def under(self, landmarks):
+        """The scan's points under a front photograph's landmarks (pixels [n, 2]): read between the scan's points that face the camera."""
+        from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+        seen = self.seen('front'); xy = self.pixels('front', self.points[seen])
+        between = LinearNDInterpolator(xy, self.points[seen]); nearest = NearestNDInterpolator(xy, self.points[seen])
+        found = between(landmarks); missing = np.isnan(found).any(1); found[missing] = nearest(landmarks[missing])
+        return found
+    def lay(self, scan_points, head_points):
+        """The scan laid in the head's frame by the points the two share (a mirror's turn allowed: the frames' hands differ)."""
+        k, r, t = similarity(scan_points, head_points, mirror=True)
+        self.to_head = lambda points: k * points @ r + t; self.from_head = lambda points: (points - t) @ r.T / k
+        surface = self.to_head(self.points); facing = self.normals @ r
+        # (Without the scan's ears and the side of the head round them, SCAN.ear: the game's head is bare there and has
+        # ears of its own, and a cheek laid on the front of the scan's ear was a ridge down the side of the face.)
+        box = SCAN['ear']; kept = ~((surface[:, 0] > box['x'][0]) & (surface[:, 0] < box['x'][1]) & (surface[:, 1] > box['y'][0]) & (surface[:, 1] < box['y'][1]) & (np.abs(surface[:, 2]) > box['out']))
+        self.surface, self.facing = surface[kept], facing[kept]
+        # (both sides alike, as the head is)
+        self.tree = cKDTree(np.concatenate([self.surface, self.surface * [1, 1, -1]])); self.both = np.concatenate([self.surface, self.surface * [1, 1, -1]]); self.both_facing = np.concatenate([self.facing, self.facing * [1, 1, -1]])
+    def photo_pixels(self, view):
+        """A function of points of the head's frame giving their pixels in a view's photograph."""
+        return lambda points: self.pixels(view, self.from_head(points.reshape(-1, 3))).reshape(points.shape[:-1] + (2,))
+
+def snap_to_scan(head, scan):
+    """The head's surface laid on the scan's between the landmarks (SCAN): returns the head moved."""
+    H, W = head.fine.shape[:2]
+    step = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    region = (step((head.rows - SCAN['rows'][0]) / SCAN['rowFade'] + 1) * step((SCAN['rows'][1] - head.rows) / SCAN['rowFade'] + 1))[:, None] * step((SCAN['round'] - np.abs(head.dus)) / SCAN['fade'] + 1)[None]
+    region = region * (1 - np.clip(gaussian_filter(head.plain, 8, mode=('nearest', 'wrap')) * 3, 0, 1))
+    # First as one smooth warp of the whole head, from the moves of a scattering of the face's points (every `every`-th
+    # each way): so the sides of the head and the ears' places come with the face, and the laying that follows, which
+    # stops at the region's edge, leaves no step there.
+    # (The cut neck is left free here: held still under a jaw that the scan moves, it tore the skin between them into a flap.)
+    # (And the head is held only well behind the ears, SCAN.hold: held just behind them, the skin between the moved cheek
+    # and the held skull was creased round the ear's place.)
+    still = holds(head, neck=False, back=SCAN['hold']); every = SCAN['every']
+    for _ in range(SCAN['whole']):
+        points = head.ground[every // 2::every, every // 2::every].reshape(-1, 3); normals = normals_of(head.ground)[every // 2::every, every // 2::every].reshape(-1, 3)
+        distance, nearest = scan.tree.query(points)
+        along = ((scan.both[nearest] - points) * scan.both_facing[nearest]).sum(-1)
+        usable = ((scan.both_facing[nearest] * normals).sum(-1) > SCAN['facing']) & (np.abs(along) < SCAN['reach']) & (distance < SCAN['reach']) & (region[every // 2::every, every // 2::every].ravel() > 0.5)
+        moves = along[usable, None] * normals[usable]
+        centres = np.concatenate([points[usable], points[usable] * [1, 1, -1], still]); moves = np.concatenate([moves, moves * [1, 1, -1], np.zeros((len(still), 3))])
+        head = apply_warp(head, [warp_of(centres, moves[:, axis], SCAN['smoothing']) for axis in range(3)])
+    for _ in range(SCAN['snaps']):
+        normals = normals_of(head.ground); points = head.ground.reshape(-1, 3)
+        distance, nearest = scan.tree.query(points, k=4)
+        agree = (scan.both_facing[nearest] * normals.reshape(-1, 1, 3)).sum(-1)                 # [n, 4]
+        along = ((scan.both[nearest] - points[:, None]) * scan.both_facing[nearest]).sum(-1)   # the plane's distance, each of the four
+        score = np.where(agree > SCAN['facing'], -distance, -np.inf); best = np.argmax(score, 1); rows_index = np.arange(len(points))
+        usable = np.isfinite(score[rows_index, best]) & (np.abs(along[rows_index, best]) < SCAN['reach']) & (distance[rows_index, best] < SCAN['reach'])
+        # (Along the head's own normal, by the plane's distance: a point stays on its own line out of the head, so the
+        # features the landmarks placed are not slid along the surface.)
+        move = np.where(usable[:, None], along[rows_index, best][:, None] * normals.reshape(-1, 3), 0.0).reshape(H, W, 3)
+        known = usable.reshape(H, W).astype(float)
+        soft = lambda field: gaussian_filter(field, SCAN['soft'], mode=('nearest', 'wrap'))
+        # (The mean of the moves that are known, round each point; where none is known near it, none.)
+        total = soft(known)
+        shift = np.stack([soft(move[..., axis] * known) / np.maximum(total, 0.05) for axis in range(3)], -1) * region[..., None]
+        shift = (shift + shift[:, ::-1] * [1, 1, -1]) / 2
+        before = normals_of(head.ground)
+        head = Head(head.fine + shift, head.ground + shift, head.normal, head.plain)
+        # the fine surface's normals: turned as the ground's were
+        head.normal = head.normal + normals_of(head.ground) - before; head.normal /= np.maximum(np.linalg.norm(head.normal, axis=-1, keepdims=True), 1e-12)
+    return head
+
+def fit_to_scan(start, detector, scan, landmarks, log):
+    """The template fitted to a person's scan: the detector's landmarks on the template moved onto the scan's points
+    under the photograph's landmarks (`landmarks`: the front photograph's, pixels), then the surface between them laid on
+    the scan's. Returns the head and the last reading."""
+    head = start.copy(); still = holds(start); under = scan.under(landmarks)
+    for round_ in range(SCAN['rounds'] + 1):
+        frame, points, step, image = detector.see(head)
+        if round_ == 0: scan.lay(under, points)
+        target = scan.to_head(under); target = (target + target[detector.twin] * [1, 1, -1]) / 2
+        move = target - points
+        log(f'    round {round_}: landmarks {np.linalg.norm(move, axis=1).mean() * 100:.2f} mm from the scan\'s')
+        if round_ == SCAN['rounds']: break
+        fields = [warp_of(np.concatenate([points, still]), np.concatenate([move[:, axis], np.zeros(len(still))]), SCAN['smoothing']) for axis in range(3)]
+        head = apply_warp(head, fields)
+    laid = snap_to_scan(head, scan)
+    # What is kept of each step, by where a point is on the atlas (SCAN.keep): the face's front is the scan's surface;
+    # the head's sides, to before the ears, are the template as the landmarks moved it; from the ears back, the crown and
+    # the cut neck are the template itself. The scan has ears and a neck where the game's head is bare and closed, and a
+    # surface laid on those was creased round the ear's place and torn under the jaw; and the hair and the helmets are
+    # drawn round the template's skull.
+    step_ = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    def share(spec):
+        across = 1 - step_((np.abs(start.dus) - spec['round'][0]) / (spec['round'][1] - spec['round'][0]))
+        down = step_((start.rows - spec['rows'][0]) / spec['fade']) * (1 - step_((start.rows - spec['rows'][1]) / spec['fade']))
+        return (down[:, None] * across[None])[..., None]
+    moved, surface = share(SCAN['keep']['landmarks']), share(SCAN['keep']['surface'])
+    fine = start.fine + moved * (head.fine - start.fine) + surface * (laid.fine - head.fine)
+    ground = start.ground + moved * (head.ground - start.ground) + surface * (laid.ground - head.ground)
+    normal = start.normal + normals_of(ground) - normals_of(start.ground); normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-12)
+    head = Head(fine, ground, normal, start.plain)
+    frame, points, step, image = detector.see(head)
+    distance, _ = scan.tree.query(head.ground[::16, ::16].reshape(-1, 3)[(head.ground[::16, ::16, 0].ravel() > 0.2) & (np.repeat(head.rows[::16], head.ground[::16, ::16].shape[1]) < 0.85)])
+    log(f'    laid: the face {np.mean(distance) * 100:.2f} mm from the scan\'s points (mean)')
+    return head, dict(frame=frame, points=points, step=step, image=image, raw=detector.raw, miss=(float(np.linalg.norm(move, axis=1).mean()), float(np.mean(distance))))
 
 # ---- what is written ----------------------------------------------------------------------------------------------------
 
@@ -424,18 +577,22 @@ def square(image, size, lines=None):
         pen.line([((x - left) * scale, y * scale) for x, y in points], fill=(255, 220, 40) if marked else (60, 230, 120), width=2 if marked else 1)
     return tile
 
-def person_sheet(path, head, reading, cam, front_photo, front_landmarks, profile_photo, profile_pixels, title):
+def person_sheet(path, head, reading, cam, front_photo, front_landmarks, profile_photo, profile_pixels, title, front_pixels=None):
     """A fitted head against its own photographs: the front with the mesh's lines over it, the head with the front laid on
     it, the bare head; the profile with the mesh's lines over it, the bare head from the side, and the head with the front
     laid on it turned three quarters."""
     from PIL import ImageDraw
     size = SHEET['size']; keep = drawn(head)
     colours, to_photo = photo_colours(head, cam, reading['raw'], front_photo, front_landmarks)
+    if front_pixels is not None:
+        # (The scan's own camera for the front: where each point of the head falls in the photograph.)
+        to_photo = front_pixels; at = front_pixels(head.fine.reshape(-1, 3)); pixels = np.asarray(front_photo).astype(float) / 255
+        colours = np.stack([map_coordinates(pixels[..., c], [at[:, 1], at[:, 0]], order=1, mode='nearest') for c in range(3)], -1).reshape(head.fine.shape)
     tiles = [square(front_photo, size, mesh_lines(head, to_photo, lambda n: n[..., 0]))]
     tiles.append(Image.fromarray(draw(head.fine, normals_of(head.ground), colours, skin=(1, 1, 1), size=size, keep=keep, unlit=True)[0]))
     tiles.append(Image.fromarray(draw(head.fine, head.normal, None, skin=FIT['skin'], size=size, keep=keep)[0]))
     if profile_photo is not None:
-        tiles.append(square(profile_photo, size, mesh_lines(head, lambda points: profile_pixels(points[..., :2]), lambda n: n[..., 2])))
+        tiles.append(square(profile_photo, size, mesh_lines(head, profile_pixels, lambda n: n[..., 2])))
     else: tiles.append(Image.new('RGB', (size, size), (40, 40, 40)))
     tiles.append(Image.fromarray(draw(head.fine, head.normal, None, skin=FIT['skin'], view='side', size=size, keep=keep)[0]).transpose(Image.FLIP_LEFT_RIGHT))
     c, s_ = np.cos(SHEET['turn']), np.sin(SHEET['turn']); turn = np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]])
@@ -524,12 +681,22 @@ def main(work, repo):
             line = reference + ref_normals * depart[:, None]
             dense = np.stack([np.interp(np.linspace(0, len(line) - 1, 8 * len(line)), np.arange(len(line)), line[:, axis]) for axis in range(2)], 1)
             log(f'{person}: sockets {flat:.2f} flat, profile', 'its own' if own is not None else 'the usual of its group')
-            head, reading = fit_head(template(grids, sex, flat), detector, close_shape[person], dict(dense=dense, known=np.ones(len(rows), bool)), rows, log)
-            fits['people'][person] = dict(flat=round(flat, 3), profile=own is not None, miss=[round(value * 100, 2) for value in reading['miss']])
-            front_photo = Image.open(f'{work}/refs/master/{person}-front.jpg').convert('RGB')
-            profile_photo = Image.open(f'{work}/refs/master/{person}-profile.jpg').convert('RGB') if own is not None else None
-            person_sheet(f'{work}/person-{person}.jpg', head, reading, cam, front_photo, np.array(measures['fronts'][person]['points'])[:, :2], profile_photo, layings.get((name, code)),
-                         f'{person}: photograph with the mesh over it | photograph on the head | bare | profile with the mesh | bare | three quarters. Miss {reading["miss"][0] * 100:.1f} mm front, {reading["miss"][1] * 100:.1f} mm profile')
+            front_photo = Image.open(f'{work}/refs/master/{person}-front.jpg').convert('RGB'); front_landmarks = np.array(measures['fronts'][person]['points'])[:, :2]
+            if os.path.exists(f'{work}/fb/fb-{person}.npz'):
+                # FaceBuilder's head of this person (facebuilder.py) is the target: the template is laid on it.
+                scan = Scan(f'{work}/fb/fb-{person}.npz')
+                head, reading = fit_to_scan(template(grids, sex, flat), detector, scan, front_landmarks, log)
+                profile_photo = Image.open(f'{work}/refs/master/{person}-profile.jpg').convert('RGB') if 'profile' in scan.views else None
+                front_pixels = scan.photo_pixels('front'); profile_pixels = scan.photo_pixels('profile') if 'profile' in scan.views else None
+                how = f'FaceBuilder\'s head. Landmarks {reading["miss"][0] * 100:.1f} mm, surface {reading["miss"][1] * 100:.1f} mm from it'
+            else:
+                head, reading = fit_head(template(grids, sex, flat), detector, close_shape[person], dict(dense=dense, known=np.ones(len(rows), bool)), rows, log)
+                profile_photo = Image.open(f'{work}/refs/master/{person}-profile.jpg').convert('RGB') if own is not None else None
+                front_pixels = None; laying = layings.get((name, code)); profile_pixels = (lambda points: laying(points[..., :2])) if laying else None
+                how = f'landmarks and outline. Miss {reading["miss"][0] * 100:.1f} mm front, {reading["miss"][1] * 100:.1f} mm profile'
+            fits['people'][person] = dict(flat=round(flat, 3), profile=profile_photo is not None, miss=[round(value * 100, 2) for value in reading['miss']])
+            person_sheet(f'{work}/person-{person}.jpg', head, reading, cam, front_photo, front_landmarks, profile_photo, profile_pixels,
+                         f'{person}: photograph with the mesh over it | photograph on the head | bare | profile with the mesh | bare | three quarters. Fitted to {how}', front_pixels)
             if name in base_of:
                 key = (base_of[name], sex)
                 if key not in sums: sums[key] = [np.zeros(head.fine.shape, np.float32) for _ in range(3)]; counts[key] = 0

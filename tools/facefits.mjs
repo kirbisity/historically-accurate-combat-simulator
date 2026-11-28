@@ -25,12 +25,13 @@ import { HEAD_ATLAS } from './headrings.mjs';
 const FITS = {
   // A slider is tried this many steps from neutral to see what it moves (its slope there: the fit is of small changes).
   probe: 24,
-  // How hard the sliders are held to neutral: this share of their mean pull on the landmarks. A face's landmarks are read to
-  // about a millimetre, and thirty-four sliders fitted freely to that would chase the reading's noise.
-  ridge: 0.6,
-  // The most a fitted slider stands from neutral (steps): a reference face is a believable person of its set, a third of
-  // the way out at most (the solver's features there are 1.3 thirds of their written throw).
-  reach: 48,
+  // How hard the sliders are held to neutral: this many times their mean pull on the landmarks. A face's landmarks are read
+  // to about a millimetre, the size of what is being fitted, and thirty-four sliders fitted freely to that chase the
+  // reading's noise: at 0.6 the fitted faces had noses drawn out and mouths pulled to one side of their set's head.
+  ridge: 4,
+  // The most a fitted slider stands from neutral (steps): a reference face is a person of its set, a fifth of the way out
+  // at most (a nose's tip 3 mm, a jaw's corner 2 mm).
+  reach: 24,
   // A slider fitted within this many steps of neutral is left at it.
   least: 3,
   // A profile's sample weighs this many landmarks (there are 96 of them to 468 landmarks, and they alone say how far forward).
