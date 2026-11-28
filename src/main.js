@@ -2611,7 +2611,7 @@ window.addEventListener('keydown', (press) => {
     press.preventDefault();
     fightControls.art();
   } else if (key === 'g') {
-    // G: the formations opened or closed on the order bar (Line, Wedge, Square: their own keys Z, X, B).
+    // G: the formations opened or closed on the order bar (Line, Wedge, Square, Original: their own keys Z, X, B, =).
     press.preventDefault();
     fightControls.toggleFormation();
   } else if (key === FIRE_ORDER_KEY) {

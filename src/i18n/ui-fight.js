@@ -235,6 +235,7 @@ export const UI_FIGHT = {
   'order.line': { en: 'Line', zh: '横阵' },
   'order.wedge': { en: 'Wedge', zh: '锥形阵' },
   'order.square': { en: 'Square', zh: '方阵' },
+  'order.original': { en: 'Original', zh: '原阵' },
   'order.holdFire': { en: 'Hold fire', zh: '停止射击' },
   'order.fireAtWill': { en: 'Fire at will', zh: '自由射击' },
   'order.call.rally': { en: 'To me!', zh: '向我靠拢！' },
@@ -247,6 +248,7 @@ export const UI_FIGHT = {
   'order.call.line': { en: 'Form line!', zh: '列横阵！' },
   'order.call.wedge': { en: 'Form wedge!', zh: '列锥形阵！' },
   'order.call.square': { en: 'Form square!', zh: '列方阵！' },
+  'order.call.original': { en: 'Back to the first formation!', zh: '回原阵！' },
   'order.call.holdFire': { en: 'Hold your fire!', zh: '停止射击！' },
   'order.call.fireAtWill': { en: 'Fire at will!', zh: '自由射击！' },
   // The arms an order may go to (command.js COMMAND_GROUPS).

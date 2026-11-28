@@ -400,3 +400,16 @@ test('a Battle Mode battle whose man played is killed and handed off at a fixed 
   assert.equal(again.hash, worldHash(world));
   assert.deepEqual(again.world.commanders, world.commanders);
 });
+
+test('an ordinary man of Battle Mode is refused every order, the new Original too; his general is not', () => {
+  const world = customWorld(20);
+  const general = world.fighters[world.commanders.red];
+  const man = handOffTarget(world, general);
+  for (const kind of ['hold', 'original']) {
+    assert.equal(giveOrder(world, man, kind), null, `${kind} refused`);
+    assert.equal(world.commands?.red, undefined);
+    assert.ok(!man.rally, 'no gesture');
+  }
+  assert.ok(giveOrder(world, general, 'original'));
+  assert.equal(world.commands.red.kind, 'original');
+});

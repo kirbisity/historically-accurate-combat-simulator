@@ -106,3 +106,35 @@ test('a rider raises it from the saddle', () => {
   advance(world, 1.2);
   assert.ok(overHead(general, side) < 0, 'and down again');
 });
+
+test('orders 0.5 s apart: the hand stays up between them (no dip), and comes down a second after the last', () => {
+  const { world, general } = squad('maceShield');
+  const side = weaponHand(general);
+  giveOrder(world, general, 'hold');
+  advance(world, 0.5);
+  assert.ok(overHead(general, side) > 0, 'up by the time the second is given');
+  giveOrder(world, general, 'charge');
+  assert.equal(general.rally.until, world.time + WORLD.rally.seconds, 'lengthened, not begun again');
+  let lowest = Infinity;
+  while (world.time < general.rally.until - WORLD.rally.fall) {
+    advance(world, 0.05);
+    lowest = Math.min(lowest, overHead(general, side));
+  }
+  assert.ok(lowest > 0, `never below his head between the orders (${lowest.toFixed(2)} m)`);
+  advance(world, WORLD.rally.fall + 0.9);
+  assert.ok(overHead(general, side) < 0, 'down again');
+});
+
+test('an order given while the hand is coming down eases it up again from where it has got to', () => {
+  const { world, general } = squad('maceShield');
+  giveOrder(world, general, 'hold');
+  advance(world, 0.9);
+  const falling = general.rally;
+  assert.ok(falling && falling.until - world.time < WORLD.rally.fall, 'in its fall');
+  const lifted = (falling.until - world.time) / WORLD.rally.fall;
+  giveOrder(world, general, 'charge');
+  // (Its share now is where it was a moment ago, not zero: the rise is entered part-way.)
+  const share = (world.time - general.rally.since) / WORLD.rally.rise;
+  assert.ok(Math.abs(share - lifted) < 1e-9 && share > 0, `restarted at ${share.toFixed(2)} of the rise`);
+  assert.equal(general.rally.until, world.time + WORLD.rally.seconds);
+});
