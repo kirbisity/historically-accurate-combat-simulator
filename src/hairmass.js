@@ -1463,6 +1463,9 @@ export function buildHairMass({ group, head, r, style, colour, random }) {
   const add = (sheet, material) => {
     if (!sheet.indices.length) return;
     const mesh = new THREE.Mesh(sheet.geometry(), material);
+    // (Its own, not shared with another head's: drawn in under a helmet in place (headtuck.js), so the rim under the helmet
+    // and the swing go on sharing its vertices.)
+    mesh.geometry.userData.headTuckOwn = true;
     mesh.userData.photoHair = true;
     mesh.castShadow = true;
     group.add(mesh);
@@ -1498,6 +1501,9 @@ export function buildHairRim(mesh, r) {
     const shared = new THREE.BufferGeometry();
     for (const name of Object.keys(geometry.attributes)) shared.setAttribute(name, geometry.attributes[name]);
     shared.setIndex(kept);
+    // (Drawn in under the helmet in place, headtuck.js: a copy would no longer share the swinging vertices, and the rim would
+    // hang still where it was cut, through the collar and the back.)
+    shared.userData.headTuckOwn = true;
     rim = new THREE.Mesh(shared, mesh.material);
     rim.userData.photoHairRim = true;
     rim.castShadow = true;

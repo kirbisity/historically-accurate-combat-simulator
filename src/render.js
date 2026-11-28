@@ -11,7 +11,7 @@ import { bladeBloodCopy } from './weaponview.js';
 import { P, PARTICLES } from './body.js';
 import { buildBodyMesh } from './bodymesh.js';
 import { dualQuaternionSkinning } from './dqskin.js';
-import { ClothSwing, swayCloth } from './clothsway.js';
+import { CLOTH_SWAY, ClothSwing, swayCloth } from './clothsway.js';
 import { tuckHead } from './headtuck.js';
 import { BASE_BODY, NECK_JOIN } from './basebody.js';
 import { buildLoftBody, runSteps, TOPS } from './loftbody.js';
@@ -51,7 +51,7 @@ import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKe
 import { chooseDraw, crowdLod } from './crowdlod.js';
 import { batchMan, beginCrowdBodies, disposeCrowdBodies, unbatchMan, warmCrowdBody } from './crowdbatch.js';
 import { geometryArrays, materialTextures, textureBytes } from './memstats.js';
-import { MESH_PACK, packedColours, packedNormals, packedWeights } from './meshpack.js';
+import { MESH_PACK, packedColours, packedNormals, packedWeights, unpackedComponent } from './meshpack.js';
 import { tkTier } from './townkit/place.js';
 import { SoftShell } from './soft.js';
 import { FatSlosh } from './fatslosh.js';
@@ -2697,8 +2697,10 @@ function detailedView(view, fighter, simple) {
     collar.add(buildScaleShirt(body, dress.armor.color, view.steelEnv, steelMaterial, 'chest'));
     hips.add(buildScaleShirt(body, dress.armor.color, view.steelEnv, steelMaterial, 'hips'));
   }
-  // How far the armour on the chest stands out behind the spine: a photo head's long hair rests on it (face.js, hairswing.js).
-  const armourBack = dress.armor && !simple ? armourBackReach(collar) : 0;
+  // How far what is worn on the chest stands out behind the spine, before it and over the shoulders: a photo head's hair rests
+  // on it (hairColliders, hairswing.js).
+  const armourShell = dress.armor && !simple ? armourReach(collar) : null;
+  const armourBack = armourShell?.back ?? 0;
   if (dress.banner) {
     const banner = buildBanner(body, dress.banner, dress.greatBanner, dress.bannerLook, dress.crest);
     banner.userData.banner = true;
@@ -2734,7 +2736,7 @@ function detailedView(view, fighter, simple) {
     baseColors, vertexSegment, damageVersion: -1, headProps, dangles, swings: headgear?.swings ?? [], steelMesh, steelOutline: skin.steelOutline, detailMeshes: skin.detailMeshes, detailOutlines: skin.detailOutlines,
     ...physicsLayer, head: headView, layer: 'skin', frames: built.bindFrames, lacquer, rigid, machine, bodyStyle,
     // The helmet as worn (lifted off and thrown when a blow knocks it off: updateProps), and whether it hid the face.
-    helmetWorn: headgear?.group ?? null, headTuck, faceHidden, armourBack,
+    helmetWorn: headgear?.group ?? null, headTuck, faceHidden, armourBack, armourShell,
   };
   if (later) queueSkin(fighterView, wanted);
   return fighterView;
@@ -3731,23 +3733,28 @@ export function releaseUnusedCrowdTemplates(view) {
 }
 
 /**
- * The armour's reach behind the spine (m), measured off what is worn on the chest (`collar`, in the chest bone's frame: x
- * forward, y up, its origin at the neck): the furthest back of its vertices over the upper back (from the neck to 0.3 m
- * below it, within 0.1 m of the middle: where long hair lies), or 0.
+ * The armour's reach (m), measured off what is worn on the chest (`collar`, in the chest bone's frame: x forward, y up, its
+ * origin at the neck): `back`, the furthest back of its vertices over the upper back (from the neck to 0.3 m below it, within
+ * 0.1 m of the middle: where long hair lies); `front`, the furthest forward there (a breastplate's, where braids hang before
+ * the shoulders); `shoulder`, the highest over the shoulders (0.06 to 0.22 m out from the middle, within 0.12 m of the
+ * shoulder line before and behind: a collar's, a gorget's, a cuirass's shoulder straps, where hair falls on them).
  */
-function armourBackReach(collar) {
+function armourReach(collar) {
   collar.updateWorldMatrix(true, true);
   const inverse = collar.matrixWorld.clone().invert();
   const relative = new THREE.Matrix4();
   const point = new THREE.Vector3();
-  let reach = 0;
+  const reach = { back: 0, front: 0, shoulder: -Infinity };
   collar.traverse((object) => {
-    if (!object.isMesh || object.userData.banner) return;
+    if (!object.isMesh || object.userData.banner || object.userData.signs) return;
     relative.multiplyMatrices(inverse, object.matrixWorld);
     const position = object.geometry.attributes.position;
     for (let index = 0; index < position.count; index += 1) {
       point.fromBufferAttribute(position, index).applyMatrix4(relative);
-      if (point.y < 0.02 && point.y > -0.3 && Math.abs(point.z) < 0.1 && point.x < 0) reach = Math.max(reach, -point.x);
+      const middle = Math.abs(point.z) < 0.1 && point.y < 0.02 && point.y > -0.3;
+      if (middle && point.x < 0) reach.back = Math.max(reach.back, -point.x);
+      if (middle && point.x > 0) reach.front = Math.max(reach.front, point.x);
+      if (Math.abs(point.z) > 0.06 && Math.abs(point.z) < 0.22 && Math.abs(point.x) < 0.12 && point.y < 0.15) reach.shoulder = Math.max(reach.shoulder, point.y);
     }
   });
   return reach;
@@ -3781,6 +3788,181 @@ function dangleColliders(fighterView, points) {
       { a: v(points[P[`${side}Knee`]]), b: v(points[P[`${side}Foot`]]), radius: body.segments[`${side}Shank`].skinRadius * 1.3 * (dress.armor ? 1.1 : 1), part: 'leg' },
     ]),
   ];
+}
+
+// The body hair lies on (hairBodyColliders): capsules fitted to the man's own drawn body, not set from his lengths (the
+// cloth's capsules, dangleColliders, size one round trunk to its depth and stand its top up into the neck, which held a plait
+// 12 cm off the nape and let long hair through the shoulders). Each capsule's axis runs between points of his skeleton
+// (HAIR_FIT: the neck; each trapezius, from the neck out to the shoulder; the upper back and the chest, each side, behind
+// and before the spine by `depth` of the trunk's skin radius and out to `across` of the half shoulder span; the upper arms),
+// and its radius is the furthest of his drawn body's points (his skin and what he wears over it, as posed now: hairFit) that
+// lie nearer that axis than any other, so it holds all of them; the hips only take their own points. Armour on the chest (render armourReach) grows the back,
+// the chest and the trapezius to what it reaches. `region`: the band of the body fitted, from this share of the way up the
+// trunk to this share of the way from the neck to the head (the head is the head's own ellipsoid).
+// `refit`: frames between fits; `margin`: m either side of the band its vertices are taken from in the bind pose.
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08 };
+
+/** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
+function hairFitAxes(points) {
+  const v = (at) => new THREE.Vector3(...at);
+  const { depth, across } = HAIR_FIT;
+  const neck = v(points[P.neck]);
+  const pelvis = v(points[P.pelvis]);
+  const head = v(points[P.head]);
+  const left = v(points[P.lShoulder]);
+  const right = v(points[P.rShoulder]);
+  const up = neck.clone().sub(pelvis).normalize();
+  const side = left.clone().sub(right).multiplyScalar(0.5);
+  const forward = new THREE.Vector3().crossVectors(side, up).normalize();
+  return { neck, pelvis, head, left, right, up, side, forward, axes: (trunkRadius) => {
+    const ahead = forward.clone().multiplyScalar(depth * trunkRadius);
+    const low = pelvis.clone().lerp(neck, 0.35);
+    const high = pelvis.clone().lerp(neck, 0.88);
+    const quarter = (sign, way) => [low.clone().addScaledVector(side, sign * across * 0.8).addScaledVector(ahead, way), high.clone().addScaledVector(side, sign * across).addScaledVector(ahead, way), way > 0 ? 'chest' : 'back', true];
+    return [
+      [neck, neck.clone().lerp(head, 0.4), 'neck', true],
+      [neck, left, 'trapezius', true],
+      [neck, right, 'trapezius', true],
+      quarter(1, -1), quarter(-1, -1), quarter(1, 1), quarter(-1, 1),
+      [left, v(points[P.lElbow]), 'arm', true],
+      [right, v(points[P.rElbow]), 'arm', true],
+      // (On past the hand by a quarter of the forearm: the fist, and a glove round it.)
+      [v(points[P.lElbow]), v(points[P.lHand]).lerp(v(points[P.lElbow]), -0.25), 'forearm', true],
+      [v(points[P.rElbow]), v(points[P.rHand]).lerp(v(points[P.rElbow]), -0.25), 'forearm', true],
+      [pelvis, pelvis.clone().lerp(neck, 0.35), 'hips', false],
+    ];
+  } };
+}
+
+/** The nearest of `axes` to `point` (index) and its distance, into `out` [index, distance]. */
+function hairNearestAxis(axes, point, out, w = new THREE.Vector3(), q = new THREE.Vector3()) {
+  out[0] = -1;
+  out[1] = Infinity;
+  for (let n = 0; n < axes.length; n += 1) {
+    const [a, b] = axes[n];
+    w.subVectors(b, a);
+    const span = w.lengthSq();
+    const t = span > 1e-12 ? Math.max(0, Math.min(1, q.subVectors(point, a).dot(w) / span)) : 0;
+    const distance = point.distanceTo(q.copy(a).addScaledVector(w, t));
+    if (distance < out[1]) {
+      out[0] = n;
+      out[1] = distance;
+    }
+  }
+  return out;
+}
+
+const hairSkinBase = new THREE.Vector3();
+const hairSkinPart = new THREE.Vector3();
+const hairSkinBone = new THREE.Matrix4();
+
+/** A skinned vertex where it is drawn now, in the world (three r128's SkinnedMesh.boneTransform, its weights read as packed). */
+function hairSkinnedAt(mesh, vertex, target) {
+  const { geometry, skeleton } = mesh;
+  const { skinIndex, skinWeight } = geometry.attributes;
+  hairSkinBase.fromBufferAttribute(geometry.attributes.position, vertex).applyMatrix4(mesh.bindMatrix);
+  target.set(0, 0, 0);
+  for (let k = 0; k < 4; k += 1) {
+    const weight = unpackedComponent(skinWeight, vertex, k);
+    if (weight === 0) continue;
+    const bone = unpackedComponent(skinIndex, vertex, k);
+    hairSkinBone.multiplyMatrices(skeleton.bones[bone].matrixWorld, skeleton.boneInverses[bone]);
+    target.addScaledVector(hairSkinPart.copy(hairSkinBase).applyMatrix4(hairSkinBone), weight);
+  }
+  return target.applyMatrix4(mesh.bindMatrixInverse).applyMatrix4(mesh.matrixWorld);
+}
+
+/**
+ * Each capsule's radius fitted to his body as it is drawn now (HAIR_FIT): the points of his skinned meshes in the band where
+ * hair can reach (his skin and what he wears over it, skinned to his pose on the CPU: the shoulders of a coat stand out when
+ * the arms come down) and of the rigid pieces worn on his bones (a coat's collar, a cuirass, shoulder boards: his
+ * attachments, not a banner or field sign), about his axes now (`points`). The band's vertices are found once (in the bind
+ * pose); the fit is made again every HAIR_FIT.refit frames (a pose's change is slow beside the hair's swing), and at once
+ * when his drawn body is swapped for another.
+ */
+function hairFit(fighterView, points) {
+  const meshes = [];
+  fighterView.layers.skin.traverse((object) => {
+    if (!object.isSkinnedMesh || object.userData.outline || !object.skeleton || meshes.some((mesh) => mesh.geometry.attributes.position === object.geometry.attributes.position)) return;
+    meshes.push(object);
+  });
+  const body = fighterView.fighter.body;
+  const [lowShare, highShare] = HAIR_FIT.region;
+  let fit = fighterView.hairFit;
+  const same = fit && fit.meshes.length === meshes.length && fit.meshes.every((mesh, i) => mesh === meshes[i] && mesh.geometry.attributes.position === fit.attributes[i]);
+  if (!same) {
+    // The band's vertices, from the bind pose (a margin either way for the pose to move them in or out of it).
+    const bind = hairFitAxes(fighterView.built?.bindPoints ?? bindPoints(body));
+    const low = bind.pelvis.clone().lerp(bind.neck, lowShare).y - HAIR_FIT.margin;
+    const high = bind.neck.clone().lerp(bind.head, highShare).y + HAIR_FIT.margin;
+    const bands = meshes.map((mesh) => {
+      const position = mesh.geometry.attributes.position;
+      const list = [];
+      for (let i = 0; i < position.count; i += 1) {
+        const y = position.getY(i);
+        if (y > low && y < high) list.push(i);
+      }
+      return Uint32Array.from(list);
+    });
+    fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, radii: null, age: Infinity };
+  }
+  fit.age += 1;
+  if (fit.radii && fit.age < HAIR_FIT.refit) return fit.radii;
+  fit.age = 0;
+  const now = hairFitAxes(points);
+  const axes = now.axes(body.segments.trunk.skinRadius);
+  const radii = axes.map(() => 0);
+  const nowLow = now.pelvis.clone().lerp(now.neck, lowShare);
+  const nowHigh = now.neck.clone().lerp(now.head, highShare);
+  const point = new THREE.Vector3();
+  const nearest = [0, 0];
+  const take = (loose) => {
+    if (point.clone().sub(nowLow).dot(now.up) < 0 || point.clone().sub(nowHigh).dot(now.up) > 0) return;
+    hairNearestAxis(axes, point, nearest);
+    if (nearest[0] >= 0 && axes[nearest[0]][3]) radii[nearest[0]] = Math.max(radii[nearest[0]], nearest[1] + loose);
+  };
+  fit.meshes.forEach((mesh, m) => {
+    mesh.updateWorldMatrix(true, false);
+    // (Loose cloth is drawn moved off where it was cut by its swing and the wind, clothsway.js: as far as its looseness, at
+    // least the soft swing's floor for a garment that takes the wind, of the most a swing reaches.)
+    const sway = mesh.geometry.attributes.clothSway?.array ?? null;
+    const air = mesh.geometry.attributes.clothAir?.array ?? null;
+    for (const i of fit.bands[m]) {
+      hairSkinnedAt(mesh, i, point);
+      const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
+      take(loose * CLOTH_SWAY.reach);
+    }
+  });
+  // The rigid pieces, where they are drawn now.
+  for (const { object } of fighterView.attachments ?? []) {
+    object.updateWorldMatrix(true, true);
+    object.traverse((mesh) => {
+      if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.userData.outline || mesh.userData.banner || !mesh.geometry?.attributes.position) return;
+      for (let node = mesh; node && node !== object.parent; node = node.parent) if (node.userData.banner || node.userData.signs || !node.visible) return;
+      const position = mesh.geometry.attributes.position;
+      for (let i = 0; i < position.count; i += 1) {
+        point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+        take(0);
+      }
+    });
+  }
+  fit.radii = radii;
+  return radii;
+}
+
+function hairBodyColliders(fighterView, points, colliders) {
+  const body = fighterView.fighter.body;
+  if (!fighterView.layers?.skin) return colliders;
+  const radii = hairFit(fighterView, points);
+  const frame = hairFitAxes(points);
+  const trunkRadius = body.segments.trunk.skinRadius;
+  const axes = frame.axes(trunkRadius);
+  const shell = fighterView.armourShell;
+  const offset = HAIR_FIT.depth * trunkRadius;
+  const armour = { back: shell ? shell.back - offset : 0, chest: shell ? shell.front - offset : 0, trapezius: shell && Number.isFinite(shell.shoulder) ? shell.shoulder + 0.03 : 0 };
+  const fitted = axes.map(([a, b, part, kept], n) => kept && { a, b, part, radius: Math.max(radii[n], armour[part] ?? 0) }).filter(Boolean);
+  // (The head first, as hairswing.js finds it; the shoulder line for the neck's root.)
+  return [colliders[0], { a: frame.left, b: frame.right, radius: 0, part: 'shoulders' }, ...fitted];
 }
 
 /**
@@ -4006,9 +4188,8 @@ export function updateFighterView(fighterView, dt, time) {
   // What hanging hair and cloth rest on: the head, and the trunk with
   // whatever is worn over it.
   const colliders = dangleColliders(fighterView, points);
-  // Hair also rests on the armour worn over the trunk (its reach behind the spine, measured when the armour was built).
-  const trunk = colliders[1];
-  const hairColliders = fighterView.armourBack > trunk.radius ? [...colliders, { a: trunk.a, b: trunk.b, radius: fighterView.armourBack, part: 'armour' }] : colliders;
+  // Hair rests on a closer fit of the neck, shoulders and trunk, and on the armour worn over them (hairColliders).
+  const hairColliders = hairBodyColliders(fighterView, points, colliders);
   // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A stock head
   // takes it as offsets to its rig; a custom head, facecustom/solver.js, as weights to its own bones and shapes, once more as
   // neutral when he goes out of range so no far face is left holding a snarl.)
