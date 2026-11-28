@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strength bar mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+  :root {
+    --pit: 12, 11, 9; --ink: 236, 229, 211; --gilt: 216, 178, 94;
+    --fg: #ece5d3; --muted: #b8b09b; --red: #d6442f; --blue: #4c82d8; --gold: #d8b25e; --green: #6cc08e;
+    --display: 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; --body: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    /* the mock's battle: 120 English (ours) against 160 French */
+    --ours: var(--red); --theirs: var(--blue);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #0c0b09; color: var(--fg); font-family: var(--body); }
+  .stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #2a2a20 center / cover no-repeat; }
+  .stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.35)); pointer-events: none; }
+  .ui { position: absolute; inset: 0; z-index: 1; text-shadow: 0 1px 3px rgba(var(--pit), 0.9); }
+  svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.14em; }
+
+  /* the player's own card (the game's .card, kept): name, health, stamina */
+  .card { position: absolute; left: 12px; display: grid; gap: 5px; width: var(--cw, 210px); }
+  .card .top { display: flex; justify-content: space-between; gap: 8px; font: 600 15px var(--display); letter-spacing: 0.02em; text-transform: uppercase; border-left: 4px solid var(--ours); padding-left: 7px; }
+  .card .top .gen { color: var(--gold); display: inline-flex; gap: 5px; align-items: center; font-size: 12px; }
+  .bar { height: 6px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(var(--ink), 0.28), 0 1px 3px rgba(var(--pit), 0.6); overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  .health i { background: linear-gradient(90deg, #b8322a, #e8573e); width: 74%; }
+  .stamina i { background: var(--green); width: 58%; }
+  .clock { position: absolute; left: 50%; transform: translateX(-50%); font: 500 13px var(--mono); color: var(--muted); }
+
+  /* the order bar, as it sits today (two rows of hairline buttons) */
+  .orders { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; }
+  .orders b { font: 500 11px var(--display); text-transform: uppercase; letter-spacing: 0.04em; padding: 5px 8px; border: 1px solid rgba(var(--ink), 0.14); background: rgba(19,17,13,0.6); border-radius: 2px; color: var(--muted); }
+  .orders b.on { background: var(--fg); color: #0c0b09; border-color: transparent; }
+
+  /* ---- the strength bar ---- */
+  .sb { position: absolute; left: 12px; right: 12px; }
+  .sb .track { position: relative; display: flex; height: var(--h, 4px); border-radius: 1px; overflow: visible; box-shadow: 0 1px 3px rgba(var(--pit), 0.7); }
+  .sb .track span { height: 100%; }
+  .sb .dead { background: #3d3a35; }
+  .sb .hurt { background: #7d786d; }
+  .sb .us { background: var(--ours); }
+  .sb .them { background: var(--theirs); }
+  .sb .front { position: absolute; top: 50%; width: 9px; height: 9px; background: var(--gold); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 0 1.5px rgba(var(--pit), 0.9), 0 0 8px rgba(var(--gilt), 0.7); }
+  .sb .sides { display: flex; justify-content: space-between; font: 600 10.5px var(--display); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+  .sb .sides .mine { color: var(--fg); display: inline-flex; align-items: center; gap: 5px; }
+  .sb .sides .mine::before { content: ""; width: 8px; height: 8px; background: var(--ours); display: inline-block; }
+  .sb .sides .foe { color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+  .sb .sides .foe::after { content: ""; width: 8px; height: 8px; background: var(--theirs); display: inline-block; }
+  .sb .sides .you { color: var(--gold); font-weight: 700; }
+  .tally { display: flex; gap: 14px; justify-content: center; font: 500 11.5px var(--mono); color: var(--fg); margin-top: 5px; white-space: nowrap; }
+  .tally span { display: inline-flex; gap: 5px; align-items: center; }
+  .tally .k { color: var(--muted); }
+  .tally .mine-kills { color: var(--gold); }
+  .tally .sep { color: rgba(var(--ink), 0.3); }
+
+  /* B: front line with ticks every 10 men */
+  .ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(var(--tick) - 1px), rgba(var(--pit), 0.55) calc(var(--tick) - 1px) var(--tick)); pointer-events: none; }
+  .counts { display: flex; justify-content: space-between; font: 500 10.5px var(--mono); color: var(--muted); margin-top: 3px; }
+  .counts b { color: var(--fg); font-weight: 500; }
+
+  /* C: a plate */
+  .plate { position: absolute; left: 50%; transform: translateX(-50%); width: min(520px, 70vw); padding: 7px 12px 8px; background: rgba(19, 17, 13, 0.72); border: 1px solid rgba(var(--ink), 0.14); border-radius: 3px; backdrop-filter: blur(3px); }
+  .plate .sb { position: static; }
+
+
+  /* D: the numbers on the bar */
+  .sbd { position: absolute; left: 12px; right: 12px; top: 8px; }
+  .sbd .ends { display: flex; justify-content: space-between; font: 700 10.5px var(--display); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
+  .sbd .ends .you { color: var(--gold); }
+  .sbd .ends .you em { font-style: normal; color: var(--fg); font-weight: 600; letter-spacing: 0.06em; margin-left: 6px; }
+  .sbd .ends .foe { color: var(--muted); }
+  .sbd .ends .foe em { font-style: normal; color: var(--fg); font-weight: 600; letter-spacing: 0.06em; margin-right: 6px; }
+  .sbd .track { position: relative; display: flex; height: 15px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(var(--ink), 0.18), 0 1px 4px rgba(var(--pit), 0.75); }
+  .sbd .track span { display: flex; align-items: center; height: 100%; font: 600 10.5px var(--mono); color: rgba(255,255,255,0.94); text-shadow: 0 1px 1px rgba(0,0,0,0.6); overflow: hidden; white-space: nowrap; }
+  .sbd .lostL { justify-content: flex-start; padding-left: 6px; background: linear-gradient(90deg, #36332e 0 var(--d), #77726a var(--d) 100%); }
+  .sbd .lostR { justify-content: flex-end; padding-right: 6px; background: linear-gradient(270deg, #36332e 0 var(--d), #77726a var(--d) 100%); }
+  .sbd .usD { justify-content: flex-end; padding-right: 10px; background: linear-gradient(180deg, #e2563f, #b8342a); }
+  .sbd .themD { justify-content: flex-start; padding-left: 10px; background: linear-gradient(180deg, #5b91e6, #3a69bb); }
+  .sbd .front { position: absolute; top: 50%; width: 11px; height: 11px; background: var(--gold); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 0 1.5px rgba(var(--pit), 0.95), 0 0 9px rgba(var(--gilt), 0.75); z-index: 2; }
+  .sbd .under { position: relative; height: 14px; margin-top: 3px; font: 500 10px var(--mono); color: var(--muted); }
+  .sbd .under > span { position: absolute; white-space: nowrap; }
+  .sbd .under .mine { color: var(--gold); }
+
+  /* E: B, concise */
+  .sbe { position: absolute; left: 12px; right: 12px; top: 8px; }
+  .sbe .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .sbe .ends { font: 600 10.5px var(--display); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+  .sbe .ends .you { color: var(--gold); font-weight: 700; margin-right: 6px; }
+  .sbe .ends .foe { color: var(--muted); font-weight: 700; margin-left: 6px; }
+  .sbe .track { position: relative; display: flex; height: 4px; border-radius: 1px; box-shadow: 0 1px 3px rgba(var(--pit), 0.75); }
+  .sbe .track span { height: 100%; }
+  .sbe .front { position: absolute; top: 50%; width: 9px; height: 9px; background: var(--gold); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 0 1.5px rgba(var(--pit), 0.95), 0 0 8px rgba(var(--gilt), 0.7); z-index: 2; }
+  .sbe .counts { margin-top: 5px; font: 500 10.5px var(--mono); color: var(--muted); position: relative; }
+  .sbe .counts b { color: var(--fg); font-weight: 600; }
+  .sbe .counts .kills { position: absolute; transform: translateX(-50%); color: var(--gold); white-space: nowrap; }
+  .label { position: absolute; right: 12px; bottom: 10px; z-index: 2; font: 600 12px var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: rgba(12,11,9,0.75); padding: 4px 8px; border: 1px solid rgba(var(--gilt), 0.5); }
+  .note { position: absolute; left: 12px; bottom: 10px; z-index: 2; max-width: 62vw; font: 400 11.5px/1.4 var(--body); color: var(--fg); background: rgba(12,11,9,0.75); padding: 6px 9px; border-left: 2px solid var(--gold); }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="ui" id="ui"></div></div>
+<script>
+const icon = {
+  swords: '<path d="M4.5 4.5l14 14M19.5 4.5l-14 14M12 16l4-4M8 12l4 4"/><path d="M4.5 7.1V4.5h2.6M19.5 7.1V4.5h-2.6"/>',
+  skull: '<path d="M12 3a7.5 7.5 0 0 0-7.5 7.5c0 2.6 1.3 4.6 3 5.8V19a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-2.7c1.7-1.2 3-3.2 3-5.8A7.5 7.5 0 0 0 12 3z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10.5 17.5V20M13.5 17.5V20"/>',
+  blade: '<path d="M12 2.5l2 3.5v8h-4V6z"/><path d="M8 14h8M12 14v5"/><circle cx="12" cy="20.2" r="1.2"/>',
+  crown: '<path d="M4.5 17.5L3 7.5l5 4.5 4-6.5 4 6.5 5-4.5-1.5 10z"/><path d="M4.5 20.5h15"/>',
+  banner: '<path d="M6 3v18"/><path d="M6 4.5h12.5l-3 3.5 3 3.5H6"/>',
+};
+const I = (name) => `<svg class="i" viewBox="0 0 24 24">${icon[name]}</svg>`;
+const params = new URLSearchParams(location.search);
+const variant = params.get('v') ?? 'A';
+const moment = params.get('m') ?? 'mid';
+// The battle at this moment: ours 120 (fit, hurt, dead), theirs 160.
+const states = {
+  mid: { us: [84, 14, 22], them: [96, 21, 43], kills: 7, title: 'Agincourt, the melee' },
+  late: { us: [41, 19, 60], them: [128, 12, 20], kills: 11, title: 'Late, the French winning' },
+};
+const s = states[moment];
+const total = 120 + 160;
+const pct = (n) => `${(n / total) * 100}%`;
+document.getElementById('stage').style.backgroundImage = `url(${params.get('bg') ?? 'agincourt'}.webp)`;
+const [uf, uh, ud] = s.us, [tf, th, td] = s.them;
+const front = `${((ud + uh + uf) / total) * 100}%`;
+const track = (h, extra = '') => `<div class="track" style="--h:${h}px">
+  <span class="dead" style="width:${pct(ud)}"></span><span class="hurt" style="width:${pct(uh)}"></span><span class="us" style="width:${pct(uf)}"></span>
+  <span class="them" style="width:${pct(tf)}"></span><span class="hurt" style="width:${pct(th)}"></span><span class="dead" style="width:${pct(td)}"></span>
+  ${extra}</div>`;
+const tally = `<div class="tally">
+  <span>${I('swords')} ${td + th}<span class="k">fallen</span></span><span class="sep">·</span>
+  <span>${I('skull')} ${ud + uh}<span class="k">ours lost</span></span><span class="sep">·</span>
+  <span class="mine-kills">${I('blade')} ${s.kills}<span class="k">by your hand</span></span></div>`;
+const card = (top) => `<section class="card" style="top:${top}px"><div class="top"><span>Henry V</span><span class="gen">${I('crown')} General</span></div><div class="bar health"><i></i></div><div class="bar stamina"><i></i></div></section>`;
+const orders = (top) => `<div class="orders" style="top:${top}px"><b class="on">All</b><b>Foot</b><b>Shot</b><b>Charge</b><b>Advance</b><b>Hold fire</b></div>`;
+const notes = {
+  A: 'A · Hairline. A 3 px rule across the very top: your side always on the left. The gilt diamond is the front, where the colours meet. One line of tally under it; your own card below.',
+  B: 'B · Front line. A 5 px bar with a tick every 10 men, the two sides named above it (yours in gilt), live counts beneath: fit / wounded / dead for each side.',
+  D: 'D · Numbers on the bar. Lost men (dead dark, wounded light grey) at the outer ends, fit men in each side\'s colour, the count written in each part. One short line of labels under it.',
+  E: 'E · B, concise. A 4 px bar with a tick every 10 men; the sides named above; under it only fit and lost for each side (lost: wounded, dead and routed together), and your own kills under the front.',
+  C: 'C · Plate. The bar and tally on a small dark plate between your card and the clock, out of the way of the order bar. Calmer on a busy battlefield.',
+};
+let ui = '';
+if (variant === 'A') {
+  ui = `<div class="sb" style="top:8px">${track(3, `<i class="front" style="left:${front}"></i>`)}${tally}</div>${card(44)}<div class="clock" style="top:44px">4:12</div>${orders(100)}`;
+} else if (variant === 'B') {
+  ui = `<div class="sb" style="top:8px"><div class="sides"><span class="mine"><span class="you">You</span> English · 120</span><span class="foe">160 · French</span></div>
+    ${track(5, `<i class="ticks" style="--tick:${(10 / total) * 100}%"></i><i class="front" style="left:${front}"></i>`)}
+    <div class="counts"><span><b>${uf}</b> fit · ${uh} wounded · ${ud} dead</span><span>${td} dead · ${th} wounded · <b>${tf}</b> fit</span></div></div>
+    ${card(64)}<div class="clock" style="top:64px">4:12</div>${orders(120)}<div style="position:absolute;right:12px;top:64px">${tally.replace('class="tally"', 'class="tally" style="margin:0;flex-direction:column;align-items:flex-end;gap:3px"').replaceAll('<span class="sep">·</span>', '')}</div>`;
+} else if (variant === 'E') {
+  const lostL = ud + uh, lostR = td + th;
+  ui = `<div class="sb sbe"><div class="row ends"><span><span class="you">You</span>English · 120</span><span>160 · French<span class="foe">Enemy</span></span></div>
+    ${track(4, `<i class="ticks" style="--tick:${(10 / total) * 100}%"></i><i class="front" style="left:${front}"></i>`).replace('class="track"', 'class="track"')}
+    <div class="row counts"><span><b>${uf}</b> fit · ${lostL} lost</span><span class="kills" style="left:${front}">${I('blade')} ${s.kills} by your hand</span><span>${lostR} lost · <b>${tf}</b> fit</span></div></div>
+    ${card(62)}<div class="clock" style="top:62px">4:12</div>${orders(118)}`;
+} else if (variant === 'D') {
+  const at = (n) => (n / total) * 100;
+  const lostL = ud + uh, lostR = td + th;
+  const under = `<div class="under">
+    <span style="left:0">lost</span>
+    <span style="left:${at(lostL) + 1}%">yours fit</span>
+    <span style="left:${at(120) + 1.5}%">theirs fit</span>
+    <span style="right:0">lost · <span class="mine">${I('blade')} ${s.kills} by your hand</span></span></div>`;
+  ui = `<div class="sbd"><div class="ends"><span class="you">You<em>English</em></span><span class="foe"><em>French</em>Enemy</span></div>
+    <div class="track">
+      <span class="lostL" style="width:${at(lostL)}%;--d:${(ud / lostL) * 100}%">${lostL}</span>
+      <span class="usD" style="width:${at(uf)}%">${uf}</span>
+      <span class="themD" style="width:${at(tf)}%">${tf}</span>
+      <span class="lostR" style="width:${at(lostR)}%;--d:${(td / lostR) * 100}%">${lostR}</span>
+      <i class="front" style="left:${front}"></i></div>${under}</div>
+    ${card(62)}<div class="clock" style="top:62px">4:12</div>${orders(118)}`;
+} else {
+  ui = `<div style="--cw:150px">${card(10)}</div><div class="plate" style="top:10px"><div class="sb"><div class="sides"><span class="mine"><span class="you">You</span> English</span><span class="foe">French</span></div>${track(4, `<i class="front" style="left:${front}"></i>`)}${tally}</div></div>
+    <div class="clock" style="top:12px;left:auto;right:16px;transform:none">4:12</div>${orders(86)}`;
+}
+document.getElementById('ui').innerHTML = ui + `<div class="note">${notes[variant]}</div><div class="label">${variant} · ${s.title}</div>`;
+</script>
+</body>
+</html>
