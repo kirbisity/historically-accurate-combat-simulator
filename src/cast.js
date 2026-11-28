@@ -755,7 +755,7 @@ export function qingMan(random = Math.random, style = 'matchlock', rank = 'green
   const kind = rank === 'villager' ? 'cantonVillager' : 'greenStandard';
   const design = rank === 'villager' ? randomDesign(kind, random) : rank === 'brave' ? 4 : Math.floor(random() * 4);
   const name = `${pickOne(QING_NAMES[0], random)} ${pickOne(QING_NAMES[1], random)}`;
-  const look = { ...base.look, skinTone: pickOne(['lightTan', 'lightTan', 'tan', 'medium'], random), hairColor: '#120d0a', hairStyle: 'buzz', faceRegion: 'china' };
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'lightTan', 'tan', 'medium'], random), hairColor: '#120d0a', hairStyle: 'buzz', faceRegion: 'chinese' };
   const soldier = { ...base, sex: 'male', name, style, outfit: { kind, design }, accessories: [], look };
   if (rank === 'villager') delete soldier.skill;
   return builtLike(soldier, PERIOD_BUILD.qing1841[rank], random);

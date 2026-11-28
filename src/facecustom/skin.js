@@ -1,8 +1,8 @@
 // The face customiser's skin: a made face's maps and material.
 //
-// The maps are the game's own photo faces (photoface.js): a preset names the regions whose average-face composites it is
-// drawn from (schema.js ETHNICITY_PRESETS; photoface.js customPhotoCast makes the cast), and the head wears their albedo and
-// the head model's relief map as every fighter's does. Where they are not to hand (no assets beside the page, the manifest
+// The maps are the game's own photo faces (photoface.js): a face wears the photo face it names (schema.js `photo`), or its
+// preset's first set's pick (schema.js ETHNICITY_PRESETS; photoface.js customPhotoCast makes the cast), and the head wears
+// its albedo and fine relief over the head model's relief map as every fighter's does. Where they are not to hand (no assets beside the page, the manifest
 // not loaded), a set is made here from nothing (proceduralSkinMaps: pores, the brow's ridge, the folds from the nose to the
 // mouth's corners, the forehead's and the eyes' creases, lips, brows and eyes), on the same atlas, so nothing outside is
 // needed.
@@ -227,7 +227,7 @@ function adaptSkinMaterial(material) {
 
 /**
  * The head's material for a made face. `opts.cast`: the photo cast its maps are taken from (photoface.js customPhotoCast: the
- * preset's regions' composites, its skin already at the face's tone); none, the procedural maps. `painted`: a crowd's head,
+ * face's photo face, its skin already at the face's tone); none, the procedural maps. `painted`: a crowd's head,
  * coloured per vertex, which has no relief to fit. `hair`: the scalp's colour (photoSkinMaterial's).
  */
 export function skinMaterialFor(faceInput, { cast = null, painted = false, hair = null } = {}) {

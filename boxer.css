@@ -2260,6 +2260,13 @@ html:lang(zh) .story-chapter, html:lang(zh) .story-prompt, html:lang(zh) .boss-t
 .face-thumb { padding: 0; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--line); background: rgba(var(--ink), 0.04); }
 .face-thumb:hover, .face-thumb:focus-visible { border-color: rgba(var(--gilt), 0.8); }
 .face-thumb-canvas { display: block; width: 100%; height: 100%; }
+.face-photo-set-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.face-photo-set-row select { flex: 1; min-width: 0; }
+.face-photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.face-photo { padding: 0; overflow: hidden; border: 1px solid var(--line); background: rgba(var(--ink), 0.04); }
+.face-photo.on { border-color: rgba(var(--gilt), 1); box-shadow: 0 0 0 1px rgba(var(--gilt), 1); }
+.face-photo:hover, .face-photo:focus-visible { border-color: rgba(var(--gilt), 0.8); }
+.face-photo-cell { display: block; width: 100%; aspect-ratio: var(--face-photo-aspect, 4 / 5); background-repeat: no-repeat; }
 .face-file-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .face-file-buttons button { padding: 6px 4px; font-size: 12px; }
 .face-code { width: 100%; resize: vertical; padding: 6px 8px; font: 500 11px/1.35 var(--mono); color: var(--soft); background: rgba(var(--pit), 0.5); border: 1px solid var(--line); border-radius: var(--r); }

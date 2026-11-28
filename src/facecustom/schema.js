@@ -1,6 +1,7 @@
 // The face customiser's parameters: what a made face is, as plain data (no three.js, so it runs in Node, a worker or a save
-// file's reader). A face is a preset (an ancestral group: which of the game's photo-face regions its maps and its head's base
-// shape come from), a sex, a slider for each feature and a few for the skin's surface. Every slider runs 0..255 with 128 its
+// file's reader). A face is a preset (an ancestral group: which of the game's face sets its head's base shape comes from), the
+// photo face it wears (`photo`: one of the 232 faces of facecatalog.js, its albedo and fine relief; none, its preset's first
+// set's pick), a sex, a slider for each feature and a few for the skin's surface. Every slider runs 0..255 with 128 its
 // neutral (the user's call, 2026-11-28): the whole range is used, so the ends distort well past what a real face does;
 // nothing here clamps a slider to a realistic band. The solver (solver.js) turns the sliders into a shape, the skin pipeline
 // (skin.js) into maps and a material.
@@ -9,6 +10,7 @@
 // and drawn exactly as before.
 
 import { regionShape } from '../faceregions.js';
+import { faceSetOf } from '../facecatalog.js';
 
 /** The saved form's version: raised when a slider's meaning changes (normalizeFace reads older ones as far as it can). */
 export const FACE_SCHEMA_VERSION = 1;
@@ -110,26 +112,28 @@ const FACE_NEUTRAL_SURFACE = Object.fromEntries(FACE_SURFACE_IDS.map((id) => [id
 const facePresetEntry = (label, labelZh, regions) => ({ label, labelZh, regions, sliders: faceBaselineOf(regions[0]), surface: { ...FACE_NEUTRAL_SURFACE } });
 
 /**
- * The presets: an ancestral group each, named by where its people are from. `regions`: the photo-face regions
- * (faceregions.js REGION_PLACES) its maps are taken from, the first the face's own, the second blended into it (photoface.js
- * customPhotoCast); the head's base shape is those regions' (headlattice.js). `sliders`: the baseline the preset loads (the
+ * The presets: an ancestral group each, named by where its people are from. `regions`: the face sets (facecatalog.js) it
+ * stands for, the first its own: a face with no `photo` of its own wears that set's pick (photoface.js customFaceId), and
+ * the head's base shape is the first two sets' (solver.js presetRegionShape). Two groups have no set of their own and take
+ * the nearest in look (the user's call, 2026-11-28: an origin not covered falls back to a similar one): South Asian the
+ * Afghan, Pacific Islander the Filipino. `sliders`: the baseline the preset loads (the
  * same tendencies as slider offsets, for a head with no base shape of its own: fallbackhead.js). `surface`: the surface
  * sliders it loads. In the order of the ethnicity slider's bands, west to east and north to south.
  */
 export const ETHNICITY_PRESETS = {
-  northEuropean: facePresetEntry('Northern European', '北欧', ['england', 'sweden', 'netherlands']),
-  centralEuropean: facePresetEntry('Central & Eastern European', '中东欧', ['germany', 'poland', 'russia']),
-  mediterranean: facePresetEntry('Mediterranean', '地中海', ['italy', 'greece', 'spain']),
-  westAsian: facePresetEntry('West Asian', '西亚', ['turkey', 'iran', 'lebanon']),
-  southAsian: facePresetEntry('South Asian', '南亚', ['india', 'southIndia']),
-  centralAsian: facePresetEntry('Central Asian', '中亚', ['uzbekistan', 'tibet', 'mongolia']),
-  eastAsian: facePresetEntry('East Asian', '东亚', ['china', 'korea', 'japan']),
-  southeastAsian: facePresetEntry('Southeast Asian', '东南亚', ['vietnam', 'thailand', 'philippines']),
-  pacific: facePresetEntry('Pacific Islander', '太平洋岛民', ['samoa', 'philippines']),
-  eastAfrican: facePresetEntry('East African', '东非', ['ethiopia', 'chadCameroon']),
-  westAfrican: facePresetEntry('West & Southern African', '西非与南非', ['westAfrica', 'southAfrica', 'chadCameroon']),
-  indigenousAmerican: facePresetEntry('Indigenous American', '美洲原住民', ['peru', 'mexico']),
-  latinAmerican: facePresetEntry('Caribbean & Brazilian', '加勒比与巴西', ['brazil', 'puertoRico']),
+  northEuropean: facePresetEntry('Northern European', '北欧', ['british', 'swedish', 'dutch', 'irish', 'finnish', 'whiteAmerican']),
+  centralEuropean: facePresetEntry('Central & Eastern European', '中东欧', ['german', 'russian', 'swiss', 'french']),
+  mediterranean: facePresetEntry('Mediterranean', '地中海', ['graecoRoman', 'spanish']),
+  westAsian: facePresetEntry('West Asian', '西亚', ['iranian', 'afghan']),
+  southAsian: facePresetEntry('South Asian', '南亚', ['afghan', 'iranian']),
+  centralAsian: facePresetEntry('Central Asian', '中亚', ['uzbek', 'mongolian']),
+  eastAsian: facePresetEntry('East Asian', '东亚', ['chinese', 'korean', 'japanese', 'jurchen']),
+  southeastAsian: facePresetEntry('Southeast Asian', '东南亚', ['thai', 'filipino']),
+  pacific: facePresetEntry('Pacific Islander', '太平洋岛民', ['filipino', 'thai']),
+  eastAfrican: facePresetEntry('East African', '东非', ['ethiopian', 'westAfrican']),
+  westAfrican: facePresetEntry('West & Southern African', '西非与南非', ['westAfrican', 'blackSouthAfrican', 'africanAmerican']),
+  indigenousAmerican: facePresetEntry('Indigenous American', '美洲原住民', ['preColonialAndean', 'mexican']),
+  latinAmerican: facePresetEntry('Caribbean & Latin American', '加勒比与拉丁美洲', ['puertoRican', 'mexican']),
 };
 
 /** The presets' ids in the ethnicity slider's order, and the one a face has when none is named. */
@@ -156,7 +160,26 @@ export function defaultFace(presetId = FACE_DEFAULT_PRESET, sex = 'male') {
   const id = facePresetOf(presetId);
   const sliders = Object.fromEntries(FACE_SHAPE_IDS.map((name) => [name, FACE_SLIDER_RANGE.neutral]));
   Object.assign(sliders, ETHNICITY_PRESETS[id].sliders, { ethnicity: sliderForPreset(id) });
-  return { version: FACE_SCHEMA_VERSION, preset: id, sex: faceSexOf(sex), sliders, surface: { ...ETHNICITY_PRESETS[id].surface } };
+  return { version: FACE_SCHEMA_VERSION, preset: id, photo: null, sex: faceSexOf(sex), sliders, surface: { ...ETHNICITY_PRESETS[id].surface } };
+}
+
+/** The preset a face set belongs to (the first that names it first, else the first that names it at all). */
+export function presetForSet(setId) {
+  return FACE_PRESET_ORDER.find((id) => ETHNICITY_PRESETS[id].regions[0] === setId) ?? FACE_PRESET_ORDER.find((id) => ETHNICITY_PRESETS[id].regions.includes(setId)) ?? FACE_DEFAULT_PRESET;
+}
+
+/**
+ * A face wearing one of the photo faces (`faceId`, facecatalog.js): its `photo` set, and its preset that face's set's (the
+ * baseline sliders loaded again only when the preset changes, so the sliders a player has moved stay where they are).
+ */
+export function setPhotoFace(face, faceId) {
+  const clean = normalizeFace(face);
+  const set = faceSetOf(faceId);
+  if (!set) return { ...clean, photo: null };
+  const preset = ETHNICITY_PRESETS[clean.preset].regions.includes(set) ? clean.preset : presetForSet(set);
+  const out = preset === clean.preset ? clean : { ...defaultFace(preset, clean.sex), surface: clean.surface };
+  out.photo = faceId;
+  return out;
 }
 
 /**
@@ -169,6 +192,8 @@ export function normalizeFace(json) {
   const given = source.sliders && typeof source.sliders === 'object' ? source.sliders : {};
   const id = ETHNICITY_PRESETS[source.preset] ? source.preset : given.ethnicity !== undefined ? presetForSlider(given.ethnicity) : FACE_DEFAULT_PRESET;
   const face = defaultFace(id, source.sex);
+  // (The photo face it wears: kept only if it is one of the catalogue's.)
+  if (faceSetOf(source.photo)) face.photo = source.photo;
   for (const name of FACE_SHAPE_IDS) if (name !== 'ethnicity' && given[name] !== undefined) face.sliders[name] = faceClampSlider(given[name]);
   const surface = source.surface && typeof source.surface === 'object' ? source.surface : {};
   for (const name of FACE_SURFACE_IDS) if (surface[name] !== undefined) face.surface[name] = faceClampSlider(surface[name]);
@@ -182,7 +207,7 @@ export function getSlider(face, id) {
 
 /**
  * A face with one slider set (a new face; the one given is left as it was). The ethnicity slider loads its preset: the
- * baseline sliders and the surface, the sex kept.
+ * baseline sliders and the surface, the sex kept, and the preset's own face (no `photo`).
  */
 export function setSlider(face, id, value) {
   const clean = normalizeFace(face);
@@ -246,8 +271,8 @@ export function faceFromJSON(text) {
   }
 }
 
-/** A key for a face's shape (its preset, sex and shape sliders): two faces alike in it have the same head. */
-export const faceShapeKey = (face) => `${face.preset}|${face.sex}|${FACE_SHAPE_IDS.map((id) => face.sliders[id]).join(',')}`;
+/** A key for a face's shape (its preset, photo face, sex and shape sliders): two faces alike in it have the same head (the head-shape module keys a head on its face). */
+export const faceShapeKey = (face) => `${face.preset}|${face.photo ?? ''}|${face.sex}|${FACE_SHAPE_IDS.map((id) => face.sliders[id]).join(',')}`;
 
 // The skin's surface sliders as the numbers the shader takes. Each is its stock value at 128 and runs well past a real skin's
 // at the ends (the user's call, 2026-11-28: the range is not clamped to the realistic).

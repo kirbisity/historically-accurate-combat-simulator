@@ -1,88 +1,110 @@
-// Who is cast with which average face (photoface.js): the source regions of the
-// average-face composites, where they are on the map, and which regions each
-// culture or faction of the game draws its faces from. Plain data, to be
-// edited: a fighter or an outfit may name its own (`faceRegion`: a region or a
-// list), which wins over these tables.
+// Who is cast with which photo face (photoface.js): which face set (facecatalog.js: a people of today, or one of three
+// historical peoples, four men and four women each) each culture or faction of the game draws its faces from, and where
+// each set's people are from on the map. Plain data, to be edited: a fighter or an outfit may name its own (`faceRegion`:
+// a set or a list), which wins over these tables.
 //
-// The composites: one average face per region and sex. Not every region has
-// both: a region missing for a sex falls back to the nearest one that has it
-// (by the map, REGION_PLACES).
+// The "regions" of the names below are the face sets (an origin is a set): the code that reads them (the creators, the
+// casting, the head's shape) is the same whatever a region is made from. A fighter's face is one face of his origin's set,
+// dealt at random (photoface.js photoFaceFor).
+//
+// Before the sets the faces were regional average-face composites (England, Taiwan, Samoa ...): a fighter, a save or a
+// story that still names one of those regions is given the set most like it (LEGACY_REGION_SETS), not merely the nearest
+// on the map (an origin with no set falls back to a similar one: the user's call, 2026-11-28).
 
 import { SKIN_LADDER, shadeTone, toneShade } from './skintones.js';
+import { FACE_GROUPS, FACE_SETS, placeDistance } from './facecatalog.js';
 
-/** Each source region's place (latitude, longitude, degrees), for the nearest-region fallback. */
-export const REGION_PLACES = {
-  england: [52, -1], ireland: [53, -8], france: [47, 2], germany: [51, 10], netherlands: [52, 5], switzerland: [47, 8], austria: [47, 14],
-  sweden: [60, 15], poland: [52, 19], czechRepublic: [50, 15], hungary: [47, 19], romania: [46, 25], serbia: [44, 21], ukraine: [49, 32], russia: [56, 38],
-  italy: [42, 12], spain: [40, -4], greece: [39, 22], turkey: [39, 35], israel: [31, 35], lebanon: [34, 36], iraq: [33, 44], iran: [32, 53],
-  saudiArabia: [24, 45], afghanistan: [34, 66], uzbekistan: [41, 64], mongolia: [47, 105], tibet: [31, 91], china: [35, 110], taiwan: [24, 121],
-  korea: [37, 127], japan: [36, 138], india: [23, 79], southIndia: [12, 78], burma: [21, 96], thailand: [15, 101], cambodia: [12, 105],
-  vietnam: [16, 107], philippines: [13, 122], samoa: [-14, -172], ethiopia: [9, 39], chadCameroon: [8, 15], westAfrica: [8, -2], southAfrica: [-29, 25],
-  africanAmerican: [33, -84], whiteAmerican: [39, -95], mexico: [23, -102], puertoRico: [18, -66], peru: [-10, -76], brazil: [-14, -51], argentina: [-34, -64],
+/** Each set's place (latitude, longitude, degrees), for the nearest-set fallback. */
+export const REGION_PLACES = Object.fromEntries(Object.entries(FACE_SETS).map(([id, set]) => [id, set.place]));
+
+/**
+ * The average-face regions the game named before the face sets, each with the set most like its people (what a fighter or a
+ * save naming one is cast from). Where a region has no set of its own, the choice is by the people's look, not the map:
+ * north India and the Afghan set share the Indo-Iranian north-west; South India's faces too (no set is nearer in look; the
+ * skin is taken darker by the fighter's tone, toneShift); the Turks, Arabs and Levantines the Iranian set; the Balkans' and
+ * the West Slavs' peoples the Russian; Austria, Czechia and Hungary the German; Italy the Graeco-Roman (the one Italian
+ * face set, Mediterranean); Brazil the Puerto Rican (a mixed people of the same three ancestries); Argentina the Spanish;
+ * Peru the pre-colonial Andean; Burma, Cambodia and Vietnam the Thai; Samoa the Filipino (the one Pacific face set);
+ * Tibet the Mongolian; Taiwan the Chinese; Chad and Cameroon the West African.
+ */
+export const LEGACY_REGION_SETS = {
+  england: 'british', ireland: 'irish', france: 'french', germany: 'german', netherlands: 'dutch', switzerland: 'swiss', austria: 'german',
+  sweden: 'swedish', poland: 'russian', czechRepublic: 'german', hungary: 'german', romania: 'russian', serbia: 'russian', ukraine: 'russian', russia: 'russian',
+  italy: 'graecoRoman', spain: 'spanish', greece: 'graecoRoman', turkey: 'iranian', israel: 'iranian', lebanon: 'iranian', iraq: 'iranian', iran: 'iranian',
+  saudiArabia: 'iranian', afghanistan: 'afghan', uzbekistan: 'uzbek', mongolia: 'mongolian', tibet: 'mongolian', china: 'chinese', taiwan: 'chinese',
+  korea: 'korean', japan: 'japanese', india: 'afghan', southIndia: 'afghan', burma: 'thai', thailand: 'thai', cambodia: 'thai',
+  vietnam: 'thai', philippines: 'filipino', samoa: 'filipino', ethiopia: 'ethiopian', chadCameroon: 'westAfrican', westAfrica: 'westAfrican', southAfrica: 'blackSouthAfrican',
+  africanAmerican: 'africanAmerican', whiteAmerican: 'whiteAmerican', mexico: 'mexican', puertoRico: 'puertoRican', peru: 'preColonialAndean', brazil: 'puertoRican', argentina: 'spanish',
 };
 
-/** The regions each outfit kind (outfits.js) draws faces from: the first is the commonest; a fighter gets one or two of them, blended. */
+/** An origin as a set: a set's id as it is, an old region's its set (LEGACY_REGION_SETS), anything else null. */
+export const toOrigin = (id) => (FACE_SETS[id] ? id : LEGACY_REGION_SETS[id] ?? null);
+
+/**
+ * The sets each outfit kind (outfits.js) draws faces from: a fighter gets one of them at random, then a face of that set.
+ * The Later Jin's bannermen and the Jin's iron pagoda are the Jurchen; Rome's soldiers and its arena's men the
+ * Graeco-Roman (with the provinces' peoples where a kind was raised among them); the Ottomans and the Seljuk ghazis the
+ * Iranian (no Turkish set: the nearest in look), the steppe's peoples the Mongolian and the Uzbek; the Mexica and the Inca
+ * the pre-colonial Andean (the one indigenous American set), the Mexica the Mexican too.
+ */
 export const KIT_REGIONS = {
   // Japan
-  samurai: ['japan'], ashigaru: ['japan'], samuraiTosei: ['japan'], oyoroi: ['japan'], ronin: ['japan'], kensei: ['japan'], yakuza: ['japan'], sohei: ['japan'], sumo: ['japan'],
-  wokou: ['japan', 'china'], wokouArmoured: ['japan', 'china'],
+  samurai: ['japanese'], ashigaru: ['japanese'], samuraiTosei: ['japanese'], oyoroi: ['japanese'], ronin: ['japanese'], kensei: ['japanese'], yakuza: ['japanese'], sohei: ['japanese'], sumo: ['japanese'],
+  wokou: ['japanese', 'chinese'], wokouArmoured: ['japanese', 'chinese'],
   // China
-  mingGarrison: ['china', 'taiwan'], mingBrigandine: ['china', 'taiwan'], mingEliteInfantry: ['china'], mingElite: ['china', 'taiwan'], mingIronLamellar: ['china', 'taiwan'],
-  hanSoldier: ['china'], hanCavalry: ['china', 'mongolia'], kungfu: ['china', 'taiwan'], wuxia: ['china', 'taiwan'], guanYu: ['china'], monk: ['china'],
-  ironPagoda: ['china', 'mongolia'],
-  // The Jurchen of the Later Jin (Manchuria: no composite of its own; the nearest, north China, Korea and Mongolia).
-  bannerArmour: ['china', 'korea', 'mongolia'], bayara: ['china', 'korea', 'mongolia'],
+  mingGarrison: ['chinese'], mingBrigandine: ['chinese'], mingEliteInfantry: ['chinese'], mingElite: ['chinese'], mingIronLamellar: ['chinese'],
+  hanSoldier: ['chinese'], hanCavalry: ['chinese', 'mongolian'], kungfu: ['chinese'], wuxia: ['chinese'], guanYu: ['chinese'], monk: ['chinese'],
+  // The Jurchen: the Jin's iron pagoda, the Later Jin's banners.
+  ironPagoda: ['jurchen'], bannerArmour: ['jurchen'], bayara: ['jurchen'],
   // Korea
-  dobok: ['korea'],
-  judogi: ['japan'],
+  dobok: ['korean'],
+  judogi: ['japanese'],
   // The steppe
-  steppeLight: ['mongolia', 'uzbekistan', 'tibet'], steppeMedium: ['mongolia', 'uzbekistan'], kheshig: ['mongolia', 'tibet'],
-  xiongnu: ['mongolia', 'uzbekistan'], hun: ['uzbekistan', 'mongolia'], hunNoble: ['uzbekistan', 'mongolia'],
-  // The Cumans (Kipchaks) of the Pontic steppe, west Eurasian and east mixed (no Kazakh composite: the nearest, Uzbekistan,
-  // and the Rus' and Hungarians they lived among and married into).
-  cumanHeavy: ['uzbekistan', 'ukraine', 'hungary'],
+  steppeLight: ['mongolian', 'uzbek'], steppeMedium: ['mongolian', 'uzbek'], kheshig: ['mongolian'],
+  xiongnu: ['mongolian', 'uzbek'], hun: ['uzbek', 'mongolian'], hunNoble: ['uzbek', 'mongolian'],
+  // The Cumans (Kipchaks) of the Pontic steppe, west Eurasian and east mixed: the Uzbek (a people of Kipchak descent among
+  // others) and the Rus' they lived among and married into.
+  cumanHeavy: ['uzbek', 'russian'],
   // Rome and the arena
-  legionary: ['italy', 'greece', 'spain'], republicanLegionary: ['italy'], centurion: ['italy', 'greece'], romanAuxiliary: ['spain', 'france', 'greece'], lateRoman: ['italy', 'greece', 'serbia'],
-  maximus: ['spain', 'italy'], commodus: ['italy'], secutor: ['italy', 'greece'], murmillo: ['italy', 'france'], thraex: ['romania', 'serbia', 'greece'],
-  hoplomachus: ['greece'], retiarius: ['italy', 'greece'], lorarius: ['italy'], scissor: ['italy', 'greece'],
-  goth: ['germany', 'poland', 'ukraine'], gothNoble: ['germany', 'sweden'],
-  cataphract: ['iran', 'greece'], parthianArcher: ['iran', 'iraq'],
+  legionary: ['graecoRoman'], republicanLegionary: ['graecoRoman'], centurion: ['graecoRoman'], romanAuxiliary: ['graecoRoman', 'spanish', 'french'], lateRoman: ['graecoRoman', 'german'],
+  maximus: ['spanish', 'graecoRoman'], commodus: ['graecoRoman'], secutor: ['graecoRoman'], murmillo: ['graecoRoman', 'french'], thraex: ['graecoRoman', 'russian'],
+  hoplomachus: ['graecoRoman'], retiarius: ['graecoRoman'], lorarius: ['graecoRoman'], scissor: ['graecoRoman'],
+  goth: ['german', 'swedish'], gothNoble: ['german', 'swedish'],
+  cataphract: ['iranian'], parthianArcher: ['iranian'],
   // Medieval and early modern Europe
-  knight: ['england', 'france', 'germany'], templar: ['france', 'england'], tournament: ['germany', 'austria'], joan: ['france'],
-  footman: ['england', 'france', 'germany'], archer: ['england', 'ireland'], commoner: ['england', 'france', 'germany'], levy: ['england', 'france'],
-  forger: ['germany', 'czechRepublic'], rags: ['england', 'ireland'],
-  conquistadorPlate: ['spain'], conquistadorQuilted: ['spain'],
+  knight: ['british', 'french', 'german'], templar: ['french', 'british'], tournament: ['german', 'swiss'], joan: ['french'],
+  footman: ['british', 'french', 'german'], archer: ['british', 'irish'], commoner: ['british', 'french', 'german'], levy: ['british', 'french'],
+  forger: ['german'], rags: ['british', 'irish'],
+  conquistadorPlate: ['spanish'], conquistadorQuilted: ['spanish'],
   // The Islamic world
-  azap: ['turkey', 'greece'], janissary: ['turkey', 'serbia', 'greece'], ottomanHeavy: ['turkey'], gaziAlp: ['turkey', 'iran'], saladin: ['iraq', 'saudiArabia'],
+  azap: ['iranian'], janissary: ['iranian', 'graecoRoman'], ottomanHeavy: ['iranian'], gaziAlp: ['iranian', 'uzbek'], saladin: ['iranian'],
   // The Americas
-  mexicaWarrior: ['mexico', 'peru'], mexicaElite: ['mexico', 'peru'], incaUncu: ['peru'], incaNoble: ['peru'],
+  mexicaWarrior: ['preColonialAndean', 'mexican'], mexicaElite: ['preColonialAndean', 'mexican'], incaUncu: ['preColonialAndean'], incaNoble: ['preColonialAndean'],
   // Victorian London
-  victorianLady: ['england'], victorianGent: ['england'],
+  victorianLady: ['british'], victorianGent: ['british'],
 };
 
 /** Everyone else (modern kits, boxers) by skin tone (skintones.js). */
 export const TONE_REGIONS = {
-  porcelain: ['sweden', 'england', 'russia'],
-  light: ['whiteAmerican', 'england', 'germany', 'ireland', 'poland'],
-  lightTan: ['italy', 'spain', 'greece', 'israel'],
-  medium: ['mexico', 'puertoRico', 'brazil', 'argentina'],
-  tan: ['india', 'iran', 'brazil', 'mexico'],
-  deep: ['africanAmerican', 'westAfrica', 'southAfrica', 'ethiopia'],
+  porcelain: ['swedish', 'finnish', 'british', 'russian'],
+  light: ['whiteAmerican', 'british', 'german', 'irish', 'dutch'],
+  lightTan: ['spanish', 'french', 'iranian'],
+  medium: ['mexican', 'puertoRican', 'filipino'],
+  tan: ['afghan', 'puertoRican', 'mexican', 'thai'],
+  deep: ['africanAmerican', 'westAfrican', 'blackSouthAfrican', 'ethiopian'],
 };
 
-/** Great-circle distance between two regions (radians). */
+/** Great-circle distance between two origins (radians). */
 export function regionDistance(a, b) {
-  const [lat1, lon1] = (REGION_PLACES[a] ?? [0, 0]).map((value) => (value * Math.PI) / 180);
-  const [lat2, lon2] = (REGION_PLACES[b] ?? [0, 0]).map((value) => (value * Math.PI) / 180);
-  const cosine = Math.sin(lat1) * Math.sin(lat2) + Math.cos(lat1) * Math.cos(lat2) * Math.cos(lon1 - lon2);
-  return Math.acos(Math.min(1, Math.max(-1, cosine)));
+  return placeDistance(REGION_PLACES[toOrigin(a)] ?? [0, 0], REGION_PLACES[toOrigin(b)] ?? [0, 0]);
 }
 
-/** The region nearest `region` among `available` (itself if it is there). */
+/** The origin nearest `region` among `available` (itself, or an old region's set, if it is there). */
 export function nearestRegion(region, available) {
-  if (available.includes(region)) return region;
+  const origin = toOrigin(region) ?? region;
+  if (available.includes(origin)) return origin;
   let best = null;
-  for (const candidate of available) if (best === null || regionDistance(region, candidate) < regionDistance(region, best)) best = candidate;
+  for (const candidate of available) if (best === null || regionDistance(origin, candidate) < regionDistance(origin, best)) best = candidate;
   return best;
 }
 
@@ -95,12 +117,12 @@ export const NON_HUMAN_KITS = new Set(['silverback', 'humanoid', 'miniHumanoid',
 /** Whether a fighter is a person, with a people and an origin (not an animal or a machine). */
 export const hasOrigin = (inputs) => !NON_HUMAN_KITS.has(inputs?.outfit?.kind) && !inputs?.build?.rigid;
 
-/** The regions a fighter's face is drawn from: his own `faceRegion`, his outfit's, his kit's, or his skin tone's (none for an animal or a machine). */
+/** The sets a fighter's face is drawn from: his own `faceRegion` (sets, or old regions as their sets), his outfit's, his kit's, or his skin tone's (none for an animal or a machine). */
 export function regionsFor(inputs, outfitRegion = null) {
   if (!hasOrigin(inputs)) return [];
   const own = inputs.faceRegion ?? inputs.look?.faceRegion ?? outfitRegion;
-  if (own) return Array.isArray(own) ? own : [own];
-  return kitRegions(inputs);
+  const named = own ? [own].flat().map(toOrigin).filter(Boolean) : [];
+  return named.length ? named : kitRegions(inputs);
 }
 
 /** The regions his kit (or, without a kit of a people, his skin tone) gives him: everything but a `faceRegion` of his own. */
@@ -108,74 +130,58 @@ const kitRegions = (inputs) => KIT_REGIONS[inputs.outfit?.kind] ?? TONE_REGIONS[
 
 // ---- Choosing an origin: the character creator -------------------------------------------------------------------------
 //
-// In the character creators (menu.js's wizard; main.js's builder form, the sandbox's corners and the level's character) the player may say where a fighter is from: one of the composites' regions, for his sex,
+// In the character creators (menu.js's wizard; main.js's builder form, the sandbox's corners and the level's character) the player may say where a fighter is from: one of the face sets, for his sex,
 // whatever he wears and whatever he fights with (a Korean in a knight's harness, an Englishman in a samurai's). It is kept as
 // `look.faceRegion`, which wins over his kit's (regionsFor). Left alone, he is cast as before, from his kit: the creator shows
 // that kit's commonest region (originOf) as the one chosen, and writes nothing until the player changes it.
 //
-// The skin is the origin's, within reason. Each region has a tone of the game's ladder (SKIN_TONES, lightest to deepest) that
-// its composite stands for, and the player may slide it, smoothly, up to a step or so either way (TONE_REACH; the shade,
+// The skin is the origin's, within reason. Each set has a tone of the game's ladder (SKIN_TONES, lightest to deepest) that
+// its faces stand for, and the player may slide it, smoothly, up to a step or so either way (TONE_REACH; the shade,
 // `look.skinShade`, skintones.js): lighter or darker men of the same people, not a different people (that is what the origin
-// is for). The photo face's own skin (the composite's, photoface.js) is made lighter or darker by the ratio of the chosen
-// shade's brightness to the region's tone's, its hue kept, so the region's own tone leaves the composite's skin exactly as it
-// was. Only a fighter with an origin of his own is shifted: everyone else's `skinTone` (the presets', the dealt men's) never
+// is for). The photo face's own skin (its photo's, photoface.js) is made lighter or darker by the ratio of the chosen
+// shade's brightness to the set's tone's, its hue kept, so the set's own tone leaves the face's skin exactly as it was. Only a fighter with an origin of his own is shifted: everyone else's `skinTone` (the presets', the dealt men's) never
 // touched the photo skin, and still does not.
 
-/** The origins offered, grouped by continent, each labelled as its source composite is (a country, or a people). */
-export const REGION_ORIGINS = [
-  { label: 'Europe', regions: {
-    england: 'England', ireland: 'Ireland', france: 'France', netherlands: 'Netherlands', germany: 'Germany', switzerland: 'Switzerland', austria: 'Austria',
-    sweden: 'Sweden', poland: 'Poland', czechRepublic: 'Czech Republic', hungary: 'Hungary', romania: 'Romania', serbia: 'Serbia', ukraine: 'Ukraine',
-    russia: 'Russia', italy: 'Italy', spain: 'Spain', greece: 'Greece',
-  } },
-  { label: 'Middle East', regions: { turkey: 'Turkey', israel: 'Israel', lebanon: 'Lebanon', iraq: 'Iraq', iran: 'Iran', saudiArabia: 'Saudi Arabia' } },
-  { label: 'Central & South Asia', regions: { afghanistan: 'Afghanistan', uzbekistan: 'Uzbekistan', tibet: 'Tibet', india: 'India', southIndia: 'South India' } },
-  { label: 'East Asia', regions: { mongolia: 'Mongolia', china: 'China', taiwan: 'Taiwan', korea: 'Korea', japan: 'Japan' } },
-  { label: 'Southeast Asia & Pacific', regions: { burma: 'Burma', thailand: 'Thailand', cambodia: 'Cambodia', vietnam: 'Vietnam', philippines: 'Philippines', samoa: 'Samoa' } },
-  { label: 'Africa', regions: { ethiopia: 'Ethiopia', chadCameroon: 'Chad & Cameroon', westAfrica: 'West Africa', southAfrica: 'South Africa' } },
-  { label: 'The Americas', regions: {
-    whiteAmerican: 'White American', africanAmerican: 'African American', mexico: 'Mexico', puertoRico: 'Puerto Rico', peru: 'Peru', brazil: 'Brazil', argentina: 'Argentina',
-  } },
-];
+/** The origins offered, grouped as the sets are (facecatalog.js FACE_GROUPS), each labelled as its set is (a people). */
+export const REGION_ORIGINS = Object.entries(FACE_GROUPS).map(([group, { label }]) => ({
+  label,
+  regions: Object.fromEntries(Object.entries(FACE_SETS).filter(([, set]) => set.group === group).map(([id, set]) => [id, set.label])),
+}));
 
-/** A region's name, as the creator shows it. */
-export const regionName = (region) => REGION_ORIGINS.find((group) => group.regions[region])?.regions[region] ?? region;
+/** An origin's name, as the creator shows it (an old region's, its set's). */
+export const regionName = (region) => FACE_SETS[toOrigin(region)]?.label ?? region;
 
 /**
- * The tone of the game's ladder (SKIN_TONES) each region's composite stands for: the middle of the range the player may pick
- * from. Read off the composites' cheeks (manifest.json `skin`) against the ladder, rounded to the tone a player would call it,
- * the two sexes together. Light for northern and central Europe; light tan round the Mediterranean and in East Asia (the
- * composites there are as light as southern Europe's, with more yellow); medium for the Middle East, the Andes, the Caribbean and
- * most of Southeast Asia; tan for India and Cambodia; deep for Africa and African Americans.
+ * The tone of the game's ladder (SKIN_TONES) each set stands for: the middle of the range the player may pick from: the tone
+ * a player would call its people's skin. The faces' measured skins (manifest.json `skin`; tools/photofaces/ft_tones.mjs
+ * prints each set's median against the ladder) keep this order but sit about a step under the ladder's colours (the photos'
+ * exposure), so they check the order and do not set the tone. Light for northern and central Europe and White Americans;
+ * light tan round the Mediterranean, in Iran and Central and East Asia; medium for Afghans, Southeast Asia, Mexico, Puerto
+ * Rico and the Andes; deep for Africa and African Americans.
  */
 export const REGION_TONES = {
-  england: 'light', ireland: 'light', france: 'light', netherlands: 'light', germany: 'light', switzerland: 'light', austria: 'light', sweden: 'light',
-  poland: 'light', czechRepublic: 'light', hungary: 'light', romania: 'light', serbia: 'light', ukraine: 'light', russia: 'light', whiteAmerican: 'light',
-  italy: 'lightTan', spain: 'lightTan', greece: 'lightTan', argentina: 'lightTan', turkey: 'lightTan', israel: 'lightTan', lebanon: 'lightTan',
-  uzbekistan: 'lightTan', tibet: 'lightTan', mongolia: 'lightTan', china: 'lightTan', taiwan: 'lightTan', korea: 'lightTan', japan: 'lightTan',
-  iraq: 'medium', iran: 'medium', saudiArabia: 'medium', afghanistan: 'medium', burma: 'medium', thailand: 'medium', vietnam: 'medium', philippines: 'medium',
-  samoa: 'medium', mexico: 'medium', puertoRico: 'medium', peru: 'medium', brazil: 'medium',
-  india: 'tan', southIndia: 'tan', cambodia: 'tan',
-  ethiopia: 'deep', chadCameroon: 'deep', westAfrica: 'deep', southAfrica: 'deep', africanAmerican: 'deep',
+  british: 'light', dutch: 'light', finnish: 'light', french: 'light', german: 'light', irish: 'light', russian: 'light', swedish: 'light', swiss: 'light', whiteAmerican: 'light',
+  spanish: 'lightTan', graecoRoman: 'lightTan', iranian: 'lightTan', uzbek: 'lightTan', chinese: 'lightTan', japanese: 'lightTan', korean: 'lightTan', mongolian: 'lightTan', jurchen: 'lightTan',
+  afghan: 'medium', filipino: 'medium', thai: 'medium', mexican: 'medium', puertoRican: 'medium', preColonialAndean: 'medium',
+  blackSouthAfrican: 'deep', ethiopian: 'deep', westAfrican: 'deep', africanAmerican: 'deep',
 };
 
 /**
- * How far from its region's tone the player may move a fighter's skin, in steps of the ladder: one either way for most, the
- * ladder's ends cutting it short (a West African may be tan or deep). Two for the peoples whose composite averages a wide spread
- * of skins: a mixed population (Brazil, Puerto Rico, African Americans, South Africa) or a country of many peoples from the
- * fair north to the dark south (India).
+ * How far from its set's tone the player may move a fighter's skin, in steps of the ladder: one either way for most, the
+ * ladder's ends cutting it short (a West African may be tan or deep). Two for the peoples whose faces span a wide spread of
+ * skins: a mixed population (Puerto Ricans, African Americans) or South Africa's.
  */
-export const TONE_REACH = { steps: 1, wide: { brazil: 2, puertoRico: 2, africanAmerican: 2, southAfrica: 2, india: 2 } };
+export const TONE_REACH = { steps: 1, wide: { puertoRican: 2, africanAmerican: 2, blackSouthAfrican: 2 } };
 
 const TONE_LADDER = SKIN_LADDER;
 
-/** The tone a region's composite stands for (REGION_TONES), medium for one not listed. */
-export const regionTone = (region) => REGION_TONES[region] ?? 'medium';
+/** The tone an origin's set stands for (REGION_TONES; an old region's, its set's), medium for one not listed. */
+export const regionTone = (region) => REGION_TONES[toOrigin(region)] ?? 'medium';
 
 /** The tones a fighter of `region` may have, lightest first: the region's own, and TONE_REACH steps either way. */
 export function toneRange(region) {
   const middle = TONE_LADDER.indexOf(regionTone(region));
-  const reach = TONE_REACH.wide[region] ?? TONE_REACH.steps;
+  const reach = TONE_REACH.wide[toOrigin(region)] ?? TONE_REACH.steps;
   return TONE_LADDER.slice(Math.max(0, middle - reach), middle + reach + 1);
 }
 
@@ -188,7 +194,7 @@ export function clampTone(region, tone) {
 }
 
 /**
- * Where a fighter is from, as the creator shows it, among the `available` regions (the composites of his sex): his own
+ * Where a fighter is from, as the creator shows it, among the `available` origins (the sets with faces of his sex): his own
  * `faceRegion` (the first, if a list), else his kit's commonest (KIT_REGIONS' first, or his skin tone's), each the nearest of
  * those there are.
  */
@@ -227,8 +233,8 @@ export function setShade(look, shade) {
 }
 
 /**
- * A look's origin and shade after his sex is changed (the composites of a sex are not all the same peoples): an origin with no
- * composite among `available` becomes the nearest that has one, and the shade is kept within its span. Nothing for a look with
+ * A look's origin and shade after his sex is changed (or a save names an old region): an origin with no faces among
+ * `available` becomes the nearest that has some (an old region its set), and the shade is kept within its span. Nothing for a look with
  * no origin of its own.
  */
 export function settleOrigin(look, available) {
@@ -241,12 +247,12 @@ export function settleOrigin(look, available) {
 }
 
 /**
- * The shades a photo face's skin is moved from and to, or null to leave it as the composite's: only a fighter with an origin of
+ * The shades a photo face's skin is moved from and to, or null to leave it as its photo's: only a fighter with an origin of
  * his own (`look.faceRegion`), whose shade (kept within the origin's span) is not the origin's own tone.
  */
 export function toneShift(inputs) {
   const own = inputs.look?.faceRegion;
-  const origin = Array.isArray(own) ? own[0] : own;
+  const origin = toOrigin(Array.isArray(own) ? own[0] : own);
   if (!origin || (!inputs.look?.skinTone && !Number.isFinite(inputs.look?.skinShade))) return null;
   const from = TONE_LADDER.indexOf(regionTone(origin));
   const to = skinShadeOf(origin, inputs.look);
@@ -255,9 +261,9 @@ export function toneShift(inputs) {
 
 // ---- The head's shape by region ----------------------------------------------------------------------------------------
 //
-// Average tendencies of each region's face and skull, as gentle offsets (-1 .. 1, 0 the middle of all the regions) that
-// photohead.js applies over the body-driven head: a fighter gets his regions' blend, a little jitter, and the composite's own
-// measured nose width (avg_tiles.py). Moderate on purpose: tendencies, not types. Coarse readings of the anthropometric
+// Average tendencies of each people's face and skull, as gentle offsets (-1 .. 1, 0 the middle of all of them) that
+// photohead.js applies over the body-driven head: a fighter gets his set's, a little jitter, and his face's own measured nose
+// width (tools/photofaces/ft_build.py, from the landmarks). Moderate on purpose: tendencies, not types. Coarse readings of the anthropometric
 // literature (README, "Photo faces"): Farkas et al. 2005 (facial measurements across ethnic groups), Zhuang et al. 2010 (US
 // workers by ethnicity), Le et al. 2002 (Asian and North American Caucasian proportions), and the classic cephalic-index
 // surveys summarised in Martin & Saller.
@@ -283,38 +289,38 @@ const SHAPE_GROUPS = {
   polynesia: { noseBridge: 0, noseWidth: 0.6, brow: 0.3, cheekbone: 0.3, cheekWidth: 0.3, socket: 0, lidFold: 0, lips: 0.5, jaw: 0.6, chin: 0.2, faceLength: 0.1, cephalic: 0.4 },
 };
 
+/** Each set's group of shape tendencies. (South Asia and Polynesia have no set of their own: their groups stay for the shapes' sake.) */
 const REGION_GROUP = {
-  england: 'northEurope', ireland: 'northEurope', sweden: 'northEurope', netherlands: 'northEurope', whiteAmerican: 'northEurope', france: 'northEurope',
-  germany: 'centralEurope', austria: 'centralEurope', switzerland: 'centralEurope', czechRepublic: 'centralEurope', poland: 'centralEurope', hungary: 'centralEurope',
-  russia: 'centralEurope', ukraine: 'centralEurope', romania: 'centralEurope', serbia: 'centralEurope',
-  italy: 'mediterranean', spain: 'mediterranean', greece: 'mediterranean', argentina: 'mediterranean',
-  turkey: 'westAsia', israel: 'westAsia', lebanon: 'westAsia', iraq: 'westAsia', iran: 'westAsia', saudiArabia: 'westAsia', afghanistan: 'westAsia',
-  india: 'southAsia', southIndia: 'southAsia',
-  uzbekistan: 'centralAsia', tibet: 'centralAsia', mongolia: 'eastAsia', china: 'eastAsia', taiwan: 'eastAsia', korea: 'eastAsia', japan: 'eastAsia',
-  burma: 'southeastAsia', thailand: 'southeastAsia', cambodia: 'southeastAsia', vietnam: 'southeastAsia', philippines: 'southeastAsia',
-  westAfrica: 'westAfrica', southAfrica: 'westAfrica', chadCameroon: 'westAfrica', africanAmerican: 'westAfrica', ethiopia: 'eastAfrica',
-  mexico: 'andes', peru: 'andes', puertoRico: 'caribbeanBrazil', brazil: 'caribbeanBrazil', samoa: 'polynesia',
+  british: 'northEurope', irish: 'northEurope', dutch: 'northEurope', swedish: 'northEurope', finnish: 'northEurope', french: 'northEurope', whiteAmerican: 'northEurope',
+  german: 'centralEurope', swiss: 'centralEurope', russian: 'centralEurope',
+  spanish: 'mediterranean', graecoRoman: 'mediterranean',
+  iranian: 'westAsia', afghan: 'westAsia',
+  uzbek: 'centralAsia', mongolian: 'eastAsia', chinese: 'eastAsia', korean: 'eastAsia', japanese: 'eastAsia', jurchen: 'eastAsia',
+  thai: 'southeastAsia', filipino: 'southeastAsia',
+  westAfrican: 'westAfrica', blackSouthAfrican: 'westAfrica', africanAmerican: 'westAfrica', ethiopian: 'eastAfrica',
+  mexican: 'andes', preColonialAndean: 'andes', puertoRican: 'caribbeanBrazil',
 };
 
-/** A few regions' own departures from their group. */
+/** A few sets' own departures from their group (the Jurchen's broad, high cheekbones as the Mongols'). */
 const REGION_TWEAKS = {
-  mongolia: { faceLength: -0.4, cheekWidth: 0.8, cheekbone: 0.8 },
-  korea: { cephalic: 0.8 },
-  japan: { faceLength: 0, cephalic: 0.4 },
-  serbia: { cephalic: 0.7, faceLength: 0.4 },
-  southIndia: { noseWidth: 0.4, lips: 0.4 },
+  mongolian: { faceLength: -0.4, cheekWidth: 0.8, cheekbone: 0.8 },
+  jurchen: { cheekWidth: 0.7, cheekbone: 0.7 },
+  korean: { cephalic: 0.8 },
+  japanese: { faceLength: 0, cephalic: 0.4 },
   africanAmerican: { noseBridge: -0.1, noseWidth: 0.7, lips: 0.7 },
-  sweden: { faceLength: 0.4 },
-  ireland: { faceLength: 0.2, chin: 0.2 },
+  swedish: { faceLength: 0.4 },
+  finnish: { cheekWidth: 0.1, faceLength: 0.1 },
+  irish: { faceLength: 0.2, chin: 0.2 },
 };
 
-/** The shape offsets of a region (its group's, and its own tweaks). */
+/** The shape offsets of an origin (its set's group's, and its own tweaks; an old region's, its set's). */
 export function regionShape(region) {
-  return { ...(SHAPE_GROUPS[REGION_GROUP[region]] ?? {}), ...(REGION_TWEAKS[region] ?? {}) };
+  const origin = toOrigin(region);
+  return { ...(SHAPE_GROUPS[REGION_GROUP[origin]] ?? {}), ...(REGION_TWEAKS[origin] ?? {}) };
 }
 
-/** The region's group (SHAPE_GROUPS), or null. */
-export const regionGroup = (region) => REGION_GROUP[region] ?? null;
+/** The origin's group (SHAPE_GROUPS), or null. */
+export const regionGroup = (region) => REGION_GROUP[toOrigin(region)] ?? null;
 
 /**
  * The groups with a head of their own (headgrid-data.js, tools/headbases.mjs): the four whose faces' measures are published by
@@ -325,8 +331,8 @@ export const HEAD_BASE_GROUPS = ['northEurope', 'westAsia', 'eastAsia', 'westAfr
 /** A group's shape offsets (SHAPE_GROUPS). */
 export const groupShape = (group) => ({ ...(SHAPE_GROUPS[group] ?? {}) });
 
-/** Detail the photo shader paints, 0..1: freckle-prone regions, and how heavy a man's beard shadow is by group. */
+/** Detail the photo shader paints, 0..1: freckle-prone peoples (by set), and how heavy a man's beard shadow is by group. */
 export const REGION_DETAIL = {
-  freckles: { ireland: 1, england: 0.7, sweden: 0.6, netherlands: 0.5, whiteAmerican: 0.5, germany: 0.4, russia: 0.4, poland: 0.4, ukraine: 0.3, france: 0.3, czechRepublic: 0.3, austria: 0.3, switzerland: 0.3, hungary: 0.2 },
+  freckles: { irish: 1, british: 0.7, swedish: 0.6, finnish: 0.6, dutch: 0.5, whiteAmerican: 0.5, german: 0.4, russian: 0.4, french: 0.3, swiss: 0.3 },
   beard: { westAsia: 1, mediterranean: 0.85, southAsia: 0.8, centralEurope: 0.75, northEurope: 0.7, latin: 0.6, andes: 0.35, caribbeanBrazil: 0.5, westAfrica: 0.5, eastAfrica: 0.5, centralAsia: 0.45, polynesia: 0.5, eastAsia: 0.3, southeastAsia: 0.25 },
 };

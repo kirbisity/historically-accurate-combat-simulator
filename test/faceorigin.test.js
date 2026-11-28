@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// Where a fighter is from (faceregions.js REGION_ORIGINS): chosen in the character creator apart from his kit, his skin
-// picked within the origin's range; everyone not given one is cast from his kit exactly as before.
+// Where a fighter is from (faceregions.js REGION_ORIGINS: the face sets of facecatalog.js): chosen in the character creator
+// apart from his kit, his skin picked within the origin's range; everyone not given one is cast from his kit.
 
 import { clampTone, KIT_REGIONS, nearestRegion, originOf, REGION_ORIGINS, REGION_PLACES, REGION_TONES, regionsFor, regionTone, setShade, settleOrigin, skinShadeOf, TONE_REGIONS, toneRange, toneShift, toneSpan, hasOrigin } from '../src/faceregions.js';
 import { buildBody, normaliseInputs, PRESETS } from '../src/body.js';
@@ -11,24 +11,24 @@ import { redress } from '../src/cast.js';
 import { lookSkinHex, shadeColor, shadeTone, SKIN_TONES, toneShade } from '../src/skintones.js';
 
 const MANIFEST = JSON.parse(readFileSync(new URL('../assets/faces/manifest.json', import.meta.url), 'utf8'));
-const regionsOf = (sex) => Object.values(MANIFEST.faces).filter((face) => face.sex === sex).map((face) => face.region);
+const regionsOf = (sex) => [...new Set(Object.values(MANIFEST.faces).filter((face) => face.sex === sex).map((face) => face.set))];
 const LADDER = Object.keys(SKIN_TONES);
 
-test('every region is offered under a continent and has a tone; every composite is offered', () => {
+test('every set is offered under its group and has a tone; every set with faces is offered', () => {
   const offered = REGION_ORIGINS.flatMap((group) => Object.keys(group.regions));
   assert.equal(new Set(offered).size, offered.length, 'no region offered twice');
   for (const region of Object.keys(REGION_PLACES)) {
     assert.ok(offered.includes(region), `${region} is offered`);
     assert.ok(LADDER.includes(REGION_TONES[region]), `${region} has a tone of the ladder`);
   }
-  for (const region of [...regionsOf('male'), ...regionsOf('female')]) assert.ok(offered.includes(region), `${region} (a composite) is offered`);
+  for (const region of [...regionsOf('male'), ...regionsOf('female')]) assert.ok(offered.includes(region), `${region} (a set with faces) is offered`);
 });
 
 test('the tone range: the region\'s own tone and a step either way, cut by the ladder\'s ends; out of range clamps to the nearer end', () => {
-  assert.deepEqual(toneRange('england'), ['porcelain', 'light', 'lightTan']);
-  assert.deepEqual(toneRange('japan'), ['light', 'lightTan', 'medium']);
-  assert.deepEqual(toneRange('westAfrica'), ['tan', 'deep'], 'deep is the ladder\'s end');
-  assert.deepEqual(toneRange('brazil'), ['light', 'lightTan', 'medium', 'tan', 'deep'], 'a wide region reaches two steps');
+  assert.deepEqual(toneRange('british'), ['porcelain', 'light', 'lightTan']);
+  assert.deepEqual(toneRange('england'), toneRange('british'), 'an old region: its set\'s');
+  assert.deepEqual(toneRange('westAfrican'), ['tan', 'deep'], 'deep is the ladder\'s end');
+  assert.deepEqual(toneRange('puertoRican'), ['light', 'lightTan', 'medium', 'tan', 'deep'], 'a wide set reaches two steps');
   for (const region of Object.keys(REGION_PLACES)) {
     const range = toneRange(region);
     assert.ok(range.includes(regionTone(region)), `${region}'s own tone is in its range`);
@@ -39,9 +39,9 @@ test('the tone range: the region\'s own tone and a step either way, cut by the l
       else assert.equal(kept, LADDER.indexOf(tone) < LADDER.indexOf(range[0]) ? range[0] : range.at(-1), 'out of range: the nearer end');
     }
   }
-  assert.equal(clampTone('england', 'deep'), 'lightTan');
-  assert.equal(clampTone('westAfrica', 'porcelain'), 'tan');
-  assert.equal(clampTone('korea', 'nonsense'), 'lightTan', 'no tone: the region\'s own');
+  assert.equal(clampTone('british', 'deep'), 'lightTan');
+  assert.equal(clampTone('westAfrican', 'porcelain'), 'tan');
+  assert.equal(clampTone('korean', 'nonsense'), regionTone('korean'), 'no tone: the set\'s own');
 });
 
 test('every preset is cast from its kit as before: its default origin is its kit\'s commonest, and its skin is not shifted', () => {
@@ -50,25 +50,29 @@ test('every preset is cast from its kit as before: its default origin is its kit
     const inputs = normaliseInputs(structuredClone(preset));
     const kit = KIT_REGIONS[inputs.outfit?.kind] ?? TONE_REGIONS[inputs.look.skinTone ?? 'medium'] ?? TONE_REGIONS.medium;
     assert.deepEqual(regionsFor(inputs), kit, `${key}'s regions`);
-    assert.equal(toneShift(inputs), null, `${key}'s photo skin is the composite's`);
+    assert.equal(toneShift(inputs), null, `${key}'s photo skin is its photo's`);
     for (const sex of ['male', 'female']) assert.ok(regionsOf(sex).includes(originOf(inputs, regionsOf(sex))), `${key}: a ${sex} origin there is`);
   }
-  assert.equal(originOf(normaliseInputs(structuredClone(PRESETS.samurai)), regionsOf('male')), 'japan');
-  assert.equal(originOf(normaliseInputs(structuredClone(PRESETS.knight)), regionsOf('male')), 'england');
+  assert.equal(originOf(normaliseInputs(structuredClone(PRESETS.samurai)), regionsOf('male')), 'japanese');
+  assert.equal(originOf(normaliseInputs(structuredClone(PRESETS.knight)), regionsOf('male')), 'british');
+  // An old region named by a fighter or a save: its set (LEGACY_REGION_SETS), the nearest in look, not merely on the map.
+  assert.deepEqual(regionsFor({ look: { faceRegion: 'southIndia' } }), ['afghan']);
+  assert.deepEqual(regionsFor({ look: { faceRegion: ['taiwan', 'samoa'] } }), ['chinese', 'filipino']);
+  assert.equal(originOf({ look: { faceRegion: 'peru' } }, regionsOf('male')), 'preColonialAndean');
 });
 
 test('a chosen origin wins over the kit, whatever the kit, and lives through the way a custom fighter goes into a fight', () => {
-  const custom = normaliseInputs(structuredClone({ ...PRESETS.samurai, look: { ...PRESETS.samurai.look, faceRegion: 'westAfrica', skinTone: 'tan' } }));
+  const custom = normaliseInputs(structuredClone({ ...PRESETS.samurai, look: { ...PRESETS.samurai.look, faceRegion: 'westAfrican', skinTone: 'tan' } }));
   // The creator's onDone, then the fight button's redress and the match's own normalising, then the body built from it.
   const fought = buildBody(normaliseInputs(structuredClone(normaliseInputs(redress(structuredClone(custom))))));
-  assert.equal(fought.inputs.look.faceRegion, 'westAfrica');
+  assert.equal(fought.inputs.look.faceRegion, 'westAfrican');
   assert.equal(fought.inputs.look.skinTone, 'tan');
-  assert.deepEqual(regionsFor(fought.inputs), ['westAfrica']);
+  assert.deepEqual(regionsFor(fought.inputs), ['westAfrican']);
   assert.deepEqual(toneShift(fought.inputs), { from: 5, to: 4 }, 'deep to tan, as places on the ladder');
-  assert.equal(toneShift({ look: { faceRegion: 'westAfrica', skinTone: 'deep' } }), null, 'the origin\'s own tone: no shift');
-  assert.deepEqual(toneShift({ look: { faceRegion: 'westAfrica', skinTone: 'porcelain' } }), { from: 5, to: 4 }, 'clamped');
-  assert.deepEqual(toneShift({ look: { faceRegion: 'westAfrica', skinTone: 'deep', skinShade: 4.6 } }), { from: 5, to: 4.6 }, 'the shade wins over the named tone');
-  assert.deepEqual(toneShift({ look: { faceRegion: 'westAfrica', skinTone: 'deep', skinShade: 1 } }), { from: 5, to: 4 }, 'a shade out of range: the nearer end');
+  assert.equal(toneShift({ look: { faceRegion: 'westAfrican', skinTone: 'deep' } }), null, 'the origin\'s own tone: no shift');
+  assert.deepEqual(toneShift({ look: { faceRegion: 'westAfrican', skinTone: 'porcelain' } }), { from: 5, to: 4 }, 'clamped');
+  assert.deepEqual(toneShift({ look: { faceRegion: 'westAfrican', skinTone: 'deep', skinShade: 4.6 } }), { from: 5, to: 4.6 }, 'the shade wins over the named tone');
+  assert.deepEqual(toneShift({ look: { faceRegion: 'westAfrican', skinTone: 'deep', skinShade: 1 } }), { from: 5, to: 4 }, 'a shade out of range: the nearer end');
 });
 
 test('the Skin slider\'s span: the origin\'s range, in shades between its tones; a shade sets the nearest named tone and the body\'s colour', () => {
@@ -100,7 +104,8 @@ test('the Skin slider\'s span: the origin\'s range, in shades between its tones;
   assert.equal(settled.faceRegion, nearestRegion('africanAmerican', regionsOf('female')));
   assert.ok(regionsOf('female').includes(settled.faceRegion));
   assert.ok(settled.skinShade >= toneSpan(settled.faceRegion)[0] && settled.skinShade <= toneSpan(settled.faceRegion)[1]);
-  const kept = { faceRegion: 'japan', skinShade: 2.4, skinTone: 'lightTan' };
+  const kept = { faceRegion: 'japanese', skinShade: toneShade(regionTone('japanese')) + 0.4, skinTone: regionTone('japanese') };
+  kept.skinShade = skinShadeOf('japanese', kept);
   assert.deepEqual(settleOrigin({ ...kept }, regionsOf('female')), kept, 'one she has: untouched');
 });
 
@@ -128,16 +133,23 @@ async function photoFaces() {
 const lightness = (hex) => [1, 3, 5].reduce((sum, at) => sum + parseInt(hex.slice(at, at + 2), 16), 0);
 
 test('the chosen origin reaches the photo face, and the tone moves its skin; a preset\'s face is its kit\'s', async () => {
-  const { photoFaceFor, photoFaceRegions } = await photoFaces();
+  const { photoFaceFor: castOf, photoFaceRegions, resetPhotoCasting } = await photoFaces();
+  // (Each cast from the start of a fight's casting: a fighter's face is seeded by his name and his place in the fight.)
+  const photoFaceFor = (inputs) => { resetPhotoCasting(); return castOf(inputs); };
   assert.deepEqual(photoFaceRegions('female'), regionsOf('female'));
   const knight = normaliseInputs(structuredClone(PRESETS.knight));
-  assert.ok(regionsFor(knight).includes(photoFaceFor(knight).primary.region), 'the knight is cast from his kit\'s regions');
-  const as = (skinTone) => normaliseInputs(structuredClone({ ...PRESETS.knight, name: 'Same', look: { ...PRESETS.knight.look, faceRegion: 'korea', skinTone } }));
-  const own = photoFaceFor(as('lightTan'));
-  assert.equal(own.primary.region, 'korea');
-  const lighter = photoFaceFor(as('light'));
-  const darker = photoFaceFor(as('medium'));
-  assert.equal(lighter.primary.region, 'korea');
+  const cast = photoFaceFor(knight);
+  assert.ok(regionsFor(knight).includes(cast.set), 'the knight is cast from his kit\'s sets');
+  assert.ok(cast.faceId.startsWith(`${cast.set}-m`) && cast.sex === 'male' && cast.face.set === cast.set && Boolean(MANIFEST.faces[cast.faceId]), 'one face of his set and sex');
+  const tone = regionTone('korean');
+  const step = (by) => LADDER[LADDER.indexOf(tone) + by];
+  const as = (skinTone, skinShade) => normaliseInputs(structuredClone({ ...PRESETS.knight, name: 'Same', look: { ...PRESETS.knight.look, faceRegion: 'korean', skinTone, ...(skinShade === undefined ? {} : { skinShade }) } }));
+  const own = photoFaceFor(as(tone));
+  assert.equal(own.set, 'korean');
+  const lighter = photoFaceFor(as(step(-1)));
+  const darker = photoFaceFor(as(step(1)));
+  assert.equal(lighter.set, 'korean');
+  assert.equal(lighter.faceId, own.faceId, 'the same face, a shade off');
   assert.ok(lightness(lighter.skin) > lightness(own.skin) && lightness(own.skin) > lightness(darker.skin), `${lighter.skin} > ${own.skin} > ${darker.skin}`);
   // Lighter or darker, the same people's skin: its hue kept (the ratio of brightness, not channel by channel, which turned a
   // light Korean pink), and a shade between two tones between them.
@@ -146,7 +158,7 @@ test('the chosen origin reaches the photo face, and the tone moves its skin; a p
     return [r / (r + g + b), g / (r + g + b)];
   };
   for (const other of [lighter, darker]) hue(other.skin).forEach((share, at) => assert.ok(Math.abs(share - hue(own.skin)[at]) < 0.02, `${other.skin}'s hue is ${own.skin}'s`));
-  const slightly = photoFaceFor(normaliseInputs(structuredClone({ ...PRESETS.knight, name: 'Same', look: { ...PRESETS.knight.look, faceRegion: 'korea', skinTone: 'lightTan', skinShade: 1.7 } })));
+  const slightly = photoFaceFor(as(tone, toneShade(tone) - 0.3));
   assert.ok(lightness(lighter.skin) > lightness(slightly.skin) && lightness(slightly.skin) > lightness(own.skin), `a shade between: ${slightly.skin}`);
 });
 
@@ -210,19 +222,19 @@ test('the creator offers the origins of the fighter\'s sex, preselects his kit\'
       const { step, select, skin, wizard } = await creator(sex);
       step('Their face');
       const offered = select().all((node) => node.tag === 'option').map((option) => option.value);
-      assert.deepEqual([...offered].sort(), [...regionsOf(sex)].sort(), `a ${sex === 'male' ? 'man' : 'woman'} is offered the composites of that sex`);
-      assert.ok(select().all((node) => node.tag === 'optgroup').length >= 5, 'grouped by continent');
+      assert.deepEqual([...offered].sort(), [...regionsOf(sex)].sort(), `a ${sex === 'male' ? 'man' : 'woman'} is offered the sets with faces of that sex`);
+      assert.ok(select().all((node) => node.tag === 'optgroup').length >= 5, 'grouped as the sets are');
       assert.ok(regionsOf(sex).includes(select().value), 'the one shown is the kit\'s, one there is');
       assert.ok(!wizard.all((node) => node === null || node === 'null').length && !wizard.all((node) => node?.children?.some((child) => child === null || child === 'null')).length, 'nothing null on the page (a woman has no facial hair row)');
-      select().value = 'westAfrica';
+      select().value = 'westAfrican';
       select().onchange();
-      assert.equal(select().value, 'westAfrica');
-      assert.deepEqual([Number(skin().min), Number(skin().max)], toneSpan('westAfrica'), 'the slider spans the origin\'s range');
+      assert.equal(select().value, 'westAfrican');
+      assert.deepEqual([Number(skin().min), Number(skin().max)], toneSpan('westAfrican'), 'the slider spans the origin\'s range');
       assert.equal(Number(skin().value), toneShade('deep'), 'the skin reset to the origin\'s own');
-      select().value = 'england';
+      select().value = 'british';
       select().onchange();
-      assert.deepEqual([Number(skin().min), Number(skin().max)], toneSpan('england'));
-      assert.equal(Number(skin().value), toneShade('light'));
+      assert.deepEqual([Number(skin().min), Number(skin().max)], toneSpan('british'));
+      assert.equal(Number(skin().value), toneShade(regionTone('british')));
     }
   } finally {
     Math.random = keptRandom;
@@ -235,7 +247,7 @@ test('the creator\'s Skin slider moves the shade within the origin\'s range, and
   try {
     const { find, step, select, skin, matches } = await creator('male');
     step('Their face');
-    select().value = 'westAfrica';
+    select().value = 'westAfrican';
     select().onchange();
     skin().value = '4.3';
     skin().oninput();
@@ -243,24 +255,24 @@ test('the creator\'s Skin slider moves the shade within the origin\'s range, and
     // Away to another step and back: the origin and shade stay his.
     step('How they fight');
     step('Their face');
-    assert.equal(select().value, 'westAfrica');
+    assert.equal(select().value, 'westAfrican');
     assert.equal(Number(skin().value), 4.3);
     step('Ready');
     find((node) => node.tag === 'button' && node.textContent === 'Fight!').onclick();
     const player = matches[0].red[0];
-    assert.equal(player.look.faceRegion, 'westAfrica');
+    assert.equal(player.look.faceRegion, 'westAfrican');
     assert.equal(player.look.skinShade, 4.3);
     assert.equal(player.look.skinTone, 'tan');
     // The fight: his inputs as the match takes them (redressed, normalised), his photo face West African and a shade lighter
-    // than the composite's own; his body (render.js lookOf) takes its skin from that face.
+    // than the photo's own; his body (render.js lookOf) takes its skin from that face.
     const { photoFaceFor } = await photoFaces();
     const face = photoFaceFor(normaliseInputs(redress(structuredClone(player))));
-    assert.equal(face.primary.region, 'westAfrica');
+    assert.equal(face.set, 'westAfrican');
     const own = photoFaceFor(normaliseInputs(redress(structuredClone({ ...player, look: { ...player.look, skinShade: 5, skinTone: 'deep' } }))));
-    assert.equal(own.primary.region, 'westAfrica');
+    assert.equal(own.set, 'westAfrican');
     assert.ok(lightness(face.skin) > lightness(own.skin), `${face.skin} lighter than the origin's own ${own.skin}`);
     // Moved out of range by hand (a fighter code), it is kept to the range.
-    assert.deepEqual(toneShift({ look: { ...player.look, skinShade: 0 } }), { from: 5, to: toneSpan('westAfrica')[0] });
+    assert.deepEqual(toneShift({ look: { ...player.look, skinShade: 0 } }), { from: 5, to: toneSpan('westAfrican')[0] });
   } finally {
     Math.random = keptRandom;
   }

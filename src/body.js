@@ -389,7 +389,7 @@ export const PRESETS = {
   martialArtist: {
     name: 'Chan Wai-keung', style: 'jeetKuneDo', sex: 'male', heightCm: 172, frame: 'small', age: 30, exercise: 0.95, calories: 3300, skill: 0.85,
     outfit: { kind: 'kungfu', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'cleanShort', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceRegion: 'china' },
+    look: { skinTone: 'lightTan', hairStyle: 'cleanShort', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceRegion: 'chinese' },
   },
   // A taekwondo fighter: long legs, light.
   taekwondo: {
@@ -465,7 +465,7 @@ export const PRESETS = {
   wuxia: {
     name: 'Pei Min', style: 'wuxia', sex: 'male', heightCm: 180, frame: 'medium', age: 30, exercise: 0.72, calories: 4400, skill: 1,
     outfit: { kind: 'wuxia', design: 0 }, accessories: [],
-    look: { skinTone: 'light', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceShape: null, faceRegion: 'china', skinShade: 1.4 },
+    look: { skinTone: 'light', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceShape: null, faceRegion: 'chinese', skinShade: 1.4 },
   },
   // Takayama Ukon (1552-1615), the Christian daimyō (Justo, baptised at twelve): lord of Takatsuki, a captain of Nobunaga's and
   // Hideyoshi's, who gave up his domain in 1587 rather than his faith, and died in exile in Manila. In the nanban dō gusoku
@@ -474,7 +474,7 @@ export const PRESETS = {
   nanbanLord: {
     name: 'Takayama Ukon', style: 'yari', sex: 'male', heightCm: 167, frame: 'medium', age: 35, exercise: 0.7, calories: 3720,
     outfit: { kind: 'samuraiTosei', design: 8 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'sakayaki', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown', faceRegion: 'japan' },
+    look: { skinTone: 'lightTan', hairStyle: 'sakayaki', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown', faceRegion: 'japanese' },
   },
   // Tsukahara Bokuden (1489-1571), the Sword Saint (kensei) of the Kashima school: by the tradition, nineteen duels with live
   // blades and some thirty battles, never wounded but by arrows (the rōnin is Musashi). A big man for his day, lean and hard. No
@@ -482,7 +482,7 @@ export const PRESETS = {
   swordSaint: {
     name: 'Tsukahara Bokuden', style: 'katana', sex: 'male', heightCm: 180, frame: 'medium', age: 28, exercise: 0.78, calories: 3900, skill: 1,
     outfit: { kind: 'kensei', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'sakayaki', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown', faceRegion: 'japan' },
+    look: { skinTone: 'lightTan', hairStyle: 'sakayaki', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown', faceRegion: 'japanese' },
   },
   // Guan Yu (d. 220), the Three Kingdoms general of the Romance: "nine chi
   // tall", a face the colour of a ripe jujube (here a ruddy tan, a soldier's
@@ -642,14 +642,14 @@ export const PRESETS = {
   greenStandard: {
     name: 'Huang Fu', style: 'matchlock', sex: 'male', heightCm: 168, frame: 'medium', age: 30, exercise: 0.13, calories: 1650, skill: 0.25,
     outfit: { kind: 'greenStandard', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown', faceRegion: 'china' },
+    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown', faceRegion: 'chinese' },
   },
   // One of Feng Zicai's Guangxi braves (萃军), 1885: a southern man of the hills (peoples.js qing1841 brave), fed and
   // paid by his general and drilled by him, the dao for the charge over the wall at Zhennan Pass.
   guangxiBrave: {
     name: 'Wei Ah-sheng', style: 'dao', sex: 'male', heightCm: 167, frame: 'medium', age: 27, exercise: 0.47, calories: 2370, skill: 0.4,
     outfit: { kind: 'greenStandard', design: 4 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceRegion: 'china' },
+    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceRegion: 'chinese' },
   },
   infantry: {
     name: 'Spc. Luis Herrera', style: 'rifle', sex: 'male', heightCm: 176, frame: 'medium', age: 23, exercise: 0.62, calories: 3600,

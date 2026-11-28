@@ -420,6 +420,8 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     data: HEAD_GRID_DATA, radius: r,
     deform: (x, y, z) => deformPoint(x, y, z, unmorphed).map((value, axis) => value / SKULL[axis]),
     skull: SKULL, shape, eyeLine: FACE.eyeLine, atlas: PHOTO_ATLAS, region: photo.shape, jitter: photo.jitter, coarse: Boolean(look.photoPainted), female,
+    // (The head-shape module's base for this face, where there is one: photoface.js castHeadBase.)
+    headBase: photo.headBase ?? null,
     sculpt: custom ? faceSculptor(custom, { baseline: presetBaseline(custom) }) : null,
   }) : null;
   if (photoHead) shape = { ...shape, photoPoint: photoHead.point };
