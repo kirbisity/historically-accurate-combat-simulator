@@ -4,7 +4,7 @@
 //
 // A set is a people (a nationality of today, or one of three historical peoples): four men and four women, numbered left to
 // right as in the source grid (`<set>-m1` .. `-m4`, `<set>-w1` .. `-w4`), each laid on the head atlas as its own albedo and
-// normal map (assets/faces/<faceId>-albedo.jpg, -normal.png). `place`: where its people are from [latitude, longitude], for
+// normal map (assets/faces/<faceId>-albedo.jpg, -normal.jpg). `place`: where its people are from [latitude, longitude], for
 // the nearest-set fallback (faceregions.js). `picks`: the man and the woman the master sheets drew close up (their maps are
 // made from the sharper close-up); casting deals them no more often than the rest.
 

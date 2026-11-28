@@ -121,7 +121,7 @@ const facePicks = () => new Set(Object.values(FACE_SETS).flatMap((set) => Object
 function faceEmbed() {
   // (Every face's maps, its fine relief too: a page decodes only the faces its fighters wear, photoface.js.)
   const kept = custom ? facePicks() : null;
-  const faceOf = (file) => /^(\w+-[mw][1-4])-(albedo\.jpg|normal\.png)$/.exec(file)?.[1];
+  const faceOf = (file) => /^(\w+-[mw][1-4])-(albedo\.jpg|normal\.jpg)$/.exec(file)?.[1];
   const files = readdirSync('assets/faces').filter((file) => /\.(jpg|png|json)$/.test(file) && (!kept || !faceOf(file) || kept.has(faceOf(file)))).sort();
   const bytesOf = (file) => {
     if (!kept || file !== 'manifest.json') return readFileSync(`assets/faces/${file}`);

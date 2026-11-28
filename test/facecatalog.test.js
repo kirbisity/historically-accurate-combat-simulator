@@ -24,7 +24,7 @@ test('the catalogue: 29 sets of four men and four women, each face with its maps
     assert.ok(REGION_TONES[id], `${id} has a tone`);
   }
   for (const faceId of FACE_IDS) {
-    for (const file of [`${faceId}-albedo.jpg`, `${faceId}-normal.png`]) assert.ok(existsSync(new URL(`../assets/faces/${file}`, import.meta.url)), file);
+    for (const file of [`${faceId}-albedo.jpg`, `${faceId}-normal.jpg`]) assert.ok(existsSync(new URL(`../assets/faces/${file}`, import.meta.url)), file);
     const entry = MANIFEST.faces[faceId];
     assert.ok(entry, `${faceId} in the manifest`);
     assert.equal(entry.set, faceSetOf(faceId));

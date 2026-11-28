@@ -1,8 +1,8 @@
 """Lay each reference face on the game's head atlas: its albedo (light flattened, hair, cloth and beard taken out, the
 rest of the head filled from its own skin), a normal map of its fine relief, a thumbnail for crowds, and the manifest.
 
-Usage: python3 -I ft_build.py <reference-images dir> <landmarks.json (ft_landmarks.py)> <out dir> [faceId ...] [--unwrapped=DIR]
-Writes <out>/<faceId>-albedo.jpg, <faceId>-normal.png, <out>/previews/<faceId>.jpg (lit, for contact sheets: not shipped),
+Usage: python3 -I ft_build.py <reference-images dir> <landmarks.json (ft_landmarks.py)> <out dir> --fronts=DIR [faceId ...] [--sides=DIR] [--shade=FILE]
+Writes <out>/<faceId>-albedo.jpg, <faceId>-normal.jpg, <out>/previews/<faceId>.jpg (lit, for contact sheets: not shipped),
 <out>/rough.png and <out>/manifest.json. With face ids, only those (and no manifest): for trying a change on a few.
 
 Atlas (W x H, as src/photoface.js PHOTO_ATLAS): column = u (0 and 1 the back of the head, 0.5 the face), row = 1 - v; the
@@ -11,22 +11,37 @@ face, so one set of texture coordinates on the head fits them all. The albedo is
 (its cheeks NEUTRAL grey): the game multiplies it by the fighter's skin colour (manifest `skin`, the body's too), so face
 and neck match by construction.
 
-The front is the grid's photo, or for the master sheets' picks their close-up (about twice as sharp). A face is laid on the
-atlas by its landmarks (MediaPipe's 478) and the projection the average faces used before (a sphere about the eyes, rows
-through brow, eyes, nostrils, lip line and chin, the nose's wings and the mouth's corners drawn to the model's).
+The front is the grid's photo, or for the master sheets' picks their close-up (about twice as sharp). A face is laid on
+the atlas as a camera in front of its head would project it: the photo is drawn onto the head's own front view by its
+landmarks (MediaPipe's; the same detector's on a drawing of the bare head: tools/blender/head/fronts.py, `--fronts`),
+and a texel takes the colour at the place its point on the head is seen. The face's sides, ears and the skin under the
+jaw are a profile photograph's, laid on the atlas through the person's fitted head (tools/blender/head/unwrap.py,
+`--sides`); what no photograph shows is the face's own skin carried on, with its grain.
 """
 import base64
 import json
 import os
 import sys
+
+# (A face a process, below: the linear algebra under numpy and scipy must not start its own threads in each, or the
+# processes, each with a thread a core, wait on one another and a build of minutes takes an hour.)
+for _threads in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ.setdefault(_threads, '1')
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy.interpolate import RBFInterpolator
 from scipy.ndimage import gaussian_filter, grey_closing, map_coordinates
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ft_sources import SETS, picks  # noqa: E402
+
+
+def place_distance(a, b):
+    """Great-circle distance between two places ([lat, lon], degrees), in radians."""
+    (lat1, lon1), (lat2, lon2) = np.radians(a), np.radians(b)
+    return float(np.arccos(np.clip(np.sin(lat1) * np.sin(lat2) + np.cos(lat1) * np.cos(lat2) * np.cos(lon1 - lon2), -1, 1)))
 
 # The atlas' size: 1024 x 512, twice the average faces' 512 x 256. A grid face (about 120 px between the eyes) gives about
 # one source pixel a texel across the face's middle at this size, a close-up about two; a close fighter's face, some 250 px
@@ -37,8 +52,17 @@ W, H = 1024, 512
 U_EYE, U_EAR = 0.0668, 0.258
 R_EYE, R_MOUTH, R_CHIN = 0.44, 0.70, 0.88
 R_BROW, R_NOSE = 0.383, 0.598
-U_WING, U_CORNER = 0.037, 0.055
-FREE = 2.0  # this many times as far out as a mark, the paint is where the photo has it: the cheek between takes up the difference
+U_CORNER = 0.055
+# The photo drawn onto the head's front view: the smoothest move of the picture (a thin plate's) that takes the head's
+# landmarks near the photo's, `WARP_SMOOTH` how loosely (the detector's landmarks jitter by a pixel or two, and on a
+# bare head a little more; held exactly, the picture creases between two that disagree). A texel is painted from the
+# front where its skin faces the front at all (`FACING`: the cosine, from none of it to all).
+# Not the lids' edges (the eyes' landmarks but their corners): the head model's eye is a closed lid's surface with the eye
+# painted on it (photoface.js draws a blink over it), and a photo's open eye drawn to a closed one's edges is a slit. The
+# corners set where the eye is and how wide; how far it is open is the photo's own.
+WARP_SMOOTH = 1e-3
+EYE_CORNERS = (33, 133, 263, 362)
+FACING = (0.0, 0.15)
 NEUTRAL = 0.45  # the cheeks' grey (low, so whites of the eyes can be brighter than a dark skin: up to 1/NEUTRAL of it)
 # Light flattened: the face's broad luminance (a blur of `DELIGHT_SIGMA` texels) divided out, `DELIGHT` of it, no shadow
 # lifted or highlight lowered past DELIGHT_RANGE. The head model shades its own sockets, nose and lips; a photo's shading
@@ -118,14 +142,44 @@ FRONT_REACH = (0.95, 0.7)
 THIN_DARK = 0.86
 THIN_SIZE = 9
 GLASSES = {'filipino-m2', 'korean-m2'}
-# The normal map: heights from the photo's fine luminance (creases and pores darker, deeper; brow hairs and lashes raised),
-# two bands, in texels of slope.
+# The normal map: only what the head model and its base's relief map cannot hold, which is the skin's fine relief: pores,
+# fine wrinkles, a lid's crease, the lips' lines, stubble. Heights from the photo's fine luminance alone (darker is
+# deeper), two bands of it (their blurs in texels: under 2 mm of skin; the nose's, the brow's and the cheek's shape and
+# every broader shade are below them and are left out), no deeper or higher than RELIEF_DEEP millimetres (a lip line
+# or a lid's edge is a dark line a millimetre wide, and by its darkness alone would be a trench three millimetres
+# deep). TEXEL_MM: a texel of the albedo on the face (a head 58 cm round over the atlas's width).
 RELIEF_FINE = (1.2, 3.0)  # the bands' blurs
-RELIEF_GAIN = (5.0, 2.5)  # each band's gain
+RELIEF_GAIN = (5.0, 2.5)  # each band's gain (heights in units of two texels)
+RELIEF_DEEP = 0.25
+TEXEL_MM = 0.57
 # The normal map's size: half the albedo's. The relief the photos hold (creases, the lips' lines, the brows' mass) is broader
 # than two texels of the albedo even on the close-ups, and the pores are the shader's own tiled map (pores.png); at the
 # albedo's size a face's normal map was 120 KB of PNG, at this 33 KB, for no difference seen on a close fighter.
-NORMAL_SIZE = (512, 256)
+# (768 x 384 since the faces' lids are in it: three quarters of the albedo's size, where it was a half. A lid's crease and
+# a forehead's lines are two or three texels of the albedo deep, and at half size were one texel, and gone. The same
+# share of the width as of the height: with all the height and half the width every crease came out a level ripple.)
+NORMAL_SIZE = (768, 384)
+# The eyes' openings are set back by RELIEF_SET millimetres, their own luminance left out of the height (an iris is dark,
+# not deep): the step at their edge is the lids' edge. Hair is not relief either: over the brows the map is flat (their
+# hairs' darkness would be a ridge or a trench across the brow).
+RELIEF_SET = 0.2
+# The face's sides (a profile photograph on the atlas, `--sides`): its colour is brought to the front's by the two's skin
+# where they overlap (the photographs were graded apart), and it takes over from the front as the front's own edge fades.
+# The ear (about `ear`: its middle and its spread, shares of the atlas's width and height: the head model's) keeps
+# skin as dark as `ear_floor` of the cheeks: its hollows are shade, and are the ear. Round it, from `hair` round the
+# head (shares of the width: where the sideburn begins), is where hair falls: skin there is read as strictly as over
+# the forehead (UPPER_FLOOR), and a beard is kept as the man's own only this side of it.
+SIDES = {'ear': (0.26, 0.565, 0.022, 0.09), 'ear_floor': 0.3, 'hair': (0.17, 0.21)}
+# Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
+# given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
+# `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
+GRAIN = {'patch': 44, 'sigma': 2.0, 'gain': 1.0}
+# The light the photographs share (`--shade`): they are all lit softly from the front, so after each face's own light
+# is flattened every skin is still darker down the nose's sides, in the sockets and under the lip by about the same
+# amount, and the head model, lit in the game, shades the same places again (a second, painted nose beside the lit
+# one). The middle face's skin lightness (the median over the faces of each texel's, over a blur of `sigma` texels
+# of skin alone, a texel that `least` of the faces show as skin) is divided out, `share` of it.
+COMMON = {'sigma': 4.0, 'share': 0.9, 'least': 0.2, 'size': (512, 256)}
 
 YY, XX = np.mgrid[0:H, 0:W].astype(float)
 CX, E = W / 2, U_EYE * W
@@ -190,36 +244,18 @@ def marks_of(p):
     }
 
 
-def project(mark):
-    """Where each atlas texel is in the (levelled) photo: (xx, yy) and the azimuth of each column."""
-    (x1, y1), (x2, y2) = mark['eyes']
-    cx, ey, half = mark['cx'], (y1 + y2) / 2, (x2 - x1) / 2
-    my = mark['mouth']
-    chin = ey + (my - ey) / 0.56
-    radius = half / np.sin(U_EYE * 2 * np.pi)
-    rows = (np.arange(H) + 0.5) / H
-    py = np.interp(rows, [R_BROW, R_EYE, R_NOSE, R_MOUTH, R_CHIN], [mark['brow'], ey, mark['nose'], my, chin])
-    above = rows < R_BROW
-    py[above] = mark['brow'] - (R_BROW - rows[above]) * (my - ey) / (R_MOUTH - R_EYE)
-    below = rows > R_CHIN
-    py[below] = chin + (rows[below] - R_CHIN) * (chin - my) / (R_CHIN - R_MOUTH)
-    du = np.abs((np.arange(W) + 0.5) / W - 0.5)
-
-    def drawn(model, photo):
-        at = np.arcsin(min(1.0, photo / radius)) / (2 * np.pi)
-        return np.interp(du, [0, model, FREE * model, 0.5], [0, at, FREE * model, 0.5]) - du
-    shift = tent(rows, R_EYE, R_NOSE, R_MOUTH)[:, None] * drawn(U_WING, mark['wing'])[None, :] + tent(rows, R_NOSE, R_MOUTH, R_CHIN)[:, None] * drawn(U_CORNER, mark['corner'])[None, :]
+def project(front, points):
+    """Where each atlas texel is in the photo, seen from the front: (xx, yy), how squarely each texel faces the front and
+    the azimuth of each column. `front`: the head's front view (fronts.py: `xy`, `facing`, `marks`); `points`: the
+    photo's landmarks."""
+    middle, span = points[:468].mean(axis=0), float(np.hypot(*(points[IRIS[1]] - points[IRIS[0]])))
+    held = np.setdiff1d(np.arange(468), [i for eye in EYES for i in eye if i not in EYE_CORNERS])
+    warp = RBFInterpolator(front['marks'][held].astype(float), (points[held] - middle) / span, kernel='thin_plate_spline', smoothing=WARP_SMOOTH)
+    h, w = front['xy'].shape[:2]
+    at = warp(front['xy'].reshape(-1, 2).astype(float)).reshape(h, w, 2) * span + middle
+    full = lambda image: np.asarray(Image.fromarray(image.astype(np.float32), mode='F').resize((W, H), Image.BILINEAR))
     az = ((np.arange(W) + 0.5) / W - 0.5) * 2 * np.pi
-    xx = cx + radius * np.sin(np.clip(az[None, :] + np.sign(az)[None, :] * shift * 2 * np.pi, -np.pi / 2, np.pi / 2))
-    yy = np.repeat(py[:, None], W, axis=1)
-    return xx, yy, az
-
-
-def unlevel(xx, yy, centre, angle):
-    """Levelled photo coordinates back to the photo's own."""
-    c, s = np.cos(angle), np.sin(angle)
-    rx, ry = xx - centre[0], yy - centre[1]
-    return centre[0] + rx * c - ry * s, centre[1] + rx * s + ry * c
+    return full(at[..., 0]), full(at[..., 1]), full(front['facing']), az
 
 
 def polygon_mask(shape, polys):
@@ -281,14 +317,13 @@ def under_brow(img, ref, eye_open):
 
 def cheeks_of(entry):
     """The cheeks' colour in a photo as it is: the median of a disc on each cheek (landmarks 205, 425) a sixth of the eyes' spacing across."""
-    img = Image.open(entry['source']).convert('RGB')
     p = np.array(entry['points'])
+    img = np.asarray(Image.open(entry['source']).convert('RGB'), dtype=np.float32) / 255
     r = max(2, int(np.hypot(*(p[473, :2] - p[468, :2])) / 6))
     values = []
     for i in (205, 425):
         x, y = p[i, :2].astype(int)
-        patch = np.asarray(img.crop((x - r, y - r, x + r + 1, y + r + 1)), dtype=np.float32) / 255
-        values.append(patch.reshape(-1, 3))
+        values.append(img[y - r:y + r + 1, x - r:x + r + 1].reshape(-1, 3))
     return np.median(np.concatenate(values), axis=0)
 
 
@@ -299,33 +334,39 @@ def source_for(fid, marks_all, closeups):
 
 
 def build(fid, entry, closeup, out):
-    img = np.asarray(Image.open(entry['source']).convert('RGB'), dtype=np.float32) / 255
     pts = np.array(entry['points'])
+    img = np.asarray(Image.open(entry['source']).convert('RGB'), dtype=np.float32) / 255
     flat_pts, centre, angle = levelled(pts)
     mark = marks_of(flat_pts)
-    xx, yy, az = project(mark)
-    sx, sy = unlevel(xx, yy, centre, angle)
+    sx, sy, facing, az = project(np.load(entry['front']), pts[:, :2])
     # Keep to the face's own cell (the grids' neighbours, the sheets' gutters).
     x0, y0, x1, y1 = entry['box']
     inside = ((sx > x0 + 1) & (sx < x1 - 2) & (sy > y0 + 1) & (sy < y1 - 2)).astype(np.float32)
     face = sample(img, sx, sy)
-    # An unwrapped image of the face from another source (a mesh fitted to the person with the photo projected on it, cast onto
-    # the atlas through the mesh: more exact than this 2D warp, the face's sides too), where one is given: its colour in place
-    # of the warp's, its alpha where it covers. The masks below are still the landmarks', warped (both land on the atlas's
-    # fixed places).
-    unwrapped = entry.get('unwrapped')
-    if unwrapped and os.path.exists(f'{unwrapped}/{fid}.png'):
-        given = Image.open(f'{unwrapped}/{fid}.png').convert('RGBA').resize((W, H), Image.LANCZOS)
-        given = np.asarray(given, dtype=np.float32) / 255
-        face, inside = given[..., :3], given[..., 3]
     # Regions from the landmarks, drawn in the photo, carried to the atlas.
     P = pts[:, :2]
     oval = sample(polygon_mask(img.shape, [P[FACE_OVAL]]), sx, sy)
     protect = sample(polygon_mask(img.shape, [P[EYES[0]], P[EYES[1]], P[BROWS[0]], P[BROWS[1]], P[LIPS]]), sx, sy)
     nostrils = sample(polygon_mask(img.shape, [P[NOSTRILS]]), sx, sy)
     # The face's front only (the photo's foreshortened sides are not used), and nothing past its cell.
-    front = smoothstep(*FRONT_REACH, np.abs(az))[None, :] * inside
+    front = smoothstep(*FRONT_REACH, np.abs(az))[None, :] * smoothstep(*FACING, facing) * inside
     oval = smoothstep(0.7, 1.0, blur(oval, EDGE_FEATHER)) * front
+    # The face's sides: a profile photograph already on the atlas (SIDES), where there is one: brought to the front's colour
+    # by the two's skin where they overlap, and laid where the front's own edge has faded. `cover`: all a photograph shows.
+    cover, ear = oval, np.zeros((H, W), dtype=np.float32)
+    sides = entry.get('sides')
+    if sides and os.path.exists(sides):
+        given = np.asarray(Image.open(sides).convert('RGBA').resize((W, H), Image.LANCZOS), dtype=np.float32) / 255
+        side_rgb, side_on = given[..., :3], smoothstep(0.5, 1.0, given[..., 3])
+        both = (oval > 0.5) & (side_on > 0.5) & (np.abs(XX - CX) > 1.2 * E)
+        if both.sum() > 200:
+            bright = lambda image: image[both][lum(image)[both] >= np.median(lum(image)[both])]
+            side_rgb = side_rgb * (np.median(bright(face), axis=0) / np.maximum(np.median(bright(side_rgb), axis=0), 1e-3))
+        take = side_on * (1 - oval)
+        face = face * (1 - take[..., None]) + side_rgb * take[..., None]
+        cover = np.maximum(oval, side_on)
+        u0, r0, du, dr = SIDES['ear']
+        ear = np.maximum.reduce([gauss(CX + side * u0 * W, r0 * H, du * W, dr * H) for side in (-1, 1)]) * side_on
     protect = np.clip(blur(protect, 1.5) * 1.6, 0, 1)
     # (The nostrils, dark as hair, kept: the nose's lower part, about the nostrils' row.)
     protect = np.maximum(protect, np.clip(blur(nostrils, 1.0) * 1.3, 0, 1) * smoothstep(R_NOSE * H - 0.04 * H, R_NOSE * H - 0.015 * H, YY))
@@ -349,16 +390,16 @@ def build(fid, entry, closeup, out):
         return smoothstep(SKIN_CHROMA * 1.3, SKIN_CHROMA * 0.8, dc) * smoothstep(floor - 0.08, floor + 0.05, level) * smoothstep(SKIN_LEVEL[1] + 0.2, SKIN_LEVEL[1], level)
     # The light flattened over the skin alone (a first, loose reading of it on the photo as it is: RAW_FLOOR), so hair or a
     # beard is not lifted by its own darkness into reading as skin.
-    raw_skin = skin_of(face, RAW_FLOOR) * oval
+    raw_skin = skin_of(face, RAW_FLOOR) * cover
     broad = blur(lum(face) * raw_skin, DELIGHT_SIGMA) / np.maximum(blur(raw_skin, DELIGHT_SIGMA), 1e-3)
     gain = np.clip((ref / np.maximum(broad, 1e-3)) ** DELIGHT, *DELIGHT_RANGE)
     flat = face * gain[..., None]
     # The cheeks' sides again, over a narrower blur (SIDE_DELIGHT): the shade under a cheekbone and down the face's sides is
     # narrower than the broad light's blur, and the head model's own cheeks shade it there again.
-    side = smoothstep(1.0 * E, 1.8 * E, np.abs(XX - CX)) * (1 - protect) * oval
+    side = smoothstep(1.0 * E, 1.8 * E, np.abs(XX - CX)) * (1 - protect) * cover
     lf = lum(flat)
     # (Over what is skin by colour, however dark: the shade itself is what is lifted.)
-    shaded = skin_of(face, SIDE_DELIGHT[2]) * oval
+    shaded = skin_of(face, SIDE_DELIGHT[2]) * cover
     narrow = blur(lf * shaded, SIDE_DELIGHT[0]) / np.maximum(blur(shaded, SIDE_DELIGHT[0]), 1e-3)
     lift = np.clip((ref / np.maximum(narrow, 1e-3)) ** SIDE_DELIGHT[1], *DELIGHT_RANGE)
     flat = flat * (1 + (lift - 1) * side)[..., None]
@@ -366,7 +407,7 @@ def build(fid, entry, closeup, out):
     # column), over a blur of ASYM_SIGMA texels, divided out: a side light's dark wedge down one side of the nose, one cheek
     # darker than the other. The face's own features are (near enough) symmetric and stay; its fine asymmetries (a mole, a
     # crease) are finer than the blur and stay too.
-    lo = blur(lum(flat) * oval + ref * (1 - oval), ASYM_SIGMA)
+    lo = blur(lum(flat) * cover + ref * (1 - cover), ASYM_SIGMA)
     flat = flat * np.clip(np.sqrt(lo[:, ::-1] / np.maximum(lo, 1e-3)), *ASYM_RANGE)[..., None]
     # The strip between the brow and the eye, where the photographed shade under the brow lies (UNDER_BROW).
     eye_open = sample(polygon_mask(img.shape, [P[EYES[0]], P[EYES[1]]]), sx, sy)
@@ -382,10 +423,22 @@ def build(fid, entry, closeup, out):
     near_lum = blur(lum(flat) * (1 - keep_out) + ref * keep_out, SHADE_LIFT['sigma'])
     lift = np.clip((ref / np.maximum(near_lum, 1e-3)) ** DELIGHT, *SHADE_LIFT['range'])
     flat = flat * (1 + (lift - 1) * region * SHADE_LIFT['share'])[..., None]
+    # The light the photographs share (COMMON): this face's skin lightness, for the middle face's to be found from (the first
+    # pass), and the middle face's divided out (the second).
+    # (Over the front alone: at the sides the middle face's darkness is its hair's.)
+    plain_skin = skin_of(flat, RAW_FLOOR) * oval * (1 - keep_out)
+    small = lambda image: np.asarray(Image.fromarray(image.astype(np.float32), mode='F').resize(COMMON['size'], Image.BOX))
+    tone = (small(blur(np.log(np.maximum(lum(flat), 1e-3) / ref) * plain_skin, COMMON['sigma'])), small(blur(plain_skin, COMMON['sigma'])))
+    if entry.get('shade') is not None:
+        shade = np.asarray(Image.fromarray(entry['shade'].astype(np.float32), mode='F').resize((W, H), Image.BILINEAR))
+        flat = flat * np.exp(-COMMON['share'] * shade * (1 - keep_out) * oval)[..., None]
     lower = smoothstep(R_NOSE * H - 0.01 * H, R_NOSE * H + 0.02 * H, YY) if entry['sex'] == 'male' else np.zeros((H, W))
     # (Over the forehead and temples, where hair falls, held to a narrower band: UPPER_FLOOR.)
     upper = np.clip(smoothstep(R_BROW * H - 0.015 * H, R_BROW * H - 0.04 * H, YY) + smoothstep(1.35 * E, 1.7 * E, np.abs(XX - CX)) * (YY < R_EYE * H + 0.02 * H), 0, 1)
-    skinlike = skin_of(flat, SKIN_LEVEL[0] + (UPPER_FLOOR - SKIN_LEVEL[0]) * upper)
+    # (And round the ear, where the sides' hair is: SIDES.)
+    past_face = smoothstep(SIDES['hair'][0] * W, SIDES['hair'][1] * W, np.abs(XX - CX))
+    upper = np.clip(upper + past_face * (1 - np.clip(ear * 2, 0, 1)), 0, 1)
+    skinlike = skin_of(flat, SKIN_LEVEL[0] + (UPPER_FLOOR - SKIN_LEVEL[0]) * upper + (SIDES['ear_floor'] - SKIN_LEVEL[0]) * ear * (1 - upper))
     # (Thin dark lines: strands of hair, glasses' frames.)
     thin_zone = smoothstep(R_BROW * H - 0.02 * H, R_BROW * H - 0.045 * H, YY) + smoothstep(0.6 * U_EAR * W, 0.8 * U_EAR * W, np.abs(XX - CX)) * (YY < R_NOSE * H)
     if entry.get('id') in GLASSES:
@@ -409,14 +462,23 @@ def build(fid, entry, closeup, out):
     bearded = entry['sex'] == 'male' and (entry.get('id') in BEARDED or min(shade) < BEARD_DARK)
     if bearded:
         # (His lower face kept as the photo has it, beard and all: not read texel by texel as skin or not.)
-        skinlike = np.maximum(skinlike, smoothstep(0.2, 0.8, blur(lower * (YY < R_CHIN * H + 0.01 * H), 4)))
+        # (This side of the ear, and nothing lighter than skin: a collar under the jaw is not his beard.)
+        dim = smoothstep(SKIN_LEVEL[1] + 0.2, SKIN_LEVEL[1], lum(flat) / ref)
+        skinlike = np.maximum(skinlike, smoothstep(0.2, 0.8, blur(lower * (YY < R_CHIN * H + 0.01 * H) * (1 - past_face), 4)) * dim)
     else:
         # (A clean-shaven man's lips kept whole, as a woman's.)
         keep_protect = np.maximum(keep_protect, protect * lower)
-    keep = oval * np.clip(np.maximum(skinlike, keep_protect), 0, 1)
+    keep = cover * np.clip(np.maximum(skinlike, keep_protect), 0, 1)
     keep = np.minimum(keep, blur(keep, 2.0) * 1.15)
     keep = np.minimum(keep, blur(keep, 4.0) * 1.3)
-    # (The rest of the head is that measured skin, the manifest's and the body's: the neck meets it.)
+    # The skin itself (the manifest's, which the body wears, and what the rest of the head is eased to) is the middle of
+    # the face's skin as it now is, not the cheeks' alone: under a soft light the cheeks under the eyes are a dark skin's
+    # brightest part (its sheen), and a head whose cheeks are the body's colour is darker than its own neck everywhere
+    # else. (A beard is not skin: his lower face is left out.)
+    sure = (keep > 0.8) & (protect < 0.1) & (oval > 0.8) & ((lower < 0.5) | (not bearded))
+    if sure.sum() > 500:
+        skin = np.median(flat[sure], axis=0)
+    # (The rest of the head is that skin, the manifest's and the body's: the neck meets it.)
     # Past the face: its colours carried out from its sure skin by ever wider blurs (a smooth continuation, not its rim's),
     # the photo faded into them over the feathered edge.
     # (Never from the lips, eyes or brows: they are not the skin to carry on.)
@@ -428,6 +490,18 @@ def build(fid, entry, closeup, out):
     neck = smoothstep(CR + 0.02 * H, H - 0.02 * H, YY)
     toward = near * (1 - neck)
     albedo = albedo * toward[..., None] + skin * (1 - toward[..., None])
+    # The skin carried on has the face's own grain (GRAIN), fading out down the neck (the body's skin has its own).
+    fine = lum(flat) / ref - blur(lum(flat) / ref, GRAIN['sigma'])
+    size = GRAIN['patch']
+    tiles = []
+    for side_ in (-1, 1):
+        x, y = int(CX + side_ * E - size / 2), int(ER + 0.42 * (MR - ER) - size / 4)
+        patch = fine[y:y + size, x:x + size]
+        tile = np.block([[patch, patch[:, ::-1]], [patch[::-1], patch[::-1, ::-1]]])
+        tiles.append(np.tile(tile, (H // (2 * size) + 1, W // (2 * size) + 1))[:H, :W])
+    # (The two cheeks' tiles a third of a tile apart, so neither's repeat shows.)
+    grain = (tiles[0] + np.roll(tiles[1], (2 * size // 3, 2 * size // 3), axis=(0, 1))) / np.sqrt(2)
+    albedo = albedo * (1 + GRAIN['gain'] * grain * (1 - keep) * (1 - neck))[..., None]
     # Sharpness evened out between the soft older sets and the sharp newer ones.
     l = lum(albedo)
     face_area = (keep > 0.8) & (protect < 0.1)
@@ -443,18 +517,23 @@ def build(fid, entry, closeup, out):
     own = np.clip(np.maximum(protect, eyes), 0, 1)[..., None]
     tint = tint * own + (1 + (tint - 1) * TINT_KEEP) * (1 - own)
     rel = tint * level[..., None] * NEUTRAL
-    # The normal map: fine relief from the photo's luminance, the brows' and lashes' hairs raised, the rest dark-is-deep.
+    # The normal map: the skin's fine relief from the photo's fine luminance (RELIEF_*), flat over the brows, capped, the eyes'
+    # openings smooth and set back.
     lr = lum(rel) / NEUTRAL
-    hair_up = np.clip(blur(sample(polygon_mask(img.shape, [P[BROWS[0]], P[BROWS[1]]]), sx, sy), 1.5) * 1.5, 0, 1)
-    sign = 1 - 2 * hair_up
-    bands = [(lr - blur(lr, s)) * g for s, g in zip(RELIEF_FINE, RELIEF_GAIN)]
-    height = (bands[0] + bands[1]) * sign * keep
+    unit = 2 * TEXEL_MM
+    brows_flat = 1 - np.clip(blur(sample(polygon_mask(img.shape, [P[BROWS[0]], P[BROWS[1]]]), sx, sy), 1.5) * 1.5, 0, 1)
+    height = sum((lr - blur(lr, sigma)) * gain for sigma, gain in zip(RELIEF_FINE, RELIEF_GAIN)) * keep * brows_flat
+    height = np.tanh(height * unit / RELIEF_DEEP) * RELIEF_DEEP / unit
+    opening = np.clip(blur(eyes, 1.0) * 1.5, 0, 1)
+    height = height * (1 - opening) - RELIEF_SET / unit * opening
     height = np.asarray(Image.fromarray(height.astype(np.float32), mode='F').resize(NORMAL_SIZE, Image.BOX))
     gy, gx = np.gradient(height)
+    # (Slopes over two texels of the albedo, as the gains above were set, whatever the map's own size.)
+    gx, gy = gx * 2 * NORMAL_SIZE[0] / W, gy * 2 * NORMAL_SIZE[1] / H
     nrm = np.stack([-gx, gy, np.ones_like(height)], axis=2)
     nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     Image.fromarray((np.clip(rel, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{out}/{fid}-albedo.jpg', quality=JPEG_QUALITY, optimize=True, progressive=True)
-    Image.fromarray(((nrm * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8)).save(f'{out}/{fid}-normal.png', optimize=True)
+    Image.fromarray(((nrm * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8)).save(f'{out}/{fid}-normal.jpg', quality=NORMAL_QUALITY, subsampling=0, optimize=True)
     thumb = Image.fromarray((np.clip(rel, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((32, 16), Image.BOX)
     # The hair's colour: the darker half of a band over the forehead (part background: capped, as the average faces' was).
     ey = (mark['eyes'][0][1] + mark['eyes'][1][1]) / 2
@@ -474,11 +553,15 @@ def build(fid, entry, closeup, out):
     hexed = lambda c: '#%02x%02x%02x' % tuple(int(round(min(1, max(0, v)) * 255)) for v in c)
     ipd = mark['eyes'][1][0] - mark['eyes'][0][0]
     return {'sex': entry['sex'], 'set': entry['set'], 'slot': entry.get('slot'), 'closeup': closeup, 'skin': hexed(skin), 'hair': hexed(hair),
-            'measured': {'noseWidth': float(2 * mark['wing'] / ipd)}, 'sharpen': round(amount, 2), 'detail': round(detail, 4), 'beardiness': round(beardiness, 2), 'beard': bool(bearded),
+            'tone': tone, 'measured': {'noseWidth': float(2 * mark['wing'] / ipd)}, 'sharpen': round(amount, 2), 'detail': round(detail, 4), 'beardiness': round(beardiness, 2), 'beard': bool(bearded),
             'thumb': base64.b64encode(np.asarray(thumb).tobytes()).decode()}
 
 
 JPEG_QUALITY = 85  # (of the albedo: 90 doubled the bytes for no difference seen on a close fighter)
+# The normal map is a JPEG too, every channel at full size (its two slopes are its red and green: halved as a picture's
+# colour is, they blur into each other): a fifth of the PNG's bytes, and its error (a unit or two of 255) is under the
+# photo's own grain.
+NORMAL_QUALITY = 90
 
 
 def gauss_full(x, y, sx, sy):
@@ -514,7 +597,7 @@ def settle_set_skins(faces):
 def preview(fid, face, out):
     """A lit preview of a face, its skin applied, for the contact sheets (not shipped)."""
     rel = np.asarray(Image.open(f'{out}/{fid}-albedo.jpg'), dtype=np.float32) / 255
-    nrm = np.asarray(Image.open(f'{out}/{fid}-normal.png'), dtype=np.float32) / 255 * 2 - 1
+    nrm = np.asarray(Image.open(f'{out}/{fid}-normal.jpg'), dtype=np.float32) / 255 * 2 - 1
     skin = np.array([int(face['skin'][i:i + 2], 16) / 255 for i in (1, 3, 5)])
     light = np.array([0.4, 0.45, 0.8])
     shade = np.clip(nrm @ (light / np.linalg.norm(light)), 0, 1) * 0.6 + 0.4
@@ -531,21 +614,56 @@ def main():
     args = [arg for arg in sys.argv[1:] if not arg.startswith('--')]
     root, landmarks, out = args[:3]
     only = set(args[3:])
-    # `--unwrapped=DIR`: faces already unwrapped onto the atlas elsewhere (DIR/<faceId>.png, RGBA, alpha where it covers),
-    # used in place of the warp for the faces it has.
-    unwrapped = next((arg.split('=', 1)[1] for arg in sys.argv[1:] if arg.startswith('--unwrapped=')), None)
+    # `--fronts=DIR`: each set's and sex's head seen from the front (DIR/<set>-<m|w>.npz: tools/blender/head/fronts.py).
+    fronts_dir = next(arg.split('=', 1)[1] for arg in sys.argv[1:] if arg.startswith('--fronts='))
+    # `--sides=DIR`: the faces' sides from their profile photographs, already on the atlas (DIR/<faceId>.png, RGBA, alpha
+    # where the profile shows the head: tools/blender/head/unwrap.py). A face with none of its own takes its set's and
+    # sex's (the picked face's: the same people's skin, ears and hairline, brought to its own colour), and a set and sex
+    # with none the nearest set's on the map that has one.
+    sides_dir = next((arg.split('=', 1)[1] for arg in sys.argv[1:] if arg.startswith('--sides=')), None)
+    # `--shade=FILE`: the light the photographs share (COMMON), a .npy the first full build writes and every build after
+    # divides out; without the file a full build is run twice, the first time to find it.
+    shade_file = next((arg.split('=', 1)[1] for arg in sys.argv[1:] if arg.startswith('--shade=')), None)
     os.makedirs(out, exist_ok=True)
     marks_all = json.load(open(landmarks))
     chosen = picks(root)
     closeups = {f'{sid}-{p[sex]}' for sid, p in chosen.items() for sex in ('male', 'female')}
     ids = [k for k in marks_all if '@' not in k and (not only or k in only)]
-    jobs = []
-    for fid in ids:
-        entry, closeup = source_for(fid, marks_all, closeups)
-        jobs.append((fid, {**entry, 'id': fid, 'slot': marks_all[fid]['slot'], 'grid': marks_all[fid] if closeup else None, 'unwrapped': unwrapped}, closeup, out))
-    # (A face a process: the faces are independent, and each takes some seconds.)
-    with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 1)) as pool:
-        made = list(pool.map(build_job, jobs))
+    def sides_for(fid):
+        if not sides_dir:
+            return None
+        sid, sex = marks_all[fid]['set'], marks_all[fid]['sex']
+        has = lambda other: other in chosen and os.path.exists(f"{sides_dir}/{other}-{chosen[other][sex]}.png")
+        if os.path.exists(f'{sides_dir}/{fid}.png'):
+            return f'{sides_dir}/{fid}.png'
+        near = sid if has(sid) else min((other for other in SETS if has(other)), key=lambda other: place_distance(SETS[sid][4], SETS[other][4]), default=None)
+        return f"{sides_dir}/{near}-{chosen[near][sex]}.png" if near else None
+
+    def run(shade):
+        jobs = []
+        for fid in ids:
+            entry, closeup = source_for(fid, marks_all, closeups)
+            jobs.append((fid, {**entry, 'id': fid, 'slot': marks_all[fid]['slot'], 'grid': marks_all[fid] if closeup else None, 'front': f"{fronts_dir}/{marks_all[fid]['set']}-{'m' if marks_all[fid]['sex'] == 'male' else 'w'}.npz", 'sides': sides_for(fid), 'shade': shade}, closeup, out))
+        # (A face a process: the faces are independent, and each takes some seconds.)
+        with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 1)) as pool:
+            return jobs, list(pool.map(build_job, jobs))
+
+    shade = np.load(shade_file) if shade_file and os.path.exists(shade_file) else None
+    jobs, made = run(shade)
+    if shade is None and shade_file and not only:
+        # The middle face's skin lightness: each texel's median over the faces that show skin there.
+        tones = np.stack([np.where(face['tone'][1] > 0.5, face['tone'][0] / np.maximum(face['tone'][1], 1e-3), np.nan) for face in made])
+        shown = np.mean(~np.isnan(tones), axis=0)
+        with np.errstate(all='ignore'):
+            shade = np.where(shown >= COMMON['least'], np.nanmedian(tones, axis=0), 0.0).astype(np.float32)
+        # (About its own middle: the faces' skins are not made lighter or darker by it, only evened.)
+        shade = shade - np.median(shade[shown >= 0.9])
+        shade = np.where(shown >= COMMON['least'], shade, 0.0).astype(np.float32)
+        np.save(shade_file, shade)
+        print('the shared light: from', round(float(np.exp(shade.min())), 2), 'to', round(float(np.exp(shade.max())), 2), 'of the skin', flush=True)
+        jobs, made = run(shade)
+    for face in made:
+        face.pop('tone')
     faces = {}
     for (fid, _entry, closeup, _out), face in zip(jobs, made):
         faces[fid] = face

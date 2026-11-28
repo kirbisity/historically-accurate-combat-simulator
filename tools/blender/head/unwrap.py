@@ -1,6 +1,6 @@
-# python3 unwrap.py <work folder> <out folder> [<faceId> ...] : the side of each picked person's face, from the profile
+# python3 unwrap.py <work folder> <out folder> [<faceId> ...] : the side of each picked person's head, from the profile
 # photograph, laid on the photo atlas through the person's fitted head, for tools/photofaces/ft_build.py
-# `--unwrapped=<out folder>` (<out>/<faceId>.png, 1024 by 512, the atlas's own layout, alpha where the profile covers skin).
+# `--sides=<out folder>` (<out>/<faceId>.png, 1024 by 512, the atlas's own layout, alpha where the profile shows the head).
 #
 # The work folder holds bases.py's fields.npz (every face's corrected FaceBuilder head, and where each point of the atlas
 # lies on FaceBuilder's heads) and facebuilder.py's fits (each photograph's own camera). A texel's colour is the profile
@@ -8,8 +8,9 @@
 # side the profile shows is laid on the other side too. Only the side: the face's front is ft_build.py's own, laid
 # through the face detector's landmarks, which puts the eyes' corners, the nostrils and the lips exactly on the atlas's
 # places (the heads' landmarks were moved to the same detector's, bases.py), where this projection, through a
-# correspondence of surfaces, smears a lid over the eye's white. A face with no profile gets no file, and its sides are
-# filled from its own skin as before.
+# correspondence of surfaces, smears a lid over the eye's white. Everything the profile shows there is laid, hair,
+# scarf and collar too: ft_build.py keeps what is skin (the cheek's side, the ear, under the jaw) and fills the rest.
+# A face with no profile gets no file (ft_build.py gives it its set's).
 #
 # (The photograph's light is not taken out here by the head's shape. That was tried: the skin's lightness fitted as a
 # smooth function of the surface's direction and divided out. Over a face the fit reads a beard's shadow and a nose's
@@ -24,10 +25,9 @@ UNWRAP = dict(
     # `facing[1]`; a texel hidden behind a nearer one (the cheek behind the nose, in profile) by more than `hidden`
     # (FaceBuilder's units: 4 mm) does not count.
     facing=(0.17, 0.6), hidden=0.04,
-    # The skin the profile is trusted for: from `side[0]` to `side[1]` round (the cheek's side to before the ear) and
-    # between `sideRows` (under the temple's hair to the jaw). Beyond is hair, ear, scarf and collar: ft_build.py fills it
-    # from the face's own skin.
-    side=(0.1, 0.235), sideRows=(0.36, 0.86), fade=0.03,
+    # What the profile is laid over: from `side[0]` round (where the front photograph's own edge begins to fade) to
+    # `side[1]` (behind the ear), and between `sideRows` (the temple to under the jaw; below it the profiles show collars and scarves).
+    side=(0.08, 0.38), sideRows=(0.2, 0.88), fade=0.03,
 )
 
 def pixels(fit, view, points):

@@ -184,8 +184,10 @@ def landmarks_on(head, albedo):
     size = cam['size']; raw = np.array([[p.x * size, p.y * size] for p in found.multi_face_landmarks[0].landmark[:468]])
     seen = np.argwhere(index >= 0); _, nearest = cKDTree(seen[:, ::-1]).query(raw)
     points = head.fine.reshape(-1, 3)[index[seen[nearest, 0], seen[nearest, 1]]]
-    twin = np.array([np.argmin(((points - p * [1, 1, -1]) ** 2).sum(1)) for p in points]); twin = np.where(twin[twin] == np.arange(len(points)), twin, np.arange(len(points)))
-    return (points + points[twin] * [1, 1, -1]) / 2
+    # both sides alike: a landmark and its twin across the middle (each the other's nearest when mirrored) meet half way; one
+    # with no such twin stays where the detector put it (averaged with its own mirror image it would land on the middle line)
+    twin = np.array([np.argmin(((points - p * [1, 1, -1]) ** 2).sum(1)) for p in points]); paired = twin[twin] == np.arange(len(points))
+    return np.where(paired[:, None], (points + points[twin] * [1, 1, -1]) / 2, points)
 
 def warp_of(centres, moves, smoothing):
     """The smoothest move of space that passes near each centre's move: a function of points [n, 3] (a cubic kernel: the
@@ -195,6 +197,8 @@ def warp_of(centres, moves, smoothing):
 
 # ---- FaceBuilder's fits ---------------------------------------------------------------------------------------------------
 
+# (the face detector's landmarks round the face's outline)
+OUTLINE = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
 EYES = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246, 263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466]
 
 def load_fits(folder):
@@ -312,8 +316,11 @@ class Atlas:
         self.rows_at = np.arange(step // 2, H, step); self.columns_at = np.arange(step // 2, W, step)
         self.rows, self.dus = head.rows[self.rows_at], head.dus[self.columns_at]; h, w = len(self.rows), len(self.dus)
         ground = head.ground[np.ix_(self.rows_at, self.columns_at)]; normals = normals_of(head.ground)[np.ix_(self.rows_at, self.columns_at)]
-        # the mean head laid in the template's frame by the landmarks the two share (a mirror's turn allowed: the frames' hands differ)
-        self.scale, self.turn, self.shift = similarity(topology.landmarks(mean), marks, mirror=True)
+        # the mean head laid in the template's frame by the landmarks the two share (a mirror's turn allowed: the frames' hands differ).
+        # Not the face's outline (OUTLINE): those landmarks are where a view's silhouette falls, not points of the skin, and
+        # on a head seen a little differently they are another place (they drew the ear two fingers forward).
+        inner = np.setdiff1d(np.arange(len(marks)), OUTLINE); marks = marks[inner]; theirs_marks = topology.landmarks(mean)[inner]
+        self.scale, self.turn, self.shift = similarity(theirs_marks, marks, mirror=True)
         laid = self.to_head(mean); facing = topology.normals(mean) @ self.turn
         # the template's points taken towards the mean head's: by the landmarks over the face, and behind them by the
         # point of each head that lies the same way from the centre
@@ -321,7 +328,7 @@ class Atlas:
         ways = ways[(ways[:, 0] < 0.1) | (ways[:, 1] > 0.75)]
         along = lambda cloud: cloud[cKDTree(cloud / np.linalg.norm(cloud, axis=1, keepdims=True)).query(ways)[1]]
         outer = laid[(facing * laid).sum(1) > 0]; ours, theirs = along(ground.reshape(-1, 3)), along(outer)
-        warp = warp_of(np.concatenate([marks, ours]), np.concatenate([self.to_head(topology.landmarks(mean)) - marks, theirs - ours]), CORRECT['smoothing'])
+        warp = warp_of(np.concatenate([marks, ours]), np.concatenate([self.to_head(theirs_marks) - marks, theirs - ours]), CORRECT['smoothing'])
         moved = ground.reshape(-1, 3) + warp(ground.reshape(-1, 3))
         distance, ids = cKDTree(laid).query(moved, k=6)
         agree = (facing[ids] * normals.reshape(-1, 1, 3)).sum(-1) > FIELD['facing']

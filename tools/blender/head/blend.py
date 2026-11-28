@@ -14,8 +14,9 @@ BLEND = dict(
     lens=95, sensor=36,   # the cameras (the at-blender-head skill's lens)
     frame=3.6,            # the picture's height at the head's centre, head radii (headview.py VIEW.frame)
     size=640,
-    # The photo face each base is shown with (assets/faces/<sex>-<region>-albedo.jpg; its skin colour from the manifest).
-    faces=dict(westEurasian='england', eastAsian='china', african='westAfrica', southeastAsian='thailand', amerindian='peru'),
+    # The reference set whose picked face each base is shown with (assets/faces/<faceId>-albedo.jpg; its skin colour
+    # from the manifest): one of the base's own anchor sets.
+    faces=dict(westEurasian='british', eastAsian='chinese', african='westAfrican', southeastAsian='thai', amerindian='preColonialAndean'),
 )
 data = np.load(f'{work}/heads-{sex}.npz')
 bases = [name for name in data.files if name not in ('uv', 'template', 'plain')]
@@ -50,7 +51,7 @@ for base in bases:
     key.data.foreach_set('co', points.ravel()); key.value = 0
 # the material: a photo face's albedo times its skin colour, the base's relief
 import json
-manifest = json.load(open(f'{repo}/assets/faces/manifest.json'))
+manifest = json.load(open(f'{repo}/assets/faces/manifest.json')); picks = json.load(open(f'{work}/measures.json'))['picks']
 material = bpy.data.materials.new('photo face'); material.use_nodes = True
 nodes, links = material.node_tree.nodes, material.node_tree.links
 shader = nodes['Principled BSDF']; shader.inputs['Roughness'].default_value = 0.7
@@ -62,8 +63,8 @@ nodes.active = picture
 mesh.materials.append(material)
 images = {}
 for base in bases:
-    region = BLEND['faces'][base]
-    images[base] = (bpy.data.images.load(f'{repo}/assets/faces/{sex}-{region}-albedo.jpg'), bpy.data.images.load(f'{repo}/assets/faces/relief-{sex}-{base}.png'), manifest['faces'][f'{sex}-{region}']['skin'])
+    face = f"{BLEND['faces'][base]}-{picks[BLEND['faces'][base]]['m' if sex == 'male' else 'w']}"
+    images[base] = (bpy.data.images.load(f'{repo}/assets/faces/{face}-albedo.jpg'), bpy.data.images.load(f'{repo}/assets/faces/relief-{sex}-{base}.png'), manifest['faces'][face]['skin'])
     images[base][1].colorspace_settings.name = 'Non-Color'
     for image in images[base][:2]: image.use_fake_user = True
 

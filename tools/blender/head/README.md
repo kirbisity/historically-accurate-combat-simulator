@@ -23,7 +23,8 @@ mediapipe==0.10.14` in a virtual environment: the newer MediaPipe has no `soluti
 | What tells the groups apart | scratchpad notes of beautyanalysis.com's face variations (three masks: Caucasian, Asian, African) |
 
 Three of the profiles are of another person than their close-up (French man, Black South African woman, Mexican man:
-the reference folder's README): those three heads are fitted from the front alone.
+the reference folder's README): those three heads are fitted from the front alone, and their faces' sides in the
+textures are another set's.
 
 ## The order
 
@@ -36,14 +37,23 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
     python3 $H/grid.py female
     python3 $H/refs.py $R refs       # refs/master/<set>-<m|w>-<front|profile>.jpg, refs/comp/<set>-<m1..w4>.jpg
     $PY $H/measure.py refs $R/portraits/master-sheets/picks.txt measures.json
-    Blender -b --python $H/facebuilder.py -- refs fb                   # fb/fb-<set>-<m|w>.npz, a person's head each
-    $PY $H/bases.py . <repo>         # bases.json, fits.json, heads-<sex>.npz, the sheets; <repo>/assets/faces/relief-<sex>-<base>.png
+    $PY $H/sculpts.py . <repo>       # sculpts/master/sculpt-<m|w>-<front|profile>.jpg, sculpts.json: the sculpts as two more people
+    Blender -b --python $H/facebuilder.py -- refs fb-picks picks       # the 58 picked people, close-up and profile
+    Blender -b --python $H/facebuilder.py -- refs fb-fronts fronts     # the same people from the close-up alone
+    Blender -b --python $H/facebuilder.py -- refs fb-faces faces       # the 232 faces of the grids
+    Blender -b --python $H/facebuilder.py -- sculpts fb-sculpts picks  # the two sculpts' own heads
+    $PY $H/bases.py . <repo>         # bases.json, fits.json, fields.npz, heads-<sex>.npz, measures.txt, the sheets; <repo>/assets/faces/relief-<sex>-<base>.png
     node <repo>/tools/headbases.mjs bases.json      # writes src/headgrid-data.js
-    node <repo>/tools/headrings.mjs > <repo>/src/headrings-data.js
+    node <repo>/tools/headrings.mjs > rings.js && mv rings.js <repo>/src/headrings-data.js   # (not straight into the file: the tool reads it)
     node <repo>/tools/facefits.mjs fits.json        # writes src/facebases-data.js
+    $PY $H/unwrap.py . sides         # sides/<faceId>.png: each picked person's profile on the atlas
+    python3 -I <repo>/tools/photofaces/ft_build.py $R <landmarks.json> faces --sides=sides --shade=shade.npy   # the faces' maps (tools/photofaces/README.md)
     Blender -b --python $H/blend.py -- . <repo> male ../hacs-heads-male.blend renders
     Blender -b --python $H/blend.py -- . <repo> female ../hacs-heads-female.blend renders
     node --test <repo>/test/headlattice.test.js <repo>/test/facebases.test.js <repo>/test/facecustom.test.js
+
+`bases.py . <repo> bases` leaves the 58 people's sheets out (a third of the time); `... fields` writes fields.npz alone;
+`... <person>,<person>` draws those people's sheets only.
 
 - `cast.py`: a sculpt's head cast along rays from its centre on an even lattice (720 by 1440): its outer surface, its
   smooth normal and its first surface from inside, every opening but the neck's and the eyes' closed. The second argument
@@ -58,26 +68,42 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
   cast carries).
 - `measure.py`: every front's landmarks (MediaPipe Face Mesh, 468 a face) and socket light, every profile's outline (the
   head cut from its background).
-- `facebuilder.py`: FaceBuilder's Auto Align by script, for each of the 58 picked people: the face found in the front and
-  in the profile, the head posed to each, FaceBuilder's preset pins put on and its head's shape solved for them. Runs
-  without a window.
-- `bases.py`: the heart of it (its header says how). A template (the two sculpts mixed) is laid on each person's
-  FaceBuilder head: its landmarks moved onto the head's points under the photograph's landmarks, then its surface laid on
-  the head's surface. A base head is the mean of its anchor people's heads, with the sex's departure the same for every
-  base. Also each set's shares of the bases (from the sets' landmarks and profiles) and the sheets: `person-<person>.jpg`
-  (each fitted head against its own photographs) and `check-<base>-<sex>.jpg`. A person with no `fb-<person>.npz` is
-  fitted from the landmarks and the profile's outline alone (the route used before FaceBuilder: much weaker, see its sheets).
+- `sculpts.py`: each sculpt drawn from the front and in left profile as a photograph would show it, with its landmarks
+  and its profile's outline: FaceBuilder then fits the sculpts as it fits the people, which says which of its heads a
+  sculpt is.
+- `facebuilder.py`: FaceBuilder's Auto Align by script: the face found in each photograph, the head posed to it,
+  FaceBuilder's preset pins put on and its head's shape solved for them. Runs without a window. Every head has the same
+  18 024 points in one space, and each photograph's camera is kept. `texture:<person>` writes FaceBuilder's own texture
+  of one person, for comparison (not used).
+- `bases.py`: the heart of it (its header and its config say how, value by value). A head is its sex's template (0.8 of
+  that sex's sculpt, 0.2 of the other's) moved by a smooth field: the difference between the person's FaceBuilder head
+  and the template's own FaceBuilder head, carried over the atlas, trusted over the face, held at nothing over the back
+  of the skull, the crown and the cut neck, and the smoothest field between. Nothing is laid on another surface, so no
+  triangle turns over (it counts them, on every face and base). FaceBuilder's heads are first corrected by what the
+  photographs measure (measures.txt has the figures): they keep about two thirds of a face's departure from the mean, so
+  the departure is made half as large again (`EXPRESS`); their landmarks are moved, in each photograph's own camera,
+  to where the face detector finds them, less the two's standing disagreement; their profile is moved onto the
+  photograph's outline; and the eyes are set deeper or flatter by the socket's light (`SOCKET`). A base head is the mean
+  of its anchor sets' faces (all four a set and sex), with the sex's departure the same for every base. A set's shares of
+  the bases are the mix of bases nearest its mean head in FaceBuilder's space, the anchor sets' own variation left out
+  (`SHARES`); the log gives, per set and sex, how far the mean head lies from that mix. Sheets: `person-<person>.jpg`
+  (each fitted head against its own photographs), `bases-<sex>.jpg`, `bases-grazing.jpg` (a raking light: creases
+  show), `bases-sexes.jpg` (each base's man beside its woman), `man-sculpt-base-people.jpg`.
+- `unwrap.py`: each picked person's profile photograph laid on the atlas through that person's fitted head and the
+  profile's own camera (fields.npz), both sides alike: the sides, ears and under-jaw skin of the faces' maps.
 - `headview.py`: the 95 mm camera and the drawing of a head that bases.py fits and checks with.
 - `tools/headbases.mjs`: packs bases.json as src/headgrid-data.js (generated: do not edit by hand).
-- `tools/facefits.mjs`: each reference face's own sliders (the customiser's, src/facecustom/), fitted to its landmarks on
-  its set's mix of the bases; with the sets' shares, src/facebases-data.js (generated).
+- `tools/facefits.mjs`: each reference face's own sliders (the customiser's, src/facecustom/), fitted to its own
+  corrected head's points over the face on its set's mix of the bases; with the sets' shares, src/facebases-data.js
+  (generated). The sliders reach about a fifth of the way from the set's head to the face's own (2.6 mm to 2.1 mm root
+  mean square): what the slider set can express, not widened here.
 - `blend.py`: the inspection files (below) and a render of each base from the front and the side at 95 mm.
 
 ## Inspection blends
 
 `~/Documents/3d_modeling/blender/hacs_heads/hacs-heads-male.blend` and `hacs-heads-female.blend`: one mesh a sex (the
 atlas as its UV map, 122 thousand points), a shape key for each base (`Basis` is the sex's template: slide a base's key to 1
-to see it, two at a half each to see a mix), a photo face's albedo and that base's relief on it (the others are in the
+to see it, two at a half each to see a mix; the neck's cut edge is left off), a photo face's albedo and that base's relief on it (the others are in the
 file: pick them in the material's two image nodes), and two cameras of 95 mm, front and left profile. The body family's
 are in `~/Documents/3d_modeling/blender/hacs_family/` (tools/blender/family/README.md).
 
@@ -87,7 +113,7 @@ KeenTools FaceBuilder for Blender (keentools.io) fits a statistical head model t
 is open (GPL-3: github.com/KeenTools/keentools-blender), its core library is closed and licensed. Its Auto Align is three
 calls on the core's `FaceBuilder` object (`detect_faces`, `detect_face_pose`, `add_preset_pins_and_solve`), none of which
 goes through the viewport: facebuilder.py makes those calls directly. Its licence (EULA of 20 August 2026): the Trial is
-15 days from first use, open to anyone, and commercial use and publishing the output are allowed under it without
+15 days from first use (here: 28 November 2026), open to anyone, and commercial use and publishing the output are allowed under it without
 royalties (the summary and clause 2; clause 2.6, "any purpose, including paid services", lists the paid and free licences
 and not the Trial). After the trial the script stops with an `UnlicensedException` until a licence is bought; the heads
 already made, and everything in the repository, do not need it.

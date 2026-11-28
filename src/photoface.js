@@ -62,8 +62,11 @@ export const PHOTO_FACES = {
   // A made face (facecustom/): the painted detail a dealt face draws by lot, at about the middle of its lot (freckles on those
   // peoples who freckle, a few moles, a light skin's ruddiness), fixed, so a face is the same face every time it is built.
   custom: { freckles: 0.3, moles: 0.006, redness: 0.4 },
-  // How much of each face's own fine relief (its -normal.png, from its photo) is laid over the head model's relief map.
-  fineRelief: 1,
+  // How much of each face's own fine relief (its -normal.jpg, from its photo: pores, fine wrinkles, the lids' edges, stubble)
+  // is laid over the head model's relief map. Chosen by eye against the photographs, the same four faces at 0, 0.5, 1 and
+  // 2: at 1 a young face's forehead and cheeks read as lined, at 0.5 the stubble and the lids still show and the face
+  // is its photograph's age.
+  fineRelief: 0.5,
   // A face whose photo has a beard or moustache in it (manifest `beard`: tools/photofaces/ft_build.py BEARDED): the share of
   // the shader's own stubble painted over it (the photo's is there already).
   beardStubble: 0.3,
@@ -142,7 +145,7 @@ export function photoFaceStats() {
   let shared = 0;
   let total = 0;
   for (const [file, { bytes }] of photoTextures) {
-    const face = /^(.*)-(albedo\.jpg|normal\.png)$/.exec(file);
+    const face = /^(.*)-(albedo\.jpg|normal\.jpg)$/.exec(file);
     if (face) faces[face[1]] = (faces[face[1]] ?? 0) + bytes;
     else shared += bytes;
     total += bytes;
@@ -556,7 +559,7 @@ vec3 mkLay(vec3 base, vec3 pigment, float a) {
 /**
  * The head's material for a face: lit (standard), the face's albedo with the fighter's detail painted over it (shared masks:
  * detail.png, wrinkles.png, pores.png; tools/photofaces/ft_shared.py), the head model's relief map with the face's own fine
- * relief (its -normal.png, PHOTO_FACES.fineRelief), age lines and pores over it, the shared roughness map, the body's marks and the face's shadow per vertex (photohead.js), a blink (the eyelids drawn
+ * relief (its -normal.jpg, PHOTO_FACES.fineRelief), age lines and pores over it, the shared roughness map, the body's marks and the face's shadow per vertex (photohead.js), a blink (the eyelids drawn
  * down over the eyes: `userData.lid`, 0 open to 1 shut), a fill on the face's ambient light (PHOTO_FACES.fill) and the sun's
  * light let a way through the skin (PHOTO_FACES.scatter). Its colour is the fighter's skin (over the atlas' neutral). In a crowd
  * (`painted`) its colours are per vertex instead (paintFromFace).
@@ -573,7 +576,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
     map: photoTexture(`${cast.faceId}-albedo.jpg`),
     // (On the head model the relief of the base head his own is most of, baked over its lattice (tools/blender/head/bases.py),
     // and the face's fine relief laid over it in the shader; on the drawn head the face's alone.)
-    normalMap: photoTexture(PHOTO_HEAD.model.on ? `relief-${cast.sex}-${shapeForCast(cast).relief}.png` : `${cast.faceId}-normal.png`),
+    normalMap: photoTexture(PHOTO_HEAD.model.on ? `relief-${cast.sex}-${shapeForCast(cast).relief}.png` : `${cast.faceId}-normal.jpg`),
     roughnessMap: photoTexture('rough.png'),
     roughness: 1,
     metalness: 0,
@@ -590,7 +593,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const tint = new THREE.Vector3(...['r', 'g', 'b'].map((c) => Math.min(1, Math.max(0.12, hair[c] / Math.max(0.05, skin[c])))));
   const d = cast.detail;
   const uniforms = {
-    faceFine: { value: photoTexture(`${cast.faceId}-normal.png`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceLid: { value: 0 },
+    faceFine: { value: photoTexture(`${cast.faceId}-normal.jpg`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceLid: { value: 0 },
     faceDetail: { value: photoTexture('detail.png') }, faceWrinkleMap: { value: photoTexture('wrinkles.png') }, facePores: { value: pores },
     faceSeed: { value: d.seed }, faceStubble: { value: d.stubble }, faceFreckles: { value: d.freckles }, faceMoles: { value: d.moles },
     faceRedness: { value: d.redness }, faceWrinkles: { value: d.wrinkles }, faceFill: { value: PHOTO_FACES.fill }, faceHairTint: { value: tint },
