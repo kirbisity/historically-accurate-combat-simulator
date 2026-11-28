@@ -24,8 +24,7 @@
 // stands out by up to its reach (3 cm), no more. Not solved here.
 
 /* global THREE */
-import { ETHNICITY_PRESETS, FACE_SHAPE_IDS, faceShapeKey, normalizeFace, sliderOffset } from './schema.js';
-import { regionShape } from '../faceregions.js';
+import { FACE_PRESET, FACE_SHAPE_IDS, faceBaseWeights, faceShapeKey, normalizeFace, sliderOffset } from './schema.js';
 import { buildLatticeHead } from '../headlattice.js';
 import { HEAD_GRID_DATA } from '../headgrid-data.js';
 import { PHOTO_ATLAS } from '../photoface.js';
@@ -292,10 +291,10 @@ export const FACE_FLOW = {
 };
 
 /** The slider drives a face comes to: each shape slider's own offset, the macros' pulls and the coupling added, times the emphasis. */
-export function faceDrives(faceInput, baseline = null) {
+export function faceDrives(faceInput) {
   const face = normalizeFace(faceInput);
   const offset = {};
-  for (const id of FACE_SHAPE_IDS) offset[id] = id === 'ethnicity' ? 0 : faceThrow(sliderOffset(face.sliders[id]), id === 'age' || id === 'gender' ? FACE_THROW.macroCube : FACE_THROW.cube) - (baseline && baseline[id] !== undefined ? faceThrow(sliderOffset(baseline[id])) : 0);
+  for (const id of FACE_SHAPE_IDS) offset[id] = id === 'ethnicity' ? 0 : faceThrow(sliderOffset(face.sliders[id]), id === 'age' || id === 'gender' ? FACE_THROW.macroCube : FACE_THROW.cube);
   const drives = {};
   const gain = 2 ** (FACE_MACROS.emphasisGain * sliderOffset(face.sliders.emphasis));
   for (const id of Object.keys(FACE_SCULPT)) {
@@ -458,12 +457,12 @@ const marksFrom = (flat, names) => Object.fromEntries(names.map((name, index) =>
 
 /**
  * A face made ready for a head: `{ steps, frames, marks, identity, apply(points, out), point(p) }`. `landmarks`: the
- * head's own (faceLandmarks), else the head model's. `baseline`: the sliders the head's shape already stands for (a head
- * whose base is the preset's own, headlattice.js: the sliders then count from the preset's baseline, and the preset's face
- * is the head unchanged); none, they count from 128. `marks`: the landmarks as the face leaves them, for the expressions.
+ * head's own (faceLandmarks), else the head model's. The sliders count from 128: a face with every slider there is the
+ * head unchanged (a preset's own face is its own mix of the base heads, headlattice.js). `marks`: the landmarks as the face
+ * leaves them, for the expressions.
  */
-export function compileFace(face, { landmarks = FACE_LANDMARKS, baseline = null } = {}) {
-  const drives = faceDrives(face, baseline);
+export function compileFace(face, { landmarks = FACE_LANDMARKS } = {}) {
+  const drives = faceDrives(face);
   const driven = Object.entries(drives).filter(([, amount]) => Math.abs(amount) > 1e-6).map(([id, amount]) => ({ changes: FACE_SCULPT[id], amount }));
   const names = Object.keys(landmarks);
   let marks = derivedMarks(landmarks);
@@ -524,7 +523,7 @@ function copyPoints(points, out) {
 /**
  * The head's points as a face makes them: `basePositions` flat [x, y, z, ...] in unit space, written to `out` (made if not
  * given; may be `basePositions` itself). Pure: the same points and face give the same result. `opts`: compileFace's
- * (`landmarks`, `baseline`). Every slider at 128 (and no baseline) returns the points as they were.
+ * (`landmarks`). Every slider at 128 returns the points as they were.
  */
 export function solveFacePoints(basePositions, face, out = null, opts = {}) {
   return compileFace(face, opts).apply(basePositions, out);
@@ -621,13 +620,13 @@ export const FACE_STRETCH = { most: 4 };
 /**
  * A face as a sculptor for the head model (headlattice.js buildLatticeHead's `sculpt`, fallbackhead.js's): given the head's
  * points before it ({ points: [[x, y, z]], uvs: flat, rowCount, stride }, unit space), returns { points, point(p), stretch,
- * marks, compiled }. `baseline`: compileFace's.
+ * marks, compiled }.
  */
-export function faceSculptor(face, { baseline = null } = {}) {
+export function faceSculptor(face) {
   return ({ points, uvs, rowCount, stride }) => {
     const before = new Float32Array(points.length * 3);
     points.forEach((p, vertex) => before.set(p, vertex * 3));
-    const compiled = compileFace(face, { landmarks: faceLandmarks(before, uvs), baseline });
+    const compiled = compileFace(face, { landmarks: faceLandmarks(before, uvs) });
     const after = compiled.apply(before, new Float32Array(before.length));
     return {
       points: points.map((_, vertex) => [after[vertex * 3], after[vertex * 3 + 1], after[vertex * 3 + 2]]),
@@ -688,22 +687,9 @@ export function headExpressions(head, scale) {
   return { offsets, set, compiled };
 }
 
-/** The sliders a head built on the preset's own regions already stands for: the preset's baseline (compileFace `baseline`). */
-export const presetBaseline = (face) => ETHNICITY_PRESETS[face.preset]?.sliders ?? null;
-
-/** The head-shape tendencies of a preset's regions (faceregions.js), the first's with `blend` of the second's: the head model's base. */
-export function presetRegionShape(presetId, blend = FACE_HEAD.blend) {
-  const regions = ETHNICITY_PRESETS[presetId]?.regions ?? [];
-  const [first, second] = [regionShape(regions[0]), regionShape(regions[1] ?? regions[0])];
-  const shape = {};
-  for (const key of new Set([...Object.keys(first), ...Object.keys(second)])) shape[key] = (first[key] ?? 0) * (1 - blend) + (second[key] ?? 0) * blend;
-  return shape;
-}
-
 export const FACE_HEAD = {
-  // The second region's share of a preset's face (its maps and its head's base): the middle of what the game's own casting
-  // gives a fighter (photoface.js PHOTO_FACES.vary.blend, 0.15 to 0.45).
-  blend: 0.3,
+  // The second region's share of a preset's face (its maps and its head's shares of the bases): schema.js FACE_PRESET's.
+  blend: FACE_PRESET.blend,
   // A head made on its own (buildCustomHead, the customiser's preview) is a head's radius of 1 unless told.
   radius: 1,
 };
@@ -719,7 +705,7 @@ export function registerFaceSkin(pipeline) {
  * The head model's mesh for a made face, as plain arrays (buildLatticeHead's result; the procedural head where the head
  * model's data is not to hand: fallbackhead.js). `opts`: { sex, lod ('near', 'far' or 'coarse': the last a crowd's quarter
  * of the points), radius, data (the lattices: HEAD_GRID_DATA unless given; null for the procedural head), morph (the body's:
- * facemorph.js), jitter, region (the base's shape, else the preset's own) }.
+ * facemorph.js), jitter, weights (the head's shares of the base heads, else the face's own: schema.js faceBaseWeights) }.
  */
 export function customHeadMesh(faceInput, opts = {}) {
   const face = normalizeFace(faceInput);
@@ -728,8 +714,8 @@ export function customHeadMesh(faceInput, opts = {}) {
   const radius = opts.radius ?? FACE_HEAD.radius;
   if (!data) return buildFallbackHead({ radius, skull: HEAD_SKULL, female, sculpt: faceSculptor(face), atlas: PHOTO_ATLAS });
   return buildLatticeHead({
-    data, radius, skull: HEAD_SKULL, shape: { morph: opts.morph ?? null }, atlas: PHOTO_ATLAS, region: opts.region ?? presetRegionShape(face.preset),
-    jitter: opts.jitter ?? {}, coarse: opts.lod === 'coarse', female, sculpt: faceSculptor(face, { baseline: presetBaseline(face) }),
+    data, radius, skull: HEAD_SKULL, shape: { morph: opts.morph ?? null }, atlas: PHOTO_ATLAS, weights: opts.weights ?? faceBaseWeights(face, female ? 'female' : 'male'),
+    jitter: opts.jitter ?? {}, coarse: opts.lod === 'coarse', female, sculpt: faceSculptor(face),
   });
 }
 

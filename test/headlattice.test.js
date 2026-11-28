@@ -1,8 +1,9 @@
-// The head model (headlattice.js, headgrid-data.js): its solver and mix, the lattices as read from the data, and the head built
+// The head model (headlattice.js, headgrid-data.js): its mix, the base heads' lattices as read from the data, and the head built
 // on them for each sex: whole, symmetric, its texture coordinates the atlas's, its features where the atlas puts them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HEAD_LATTICE, buildLatticeHead, headLattice, headMix, latticeIndices, mirrorLattice, mirrorShares, simplexWeights, solveLinear } from '../src/headlattice.js';
+import { HEAD_LATTICE, buildLatticeHead, headLattice, latticeIndices, latticeShares, mirrorLattice, mirrorShares } from '../src/headlattice.js';
+import { FACE_BASES } from '../src/facebases.js';
 import { HEAD_GRID_DATA } from '../src/headgrid-data.js';
 
 // The drawn head's skull proportions and the photo atlas's marks, as face.js and photoface.js hand them in (both modules need
@@ -11,15 +12,15 @@ const SKULL = [0.94, 1.06, 0.86];
 const ATLAS = { eyeU: 0.0668, earU: 0.258, eyeRow: 0.44, mouthRow: 0.70, chinRow: 0.88, mouthShare: 0.56, chinT: 0.95, hairlineRow: 0.22, hairlineAt: 0.36, eyeHalf: [0.027, 0.013] };
 const build = (female, extra = {}) => buildLatticeHead({ data: HEAD_GRID_DATA, radius: 1, skull: SKULL, shape: {}, atlas: ATLAS, female, ...extra });
 
-test('the solver solves, and the mix of bases nearest a target has shares none below zero summing to one', () => {
-  const [[x], [y]] = solveLinear([[2, 1], [1, 3]], [[5], [10]]);
-  assert.ok(Math.abs(x - 1) < 1e-9 && Math.abs(y - 3) < 1e-9);
-  const bases = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-  const exact = simplexWeights([0.2, 0.3, 0.5], bases);
-  exact.forEach((share, index) => assert.ok(Math.abs(share - [0.2, 0.3, 0.5][index]) < 1e-6));
-  const outside = simplexWeights([2, -1, 0], bases);
-  assert.ok(outside.every((share) => share >= 0));
-  assert.ok(Math.abs(outside.reduce((sum, share) => sum + share, 0) - 1) < 1e-9);
+test('a head\'s shares of the base heads are whole: none below zero, summing to one; none given is an even share of every base', () => {
+  const lattice = headLattice(HEAD_GRID_DATA, 'male');
+  assert.deepEqual(lattice.names, FACE_BASES);
+  const sum = (shares) => shares.reduce((total, share) => total + share, 0);
+  const even = latticeShares(lattice);
+  assert.ok(even.every((share) => Math.abs(share - 1 / FACE_BASES.length) < 1e-12));
+  const given = latticeShares(lattice, { [FACE_BASES[0]]: 3, [FACE_BASES[1]]: 1, nowhere: 9, [FACE_BASES[2]]: -4 });
+  assert.ok(Math.abs(given[0] - 0.75) < 1e-12 && Math.abs(given[1] - 0.25) < 1e-12 && given[2] === 0);
+  assert.ok(Math.abs(sum(given) - 1) < 1e-12 && Math.abs(sum(latticeShares(lattice, {})) - 1) < 1e-12);
 });
 
 test('a half lattice mirrors into a whole one about the face\'s middle, and its cells are two triangles each', () => {
@@ -42,8 +43,33 @@ test('each sex\'s lattices are read whole from the data: the same rows and share
       }
     }
     // A fighter of no particular shape is a mix of them that sums to one.
-    const { shares } = headMix(lattice, {});
-    assert.ok(Math.abs(shares.reduce((sum, share) => sum + share, 0) - 1) < 1e-9);
+    assert.ok(Math.abs(latticeShares(lattice).reduce((sum, share) => sum + share, 0) - 1) < 1e-9);
+  }
+});
+
+test('a head is its shares of the bases: one base alone is that base\'s lattice, a mix lies between, and the bases are different heads on both sexes', () => {
+  for (const female of [false, true]) {
+    const heads = FACE_BASES.map((base) => build(female, { weights: { [base]: 1 }, lid: false }));
+    const mixed = build(female, { weights: { [FACE_BASES[0]]: 0.5, [FACE_BASES[1]]: 0.5 }, lid: false });
+    mixed.positions.forEach((value, index) => assert.ok(Math.abs(value - (heads[0].positions[index] + heads[1].positions[index]) / 2) < 1e-9));
+    assert.deepEqual(Object.keys(mixed.shares), FACE_BASES);
+    // (Every two bases stand millimetres apart somewhere on the face: a head's radius is some 10 cm.)
+    for (let a = 0; a < heads.length; a += 1) {
+      for (let b = a + 1; b < heads.length; b += 1) {
+        const far = Math.max(...heads[a].positions.map((value, index) => Math.abs(value - heads[b].positions[index])));
+        assert.ok(far > 0.03, `${female ? 'female' : 'male'} ${FACE_BASES[a]} against ${FACE_BASES[b]}: ${far.toFixed(3)}`);
+      }
+    }
+    // The hair's ground follows the mix: a base's own ground lies on its own surface, over the crown and at the brow.
+    for (const head of heads) {
+      for (const direction of [[0, 1, 0], [1, 0.35, 0], [0, 0.2, 1]]) {
+        const ground = head.point(...direction);
+        const reach = Math.hypot(...ground);
+        let nearest = Infinity;
+        for (let index = 0; index < head.positions.length; index += 3) nearest = Math.min(nearest, Math.hypot(head.positions[index] - ground[0], head.positions[index + 1] - ground[1], head.positions[index + 2] - ground[2]));
+        assert.ok(reach > 0.5 && nearest < 0.06, `the ground ${nearest.toFixed(3)} from the surface`);
+      }
+    }
   }
 });
 

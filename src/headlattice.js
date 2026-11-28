@@ -5,33 +5,23 @@
 // from the crown], closer together over the face. Its eyes, nose, mouth and chin are at the atlas's places for them, so a
 // point's place in the lattice is its texture coordinate and the photo's features lie on the model's.
 //
-// There is a lattice for each of a few groups of faces (faceregions.js HEAD_BASE_GROUPS), a sex at a time: the same points,
-// moved to that group's published measures. A fighter's head is the mix of them nearest his own shape (his region's
-// tendencies and his own departures: photoface.js), and what the mix leaves of his shape is added as the drawn head adds it
-// (photohead.js applyRegionToModel, faceStructure), as a change on the model.
+// There is a lattice for each base head (facebases.js FACE_BASES: a few ancestral groups, fitted to the reference faces by
+// tools/blender/head/bases.py), a sex at a time: the same points on every base, so they mix. A fighter's head is his
+// shares of them (`weights`: his face's set's, facebases.js shapeForCast), and his own face's departures from that mix are
+// sculpted on it by the face customiser's sliders (`sculpt`: facecustom/solver.js).
 //
-// Plain arrays in and out (no Three.js; the data is handed in), so it runs in Node: the tool that makes the data uses it too.
+// Plain arrays in and out (no Three.js; the data is handed in), so it runs in Node.
 
 import { FACE_MORPH, faceMarks, morphHeadPoint } from './facemorph.js';
-import { PHOTO_HEAD, applyRegionToModel, faceStructure, headSmooth, photoLandmarks } from './photohead.js';
+import { PHOTO_HEAD, faceStructure, headSmooth, photoLandmarks } from './photohead.js';
 
 export const HEAD_LATTICE = {
-  // The region's and the fighter's own departures (noseBridge, brow, socket, lidFold, lips, chin, cheekbone) are raised on
-  // the model at their written size (the drawn head's were raised half as large again, PHOTO_HEAD.model.contrast: its flat
-  // face needed it; the model's groups already differ by their measures).
-  contrast: 1,
-  // The face's structure is a change on the model only this far round from the face's middle (share of the way round), as on
-  // the drawn head.
+  // The face's shadow is painted only this far round from the face's middle (share of the way round), as on the drawn head.
   faceSpan: 0.2,
   // A fighter's own proportions (photoface.js jitter: his eyes' and mouth's height, his face's width) move the model's points,
   // the photo with them: the eyes' and the mouth's surroundings this far up and down (rows), the face's width this far round
   // (radians, as the drawn head's).
   jitter: { rows: 0.05, round: 0.9 },
-  // What is left of a fighter's nose width over his bases' is a stretch sideways about the wings, not the drawn head's wider
-  // ridge (on the model that raises a second nose beside the first): `perKey` of the breadth a unit of the key, the bases'
-  // own (the men's alar breadths 35.1, 36.9, 39.0 and 43.6 mm at keys -0.4, 0, 0.3 and 0.9, tools/headbases.mjs: 6.5 mm a
-  // unit over 37 mm), fading `round` (share of the way round) and `rows` from the wings.
-  nose: { perKey: 0.18, round: 0.07, rows: 0.035 },
   // The shadow painted per vertex (photohead.js PHOTO_HEAD.occlusion's terms). None in the sockets: the model's own brow and
   // lids shade them, and the photos carry no broad socket shadow of their own (their strip between brow and eye is 0.8 to
   // 0.95 of the cheek's brightness, for both sexes, measured over the 86 faces); painted over that the socket was shaded twice.
@@ -51,57 +41,6 @@ export const HEAD_LATTICE = {
   // The ears' texture coordinates are the nearest point's, of those this far round (share) and down (rows): the sides.
   earBand: { round: [0.15, 0.4], rows: [0.3, 0.8] },
 };
-
-/** The solution of A x = B by elimination with pivoting; `B` is a list of right-hand rows (one per row of A), as is the result. */
-export function solveLinear(A, B) {
-  const size = A.length;
-  const a = A.map((row, index) => [...row, ...B[index]]);
-  const width = a[0].length;
-  for (let column = 0; column < size; column += 1) {
-    let pivot = column;
-    for (let row = column + 1; row < size; row += 1) if (Math.abs(a[row][column]) > Math.abs(a[pivot][column])) pivot = row;
-    [a[column], a[pivot]] = [a[pivot], a[column]];
-    const lead = a[column][column] || 1e-12;
-    for (let row = column + 1; row < size; row += 1) {
-      const factor = a[row][column] / lead;
-      if (factor === 0) continue;
-      for (let at = column; at < width; at += 1) a[row][at] -= factor * a[column][at];
-    }
-  }
-  const x = a.map(() => new Array(width - size).fill(0));
-  for (let row = size - 1; row >= 0; row -= 1) {
-    for (let right = 0; right < width - size; right += 1) {
-      let sum = a[row][size + right];
-      for (let column = row + 1; column < size; column += 1) sum -= a[row][column] * x[column][right];
-      x[row][right] = sum / (a[row][row] || 1e-12);
-    }
-  }
-  return x;
-}
-
-/**
- * The mix of `vectors` nearest `target` (least squares), its shares none below zero and summing to one: every set of the
- * vectors is tried with the rest left out, and the nearest whose shares are all positive is kept.
- */
-export function simplexWeights(target, vectors) {
-  const count = vectors.length;
-  const dot = (a, b) => a.reduce((sum, value, index) => sum + value * b[index], 0);
-  let best = null;
-  for (let mask = 1; mask < 1 << count; mask += 1) {
-    const members = [];
-    for (let index = 0; index < count; index += 1) if (mask & (1 << index)) members.push(index);
-    // (Least squares with the shares' sum held at one: the normal equations with a multiplier.)
-    const system = members.map((a) => [...members.map((b) => dot(vectors[a], vectors[b]) + (a === b ? 1e-9 : 0)), 1]);
-    system.push([...members.map(() => 1), 0]);
-    const solved = solveLinear(system, [...members.map((a) => [dot(vectors[a], target)]), [1]]);
-    const shares = new Array(count).fill(0);
-    members.forEach((member, index) => { shares[member] = solved[index][0]; });
-    if (shares.some((share) => share < -1e-9)) continue;
-    const miss = target.reduce((sum, value, axis) => sum + (value - shares.reduce((mixed, share, index) => mixed + share * vectors[index][axis], 0)) ** 2, 0);
-    if (!best || miss < best.miss) best = { shares: shares.map((share) => Math.max(0, share)), miss };
-  }
-  return best.shares;
-}
 
 /** A half lattice's points [rows][columns] (the face's middle to the back, z ≥ 0) as the whole one's: rows of 2·columns − 1 points, the back's seam at both ends. */
 export function mirrorLattice(half) {
@@ -230,35 +169,12 @@ export function gridTangents(points, normals, rowCount, stride) {
   return tangents;
 }
 
-/**
- * A shape's departures as a change on the lattice (unit space: the skull's scale taken out): `skullKeys` move it as the drawn
- * head's skull, jaw and cheekbones' breadth are moved (applyRegionToModel), `faceKeys` raise the nose, brow, sockets, lids,
- * cheekbones, lips and chin out from the head's centre by what they add to no region's face (faceStructure). `points`: the whole
- * lattice's, row by row; `dus`, `rows`: each column's share round and each row's place down.
- */
-export function shapeLattice(points, dus, rows, atlas, skullKeys, faceKeys) {
-  const moved = points.map((p) => applyRegionToModel(p, skullKeys));
-  if (!Object.values(faceKeys).some((value) => Math.abs(value) > 1e-6)) return moved;
-  const stride = dus.length;
-  const marks = photoLandmarks(atlas);
-  return moved.map((p, vertex) => {
-    const du = dus[vertex % stride];
-    if (Math.abs(du) >= HEAD_LATTICE.faceSpan) return p;
-    const row = rows[Math.floor(vertex / stride)];
-    const change = (faceStructure(du, row, marks, faceKeys).height - faceStructure(du, row, marks, {}).height) * headSmooth(-0.2, 0.3, p[0]);
-    // (Along the point's own ray from the head's centre, the lattice's lay: no point crosses its neighbour. Along the
-    // lattice's normals a lower bridge would draw the nose's two sides, which face apart, in to a blade.)
-    const reach = Math.hypot(p[0], p[1], p[2]) || 1;
-    return p.map((value) => value * (1 + change / reach));
-  });
-}
-
 const latticeBytes = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 const HEAD_LATTICES = new WeakMap();
 
 /**
- * A sex's lattices, read once from the data: { dus, rows, names, keyNames, bases: [{ keys, half: [rows][columns][x, y, z] (head
- * radii), table: the hair's ground (distances from the centre, `polars` + 1 by `azimuths`) }] }.
+ * A sex's lattices, read once from the data: { dus, rows, names, bases: [{ half: [rows][columns][x, y, z] (head radii),
+ * table: the hair's ground (distances from the centre, `polars` + 1 by `azimuths`) }] }, the bases in `names`' order.
  */
 export function headLattice(data, sex) {
   if (!HEAD_LATTICES.has(data)) HEAD_LATTICES.set(data, {});
@@ -266,14 +182,13 @@ export function headLattice(data, sex) {
   if (read[sex]) return read[sex];
   const { dus, rows, bases } = data[sex];
   const names = Object.keys(bases);
-  const keyNames = Object.keys(bases[names[0]].keys);
   read[sex] = {
-    dus, rows, names, keyNames,
+    dus, rows, names,
     bases: names.map((name) => {
       const coords = new Int16Array(latticeBytes(bases[name].nodes).buffer);
       const half = rows.map((_, row) => dus.map((__, column) => [0, 1, 2].map((axis) => coords[(row * dus.length + column) * 3 + axis] / data.scale)));
       const table = Float32Array.from(new Uint16Array(latticeBytes(bases[name].table).buffer), (value) => value / data.scale);
-      return { keys: bases[name].keys, half, table };
+      return { half, table };
     }),
   };
   return read[sex];
@@ -294,28 +209,29 @@ export function tablePoint(table, polars, azimuths, x, y, z) {
   return [(x / length) * radius, (y / length) * radius, (z / length) * radius];
 }
 
-/** The fighter's shares of the lattices (by name) and what they leave of his shape: { shares, residual }. */
-export function headMix(lattice, region) {
-  const target = lattice.keyNames.map((key) => region[key] ?? 0);
-  const shares = simplexWeights(target, lattice.bases.map((base) => lattice.keyNames.map((key) => base.keys[key] ?? 0)));
-  const residual = {};
-  lattice.keyNames.forEach((key, index) => {
-    residual[key] = target[index] - shares.reduce((sum, share, base) => sum + share * (lattice.bases[base].keys[key] ?? 0), 0);
-  });
-  return { shares, residual };
+/**
+ * A head's shares of a sex's lattices, in the lattices' order, none below zero and summing to one: `weights` { base: share }
+ * (a base not named has none; names the data lacks are passed over). None given, or none that count, an even share of every
+ * base: the head of no particular face.
+ */
+export function latticeShares(lattice, weights = null) {
+  const given = lattice.names.map((name) => Math.max(0, Number(weights?.[name]) || 0));
+  const total = given.reduce((sum, share) => sum + share, 0);
+  return total > 1e-9 ? given.map((share) => share / total) : given.map(() => 1 / given.length);
 }
 
 /**
  * The head's mesh on the model: what buildPhotoHead gives ({ positions, normals, uvs, colors, indices, uvAt, point, most,
  * mouthY, earZ }, the head's local space, radius applied). `data`: HEAD_GRID_DATA; `skull`: face.js SKULL; `shape`: the drawn
- * shape (its `morph` only); `atlas`: PHOTO_ATLAS; `region`: the fighter's shape; `jitter`: his proportions; `coarse`: a crowd's.
- * `sculpt`: a made face's sculptor (facecustom/solver.js faceSculptor), run on the points in unit space once the body's morph
- * has moved them: the head's surface, its lid, normals, tangents and the hair's ground all follow what it returns. None,
- * the head is as it always was.
+ * shape (its `morph` only); `atlas`: PHOTO_ATLAS; `weights`: the fighter's shares of the base heads ({ base: share }:
+ * latticeShares); `jitter`: his proportions; `coarse`: a crowd's.
+ * `sculpt`: a face's sculptor (facecustom/solver.js faceSculptor: a made face's sliders, or a cast face's own, facebases.js),
+ * run on the points in unit space once the body's morph has moved them: the head's surface, its lid, normals, tangents
+ * and the hair's ground all follow what it returns. None, the head is the mix of the bases as it is.
  */
-export function buildLatticeHead({ data, radius, skull, shape, atlas, region = {}, jitter = {}, coarse = false, female = false, lid = true, sculpt = null }) {
+export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = null, jitter = {}, coarse = false, female = false, lid = true, sculpt = null }) {
   const lattice = headLattice(data, female ? 'female' : 'male');
-  const { shares, residual } = headMix(lattice, region);
+  const shares = latticeShares(lattice, weights);
   const step = coarse ? HEAD_LATTICE.coarse : 1;
   const thinned = (count) => {
     const kept = [];
@@ -330,25 +246,21 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, region = {
   const stride = dus.length;
   const half = keptRows.map((row) => keptColumns.map((column) => [0, 1, 2].map((axis) => shares.reduce((sum, share, base) => sum + share * lattice.bases[base].half[row][column][axis], 0))));
   const unit = mirrorLattice(half).flat().map((p) => [p[0] / skull[0], p[1] / skull[1], p[2] / skull[2]]);
-  // (The breadths are not heights: the nose's is the stretch below, the cheekbones' applyRegionToModel's, as in the bases.)
-  const faceKeys = { ...Object.fromEntries(Object.entries(residual).map(([key, value]) => [key, value * HEAD_LATTICE.contrast])), noseWidth: 0, cheekWidth: 0, cheekbone: 0 };
-  const shaped = shapeLattice(unit, dus, rows, atlas, residual, faceKeys);
   // His own proportions: the eyes' and the mouth's surroundings a little up or down by the face's own height per row there,
   // the face a little wider or narrower.
   const marks = photoLandmarks(atlas);
   const middle = (dus.length - 1) / 2;
   const nearestRow = (wanted) => rows.reduce((best, row, index) => (Math.abs(row - wanted) < Math.abs(rows[best] - wanted) ? index : best), 0);
   const [eyeRow, mouthRow] = [nearestRow(marks.eyeRow), nearestRow(marks.mouthRow)];
-  const perRow = (shaped[eyeRow * stride + middle][1] - shaped[mouthRow * stride + middle][1]) / (rows[mouthRow] - rows[eyeRow]);
+  const perRow = (unit[eyeRow * stride + middle][1] - unit[mouthRow * stride + middle][1]) / (rows[mouthRow] - rows[eyeRow]);
   const j = HEAD_LATTICE.jitter;
-  const own = shaped.map((p, vertex) => {
+  const own = unit.map((p, vertex) => {
     const du = dus[vertex % stride];
     const row = rows[Math.floor(vertex / stride)];
     const front = headSmooth(-0.2, 0.3, p[0]);
     const lift = (jitter.eyeRow ?? 0) * Math.exp(-(((row - marks.eyeRow) / j.rows) ** 2)) + (jitter.mouthRow ?? 0) * Math.exp(-(((row - marks.mouthRow) / j.rows) ** 2));
     const widen = (jitter.width ?? 0) * Math.exp(-(((du * 2 * Math.PI) / j.round) ** 2));
-    const nose = HEAD_LATTICE.nose.perKey * (residual.noseWidth ?? 0) * Math.exp(-((du / HEAD_LATTICE.nose.round) ** 2) - ((row - marks.noseRow) / HEAD_LATTICE.nose.rows) ** 2);
-    return [p[0], p[1] + perRow * lift * front, p[2] * (1 + widen + nose * front)];
+    return [p[0], p[1] + perRow * lift * front, p[2] * (1 + widen)];
   });
   const morph = shape.morph;
   const morphed = (p) => {
@@ -393,15 +305,15 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, region = {
     uvs.push(0.5 + du, 1 - row);
     // Per vertex: the body's marks (hollows, jowls, red cheeks: facemorph.js) and the face's shadow (sockets, under the nose).
     const paint = morph ? faceMarks(p[0], p[1], p[2], morph) : [1, 1, 1];
-    const shade = Math.abs(du) < HEAD_LATTICE.faceSpan ? faceStructure(du, row, marks, {}, HEAD_LATTICE.occlusion).shade * headSmooth(-0.2, 0.3, p[0]) : 0;
+    const shade = Math.abs(du) < HEAD_LATTICE.faceSpan ? faceStructure(du, row, marks, HEAD_LATTICE.occlusion).shade * headSmooth(-0.2, 0.3, p[0]) : 0;
     colors.push(...paint.map((value) => Math.min(1, value * (1 - shade))));
   });
-  // The hair's and the beard's ground: the lattices' own, mixed as they are, with what is left of his shape and the morph.
+  // The hair's and the beard's ground: the lattices' own, mixed as they are, with the morph.
   const table = new Float32Array(lattice.bases[0].table.length);
   shares.forEach((share, base) => { if (share > 0) lattice.bases[base].table.forEach((value, index) => { table[index] += share * value; }); });
   const ground = (x, y, z) => {
     const p = tablePoint(table, data.polars, data.azimuths, x, y, z);
-    return applyRegionToModel([p[0] / skull[0], p[1] / skull[1], p[2] / skull[2]], residual);
+    return [p[0] / skull[0], p[1] / skull[1], p[2] / skull[2]];
   };
   const band = HEAD_LATTICE.earBand;
   const sides = [];

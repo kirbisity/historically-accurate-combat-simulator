@@ -26,7 +26,9 @@ import { buildLatticeHead } from './headlattice.js';
 import { buildPhotoBeard, photoScalp, scalpCover } from './photohair.js';
 import { buildHairMass, buildHairRim, headEllipsoid } from './hairmass.js';
 import { buildHairSwing, HAIR_SWING } from './hairswing.js';
-import { faceSculptor, headExpressions, presetBaseline } from './facecustom/solver.js';
+import { faceSculptor, headExpressions } from './facecustom/solver.js';
+import { faceOfSliders } from './facecustom/schema.js';
+import { shapeForCast } from './facebases.js';
 import { skinMaterialFor } from './facecustom/skin.js';
 import { stockOffsets } from './faceexpr.js';
 
@@ -411,16 +413,21 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   const drawn = photo ? photoShape(female, morph) : FACE_SHAPES[look.faceShape] ?? FACE_SHAPES[female ? 'shonen' : 'seinen'];
   let shape = morph ? { ...drawn, morph } : drawn;
   const unmorphed = { ...drawn, morph: null };
-  // A made face (`look.faceCustom`: facecustom/): the head model sculpted by its sliders, from the head its cast's regions
-  // give (photoface.js customPhotoCast), so the sliders count from the preset's own baseline. Only on the head model, with
+  // A made face (`look.faceCustom`: facecustom/): the head model sculpted by its sliders, on its own mix of the base heads
+  // (photoface.js customPhotoCast: its preset's, or the mix it carries). Only on the head model, with
   // a photo cast: a drawn head (#faces=off) has no such face and is drawn as before.
   const custom = photo?.custom && PHOTO_HEAD.model.on ? photo.custom : null;
+  // His head's shape (facebases.js): his shares of the base heads, and his own face's sliders on that mix (a reference
+  // face's own, fitted to its photograph: none for a made face, whose sliders are its own; none in a crowd, whose heads
+  // are a few pixels and are built by the hundred).
+  const headShape = photo && PHOTO_HEAD.model.on ? shapeForCast(photo) : null;
+  const ownSliders = !custom && !look.photoPainted && headShape?.sliders && Object.keys(headShape.sliders).length ? headShape.sliders : null;
   // (On the head model, headlattice.js, or the drawn head: PHOTO_HEAD.model.on.)
   const photoHead = photo ? (PHOTO_HEAD.model.on ? buildLatticeHead : buildPhotoHead)({
     data: HEAD_GRID_DATA, radius: r,
     deform: (x, y, z) => deformPoint(x, y, z, unmorphed).map((value, axis) => value / SKULL[axis]),
-    skull: SKULL, shape, eyeLine: FACE.eyeLine, atlas: PHOTO_ATLAS, region: photo.shape, jitter: photo.jitter, coarse: Boolean(look.photoPainted), female,
-    sculpt: custom ? faceSculptor(custom, { baseline: presetBaseline(custom) }) : null,
+    skull: SKULL, shape, eyeLine: FACE.eyeLine, atlas: PHOTO_ATLAS, weights: headShape?.weights, jitter: photo.jitter, coarse: Boolean(look.photoPainted), female,
+    sculpt: custom ? faceSculptor(custom) : ownSliders ? faceSculptor(faceOfSliders(ownSliders, female ? 'female' : 'male')) : null,
   }) : null;
   if (photoHead) shape = { ...shape, photoPoint: photoHead.point };
   const group = new THREE.Group();
@@ -465,7 +472,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     ear.castShadow = true;
     if (photoHead) {
       // On the photo head's side (a broad skull's ears further out), read from the atlas where they sit.
-      ear.position.z = PHOTO_HEAD.model.on ? Math.sign(ear.position.z) * (photoHead.earZ * SKULL[2] + 0.025) * r : ear.position.z * (1 + 0.05 * (photo.shape.cephalic ?? 0)) * PHOTO_HEAD.anatomy.width;
+      ear.position.z = PHOTO_HEAD.model.on ? Math.sign(ear.position.z) * (photoHead.earZ * SKULL[2] + 0.025) * r : ear.position.z * PHOTO_HEAD.anatomy.width;
       ear.updateMatrix();
       ear.geometry.applyMatrix4(ear.matrix);
       ear.position.set(0, 0, 0);
@@ -566,7 +573,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // Mouth: a drawn line that opens into a dark mouth with the guard showing.
   // (A photo's mouth where its lips are: the atlas' lip line, photohead.js.)
   const photoMouth = (FACE.eyeLine / SKULL[1] + PHOTO_ATLAS.mouthShare * (-PHOTO_ATLAS.chinT * shape.chinLength - FACE.eyeLine / SKULL[1])) * SKULL[1];
-  const mouth = onSurface(new THREE.Group(), probe, raycaster, r, photo ? (PHOTO_HEAD.model.on ? photoHead.mouthY : photoMouth * PHOTO_HEAD.anatomy.lowerLength * (1 + 0.05 * (photo.shape.faceLength ?? 0))) : -0.6, 0, 0.004 * r);
+  const mouth = onSurface(new THREE.Group(), probe, raycaster, r, photo ? (PHOTO_HEAD.model.on ? photoHead.mouthY : photoMouth * PHOTO_HEAD.anatomy.lowerLength) : -0.6, 0, 0.004 * r);
   const lineShape = new THREE.Shape();
   lineShape.moveTo(-0.12 * r, 0.01 * r);
   lineShape.quadraticCurveTo(0, -0.012 * r, 0.12 * r, 0.01 * r);

@@ -1,7 +1,7 @@
-// The head of a photo face (photoface.js): the drawn head's shape (face.js:
-// the sex's construction and the body's morph, facemorph.js), changed a
-// little by the fighter's region (faceregions.js REGION_SHAPES: skull,
-// jaw, face length), with a real face's structure raised in it (brow ridge,
+// The drawn head of a photo face (photoface.js; the head model, headlattice.js,
+// is what is drawn unless PHOTO_HEAD.model is off): the drawn head's shape (face.js:
+// the sex's construction and the body's morph, facemorph.js), with a real
+// skull's anatomy and a real face's structure raised in it (brow ridge,
 // eye sockets, nose, cheekbones, lips, chin) where the photo atlas has them,
 // so the outline and profile carry the face and the texture stays on it.
 //
@@ -31,7 +31,7 @@ export const PHOTO_HEAD = {
   // (lowerLength 1.0, was 1.12: with the construction's own chinLength the face below the eyes came to ~1.25 of the vertex-to-eye
   // height, where a real face's is about equal (Farkas 1994): the chin long and sharp. The user's call, 2026-11-10.)
   anatomy: { occiput: 0.08, temple: 0.045, zygoma: 0.03, jawEdge: 0.09, width: 0.85, lowerLength: 1.0 },
-  // The face's structure, of the head's radius (unit space) and of the atlas (u round, rows down), before the region's changes.
+  // The face's structure, of the head's radius (unit space) and of the atlas (u round, rows down), one face for every fighter (a fighter's own shape is the head model's: facebases.js).
   nose: { root: 0.05, tip: 0.2, width: 0.013, tipWidth: 0.022, tipHeight: 0.018, wing: 0.06, wingAt: 0.024 },
   brow: { height: 0.018, width: 0.06, depth: 0.03, above: 0.055 },
   socket: { depth: 0.05, width: 0.032, height: 0.022, eyeball: 0.025 },
@@ -75,33 +75,15 @@ function headSpaced(count, from, to, density) {
   return values;
 }
 
-/** A region's own changes on the head model (unit space): its skull's breadth, its face's length, its jaw, its cheekbones' breadth. */
-export function applyRegionToModel(point, region) {
-  let [x, y, z] = point;
-  const across = Math.abs(z);
-  const azimuth = Math.atan2(across, x);
-  const zygoma = Math.exp(-(((y + 0.12) / 0.11) ** 2)) * Math.exp(-(((azimuth - 1.3) / 0.3) ** 2)) * 0.5 * (region.cheekbone ?? 0);
-  x *= 1 + PHOTO_HEAD.anatomy.zygoma * zygoma;
-  z *= 1 + PHOTO_HEAD.anatomy.zygoma * zygoma;
-  const ceph = region.cephalic ?? 0;
-  z *= 1 + 0.05 * ceph;
-  x *= 1 - 0.035 * ceph;
-  if (y < 0) {
-    y *= 1 + 0.05 * (region.faceLength ?? 0);
-    z *= 1 + 0.06 * (region.jaw ?? 0) * headSmooth(-0.35, -0.85, y) - 0.03 * (region.faceLength ?? 0) * headSmooth(-0.2, -0.7, y);
-  }
-  return [x, y, z];
-}
-
-/** How much longer the face below the eyes is than the drawn head's: a real face's, and the region's face length. */
-const lowerScale = (region) => PHOTO_HEAD.anatomy.lowerLength * (1 + 0.05 * (region.faceLength ?? 0));
+/** How much longer the face below the eyes is than the drawn head's: a real face's. */
+const lowerScale = () => PHOTO_HEAD.anatomy.lowerLength;
 
 /**
- * A real skull's anatomy and the region's changes over the drawn construction (unit space, before the morph): the cranium long
+ * A real skull's anatomy over the drawn construction (unit space, before the morph): the cranium long
  * behind (the occiput past the neck), hollow temples, the cheekbones' breadth, the jaw's edge stepping in to the throat (less on
- * a fat face), and the region's skull breadth, face length and jaw.
+ * a fat face).
  */
-function applyRegionShape(point, region, body = {}) {
+function applySkullShape(point, body = {}) {
   let [x, y, z] = point;
   const a = PHOTO_HEAD.anatomy;
   const full = body.full ?? 0;
@@ -112,20 +94,15 @@ function applyRegionShape(point, region, body = {}) {
   // Temples: hollow above the cheekbones, in front of the ears (fat fills them).
   const temple = Math.exp(-(((y - 0.22) / 0.16) ** 2)) * Math.exp(-(((azimuth - 1.05) / 0.28) ** 2)) * (1 - full);
   // Cheekbones: the face's widest, just under the eyes towards the ears.
-  const zygoma = Math.exp(-(((y + 0.12) / 0.11) ** 2)) * Math.exp(-(((azimuth - 1.3) / 0.3) ** 2)) * (1 + 0.5 * (region.cheekbone ?? 0));
+  const zygoma = Math.exp(-(((y + 0.12) / 0.11) ** 2)) * Math.exp(-(((azimuth - 1.3) / 0.3) ** 2));
   const radial = 1 - a.temple * temple + a.zygoma * zygoma;
   x *= radial;
   z *= radial;
   // The jaw's edge: under the jaw, from the chin round to its corners, the surface steps in towards the throat.
   const under = headSmooth(-0.72, -0.98, y) * headSmooth(0.35, 0.85, azimuth) * (1 - 0.7 * full);
   z *= 1 - a.jawEdge * under;
-  const ceph = region.cephalic ?? 0;
-  z *= (1 + 0.05 * ceph) * a.width;
-  x *= 1 - 0.035 * ceph;
-  if (y < 0) {
-    y *= lowerScale(region);
-    z *= 1 + 0.06 * (region.jaw ?? 0) * headSmooth(-0.35, -0.85, y) - 0.03 * (region.faceLength ?? 0) * headSmooth(-0.2, -0.7, y);
-  }
+  z *= a.width;
+  if (y < 0) y *= lowerScale();
   return [x, y, z];
 }
 
@@ -139,44 +116,39 @@ export function photoLandmarks(atlas, jitter = {}) {
 }
 
 /** The face's structure at an atlas place (u from the middle, row down): its height out of the head (unit radius), and its shadow. */
-export function faceStructure(du, row, marks, region, occlusion = PHOTO_HEAD.occlusion) {
+export function faceStructure(du, row, marks, occlusion = PHOTO_HEAD.occlusion) {
   const h = PHOTO_HEAD;
   const { eyeRow, mouthRow, chinRow, noseRow, eyeU } = marks;
-  const r = (name) => region[name] ?? 0;
   let height = 0;
   // The nose: a ridge from between the eyes to the tip, wider as it goes down, the tip and the wings.
   const root = eyeRow - 0.015;
   const along = Math.min(1, Math.max(0, (row - root) / (noseRow - root)));
   const fade = row > noseRow ? Math.exp(-(((row - noseRow) / 0.012) ** 2)) : row < root ? Math.exp(-(((root - row) / 0.02) ** 2)) : 1;
-  const bridge = 1 + 0.35 * r('noseBridge') - 0.15 * r('lidFold');
-  const wide = 1 + 0.3 * r('noseWidth');
-  height += (h.nose.root + (h.nose.tip * 0.75 - h.nose.root) * along ** 1.3) * bridge * fade * Math.exp(-0.5 * (du / (h.nose.width * wide * (1 + 0.8 * along))) ** 2);
-  height += h.nose.tip * 0.35 * (1 + 0.2 * r('noseBridge')) * headBump(du, row - noseRow, h.nose.tipWidth * wide, h.nose.tipHeight);
+  height += (h.nose.root + (h.nose.tip * 0.75 - h.nose.root) * along ** 1.3) * fade * Math.exp(-0.5 * (du / (h.nose.width * (1 + 0.8 * along))) ** 2);
+  height += h.nose.tip * 0.35 * headBump(du, row - noseRow, h.nose.tipWidth, h.nose.tipHeight);
   for (const side of [-1, 1]) {
-    height += h.nose.wing * headBump(du - side * h.nose.wingAt * (1 + 0.4 * r('noseWidth')), row - noseRow - 0.008, 0.012 * wide, 0.012);
+    height += h.nose.wing * headBump(du - side * h.nose.wingAt, row - noseRow - 0.008, 0.012, 0.012);
     const eye = du - side * eyeU;
-    // The brow ridge over each eye, the socket under it, the eyeball and (for a fold) a fuller upper lid.
-    height += h.brow.height * (1 + 0.6 * r('brow')) * headBump(eye, row - (eyeRow - h.brow.above), h.brow.width, h.brow.depth);
-    height -= h.socket.depth * (1 + 0.5 * r('socket') - 0.4 * r('lidFold')) * headBump(eye, row - eyeRow - 0.003, h.socket.width, h.socket.height);
+    // The brow ridge over each eye, the socket under it and the eyeball.
+    height += h.brow.height * headBump(eye, row - (eyeRow - h.brow.above), h.brow.width, h.brow.depth);
+    height -= h.socket.depth * headBump(eye, row - eyeRow - 0.003, h.socket.width, h.socket.height);
     height += h.socket.eyeball * headBump(eye, row - eyeRow, 0.022, 0.012);
-    height += 0.012 * Math.max(0, r('lidFold')) * headBump(eye, row - eyeRow + 0.012, 0.03, 0.01);
     // The cheekbones.
-    height += h.cheekbone.height * (1 + 0.6 * r('cheekbone')) * headBump(du - side * h.cheekbone.at * (1 + 0.15 * r('cheekWidth')), row - eyeRow - h.cheekbone.below, h.cheekbone.width, h.cheekbone.depth);
+    height += h.cheekbone.height * headBump(du - side * h.cheekbone.at, row - eyeRow - h.cheekbone.below, h.cheekbone.width, h.cheekbone.depth);
   }
   height += 0.02 * headBump(du, row - (eyeRow - 0.045), 0.03, 0.015);
   // The lips, the line between them, the fold under them; the chin.
-  const lips = 1 + 0.5 * r('lips');
-  height += h.lips.upper * lips * headBump(du, row - mouthRow + 0.014, h.lips.width * (1 + 0.15 * r('lips')), 0.01);
-  height += h.lips.lower * (1 + 0.6 * r('lips')) * headBump(du, row - mouthRow - 0.016, h.lips.width * 0.95, 0.012);
+  height += h.lips.upper * headBump(du, row - mouthRow + 0.014, h.lips.width, 0.01);
+  height += h.lips.lower * headBump(du, row - mouthRow - 0.016, h.lips.width * 0.95, 0.012);
   height -= 0.006 * headBump(du, row - mouthRow, 0.03, 0.004);
   height -= 0.008 * headBump(du, row - mouthRow - 0.045, 0.035, 0.008);
-  height += h.chin.height * (1 + 0.6 * r('chin')) * headBump(du, row - chinRow + 0.03, h.chin.width, h.chin.depth);
+  height += h.chin.height * headBump(du, row - chinRow + 0.03, h.chin.width, h.chin.depth);
   // Shadow: in the sockets, under the nose and beside its wings, at the mouth's corners.
   const o = occlusion;
   let shade = 0;
   for (const side of [-1, 1]) {
-    shade += o.socket * headBump(du - side * eyeU, row - eyeRow + 0.004, 0.03, 0.02) * (1 - 0.5 * Math.max(0, r('lidFold')));
-    shade += o.wing * headBump(du - side * 0.036 * wide, row - noseRow - 0.01, 0.008, 0.012);
+    shade += o.socket * headBump(du - side * eyeU, row - eyeRow + 0.004, 0.03, 0.02);
+    shade += o.wing * headBump(du - side * 0.036, row - noseRow - 0.01, 0.008, 0.012);
     shade += o.mouth * headBump(du - side * 0.036, row - mouthRow, 0.008, 0.008);
   }
   shade += o.underNose * headBump(du, row - noseRow - 0.028, 0.026, 0.01);
@@ -187,11 +159,11 @@ export function faceStructure(du, row, marks, region, occlusion = PHOTO_HEAD.occ
  * The head's mesh: { positions, normals, uvs, colors, indices, uvAt(x, y, z), point(x, y, z) } in the head's local space (radius
  * applied). `deform(x, y, z)`: the drawn head's shape for a point of the unit sphere (unit space, no morph, no skull scale);
  * `skull`: face.js SKULL; `shape`: its drawn shape (its `morph`, `crown`, `chinLength`); `eyeLine`: face.js FACE.eyeLine;
- * `atlas`: PHOTO_ATLAS; `region`: the fighter's shape changes; `jitter`: his proportions; `coarse`: a crowd's head.
+ * `atlas`: PHOTO_ATLAS; `jitter`: his proportions; `coarse`: a crowd's head.
  * `point` gives the head's surface without the face's structure (for hair and beards, which sit on it).
  * (The drawn head: with PHOTO_HEAD.model.on the head is headlattice.js buildLatticeHead's.)
  */
-export function buildPhotoHead({ radius, deform, skull, shape, eyeLine, atlas, region = {}, jitter = {}, coarse = false, female = false }) {
+export function buildPhotoHead({ radius, deform, skull, shape, eyeLine, atlas, jitter = {}, coarse = false, female = false }) {
   const [columns, rows] = coarse ? PHOTO_HEAD.coarse : [PHOTO_HEAD.columns, PHOTO_HEAD.rows];
   const azimuths = headSpaced(columns, -Math.PI, Math.PI, (az) => 1 + 3 * Math.exp(-((az / 0.9) ** 2)));
   const polars = headSpaced(rows, 0, Math.PI, (polar) => 1 + 2.5 * Math.exp(-(((polar - 2.0) / 0.7) ** 2)));
@@ -201,20 +173,20 @@ export function buildPhotoHead({ radius, deform, skull, shape, eyeLine, atlas, r
     const m = morphHeadPoint(p[0], p[1], p[2], morph);
     return p.map((value, axis) => value + (m[axis] - value) * PHOTO_HEAD.morphGain);
   };
-  // The head without its face: the drawn shape and the region's (unit space).
+  // The head without its face: the drawn shape with a skull's anatomy (unit space).
   const base = [];
   const body = { ...(morph ?? {}), female };
-  const bare = (x, y, z) => applyRegionShape(deform(x, y, z), region, body);
+  const bare = (x, y, z) => applySkullShape(deform(x, y, z), body);
   for (const polar of polars) for (const az of azimuths) base.push(bare(Math.sin(polar) * Math.cos(az), Math.cos(polar), Math.sin(polar) * Math.sin(az)));
   const stride = columns + 1;
   const widths = polars.map((_, row) => Math.max(1e-4, ...base.slice(row * stride, row * stride + stride).map((p) => Math.abs(p[2]))));
   const heights = polars.map((_, row) => base[row * stride][1]);
   const marks = photoLandmarks(atlas, jitter);
   // (The landmarks' heights on the head as built: the face below the eyes is longer, applyRegionShape.)
-  const eye = (eyeLine / skull[1]) * lowerScale(region);
-  const chinAt = -atlas.chinT * shape.chinLength * lowerScale(region);
+  const eye = (eyeLine / skull[1]) * lowerScale();
+  const chinAt = -atlas.chinT * shape.chinLength * lowerScale();
   const mouthAt = eye + atlas.mouthShare * (chinAt - eye);
-  const bottom = -shape.chinLength * lowerScale(region);
+  const bottom = -shape.chinLength * lowerScale();
   const knots = [[1, 1], [atlas.hairlineAt, 1 - atlas.hairlineRow], [eye, 1 - marks.eyeRow], [mouthAt, 1 - marks.mouthRow], [chinAt, 1 - atlas.chinRow], [bottom, 0]];
   const vOf = (y) => {
     const height = y >= 0 ? Math.asin(Math.min(1, y / (shape.crown * (1 + 0.0)))) / (Math.PI / 2) : Math.max(bottom * 1.05, y);
@@ -280,7 +252,7 @@ export function buildPhotoHead({ radius, deform, skull, shape, eyeLine, atlas, r
     const du = uvs[vertex * 2] - 0.5;
     const rowAt = 1 - uvs[vertex * 2 + 1];
     const front = headSmooth(-0.2, 0.3, p[0]);
-    const { height, shade } = Math.abs(du) < 0.2 ? faceStructure(du, rowAt, marks, region) : { height: 0, shade: 0 };
+    const { height, shade } = Math.abs(du) < 0.2 ? faceStructure(du, rowAt, marks) : { height: 0, shade: 0 };
     faces.push(p.map((value, axis) => value + baseNormals[vertex * 3 + axis] * height * front));
     shades.push(shade * front);
   });

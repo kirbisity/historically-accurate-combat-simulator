@@ -20,12 +20,13 @@
 // as data URLs (PHOTO_FACE_EMBED). Missing, the heads stay drawn.
 
 /* global THREE */
-import { hasOrigin, nearestRegion, regionGroup, regionShape, regionsFor, REGION_DETAIL, toneShift } from './faceregions.js';
+import { hasOrigin, nearestRegion, regionGroup, regionsFor, REGION_DETAIL, toneShift } from './faceregions.js';
+import { shapeForCast } from './facebases.js';
 import { luminance, shadeColor } from './skintones.js';
 import { SCALP_GLSL } from './photohair.js';
 import { PHOTO_HEAD } from './photohead.js';
 import { NECK_JOIN } from './basebody.js';
-import { ETHNICITY_PRESETS, faceToJSON, normalizeFace, surfaceValues, tonedSkin } from './facecustom/schema.js';
+import { ETHNICITY_PRESETS, faceBaseWeights, faceToJSON, normalizeFace, surfaceValues, tonedSkin } from './facecustom/schema.js';
 
 /**
  * Where the landmarks sit in the atlas: u from the face's centre (eyes, ears); rows from the crown (eye line, lip line, chin, and
@@ -38,7 +39,7 @@ export const PHOTO_FACES = {
   base: 'assets/faces/',
   // How much a fighter varies: the second region's share of his face, his skin's brightness and warmth, his face's width and
   // the height of his eyes and mouth (atlas rows).
-  vary: { blend: [0.15, 0.45], bright: 0.06, warm: 0.03, width: 0.06, eyeRow: 0.008, mouthRow: 0.012, region: 0.8, shape: 0.25, measured: 0.35 },
+  vary: { blend: [0.15, 0.45], bright: 0.06, warm: 0.03, width: 0.06, eyeRow: 0.008, mouthRow: 0.012 },
   // The face's ambient light, scaled (setPhotoFill, env config.js faceFill). 1: the head is lit as the body is. At 1.8
   // (and the open air's 1.5), with the scatter below on the head alone, a head stood paler and warmer than the neck under
   // it: the albedos at the join are the same (lowest eighth of the head against the neck's top, a man and a woman of BMI
@@ -157,10 +158,10 @@ export function resetPhotoCasting() {
 
 /**
  * The face a fighter is drawn with (the same for the same inputs, every time it is asked), or null (photo faces off, the manifest
- * not loaded, a machine or an ape). `{ primary, secondary, blend, skin, hair, jitter, shape, detail }`: two faces of his sex
+ * not loaded, a machine or an ape). `{ primary, secondary, blend, skin, hair, jitter, detail }`: two faces of his sex
  * blended, his skin colour (the face's maps are relative to it), his hair's (greying with age), the jitter of his proportions,
- * his head's region shape (faceregions.js REGION_SHAPES, the composite's measured nose, jitter: photohead.js), and the detail
- * the shader paints (stubble, freckles, moles, redness, age lines).
+ * and the detail the shader paints (stubble, freckles, moles, redness, age lines). His head's shape is read off the cast
+ * (facebases.js shapeForCast).
  */
 export function photoFaceFor(inputs, outfitRegion = null) {
   if (!photoFacesOn() || !photoManifest.faces) return null;
@@ -208,15 +209,6 @@ export function photoFaceFor(inputs, outfitRegion = null) {
   const grey = Math.min(1, Math.max(0, (age - 42) / 30)) * 0.75;
   const hair = new THREE.Color(primary.hair).lerp(new THREE.Color(secondary.hair), blend).lerp(new THREE.Color(0x9a958e), grey);
   const jitter = { width: (random() - 0.5) * 2 * vary.width, eyeRow: (random() - 0.5) * 2 * vary.eyeRow, mouthRow: (random() - 0.5) * 2 * vary.mouthRow };
-  // The head's shape: the two regions' tendencies blended, the composite's own nose, his own jitter.
-  const shapeA = regionShape(first);
-  const shapeB = regionShape(second);
-  const shape = {};
-  for (const name of PHOTO_SHAPE_KEYS) {
-    let value = (shapeA[name] ?? 0) * (1 - blend) + (shapeB[name] ?? 0) * blend;
-    if (name === 'noseWidth') value = value * (1 - vary.measured) + (primary.measured?.noseWidth ?? 0) * vary.measured;
-    shape[name] = value * vary.region + (random() - 0.5) * 2 * vary.shape;
-  }
   // What the shader paints: stubble by the region and age (and full where he wears a beard), freckles on fair skin of freckled
   // regions, a few moles, ruddiness on light skin, age lines.
   const light = Math.min(1, Math.max(0, (skin.getHSL({}).l - 0.45) / 0.25));
@@ -231,15 +223,16 @@ export function photoFaceFor(inputs, outfitRegion = null) {
     redness: light * (0.25 + 0.4 * random()),
     wrinkles: Math.min(1, Math.max(0, (age - 35) / 35, ((inputs.bodyFat ?? 0.15) - 0.25) * 1.2)),
   };
-  const cast = { id: `${primary.key}+${secondary.key}`, primary, secondary, blend, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter, shape, detail, age };
+  // (His head's shape is not dealt here: facebases.js shapeForCast reads it off the cast, his regions' shares of the base heads.)
+  const cast = { id: `${primary.key}+${secondary.key}`, primary, secondary, blend, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter, detail, age };
   photoCasts.set(inputs, cast);
   return cast;
 }
 const photoCustomCasts = new WeakMap();
 /**
  * The cast of a made face (facecustom/schema.js): its preset's regions' composites (the first its own, the second blended in
- * at facecustom's fixed share: the nearest there is of each, for the sex), their skin at the face's tone, the regions' own
- * head shape with nothing dealt at random (the sliders are the fighter's own departures: facecustom/solver.js), and the
+ * at facecustom's fixed share: the nearest there is of each, for the sex), their skin at the face's tone, the face's own
+ * shares of the base heads (`weights`; the sliders are the fighter's own departures: facecustom/solver.js), and the
  * detail a man of that people and age is painted with. The same for the same face, every time. Null as photoFaceFor's is.
  * `who`: { sex, name (seeds the freckles' and stubble's lay), age, bodyFat, facialHair }.
  */
@@ -260,8 +253,6 @@ export function customPhotoCast(faceInput, who = {}) {
   const age = who.age ?? 30;
   const grey = Math.min(1, Math.max(0, (age - 42) / 30)) * 0.75;
   const hair = new THREE.Color(primary.hair).lerp(new THREE.Color(secondary.hair), blend).lerp(new THREE.Color(0x9a958e), grey);
-  const [shapeA, shapeB] = [regionShape(first), regionShape(second)];
-  const shape = Object.fromEntries(PHOTO_SHAPE_KEYS.map((name) => [name, ((shapeA[name] ?? 0) * (1 - blend) + (shapeB[name] ?? 0) * blend) * PHOTO_FACES.vary.region]));
   const random = photoSeeded(photoHash(`${who.name ?? ''}|${face.preset}`));
   const light = Math.min(1, Math.max(0, (skin.getHSL({}).l - 0.45) / 0.25));
   const facialHair = who.facialHair ?? 'none';
@@ -274,9 +265,8 @@ export function customPhotoCast(faceInput, who = {}) {
     redness: light * PHOTO_FACES.custom.redness,
     wrinkles: Math.min(1, Math.max(0, (age - 35) / 35, ((who.bodyFat ?? 0.15) - 0.25) * 1.2)),
   };
-  return { id: `${primary.key}+${secondary.key}`, primary, secondary, blend, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter: { width: 0, eyeRow: 0, mouthRow: 0 }, shape, detail, age, tone, custom: face };
+  return { id: `${primary.key}+${secondary.key}`, primary, secondary, blend, skin: `#${skin.getHexString()}`, hair: `#${hair.getHexString()}`, jitter: { width: 0, eyeRow: 0, mouthRow: 0 }, weights: faceBaseWeights(face, sex), detail, age, tone, custom: face };
 }
-const PHOTO_SHAPE_KEYS = ['noseBridge', 'noseWidth', 'brow', 'cheekbone', 'cheekWidth', 'socket', 'lidFold', 'lips', 'jaw', 'chin', 'faceLength', 'cephalic'];
 
 const PHOTO_SHADER_HEAD = `
 uniform sampler2D faceMap2;
@@ -323,8 +313,9 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const material = new THREE.MeshStandardMaterial({
     color: colour,
     map: photoTexture(`${cast.primary.key}-albedo.jpg`),
-    // (On the head model its own relief, baked over its lattice: tools/blender/head/grid.py. Each face's own map is the drawn head's.)
-    normalMap: photoTexture(PHOTO_HEAD.model.on ? `relief-${cast.primary.sex}.png` : `${cast.primary.key}-normal.png`),
+    // (On the head model the relief of the base head his own is most of, baked over its lattice: tools/blender/head/bases.py.
+    // Each face's own map is the drawn head's.)
+    normalMap: photoTexture(PHOTO_HEAD.model.on ? `relief-${cast.primary.sex}-${shapeForCast(cast).relief}.png` : `${cast.primary.key}-normal.png`),
     roughnessMap: photoTexture('rough.png'),
     roughness: 1,
     metalness: 0,

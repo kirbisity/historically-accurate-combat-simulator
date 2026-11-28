@@ -3,14 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ETHNICITY_PRESETS, FACE_SCHEMA_VERSION, FACE_SHAPE_IDS, FACE_SLIDERS, FACE_SURFACE_IDS, defaultFace, faceFromJSON, faceToJSON, getSlider, normalizeFace,
-  presetForSlider, randomFace, setSlider, similarFaces, sliderForPreset, surfaceValues,
+  ETHNICITY_PRESETS, FACE_SCHEMA_VERSION, FACE_SHAPE_IDS, FACE_SLIDERS, FACE_SURFACE_IDS, defaultFace, faceBaseWeights, faceFromJSON, faceShapeKey, faceToJSON,
+  getSlider, normalizeFace, presetBaseWeights, presetForSlider, randomFace, setSlider, similarFaces, sliderForPreset, surfaceValues,
 } from '../src/facecustom/schema.js';
 import {
   FACE_COUPLING, FACE_COUPLING_MOST, FACE_EXPRESSIONS, FACE_SCULPT, compileFace, couplingMatrix, customHeadMesh, faceDrives, faceLandmarks, headExpressions,
-  presetBaseline, solveFacePoints,
+  solveFacePoints,
 } from '../src/facecustom/solver.js';
 import { REGION_PLACES } from '../src/faceregions.js';
+import { FACE_BASES } from '../src/facebases.js';
 
 const seeded = (seed) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -46,7 +47,9 @@ test('the schema: every slider of the request, in its group, 0..255 about 128; p
   for (const [id, preset] of Object.entries(ETHNICITY_PRESETS)) {
     assert.ok(preset.label && preset.labelZh && preset.regions.length, id);
     for (const region of preset.regions) assert.ok(REGION_PLACES[region], `${id}: ${region}`);
-    for (const [slider, value] of Object.entries(preset.sliders)) assert.ok(SHAPES.includes(slider) && value >= 0 && value <= 255, `${id}.${slider}`);
+    // (Its own face is every slider at neutral: its ancestry is its head's shares of the base heads, which sum to one.)
+    for (const slider of SHAPES) assert.equal(defaultFace(id).sliders[slider], 128, `${id}.${slider}`);
+    for (const sex of ['male', 'female']) assert.ok(Math.abs(Object.values(presetBaseWeights(id, sex)).reduce((sum, share) => sum + share, 0) - 1) < 1e-9, id);
     assert.equal(presetForSlider(sliderForPreset(id)), id);
   }
   // (Every shape slider but the preset's has a blend shape.)
@@ -81,10 +84,10 @@ test('neutral is the identity: every slider at 128 leaves a head as it was, and 
   const points = flat(base);
   assert.deepEqual(solveFacePoints(points, neutral), points);
   assert.ok(compileFace(neutral).identity);
-  // On the head model the base is the preset's own regions' head: the preset's baseline sliders are that head unchanged.
+  // On the head model a preset's own face is its own mix of the base heads, unchanged.
   for (const preset of ['eastAsian', 'northEuropean', 'westAfrican']) {
     const face = defaultFace(preset, 'female');
-    assert.ok(compileFace(face, { baseline: presetBaseline(face) }).identity, preset);
+    assert.ok(compileFace(face).identity, preset);
     const head = customHeadMesh(face);
     assert.ok(head.sculpted.compiled.identity);
     assert.ok(head.sculpted.stretch.every((value) => value === 1));
@@ -215,4 +218,30 @@ test('the procedural maps are made from nothing: a normal map that is flat on th
   for (let y = 20; y < 90; y += 1) for (let x = 100; x < 156; x += 1) most = Math.max(most, slope(x, y));
   assert.ok(most > 20);
   assert.ok(maps.albedo.some((value) => value < 60) && maps.albedo.some((value) => value > 150));
+});
+
+test('a preset is a head: choosing another changes the head\'s shares of the base heads and its shape on both sexes; a face may carry its own mix', () => {
+  // The three presets whose people anchor a base are mostly that base, for a man and a woman alike.
+  for (const [preset, base] of [['eastAsian', 'eastAsian'], ['westAfrican', 'african'], ['northEuropean', 'westEurasian']]) {
+    for (const sex of ['male', 'female']) {
+      const weights = presetBaseWeights(preset, sex);
+      assert.deepEqual(Object.keys(weights), FACE_BASES);
+      assert.ok(weights[base] > 0.6, `${preset} ${sex}: ${JSON.stringify(weights)}`);
+    }
+  }
+  // With every slider at neutral the two presets' heads differ by millimetres over the face (a head's radius is some 10 cm).
+  const far = (a, b) => Math.max(...a.positions.map((value, index) => Math.abs(value - b.positions[index])));
+  for (const sex of ['male', 'female']) {
+    const [east, west, african] = ['eastAsian', 'northEuropean', 'westAfrican'].map((preset) => customHeadMesh(defaultFace(preset, sex)));
+    assert.ok(far(east, west) > 0.03 && far(african, west) > 0.03 && far(african, east) > 0.03, `${sex}: ${far(east, west).toFixed(3)} ${far(african, west).toFixed(3)}`);
+  }
+  // A face's own mix of the bases wins over its preset's, survives the text form and makes a different head.
+  const plain = defaultFace('northEuropean', 'male');
+  const mixed = normalizeFace({ ...plain, bases: { eastAsian: 1, african: 1, nowhere: 5, westEurasian: -2 } });
+  assert.deepEqual(mixed.bases, { eastAsian: 1, african: 1 });
+  assert.equal(faceBaseWeights(mixed).eastAsian, 0.5);
+  assert.deepEqual(faceFromJSON(faceToJSON(mixed)), mixed);
+  assert.notEqual(faceShapeKey(mixed), faceShapeKey(plain));
+  assert.ok(far(customHeadMesh(mixed), customHeadMesh(plain)) > 0.02);
+  assert.equal(normalizeFace({ ...plain, bases: { nowhere: 1 } }).bases, undefined);
 });

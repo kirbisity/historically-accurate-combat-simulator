@@ -94,7 +94,7 @@ export function buildFallbackHead({ radius = 1, skull = [1, 1, 1], female = fals
       }
       // The face's structure, out along the point's own ray from the head's centre (as the head model raises it).
       if (Math.abs(du) < 0.2) {
-        const height = faceStructure(du, at, marks, {}).height * spec.relief * (female ? spec.female.relief : 1) * headSmooth(-0.2, 0.3, x);
+        const height = faceStructure(du, at, marks).height * spec.relief * (female ? spec.female.relief : 1) * headSmooth(-0.2, 0.3, x);
         const reach = Math.hypot(x, high, z) || 1;
         x *= 1 + height / reach;
         z *= 1 + height / reach;

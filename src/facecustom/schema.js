@@ -1,6 +1,6 @@
 // The face customiser's parameters: what a made face is, as plain data (no three.js, so it runs in Node, a worker or a save
-// file's reader). A face is a preset (an ancestral group: which of the game's photo-face regions its maps and its head's base
-// shape come from), a sex, a slider for each feature and a few for the skin's surface. Every slider runs 0..255 with 128 its
+// file's reader). A face is a preset (an ancestral group: which of the game's photo-face regions its maps come from, and how
+// much of each base head its own head is: facebases.js), a sex, a slider for each feature and a few for the skin's surface. Every slider runs 0..255 with 128 its
 // neutral (the user's call, 2026-11-28): the whole range is used, so the ends distort well past what a real face does;
 // nothing here clamps a slider to a realistic band. The solver (solver.js) turns the sliders into a shape, the skin pipeline
 // (skin.js) into maps and a material.
@@ -8,7 +8,7 @@
 // A fighter carries one as `look.faceCustom` (face.js buildHead, photoface.js photoFaceFor). A fighter without one is cast
 // and drawn exactly as before.
 
-import { regionShape } from '../faceregions.js';
+import { FACE_BASES, regionBaseWeights, wholeBaseWeights } from '../facebases.js';
 
 /** The saved form's version: raised when a slider's meaning changes (normalizeFace reads older ones as far as it can). */
 export const FACE_SCHEMA_VERSION = 1;
@@ -74,47 +74,21 @@ export const FACE_SLIDERS = [
 export const FACE_SHAPE_IDS = FACE_SLIDERS.filter((entry) => entry.kind !== 'surface').map((entry) => entry.id);
 export const FACE_SURFACE_IDS = FACE_SLIDERS.filter((entry) => entry.kind === 'surface').map((entry) => entry.id);
 
-// How a region's shape tendencies (faceregions.js SHAPE_GROUPS: -1..1 about the middle of all the regions) read as slider
-// offsets, a preset's baseline. Slider units per unit of the key: 30 puts the strongest published tendency (a key near 0.9)
-// a little over a tenth of the range from neutral, a tendency and not a type, as faceregions.js has them.
-const FACE_BASELINE_PER_KEY = {
-  bridgeDepth: { noseBridge: 30, lidFold: -6 },
-  nostrilWidth: { noseWidth: 30 },
-  browHeight: { brow: -8 },
-  eyeSize: { lidFold: -8, socket: 6 },
-  eyeSlant: { lidFold: 10 },
-  cheekDepth: { cheekbone: 26 },
-  cheekWidth: { cheekWidth: 26 },
-  lipFullness: { lips: 30 },
-  lipThickness: { lips: 16 },
-  jawWidth: { jaw: 26 },
-  chinProtrusion: { chin: 24 },
-  chinLength: { faceLength: 14 },
-  noseHeight: { faceLength: 8 },
-};
-
 const faceClampSlider = (value) => Math.min(FACE_SLIDER_RANGE.max, Math.max(FACE_SLIDER_RANGE.min, Math.round(Number.isFinite(Number(value)) ? Number(value) : FACE_SLIDER_RANGE.neutral)));
 
-/** A preset's baseline sliders from its first region's shape (only those off neutral are listed). */
-function faceBaselineOf(region) {
-  const shape = regionShape(region);
-  const sliders = {};
-  for (const [id, keys] of Object.entries(FACE_BASELINE_PER_KEY)) {
-    const offset = Object.entries(keys).reduce((sum, [key, per]) => sum + per * (shape[key] ?? 0), 0);
-    if (Math.round(offset) !== 0) sliders[id] = faceClampSlider(FACE_SLIDER_RANGE.neutral + offset);
-  }
-  return sliders;
-}
-
 const FACE_NEUTRAL_SURFACE = Object.fromEntries(FACE_SURFACE_IDS.map((id) => [id, FACE_SLIDER_RANGE.neutral]));
-const facePresetEntry = (label, labelZh, regions) => ({ label, labelZh, regions, sliders: faceBaselineOf(regions[0]), surface: { ...FACE_NEUTRAL_SURFACE } });
+const facePresetEntry = (label, labelZh, regions) => ({ label, labelZh, regions, surface: { ...FACE_NEUTRAL_SURFACE } });
+
+// The second region's share of a preset's face, its maps and its head's shares of the bases alike: the middle of what the
+// game's own casting gives a fighter (photoface.js PHOTO_FACES.vary.blend, 0.15 to 0.45).
+export const FACE_PRESET = { blend: 0.3 };
 
 /**
  * The presets: an ancestral group each, named by where its people are from. `regions`: the photo-face regions
  * (faceregions.js REGION_PLACES) its maps are taken from, the first the face's own, the second blended into it (photoface.js
- * customPhotoCast); the head's base shape is those regions' (headlattice.js). `sliders`: the baseline the preset loads (the
- * same tendencies as slider offsets, for a head with no base shape of its own: fallbackhead.js). `surface`: the surface
- * sliders it loads. In the order of the ethnicity slider's bands, west to east and north to south.
+ * customPhotoCast); its head is those regions' shares of the base heads (presetBaseWeights: the reference sets nearest them,
+ * facebases.js), so a preset's own face is every slider at 128 on its own head, and choosing another preset is another
+ * head. `surface`: the surface sliders it loads. In the order of the ethnicity slider's bands, west to east and north to south.
  */
 export const ETHNICITY_PRESETS = {
   northEuropean: facePresetEntry('Northern European', '北欧', ['england', 'sweden', 'netherlands']),
@@ -151,18 +125,42 @@ export function sliderForPreset(presetId) {
 const faceSexOf = (sex) => (sex === 'female' ? 'female' : 'male');
 const facePresetOf = (presetId) => (ETHNICITY_PRESETS[presetId] ? presetId : FACE_DEFAULT_PRESET);
 
-/** A preset's own face for a sex: its baseline sliders, every other at neutral, its surface. */
-export function defaultFace(presetId = FACE_DEFAULT_PRESET, sex = 'male') {
-  const id = facePresetOf(presetId);
-  const sliders = Object.fromEntries(FACE_SHAPE_IDS.map((name) => [name, FACE_SLIDER_RANGE.neutral]));
-  Object.assign(sliders, ETHNICITY_PRESETS[id].sliders, { ethnicity: sliderForPreset(id) });
-  return { version: FACE_SCHEMA_VERSION, preset: id, sex: faceSexOf(sex), sliders, surface: { ...ETHNICITY_PRESETS[id].surface } };
+/** A preset's shares of the base heads for a sex ({ base: share }): its first region's, with FACE_PRESET.blend of its second's. */
+export function presetBaseWeights(presetId, sex = 'male') {
+  return regionBaseWeights(ETHNICITY_PRESETS[facePresetOf(presetId)].regions, faceSexOf(sex), FACE_PRESET.blend);
 }
 
 /**
+ * A face's shares of the base heads: its own (`face.bases`: a mix of the bases chosen by hand, { base: share }) if it has
+ * them, else its preset's.
+ */
+export function faceBaseWeights(face, sex = face?.sex) {
+  return face?.bases ? wholeBaseWeights(face.bases) : presetBaseWeights(face?.preset, sex);
+}
+
+/** `bases` as a face keeps them ({ base: share }, the bases there are, none below zero, at least one above), or null. */
+function faceCleanBases(bases) {
+  if (!bases || typeof bases !== 'object') return null;
+  const kept = Object.fromEntries(FACE_BASES.map((base) => [base, Math.max(0, Number(bases[base]) || 0)]).filter(([, share]) => share > 0));
+  return Object.keys(kept).length ? kept : null;
+}
+
+/** A preset's own face for a sex: every slider at neutral (its head is the preset's own mix of the bases), its surface. */
+export function defaultFace(presetId = FACE_DEFAULT_PRESET, sex = 'male') {
+  const id = facePresetOf(presetId);
+  const sliders = Object.fromEntries(FACE_SHAPE_IDS.map((name) => [name, FACE_SLIDER_RANGE.neutral]));
+  sliders.ethnicity = sliderForPreset(id);
+  return { version: FACE_SCHEMA_VERSION, preset: id, sex: faceSexOf(sex), sliders, surface: { ...ETHNICITY_PRESETS[id].surface } };
+}
+
+/** A face that is nothing but sliders ({ slider: value }: a reference face's own shape, facebases.js FACE_SHAPE_SLIDERS), for a sex. */
+export const faceOfSliders = (sliders, sex = 'male') => normalizeFace({ sex, sliders });
+
+/**
  * A clean face from whatever was saved or handed in: every slider present, whole and within 0..255, the preset one there is
- * (a named preset wins over the ethnicity slider; with neither, the default), unknown fields dropped. A slider missing is its
- * preset's baseline, so a face saved before a slider was added keeps its look.
+ * (a named preset wins over the ethnicity slider; with neither, the default), unknown fields dropped. A slider missing is
+ * neutral, so a face saved before a slider was added keeps its look. `bases` (the face's own mix of the base heads) is kept
+ * if it names any.
  */
 export function normalizeFace(json) {
   const source = json && typeof json === 'object' ? json : {};
@@ -172,6 +170,8 @@ export function normalizeFace(json) {
   for (const name of FACE_SHAPE_IDS) if (name !== 'ethnicity' && given[name] !== undefined) face.sliders[name] = faceClampSlider(given[name]);
   const surface = source.surface && typeof source.surface === 'object' ? source.surface : {};
   for (const name of FACE_SURFACE_IDS) if (surface[name] !== undefined) face.surface[name] = faceClampSlider(surface[name]);
+  const bases = faceCleanBases(source.bases);
+  if (bases) face.bases = bases;
   return face;
 }
 
@@ -181,8 +181,8 @@ export function getSlider(face, id) {
 }
 
 /**
- * A face with one slider set (a new face; the one given is left as it was). The ethnicity slider loads its preset: the
- * baseline sliders and the surface, the sex kept.
+ * A face with one slider set (a new face; the one given is left as it was). The ethnicity slider loads its preset: its
+ * own face and surface, the sex kept.
  */
 export function setSlider(face, id, value) {
   const clean = normalizeFace(face);
@@ -204,7 +204,7 @@ const FACE_RANDOM = { spread: 40, macro: 18, surface: 14 };
 const faceTriangleDraw = (rng) => rng() - rng();
 
 /**
- * A random face: a preset and a sex (`opts.preset`, `opts.sex`, else drawn), its sliders faceStrayed from the preset's baseline by
+ * A random face: a preset and a sex (`opts.preset`, `opts.sex`, else drawn), its sliders faceStrayed from the preset's own face by
  * up to `opts.spread` steps (the macros and the surface by less). `rng`: a function giving 0..1 (Math.random's shape).
  */
 export function randomFace(rng = Math.random, opts = {}) {
@@ -246,8 +246,8 @@ export function faceFromJSON(text) {
   }
 }
 
-/** A key for a face's shape (its preset, sex and shape sliders): two faces alike in it have the same head. */
-export const faceShapeKey = (face) => `${face.preset}|${face.sex}|${FACE_SHAPE_IDS.map((id) => face.sliders[id]).join(',')}`;
+/** A key for a face's shape (its preset, sex, shape sliders and own mix of the bases): two faces alike in it have the same head. */
+export const faceShapeKey = (face) => `${face.preset}|${face.sex}|${FACE_SHAPE_IDS.map((id) => face.sliders[id]).join(',')}|${face.bases ? FACE_BASES.map((base) => face.bases[base] ?? 0).join(',') : ''}`;
 
 // The skin's surface sliders as the numbers the shader takes. Each is its stock value at 128 and runs well past a real skin's
 // at the ends (the user's call, 2026-11-28: the range is not clamped to the realistic).

@@ -12,7 +12,7 @@ from frame import head_bmesh, boundary_loops
 args = sys.argv[sys.argv.index('--') + 1:]
 name = args[0] if args[0] != '-' else None
 POLARS, AZIMUTHS, CUT = 720, 1440, -2.0
-bm, to_game, depsgraph, scale = head_bmesh(name, int(args[1]))
+bm, to_game, depsgraph, scale = head_bmesh(name, None if args[1] == '-' else int(args[1]))
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < CUT], context='VERTS')
 print('VERTS', len(bm.verts))
 loops = boundary_loops(bm)

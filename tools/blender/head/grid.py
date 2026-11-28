@@ -237,12 +237,15 @@ def main(sex):
     tp, ta = GRID['table']; soft = gaussian_filter(R, (NP / tp / 2, NA / ta / 2), mode=('nearest', 'wrap'))
     ti, tj = np.meshgrid(np.arange(tp + 1) / tp * NP - 0.5, np.arange(ta) / ta * NA - 0.5, indexing='ij')
     table = map_coordinates(soft, [np.clip(ti, 0, NP - 1), tj % NA], order=1, mode='grid-wrap')
-    relief = bake(surface(fineDu, fineRow, sampled), fineNormal, plainAt(fineDu, fineRow))
+    ground = surface(fineDu, fineRow, sampled); plain = plainAt(fineDu, fineRow)
+    relief = bake(ground, fineNormal, plain)
     Image.fromarray(relief).save(f'model-{sex}-normal.png', optimize=True)
     json.dump(dict(columns=columns.tolist(), rows=rowsAt.tolist(), nodes=np.round(nodes, 5).tolist(), marks=marks, planeY=float(planeY),
                    atlas=dict(midline=ATLAS_MIDLINE, side={name: list(at) for name, at in ATLAS_SIDE.items()}),
                    table=np.round(table, 4).tolist()), open(f'grid-{sex}.json', 'w'))
+    # (`ground`, `plain`: what the relief was baked over and where it is left flat, for the bases made from this head: bases.py.)
     np.savez_compressed(f'grid-{sex}.npz', nodes=nodes, columns=columns, rows=rowsAt, fine=fine.astype(np.float32), R=R.astype(np.float32), fineNormal=fineNormal.astype(np.float32),
+                        ground=ground.astype(np.float32), plain=plain.astype(np.float32), table=table.astype(np.float32),
                         marks=json.dumps(marks), planeY=planeY, breadth=breadth)
 
 if __name__ == '__main__': main(sys.argv[1])
