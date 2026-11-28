@@ -16,18 +16,24 @@ export function pulsedFade(strength, beat) {
 }
 
 /**
- * Drive the fade element. `update(fighter, dt)`: the man played, or null; `dt` real seconds. Returns { update, strength }.
+ * Drive the fade element. `update(fighter, dt, faint)`: the man played, or null; `dt` real seconds; `faint` (0..1) a death's
+ * faint laid over it (main.js handOffFade: the picture closing to near black, `.fade.faint`). Returns { update, strength }.
  * The pulse is a heartbeat that quickens with the depth (`screen.pulseHz` at the start, double at the floor).
  */
 export function installFade(element) {
   let phase = 0;
   let shown = -1;
+  let fainting = false;
   const api = {
     strength: 0,
-    update(fighter, dt) {
+    update(fighter, dt, faint = 0) {
       const strength = fighter?.player ? fadeOf(fighter) : 0;
       api.strength = strength;
-      if (strength <= 0.002) {
+      if (fainting !== faint > 0.002) {
+        fainting = faint > 0.002;
+        element.classList.toggle('faint', fainting);
+      }
+      if (strength <= 0.002 && !fainting) {
         if (shown !== 0) {
           shown = 0;
           element.style.display = 'none';
@@ -36,10 +42,11 @@ export function installFade(element) {
         phase = 0;
         return;
       }
-      phase += dt * WORLD.overdraft.screen.pulseHz * (1 + strength);
+      phase += strength > 0.002 ? dt * WORLD.overdraft.screen.pulseHz * (1 + strength) : 0;
       // A heartbeat, not a sine: a sharp swell and a slow fall.
       const beat = Math.max(0, Math.sin(phase * Math.PI * 2)) ** 3;
-      const value = pulsedFade(strength, beat);
+      // (A faint is steady, no beat: the deeper of the two shows.)
+      const value = Math.max(strength > 0.002 ? pulsedFade(strength, beat) : 0, faint);
       if (shown === 0) element.style.display = '';
       if (Math.abs(value - shown) > 0.002) {
         shown = value;

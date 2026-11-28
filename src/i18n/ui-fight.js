@@ -115,6 +115,9 @@ export const UI_FIGHT = {
   'fight.timeUp': { en: 'time', zh: '时间到' },
   'fight.neitherBroke': { en: 'Neither side broke: at the end of the day both drew off', zh: '谁也没垮：天一黑，两边各自收兵' },
   'fight.aNote': { en: 'A note', zh: '一张字条' },
+  // ---- Battle Mode: the order bar greyed for a man who is not his side's general (fightui/command.js) ----
+  'fight.generalFallen': { en: 'Your general has fallen', zh: '主将阵亡' },
+  'fight.onlyGeneral': { en: 'Only the general commands', zh: '只有主将能下令' },
   'fight.overdrawn': { en: 'Stamina overdrawn: {share}% of the way to a faint', zh: '体力透支：昏厥的路已走了 {share}%' },
   'fight.helmOff': { en: 'The helm comes off', zh: '头盔被打掉了' },
   'fight.mustering': { en: 'Mustering the armies… {done} / {total}', zh: '大军集结中… {done} / {total}' },

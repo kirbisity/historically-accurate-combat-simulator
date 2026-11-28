@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBody, P } from '../src/body.js';
 import { armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
-import { canCommand, giveOrder } from '../src/command.js';
+import { canCommand, giveOrder, ordersBarred } from '../src/command.js';
 import { newOrders } from '../src/control.js';
 import { CUSTOM_BATTLE, customSetup, settleBattle } from '../src/custombattle.js';
-import { placeFighter, seededRandom } from '../src/physics.js';
+import { knockOut, placeFighter, seededRandom } from '../src/physics.js';
 import { placeMounted } from '../src/physics/mounted.js';
 import { battleOf } from '../src/scenarios.js';
 import { applyAction, createRecorder, createSim, newCommand, replayRecording, simLevel, stepSim, worldHash } from '../src/sim.js';
@@ -302,5 +302,101 @@ test('a Battle Mode custom battle (guards added, horses and all) replays bit for
   assert.deepEqual(again.parted, []);
   assert.equal(again.hash, worldHash(world));
   assert.equal(again.world.fighters.length, world.fighters.length);
+  assert.deepEqual(again.world.commanders, world.commanders);
+});
+
+/** The red side of a 20-a-side custom battle drawn off to an open corner: `fallen` there, the men named at `distances` m east of him, the rest far off. */
+function handOffField(distances) {
+  const world = customWorld(20);
+  const red = sideOf(world, 'red');
+  const fallen = red[0];
+  standAt(fallen, 40, 40);
+  const near = distances.map((distance, index) => {
+    const man = red[index + 1];
+    standAt(man, 40 + distance, 40);
+    return man;
+  });
+  return { world, fallen, near, red };
+}
+
+test('the hand-off: the nearest of his side still on his feet, never the fled, the crawling or the out; none left, nobody', () => {
+  const { world, fallen, near, red } = handOffField([1, 1.5, 2, 2.5, 3]);
+  fallen.state = 'out';
+  assert.equal(handOffTarget(world, fallen), near[0], 'the nearest');
+  near[0].fled = true;
+  near[1].crawling = true;
+  near[2].state = 'out';
+  assert.equal(handOffTarget(world, fallen), near[3], 'past the fled, the crawling and the out');
+  near[3].state = 'down';
+  assert.equal(handOffTarget(world, fallen), near[4], 'nor one lying down');
+  assert.notEqual(handOffTarget(world, fallen).corner, 'blue');
+  for (const man of red) if (man !== fallen) man.state = 'out';
+  assert.equal(handOffTarget(world, fallen), null, 'his whole side gone: nobody to wake as');
+});
+
+test('the hand-off of a man who began as an ordinary fighter: the nearest the same way, never his living general', () => {
+  const { world, near } = handOffField([1, 2, 4]);
+  const general = world.fighters[world.commanders.red];
+  // (He plays the man 2 m east of the corner; his general stands half a metre from him, the next man 1 m off, the last 2 m.)
+  const played = near[1];
+  standAt(general, 42.5, 40);
+  assert.equal(isCommander(world, played), false);
+  played.state = 'out';
+  const next = handOffTarget(world, played);
+  assert.ok(next && next !== general && next.corner === 'red', 'an ordinary soldier, not the general');
+  assert.equal(next, near[0], 'the nearest after the general');
+  assert.equal(isCommander(world, next), false);
+});
+
+test('the order bar: barred (greyed) for a man of a side big enough for orders who is not its general; not for the general, nor outside Battle Mode', () => {
+  const world = customWorld(20);
+  const general = world.fighters[world.commanders.red];
+  const man = handOffTarget(world, general);
+  assert.equal(ordersBarred(world, general), false, 'the general commands');
+  assert.equal(ordersBarred(world, man), true, 'an ordinary man of a big side is barred');
+  man.state = 'out';
+  assert.equal(ordersBarred(world, man), false, 'nor a man out of the fight (no bar at all)');
+  const plain = customWorld(20, { battleMode: false });
+  assert.equal(ordersBarred(plain, sideOf(plain, 'red')[3]), false, 'outside Battle Mode anyone commands');
+});
+
+test('a Battle Mode battle whose man played is killed and handed off at a fixed step replays bit for bit', () => {
+  const { setup, level } = customBattle(20, { seed: 5 });
+  const world = createSim(setup, level);
+  let orders = newOrders();
+  const recorder = createRecorder(setup, { orders: () => orders, world, hashEvery: 20 });
+  // (The death is the test's, at the same step in both runs: the hand-off is what is recorded.)
+  const KILL_AT = 40;
+  const WAKE_AT = 70;
+  const kill = (into, steps) => {
+    if (steps === KILL_AT) knockOut(into, into.fighters[into.commanders.red], { time: into.time, effects: [] }, 'is struck down', 'killed');
+  };
+  const general = world.commanders.red;
+  let player = general;
+  let woke = null;
+  for (let index = 0; index < 120; index += 1) {
+    if (index === WAKE_AT) {
+      // (As main.js wakes him: the nearest of his side, and his orders begun afresh.)
+      woke = handOffTarget(world, world.fighters[general]);
+      player = woke.id;
+      orders = newOrders();
+    }
+    const command = newCommand();
+    command.mode = 'level';
+    command.player = player;
+    command.stick = { keys: index % 40 < 20 ? ['w'] : ['a'], axes: { ahead: [1, 0], right: [0, 1] }, running: false, throttle: 0 };
+    recorder.step(command);
+    stepSim(world, command, orders);
+    kill(world, index + 1);
+    recorder.stepDone(world);
+  }
+  assert.ok(woke && woke.id !== general && woke.corner === 'red');
+  assert.equal(world.fighters[general].state, 'out');
+  assert.equal(world.commanders.red, null, 'the fallen general demoted');
+  assert.equal(world.fighters[woke.id].player, true, 'the man woken as is the one played');
+  const recording = JSON.parse(JSON.stringify(recorder.finish(world)));
+  const again = replayRecording(recording, { newOrders, onStep: kill });
+  assert.deepEqual(again.parted, []);
+  assert.equal(again.hash, worldHash(world));
   assert.deepEqual(again.world.commanders, world.commanders);
 });

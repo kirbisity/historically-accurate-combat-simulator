@@ -27,6 +27,7 @@ import { introPlaying, playIntro, skipIntro, stepIntro } from './intro.js';
 import { breakRun, contextAction, keyThrottle, MOVE_KEYS, moveName, newOrders, swingAt } from './control.js';
 import { installFightControls, TOUCH } from './touch.js';
 import { nextScreenFrame, screenBox } from './screenbox.js';
+import { handOffTarget } from './battlegeneral.js';
 import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
@@ -178,6 +179,10 @@ const state = {
   muster: null,
   // The man played on each side: which of its fighters (the first, unless a setup chose another).
   lead: { red: 0, blue: 0 },
+  // Battle Mode: the last hand-off of the man played (keepHandOff): when he fell (`at`, real seconds), the man he woke as
+  // (`to`, an id, or null: nobody left, or not yet), and when he woke (`woke`, real seconds, null while he is dying). Null
+  // until his first fall in the fight.
+  handOff: null,
   // How many on each side: 1 to 8, not necessarily the same.
   teamSizes: { red: 1, blue: 1 },
   // The sandbox's place: the ring, the Colosseum, or the subway platform.
@@ -314,6 +319,9 @@ const fightControls = installFightControls($('#fight-ui'), {
   order: (kind) => orderSide(kind),
   group: (step) => chooseOrderGroup(step),
   fire: () => toggleFire(),
+  // Why the man played has no orders, shown on the greyed bar (command.js ordersBarred): his general has fallen (so after a
+  // hand-off from him), or he lives and is someone else (an ordinary fighter chosen, or woken as after one).
+  barredLine: () => (state.world?.commanders?.[state.playSide] == null ? 'fight.generalFallen' : 'fight.onlyGeneral'),
   // In a stage the man he is on is one near or aware of him, not the nearest of the garrison.
   opponent: (world, me) => (world.stage?.level ? levelOpponent(world, me) : opponentFor(world, me)),
 });
@@ -566,6 +574,9 @@ function* presentWorldSteps(place, arena, scenario) {
   renderHud();
   state.orders = newOrders();
   fightControls.reset();
+  // (A new fight: no hand-off in it yet; controls a death had put away are back if he plays.)
+  if (state.handOff) fightControls.setActive(state.mode === 'play');
+  state.handOff = null;
 }
 
 /** Rebuild the fighters' models, for a new bout or a new shading style. */
@@ -596,6 +607,8 @@ function rebuildViews({ progressive = false } = {}) {
   const crowd = state.world.fighters.length > CROWD_DRAWING;
   // (In a stage the man played is the one lead: the first man met on the other side is no better drawn than the rest of his garrison.)
   const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id));
+  // (Kept: a man the player wakes as after a death joins them, drawn again in full: keepHandOff.)
+  state.viewLeads = leads;
   const build = (fighter) => {
     const view = buildFighterView(scene, fighter, { simple: crowd && !leads.has(fighter.id) });
     setLayer(view, state.layer);
@@ -1200,6 +1213,7 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   if (steps && tableOn(state.world)) state.detailShareFor = { world: state.world, share: detailPinned ?? keepDetailLoad(detailLoad, (now - started) / steps, Math.min(0.25, (now - (detailLoad.at ?? now)) / 1000)) };
   detailLoad.at = now;
   consumeEvents();
+  keepHandOff(state.world);
   if (state.world.stage?.level) drainLevel();
   // Last Stand Squad ends when the hero falls or the squad is down (lastgate.js), not as a battle does.
   if (state.world.lastGate) return lastGateFrame(state.world);
@@ -1231,6 +1245,63 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
     };
     bannerRedraw();
   }
+}
+
+// ---- Battle Mode: the man played falls, and wakes as another (the user's call, 2026-11-28) -------------------------------
+// His death is seen for `faint` s with no input, the picture closing in as in a faint (the overdraft's .fade, eased to
+// black); then he is the nearest man of his side still on his feet (battlegeneral.js handOffTarget), an ordinary soldier,
+// not one the player chose, with no orders (his bar greyed: fightui/command.js), the picture coming back over `wake` s.
+// Each later death the same. The general's fall itself, the demotion and the AI successor, are the world's (ai.js
+// keepGenerals); here is only who the page plays, which reaches the world as the step's command (boutCommand), recorded.
+// With nobody left to wake as, the fight is over for him: the battle ends its own way, the camera where he lies.
+const HAND_OFF = { faint: 5, wake: 0.6 };
+
+/** Once a tick, between steps: the man played fallen starts his faint; the faint over, he wakes as the next man. */
+function keepHandOff(world) {
+  if (!world.battleMode || state.mode !== 'play') return;
+  const me = player();
+  if (!me) return;
+  const handOff = state.handOff;
+  // (A fall before any hand-off, or of the man woken as last time.)
+  if (!handOff || (handOff.woke !== null && handOff.to === me.id)) {
+    if (me.state !== 'out' && !me.fled) return;
+    state.handOff = { at: realSeconds(), to: null, woke: null };
+    // No input while he dies: the controls away, the keys and orders let go.
+    fightKeys.clear();
+    state.orders = newOrders();
+    fightControls.setActive(false);
+    return;
+  }
+  if (handOff.woke !== null || realSeconds() - handOff.at < HAND_OFF.faint) return;
+  handOff.woke = realSeconds();
+  const next = handOffTarget(world, me);
+  if (!next) return;
+  handOff.to = next.id;
+  state.lead[state.playSide] = world.fighters.filter((fighter) => fighter.corner === state.playSide).indexOf(next);
+  state.orders = newOrders();
+  followCam.reset();
+  fightControls.setActive(true);
+  // In a crowd he was drawn as one of it: now the man played, he is drawn in full.
+  if (state.viewLeads && !state.viewLeads.has(next.id)) {
+    state.viewLeads.add(next.id);
+    rebuildFighterView(next.id);
+  }
+}
+
+/** Whether the player's input is off for a death: while he dies, and for good once there is nobody left to wake as. */
+function handOffHolds() {
+  return Boolean(state.handOff) && (state.handOff.woke === null || state.handOff.to === null);
+}
+
+/** The faint's share of the fade (0 clear to 1 dark): eased in over `faint` s, back out over `wake` s once he wakes. */
+function handOffFade() {
+  const handOff = state.handOff;
+  if (!handOff || state.mode !== 'play') return 0;
+  if (handOff.woke === null) {
+    const share = Math.min(1, (realSeconds() - handOff.at) / HAND_OFF.faint);
+    return share * share * (3 - 2 * share);
+  }
+  return Math.max(0, 1 - (realSeconds() - handOff.woke) / HAND_OFF.wake);
 }
 
 // ---- The end of a battle: what it came to --------------------------------------------------------
@@ -1738,7 +1809,9 @@ function drawWorld(dt, drawIt = true) {
   renderHud();
   fightControls.update();
   levelHud.update();
-  fade.update(state.mode === 'play' && state.world ? player() : null, dt);
+  // (Paused, a death's faint waits with the fight: keepHandOff wakes him only between steps.)
+  if (state.paused && state.handOff?.woke === null) state.handOff.at += dt;
+  fade.update(state.mode === 'play' && state.world ? player() : null, dt, handOffFade());
   afflictionView.update(state.mode === 'play' && state.world ? player() : null, state.world?.time ?? 0);
   cutsceneDirector.frame(state.paused ? 0 : dt);
   twistDirector.frame(state.world);
@@ -2469,7 +2542,7 @@ function command(name) {
 
 const typing = (target) => Boolean(target.closest?.('input, select, textarea, [contenteditable]'));
 window.addEventListener('keydown', (press) => {
-  if (state.mode !== 'play' || typing(press.target) || press.repeat) return;
+  if (state.mode !== 'play' || typing(press.target) || press.repeat || handOffHolds()) return;
   const key = press.key.toLowerCase();
   fightControls.setDevice('mouse');
   if (key === 'v') return setWalking(!player().walking);

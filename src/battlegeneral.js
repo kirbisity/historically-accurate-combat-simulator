@@ -44,13 +44,18 @@ export function demote(world, corner) {
 
 const floorAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 
-/** The man the player wakes as when `fallen` dies: the nearest of his side still on his feet (not fled, not crawling), or null. */
+/**
+ * The man the player wakes as when `fallen` dies: the nearest of his side still on his feet (not fled, not crawling), or null.
+ * An ordinary soldier: never the side's living general (a man played who began as an ordinary fighter does not wake into
+ * the command by dying beside him).
+ */
 export function handOffTarget(world, fallen) {
   const at = floorAt(fallen);
+  const general = world.commanders?.[fallen.corner] ?? null;
   let best = null;
   let least = Infinity;
   for (const fighter of world.fighters) {
-    if (fighter === fallen || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
+    if (fighter === fallen || fighter.id === general || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
     const apart = Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
     if (apart < least) {
       least = apart;

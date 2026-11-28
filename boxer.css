@@ -84,6 +84,8 @@ body[data-place="dunnottar"] .arena::after { content: ""; position: absolute; in
 .fade::before, .fade::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
 .fade::before { background: radial-gradient(ellipse 70% 70% at 50% 50%, rgba(var(--pit), 0) calc(60% - 56% * var(--od)), rgba(0, 0, 0, calc(0.55 + 0.45 * var(--od))) calc(100% - 28% * var(--od))), linear-gradient(rgba(0, 0, 0, calc(0.5 * var(--od))), rgba(0, 0, 0, calc(0.5 * var(--od)))); }
 .fade::after { background: #868073; mix-blend-mode: saturation; opacity: calc(0.9 * var(--od)); }
+/* A death's faint (main.js handOffFade, Battle Mode): the same fade, and the whole picture going on to near black under it. */
+.fade.faint { background: rgba(0, 0, 0, calc(0.88 * var(--od) * var(--od))); }
 .bar.brain i { background: linear-gradient(90deg, #ff9b3d, #ff3d5e); }
 /* The afflictions (physics/afflictions.js; afflictview.js drives --sick, --heave, --chill, --cap). Nausea's bar sour green; the ceiling it puts
    on stamina hatched over the stamina bar's end; cold's bar ice blue. */

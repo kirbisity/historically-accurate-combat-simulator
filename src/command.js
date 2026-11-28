@@ -207,8 +207,20 @@ const commandApart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
  * Mode, only while he is its commander (battlegeneral.js: the general, not a man the player plays after him).
  */
 export function canCommand(world, fighter) {
+  return sideTakesOrders(world, fighter) && isCommander(world, fighter);
+}
+
+/**
+ * Battle Mode: a man of a side big enough for orders who is not its commander (the man woken as after his general fell, or
+ * an ordinary fighter chosen at setup). His order bar is shown greyed, saying why, rather than not at all (fightui/command.js).
+ */
+export function ordersBarred(world, fighter) {
+  return Boolean(world?.battleMode) && sideTakesOrders(world, fighter) && !isCommander(world, fighter);
+}
+
+/** Whether this man's side is one orders could be given to: enough men for it, and he not out of the fight. */
+function sideTakesOrders(world, fighter) {
   if (!world || !fighter || fighter.state === 'out') return false;
-  if (!isCommander(world, fighter)) return false;
   // (A squad with places of its own takes orders however small: two men are enough to be told back to them.)
   const least = world.formPlaces?.[fighter.corner] ? 2 : COMMAND.minSide;
   const heard = world.commandMen?.[fighter.corner];
