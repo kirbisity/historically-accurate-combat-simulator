@@ -2136,6 +2136,29 @@ export function reviveFighter(world, fighter, inputs, { at, yaw = fighter.yaw, s
   refreshProps(world, fighter);
 }
 
+/**
+ * A man added to a world already made (Battle Mode's guards, battlegeneral.js armGenerals): built from `inputs` as
+ * createWorld builds its men (the saddle weapon for a rider, his horse under him, his headgear on his head), the next id
+ * on `corner`, standing at `at` = [x, z] facing `yaw`: on the relief where the field has some, on open ground where it has
+ * buildings, hidden with his side if it lies in ambush. Returns him.
+ */
+export function joinWorld(world, inputs, { corner, at, yaw }) {
+  const arena = world.arena;
+  const riding = isMounted(inputs);
+  const fighter = createFighter(riding ? ridingInputs(inputs) : inputs, { id: world.fighters.length, corner, x: at[0], facing: yaw, random: world.random });
+  placeFighter(fighter, Math.max(-(arena.halfX - 0.4), Math.min(arena.halfX - 0.4, at[0])), Math.max(-(arena.halfZ - 0.4), Math.min(arena.halfZ - 0.4, at[1])));
+  fighter.arena = arena;
+  world.fighters.push(fighter);
+  if (arena.terrain) onOpenGround([fighter], arena, isMounted);
+  const works = worksOf(arena);
+  const ground = works?.relief ? reliefAt(works, fighter.root[0], fighter.root[1]) : 0;
+  if (ground !== 0 && !riding) placeOnFloor(fighter, fighter.root[0], fighter.root[1], ground, fighter.yaw);
+  if (riding) world.horses.push(createHorse(fighter, world.horses.length, world.random));
+  if (world.ambush?.corner === corner && !world.ambush.sprung) fighter.hidden = true;
+  refreshProps(world, fighter);
+  return fighter;
+}
+
 function addConstraint(fighter, a, b, compliance) {
   const i = P[a];
   const j = P[b];

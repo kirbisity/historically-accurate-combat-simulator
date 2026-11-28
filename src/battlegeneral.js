@@ -1,0 +1,165 @@
+// Battle Mode's generals (the user's call, 2026-11-28: the man played is his side's general). In a Battle Mode fight
+// (sim.js createSim, `setup.battleMode`: a set battle or the custom battle, never story mode, level mode, the Last Gate or a
+// duel) each side has a commander: the man played on his side, the side's standard leader on the other (physics.js
+// raiseStandards). Every commander, the player's and the AI's, is a better fighter than his men (BATTLE_GENERAL: his skill
+// half as much again, capped at a master's, and his muscles a tenth stronger, not taller), so he lasts in the press, and
+// he is the only one who gives orders (command.js canCommand). He has elite guards, one for every ten men of his side:
+// added on top of a custom battle's men, drawn from a set battle's own (Agincourt's 35 stay 35). They take no place in the
+// ranks; they keep by him and go for whoever comes at him (ai.js keepByGeneral). Fallen, he is demoted for good: command
+// passes to an AI successor as it always has (ai.js keepGenerals), never to the man the player wakes as, and his guards,
+// who know nothing of that hand-off, fight on as loose men.
+
+import { P } from './body.js';
+import { handling } from './handling.js';
+import { inFight, joinWorld } from './physics.js';
+import { mountFootprint } from './physics/mounted.js';
+
+export const BATTLE_GENERAL = {
+  // The commander's bump: his skill × `skill` (capped at 1), his muscles' forces × `strength`.
+  skill: 1.5,
+  strength: 1.1,
+  // A guard for every `guardsPer` men of his side.
+  guardsPer: 10,
+  // A guard closes to `follow` m of his general when nothing is happening, and never strays past `keep` m of him.
+  follow: 2.5,
+  keep: 6,
+  // A custom battle's added guards stand in a ring this far (m) round him at the start (round a rider, a horse's length).
+  ring: 1.5,
+};
+
+/** How many guards a side of `sideMen` men gives its general: one for every ten, none under ten. */
+export function guardCount(sideMen) {
+  return Math.floor(sideMen / BATTLE_GENERAL.guardsPer);
+}
+
+/** Whether this man may command his side: anyone, outside Battle Mode; in it, only his side's commander. */
+export function isCommander(world, fighter) {
+  return !world.battleMode || world.commanders?.[fighter.corner] === fighter.id;
+}
+
+/** The commander fell: nobody commands the side again (an AI successor leads it, ai.js keepGenerals, but gives no orders). */
+export function demote(world, corner) {
+  world.commanders[corner] = null;
+}
+
+const floorAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
+
+/** The man the player wakes as when `fallen` dies: the nearest of his side still on his feet (not fled, not crawling), or null. */
+export function handOffTarget(world, fallen) {
+  const at = floorAt(fallen);
+  let best = null;
+  let least = Infinity;
+  for (const fighter of world.fighters) {
+    if (fighter === fallen || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
+    const apart = Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
+    if (apart < least) {
+      least = apart;
+      best = fighter;
+    }
+  }
+  return best;
+}
+
+/** The inputs a custom battle's guard is made from: his general's own, not leading (Task 4 makes them the general's retainers). */
+export function guardInputs(general) {
+  const { leads, ...inputs } = structuredClone(general.body.inputs);
+  return inputs;
+}
+
+/** A name not yet in the fight, after `name` (the way main.js numbers a name used twice). */
+function freshName(world, name) {
+  const taken = new Set(world.fighters.map((fighter) => fighter.body.inputs.name));
+  let fresh = name;
+  for (let count = 2; taken.has(fresh); count += 1) fresh = `${name.split(' ')[0]} ${count}`;
+  return fresh;
+}
+
+/** The general's bump (BATTLE_GENERAL): more skill, stronger muscles, and his weapons' handling worked out again with them. */
+function bump(fighter) {
+  const body = fighter.body;
+  body.skill = Math.min(1, body.skill * BATTLE_GENERAL.skill);
+  for (const forces of [body.muscleForce, body.strikeForce, body.motorForce]) {
+    for (let index = 0; index < forces.length; index += 1) forces[index] *= BATTLE_GENERAL.strength;
+  }
+  for (const weapon of [fighter.weapon, fighter.offWeapon]) if (weapon) weapon.handling = handling(body, weapon.spec);
+}
+
+/**
+ * A set battle's guards: the men of his side nearest him, of his arm first (riders for a rider, men on foot for a man on
+ * foot), never the man with the standard or the one the ranks form on; each taken out of the ranks and off his wing.
+ * (Agincourt's 35 stay 35: the guards are of them.)
+ */
+function drawGuards(world, general, count) {
+  const at = floorAt(general);
+  const apart = (fighter) => Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
+  const kept = new Set([general.id, world.standards?.[general.corner]?.leader, world.formations?.[general.corner]?.leader]);
+  // (Nor a gun's crew: their post is at the gun.)
+  const men = world.fighters.filter((fighter) => fighter.corner === general.corner && !kept.has(fighter.id) && fighter.gunCrew === undefined);
+  const sameArm = (fighter) => Boolean(fighter.mount) === Boolean(general.mount);
+  men.sort((a, b) => Number(sameArm(b)) - Number(sameArm(a)) || apart(a) - apart(b));
+  const guards = men.slice(0, count);
+  for (const guard of guards) {
+    const formation = guard.slot ? world.formations?.[guard.formation] : null;
+    if (formation) formation.members = formation.members.filter((id) => id !== guard.id);
+    guard.slot = null;
+    guard.formation = undefined;
+    guard.wing = undefined;
+  }
+  return guards;
+}
+
+/** A custom battle's guards: new men (guardInputs) in a ring round him, the first before him, facing as he does. */
+function addGuards(world, general, count) {
+  const at = general.mount ? general.mount.at : floorAt(general);
+  const ring = general.mount ? Math.max(BATTLE_GENERAL.ring, mountFootprint(general.body.inputs).length) : BATTLE_GENERAL.ring;
+  const guards = [];
+  for (let index = 0; index < count; index += 1) {
+    const inputs = guardInputs(general);
+    inputs.name = freshName(world, inputs.name);
+    // (His facing on the floor is [cos yaw, -sin yaw]: the ring starts there and goes round.)
+    const angle = general.yaw + (index / count) * 2 * Math.PI;
+    const spot = [at[0] + Math.cos(angle) * ring, at[1] - Math.sin(angle) * ring];
+    guards.push(joinWorld(world, inputs, { corner: general.corner, at: spot, yaw: general.yaw }));
+  }
+  return guards;
+}
+
+/**
+ * Battle Mode, once, as the world is made (sim.js createSim): each side's commander (`world.commanders`: the man played,
+ * the `playerIndex`th of `playerCorner`, on his side; its standard leader on the other, or none where it is too small to
+ * raise one), his bump, and his guards (`fighter.guardOf`: the commander's id), `guardCount` of his side's men: added on top
+ * of them in a custom battle (`custom`), drawn from them in a set battle.
+ */
+export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false } = {}) {
+  world.battleMode = true;
+  world.commanders = { red: null, blue: null };
+  for (const corner of ['red', 'blue']) {
+    const side = world.fighters.filter((fighter) => fighter.corner === corner);
+    const general = corner === playerCorner ? side[playerIndex] ?? side[0] : world.fighters[world.standards?.[corner]?.leader];
+    if (!general) continue;
+    world.commanders[corner] = general.id;
+    bump(general);
+    const count = guardCount(side.length);
+    if (!count) continue;
+    const guards = custom ? addGuards(world, general, count) : drawGuards(world, general, count);
+    for (const guard of guards) guard.guardOf = general.id;
+  }
+}
+
+/**
+ * Once a think (ai.js keepGenerals): a commander fallen is demoted for good, his guards let go to fight on loose. The man
+ * played falls only out of the fight (down and out, or fled: crawling by his own choice is not falling); an AI commander
+ * as an AI general does (out, fled, crawling off, or broken and running).
+ */
+export function keepCommanders(world) {
+  if (!world.battleMode) return;
+  for (const corner of ['red', 'blue']) {
+    const id = world.commanders[corner];
+    const commander = id === null ? null : world.fighters[id];
+    if (!commander) continue;
+    const fallen = !inFight(commander) || (!commander.player && (commander.crawling || commander.panicked));
+    if (!fallen) continue;
+    demote(world, corner);
+    for (const fighter of world.fighters) if (fighter.guardOf === id) fighter.guardOf = null;
+  }
+}

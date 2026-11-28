@@ -522,7 +522,9 @@ function* newBoutSteps() {
   // In a battle the man played is his side's general, drawn up in the middle of his arm (physics.js centreGeneral); the sandbox already stands its lead in the middle.
   const general = scenario && state.game !== 'tutorial' ? { corner: state.playSide, index: state.lead[state.playSide] ?? 0 } : null;
   yield 'world';
-  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general });
+  // Battle Mode (a set battle or the custom battle, not a level-mode stage): the generals' bump and their guards (battlegeneral.js).
+  const battleMode = state.game === 'level' && Boolean(scenario) && !scenario.stage;
+  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode });
   // (A custom battle of more than CUSTOM_BATTLE tableFrom men is fought as a large one, tableduel.js tableOn: createSim.)
   state.world = createSim(setup, scenario);
   // (boxer.record: the bout's setup and everything that reaches it, step by step, for a replay headless: sim.js createRecorder.)

@@ -61,6 +61,7 @@
 // reins them in where they are (holding as a wing does, formation.js moveWings, till an enemy is on them), Free gives them
 // back to their wing's own time to go.
 
+import { isCommander } from './battlegeneral.js';
 import { P } from './body.js';
 import { slotAt } from './formation.js';
 import { reachOf, throwPunch, WORLD } from './physics.js';
@@ -201,9 +202,13 @@ export function chooseGroup(world, by, step) {
 const commandAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 const commandApart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** Whether this man can command his side: in a fight his side has enough men for it, and not out of it himself. */
+/**
+ * Whether this man can command his side: in a fight his side has enough men for it, and not out of it himself; in Battle
+ * Mode, only while he is its commander (battlegeneral.js: the general, not a man the player plays after him).
+ */
 export function canCommand(world, fighter) {
   if (!world || !fighter || fighter.state === 'out') return false;
+  if (!isCommander(world, fighter)) return false;
   // (A squad with places of its own takes orders however small: two men are enough to be told back to them.)
   const least = world.formPlaces?.[fighter.corner] ? 2 : COMMAND.minSide;
   const heard = world.commandMen?.[fighter.corner];

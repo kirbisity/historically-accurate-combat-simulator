@@ -24,6 +24,7 @@
 // rest are simulation modules and run here.
 
 import { thinkAll } from './ai.js';
+import { armGenerals } from './battlegeneral.js';
 import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
 import { breakRun, directFighter, keyStick, playerCrawl, swingAt, toggleCrawl } from './control.js';
 import { chooseGroup, clearOrders, giveFireOrder, giveOrder } from './command.js';
@@ -61,13 +62,18 @@ export function simLevel(setup) {
 
 /**
  * A bout's world from its setup: `entries` (each { inputs, corner }, as createWorld takes them), `seed`, `place`, the
- * battle's key `scenario` and its `muster` (or none), `general` (the man played's corner and index in a battle), and whether
- * the bout is played with the battle's large-battle tiers (`largeBattle`, worked out here when not given: a custom battle of
- * more than CUSTOM_BATTLE.tableFrom men). Returns the world; the level it was made from is `simLevel(setup)`.
+ * battle's key `scenario` and its `muster` (or none), `general` (the man played's corner and index in a battle),
+ * `battleMode` (Battle Mode's generals and guards: battlegeneral.js armGenerals), and whether the bout is played with the
+ * battle's large-battle tiers (`largeBattle`, worked out here when not given: a custom battle of more than
+ * CUSTOM_BATTLE.tableFrom men). Returns the world; the level it was made from is `simLevel(setup)`.
  */
 export function createSim(setup, level = simLevel(setup)) {
   const arena = level?.arena ?? PLACE_ARENAS[setup.place];
   const world = createWorld(setup.entries, { seed: setup.seed, arena, rules: level?.rules, formation: level?.formation, place: setup.place, climate: level?.climate, general: setup.general ?? null });
+  // Battle Mode (`battleMode`: a set battle or the custom battle, not a level-mode stage): each side's commander, his bump
+  // and his guards (battlegeneral.js), from the setup, so a replay makes them again. (Before the large-battle count: a
+  // custom battle's guards are men on the field.)
+  if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom) });
   world.largeBattle = setup.largeBattle ?? (Boolean(level?.custom) && world.fighters.length > CUSTOM_BATTLE.tableFrom);
   return world;
 }
