@@ -677,7 +677,7 @@ export function musterScreen(root, { key, level, onStart, onBack, onChange = nul
       const cost = Math.round(sideCostOf(sides[corner].men)).toLocaleString();
       return musterEl('button', {
         type: 'button', role: 'tab', className: `setup-side ${corner}${view.corner === corner ? ' on' : ''}`, ariaSelected: String(view.corner === corner),
-        title: t('muster.costOf', { side: name, n: cost }),
+        title: `${t('muster.costOf', { side: name, n: cost })}\n${t('muster.ppp')}`,
         onclick: () => showSide(corner),
       }, musterEl('b', {}, musterEl('i', { className: 'swatch', ariaHidden: 'true' }), name), musterEl('span', { textContent: t('muster.oz', { n: cost }) }));
     }));

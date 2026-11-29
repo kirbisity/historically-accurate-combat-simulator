@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armyCost, ARMY_COST, eraOf, ERA_PRICES, manCost, weaponKind } from '../src/armycost.js';
+import { armyCost, ARMY_COST, buyingPower, eraOf, ERA_PRICES, manCost, weaponKind } from '../src/armycost.js';
 import { firstDesignOf } from '../src/outfits.js';
 import { seededRandom } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
@@ -75,11 +75,33 @@ test('each man is costed at his period\'s prices; an army costs its men', () => 
   assert.equal(eraOf(warrior('hanCrossbow')), 'ancient', 'the Han among the Chinese');
   assert.equal(eraOf(warrior('plate')), 'medieval');
   assert.equal(eraOf(warrior('ashigaruSpear')), 'eastAsia');
-  assert.equal(eraOf(warrior('greenStandard')), 'industrial', 'the Qing of 1841 among the banners');
+  assert.equal(eraOf(warrior('greenStandard')), 'qing', 'the Qing of 1841 among the banners');
   assert.equal(eraOf(warrior('infantry')), 'modern');
   for (const prices of Object.values(ERA_PRICES)) for (const value of [prices.grain, prices.ration, prices.wage, prices.doubling, prices.horse]) assert.ok(value > 0);
   assert.deepEqual(['yari', 'katana', 'longbow', 'crossbow', 'matchlock', 'pilum'].map(weaponKind), ['haft', 'blade', 'bow', 'crossbow', 'gun', 'haft']);
   const men = [warrior('legionary'), warrior('centurion')];
   assert.ok(Math.abs(armyCost(men) - manCost(men[0]).total - manCost(men[1]).total) < 1e-9);
   assert.equal(armyCost([]), 0);
+});
+
+test('costs are in silver (PPP): each period\'s ounces counted for the grain they bought, Western Europe c. 1415 the unit', () => {
+  assert.equal(buyingPower(warrior('plate')), 1, 'the reference');
+  const eastAsia = buyingPower(warrior('ashigaruSpear'));
+  assert.ok(eastAsia > 1 && eastAsia < 1.5, `East Asia's ounce a little more: ${eastAsia.toFixed(2)}`);
+  assert.ok(buyingPower(warrior('greenStandard')) > buyingPower(warrior('lineInfantry')), 'the Qing\'s ounce bought more than Britain\'s in 1840');
+  for (const each of WARRIORS) {
+    const cost = manCost(each.inputs);
+    assert.ok(Math.abs(cost.total - cost.nominal * buyingPower(each.inputs)) < 1e-9, each.key);
+  }
+  // A Mcal of grain costs the same in silver (PPP) at any period's prices: the food of the same calories differs only by the ration.
+  const perRation = (inputs) => manCost(inputs).food / ERA_PRICES[eraOf(inputs)].ration;
+  assert.ok(Math.abs(perRation({ ...warrior('ashigaruSpear'), calories: 3000 }) - perRation({ ...warrior('footSpear'), calories: 3000 })) < 1e-9);
+});
+
+test('food is costed delivered: its price times the haul, so feeding a man better moves his cost', () => {
+  assert.ok(ARMY_COST.haul >= 2 && ARMY_COST.haul <= 5);
+  const man = warrior('footSpear');
+  const lean = manCost({ ...man, calories: 2800 });
+  const fed = manCost({ ...man, calories: 4300 });
+  assert.ok(fed.total / lean.total > 1.08, `${lean.total.toFixed(1)} to ${fed.total.toFixed(1)}`);
 });
