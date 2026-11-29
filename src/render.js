@@ -3833,9 +3833,14 @@ function helmetBackFoot(helmet, headGroup) {
 // `refit`: frames between fits; `margin`: m either side of the band its vertices are taken from in the bind pose.
 // `skinShare`: the share of an axis's skinned points its capsule holds (hairFit).
 // `facing`: the cosine within which a point must lie of the way the back, the chest or the trapezius faces to fit it.
-// `backTop`: how far up the trunk the back's and the chest's capsules run (a capsule's round end stands as far above its axis
-// as behind it: run to 0.88 of the way to the neck, the back's stood a hand behind the nape and long hair lay out on it).
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.88 };
+// `backTop`: how far up the trunk the back's and the chest's capsules run. They end flat there, and from each end a taper
+// runs up to the neck's root (`top` on the collider; hairswing.js), `neckRoot` times as wide there as the neck's own
+// capsule: a trunk narrows from the shoulders to the neck. (A capsule's round end stands as far above its axis as behind it:
+// run to 0.88 of the way to the neck, the back's, 15 cm deep on a full trunk, stood up behind the nape to the chin's
+// height and threw long hair out behind the head in a rope; ended at 0.66 the upper back let the hair in. Set by eye on a
+// woman's hair to the shoulder blades and a man's to the collar, tools/hairstyles/hang.sh: at 0.78 and 1.6 it hangs down
+// the back with no skin showing at the nape; at 0.82 it lay out along the shoulders, at 1.3 the nape showed through.)
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.78, neckRoot: 1.6 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {
@@ -4031,7 +4036,8 @@ function hairBodyColliders(fighterView, points, colliders) {
   const shell = fighterView.armourShell;
   const offset = HAIR_FIT.depth * trunkRadius;
   const armour = { back: shell ? shell.back - offset : 0, chest: shell ? shell.front - offset : 0, trapezius: shell && Number.isFinite(shell.shoulder) ? shell.shoulder + 0.03 : 0 };
-  const fitted = axes.map(([a, b, part, kept], n) => kept && { a, b, part, radius: Math.max(radii[n], armour[part] ?? 0) }).filter(Boolean);
+  // (The back's and the chest's end flat, a taper from there to the neck's root: HAIR_FIT `backTop`.)
+  const fitted = axes.map(([a, b, part, kept], n) => kept && { a, b, part, radius: Math.max(radii[n], armour[part] ?? 0), ...(part === 'back' || part === 'chest' ? { top: frame.neck, topShare: HAIR_FIT.neckRoot } : {}) }).filter(Boolean);
   // (The head first, as hairswing.js finds it; the shoulder line for the neck's root.)
   return [colliders[0], { a: frame.left, b: frame.right, radius: 0, part: 'shoulders' }, ...fitted];
 }
