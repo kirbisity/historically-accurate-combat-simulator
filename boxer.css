@@ -2288,3 +2288,49 @@ html:lang(zh) .story-chapter, html:lang(zh) .story-prompt, html:lang(zh) .boss-t
   .face-views { left: 50%; bottom: calc(var(--face-sheet, 52%) + 10px); }
   .face-slider input[type=range] { height: 32px; }
 }
+
+/* ---- Battle Mode: the strength bar (battlebarview.js; spec goal 7, mock-up E) ----
+   Across the top in place of the cards' lists of men: each side's name and men at the start above a 4 px bar (a faint tick
+   every ten men, the lost in grey at the outer ends, the dead darker, a gilt diamond at the front), each side's fit and lost
+   under it, the player's own kills under the diamond. His side always on the left, in its own colour (--mine), and only his
+   own card under it; what stood at the top (the clock, the order bar, the camera's note) moves down by the bar's height. */
+body.battle-bar { --strength-h: 50px; }
+.strength { position: relative; z-index: 5; grid-column: 1 / -1; grid-row: 1; min-width: 0; --mine: var(--red); --theirs: var(--blue); text-shadow: 0 1px 3px rgba(var(--pit), 0.9); }
+/* (A faint dark wash behind it, fading down, and above the field's floating words (#icons) and the marks drawn in the
+   picture: a name or a caption passing behind the bar does not read through its words.) */
+.strength::before { content: ''; position: absolute; z-index: -1; left: -12px; right: -60px; top: calc(-10px - env(safe-area-inset-top, 0px)); bottom: -10px; background: linear-gradient(rgba(var(--pit), 0.62), rgba(var(--pit), 0.38) 70%, rgba(var(--pit), 0)); pointer-events: none; }
+.hud.battle .clock { grid-column: 2; grid-row: 2; }
+.hud.battle .card.mine { grid-column: 1; grid-row: 2; }
+.hud.battle .card:not(.mine) { display: none; }
+body.battle-bar .fu-orders, body.battle-bar .fu-order-said, body.battle-bar .camera-bar, body.battle-bar .lv-items, body.battle-bar .zone-hints { margin-top: var(--strength-h); }
+/* (Playing, the order bar has the left under the bar: the clock stands in the right half, clear of it and of the Action button on a phone held sideways.) */
+body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
+.sb-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap; }
+.sb-ends { margin-bottom: 4px; font: 600 10.5px var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg); }
+.sb-you { margin-right: 6px; color: var(--gold); font-weight: 700; }
+.sb-you:empty { display: none; }
+.sb-enemy { margin-left: 6px; color: var(--muted); font-weight: 700; }
+.sb-track { position: relative; display: flex; height: 4px; border-radius: 1px; box-shadow: 0 1px 3px rgba(var(--pit), 0.75); }
+.sb-side { position: relative; display: flex; height: 100%; }
+.sb-side i { display: block; height: 100%; }
+.sb-dead { background: #3d3a35; }
+.sb-hurt { background: #7d786d; }
+.sb-left .sb-fit { background: var(--mine); }
+.sb-right .sb-fit { background: var(--theirs); }
+/* (The ticks counted from each side's outer end: its own ten men, its box being its share of the bar.) */
+.sb-side::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(var(--tick, 10%) - 1px), rgba(var(--pit), 0.55) calc(var(--tick, 10%) - 1px) var(--tick, 10%)); }
+.sb-right::after { background: repeating-linear-gradient(270deg, transparent 0 calc(var(--tick, 10%) - 1px), rgba(var(--pit), 0.55) calc(var(--tick, 10%) - 1px) var(--tick, 10%)); }
+.sb-front { position: absolute; top: 50%; z-index: 2; width: 9px; height: 9px; background: var(--gold); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 0 1.5px rgba(var(--pit), 0.95), 0 0 8px rgba(var(--gilt), 0.7); }
+.sb-counts { position: relative; margin-top: 5px; font: 500 10.5px var(--mono); color: var(--muted); }
+.sb-counts b { color: var(--fg); font-weight: 600; }
+/* (Under the diamond, but never over either side's numbers: held clear of the ends.) */
+.sb-kills { position: absolute; left: clamp(27ch, var(--front, 50%), calc(100% - 27ch)); transform: translateX(-50%); color: var(--gold); }
+.sb-kills .label-glyph { margin-right: 0.3em; opacity: 1; }
+/* Watching a battle, his side's card under the bar; playing blue, it stands on the left like red's, not mirrored. */
+.card .gen { align-self: center; padding: 2px 8px 0; color: var(--gold); font: 700 12px var(--display); letter-spacing: 0.08em; white-space: nowrap; }
+.hud.battle .card.blue.mine { justify-self: start; }
+.hud.battle .card.blue.mine .top { flex-direction: row; padding: 0 18px 0 0; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%); }
+.hud.battle .card.blue.mine .name, .hud.battle .card.blue.mine .meta { text-align: left; }
+.hud.battle .card.blue.mine .bar { transform: none; }
+.player-status .gen { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; color: var(--gold); font-size: 11px; letter-spacing: 0.08em; }
+.player-status .gen .label-glyph { margin-right: 0; opacity: 1; }

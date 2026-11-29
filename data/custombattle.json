@@ -281,8 +281,8 @@
     "rowSpacing": 1.5,
     "perRow": 12,
     "shootersFront": 4,
-    "frontShare": 0.3,
-    "frontMost": 14
+    "frontShare": 0.45,
+    "frontMost": 21
    },
    "first": {
     "map": "field",
@@ -290,8 +290,9 @@
      "red": "knights",
      "blue": "japanese"
     },
-    "kinds": 3,
-    "each": 4
+    "men": 12,
+    "tier": 0.5,
+    "seed": 1
    }
   }
  }

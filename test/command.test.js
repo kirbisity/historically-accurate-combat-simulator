@@ -374,3 +374,36 @@ test('the fight\'s first seconds: nobody but the man played looses, Hold fire gi
   advance(world, 6, think);
   assert.ok(loosed() > 5);
 });
+
+test('Original: after a wedge, the men head back to the places they began in, halving their distance to them within 6 s', () => {
+  const { world, player, men } = orderBattle('wokou', 2);
+  // The layout the world began with is recorded, one starting offset per man of each side.
+  assert.equal(Object.keys(world.startPlaces.red).length, world.fighters.filter((fighter) => fighter.corner === 'red').length);
+  const start = new Map(world.fighters.map((fighter) => [fighter.id, at(fighter)]));
+  const way = towardEnemy(world, player);
+  giveOrder(world, player, 'wedge', { dir: way });
+  runOrders(world, player, 8);
+  const command = giveOrder(world, player, 'original', { dir: way });
+  assert.equal(standingOrder(world, 'red'), 'original');
+  const placed = hearing(men).filter((fighter) => command.places[fighter.id]);
+  assert.ok(placed.length >= men.length - 3, `${placed.length} placed of ${men.length}`);
+  // He stands in his own starting place, and the others stand about him as they did: the same spacing as at the start.
+  const spacing = (a, b) => apart(command.places[a.id], command.places[b.id]) - apart(start.get(a.id), start.get(b.id));
+  assert.ok(placed.every((fighter) => Math.abs(spacing(fighter, placed[0])) < 1e-6), 'the starting layout, only moved and turned');
+  const off = () => mean(placed.map((fighter) => apart(at(fighter), command.places[fighter.id])));
+  const before = off();
+  runOrders(world, player, 6);
+  assert.ok(off() < before * 0.5, `back toward their starting places: ${before.toFixed(2)} → ${off().toFixed(2)} m`);
+});
+
+test('Original: given to an arm, only that arm goes; the rally gesture comes with it', async () => {
+  const { world, player, men } = orderBattle('wokou', 2);
+  const { ordersFor } = await import('../src/command.js');
+  assert.ok(ordersFor(world, 'red').some((entry) => entry.kind === 'original'));
+  // Every other man of the shot (kept: groupOf reads it back), the rest of the foot.
+  men.forEach((fighter, index) => { fighter.commandArm = index % 2 ? 'shot' : 'foot'; });
+  const command = giveOrder(world, player, 'original', { group: 'shot' });
+  assert.ok(command && player.rally, 'given, the general raised his weapon');
+  for (const fighter of men) assert.equal(Boolean(command.places[fighter.id]), fighter.commandArm === 'shot' && !fighter.mount, `fighter ${fighter.id} (${fighter.commandArm})`);
+  assert.equal(standingOrder(world, 'red', 'foot'), 'free', 'the foot not told');
+});

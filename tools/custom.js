@@ -388,6 +388,7 @@ export const storyBusy = () => false;
 `,
   'levelmode/terrainview': `
 export const createStageView = ${missing('level mode')};
+export const createStageViewSteps = ${missing('level mode')};
 export const disposeStageView = () => {};
 export const placeStageSea = () => {};
 export const updateStageView = () => {};

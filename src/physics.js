@@ -47,6 +47,7 @@ import { gatheredPast, guardCatch, guardShelters } from './physics/hilt.js';
 import { jumpBlocked, jumpLanding, jumpOf } from './physics/jump.js';
 import { bendShare, BLUNT, bluntPart, faceThrough, guardGives, guardMeets } from './physics/blunt.js';
 import { formUp, placeWings, WINGS } from './formation.js';
+import { recordStartPlaces } from './command.js';
 import { handling } from './handling.js';
 import { ARM_CUTS, brokenLevel, feelShock, LEG_CUTS, MAIMING, openArtery, playerStun, shockOf, stepVessels } from './maiming.js';
 import { painShare, stepWhips, whipDrive } from './physics/whip.js';
@@ -2364,6 +2365,8 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   // A battle's own length (s) before it is judged on the strength each side has left (battleend.js BATTLE_END.timeLimit):
   // one fought after a long approach across the field has that walk and the fight's own time.
   world.timeLimit = timeLimit;
+  // Each side's starting formation, kept for the Original order (command.js).
+  recordStartPlaces(world);
   return world;
 }
 

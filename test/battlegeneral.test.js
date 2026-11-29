@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBody, P } from '../src/body.js';
-import { armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
+import { armedFor, armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
 import { canCommand, giveOrder, ordersBarred } from '../src/command.js';
 import { newOrders } from '../src/control.js';
 import { CUSTOM_BATTLE, customSetup, settleBattle } from '../src/custombattle.js';
@@ -91,6 +91,21 @@ test('a custom battle: each general bumped, his guards added on top of his men, 
   }
   // The world thinks with them in it.
   for (let step = 0; step < 30; step += 1) thinkAll(world, 1 / 60, new Set([world.commanders.red]));
+});
+
+test('a custom battle\'s guards are his faction\'s retainers in his side\'s colours: plate for the knight, samurai for the Japanese', () => {
+  const world = customWorld(20);
+  const guardsOf = (corner) => sideOf(world, corner).filter((fighter) => fighter.guardOf === world.commanders[corner]);
+  for (const guard of guardsOf('red')) {
+    assert.equal(guard.body.inputs.rankUnit, 'lords.knightFoot.longsword');
+    assert.equal(guard.body.inputs.outfit.theme, world.fighters[world.commanders.red].body.inputs.outfit.theme, 'his general\'s colours');
+  }
+  for (const guard of guardsOf('blue')) {
+    assert.ok(['samurai', 'samuraiTosei'].includes(guard.body.inputs.outfit.kind), guard.body.inputs.outfit.kind);
+    assert.equal(guard.body.inputs.style, 'yari');
+  }
+  const [first, second] = guardsOf('red');
+  assert.notDeepEqual(first.body.inputs.look, second.body.inputs.look, 'two men, not one twice');
 });
 
 test('a set battle: its men unchanged in number, the guards drawn from them', () => {
@@ -399,4 +414,29 @@ test('a Battle Mode battle whose man played is killed and handed off at a fixed 
   assert.deepEqual(again.parted, []);
   assert.equal(again.hash, worldHash(world));
   assert.deepEqual(again.world.commanders, world.commanders);
+});
+
+test('an ordinary man of Battle Mode is refused every order, the new Original too; his general is not', () => {
+  const world = customWorld(20);
+  const general = world.fighters[world.commanders.red];
+  const man = handOffTarget(world, general);
+  for (const kind of ['hold', 'original']) {
+    assert.equal(giveOrder(world, man, kind), null, `${kind} refused`);
+    assert.equal(world.commands?.red, undefined);
+    assert.ok(!man.rally, 'no gesture');
+  }
+  assert.ok(giveOrder(world, general, 'original'));
+  assert.equal(world.commands.red.kind, 'original');
+});
+
+test('armed for the side played: a world made for red\'s player is not armed for blue\'s, and one made for blue is', () => {
+  const red = customWorld(20);
+  assert.equal(armedFor(red, 'red', 0), true);
+  assert.equal(armedFor(red, 'blue', 0), false, 'blue led by its standard leader, not the man the player would take');
+  const { setup, level } = customBattle(20);
+  setup.general = { corner: 'blue', index: 0 };
+  const blue = createSim(setup, level);
+  assert.equal(armedFor(blue, 'blue', 0), true);
+  assert.equal(blue.commanders.blue, sideOf(blue, 'blue')[0].id);
+  assert.equal(armedFor(customWorld(20, { battleMode: false }), 'blue', 0), true, 'outside Battle Mode there is nothing to arm');
 });

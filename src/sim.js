@@ -33,6 +33,7 @@ import { holdPlayer } from './levelmode/items.js';
 import { interact, levelBusy, levelThink, respawnPlayer, useItem } from './levelmode/level.js';
 import { updateStage } from './levelmode/stage.js';
 import { musterLevel } from './muster.js';
+import { guardRetainer } from './randomarmy.js';
 import { P } from './body.js';
 import { createWorld, perform, startJump, step } from './physics.js';
 import { preferredWalk } from './physics/gait.js';
@@ -73,7 +74,8 @@ export function createSim(setup, level = simLevel(setup)) {
   // Battle Mode (`battleMode`: a set battle or the custom battle, not a level-mode stage): each side's commander, his bump
   // and his guards (battlegeneral.js), from the setup, so a replay makes them again. (Before the large-battle count: a
   // custom battle's guards are men on the field.)
-  if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom) });
+  // (A custom battle's guards are their general's faction's retainers: randomarmy.js guardRetainer.)
+  if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom), retainer: guardRetainer });
   world.largeBattle = setup.largeBattle ?? (Boolean(level?.custom) && world.fighters.length > CUSTOM_BATTLE.tableFrom);
   return world;
 }
