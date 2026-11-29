@@ -15,7 +15,9 @@ import { manCost } from './armycost.js';
 import { formationsOf } from './muster.js';
 import { FACTIONS } from './outfits.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
-import { portraitFor } from './portraits.js';
+import { portraitFor, printMatches, rankModel } from './portraits.js';
+import { WARRIORS } from './roster.js';
+import { ARMIES } from './scenarios.js';
 import { getLang, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
 import { applyUnitEdit, armOf, armourChoices, editFighter, kitArmourOf, fedOf, womenOf } from './unitedit.js';
@@ -71,15 +73,30 @@ function unitCounts(ctx, corner) {
 /** A unit's pre-drawn portrait key (portraits.js): a named fighter's roster key, a rank's "rank:army/rank". */
 const portraitKeyOf = (unit) => unit.warrior ?? (unit.army && unit.rank ? `rank:${unit.army}/${unit.rank}` : null);
 
+// Whether each key's picture in the sheet is still of the man it stands for, reckoned once a key.
+const sheetCurrent = new Map();
+/**
+ * Whether the small sheet's picture of a unit is still its man: the roster's fighter or the rank's sample man (rankModel)
+ * with the print he was drawn with, as sheetPortrait checks. A kit, weapon or hair change since the tool last ran leaves
+ * the old picture in the sheet, so the strip draws him live instead of showing a man he no longer is.
+ */
+function sheetStillCurrent(unit, key) {
+  if (!sheetCurrent.has(key)) {
+    const model = unit.warrior ? WARRIORS.find((each) => each.key === unit.warrior)?.inputs : ARMIES[unit.army]?.ranks?.[unit.rank] && rankModel(ARMIES[unit.army].ranks[unit.rank]);
+    sheetCurrent.set(key, Boolean(model) && printMatches(key, model));
+  }
+  return sheetCurrent.get(key);
+}
+
 /**
  * A unit's picture painted into `pic`: cut from the small sheet (a CSS sprite, sized by percentages so any card size shows
- * the whole cell); a unit not in the sheet, or put in another kit by the editor, drawn live where the screen can (main.js
+ * the whole cell); a unit not in the sheet, changed since it was drawn there, or put in another kit by the editor, drawn live where the screen can (main.js
  * portrait), else left plain.
  */
 function paintPortrait(ctx, pic, unit, sample, corner) {
   const armour = ctx.sides[corner].edits?.[unit.id]?.armour;
   const key = portraitKeyOf(unit);
-  const cell = key && !armour ? portraitFor(key, 'small') : null;
+  const cell = key && !armour && sheetStillCurrent(unit, key) ? portraitFor(key, 'small') : null;
   if (cell) {
     const sheet = PORTRAIT_INDEX.small;
     pic.style.backgroundImage = `url("${cell.url}")`;
