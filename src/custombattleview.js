@@ -156,7 +156,9 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
         const faction = customFactions().some((each) => each.key === setup.faction) ? setup.faction : battle.factions[corner];
         const men = setup.men.map((man) => ({ unit: man.unit, at: [sign * man.at[0], sign * man.at[1]], ...(man.leads ? { leads: true } : {}), inputs: { ...man.inputs, saved: true } }));
         const general = men.findIndex((man) => man.leads);
-        const lead = battle.lead?.corner === corner ? (general >= 0 ? { corner, index: general } : null) : battle.lead;
+        // (Onto the player's side when he plays on it or plays nobody: its general is the man played.)
+        const ownSide = battle.lead ? battle.lead.corner === corner : corner === playerCorner(battle);
+        const lead = ownSide ? (general >= 0 ? { corner, index: general } : null) : battle.lead;
         battle = settleBattle({ ...battle, lead, factions: { ...battle.factions, [corner]: faction }, sides: { ...battle.sides, [corner]: { men, formation: 'hand', edits: setup.edits } } });
         if (corner === playerCorner(battle)) battle = matchEnemy(battle);
         keep();

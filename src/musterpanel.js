@@ -188,6 +188,7 @@ export function drawTools(ctx) {
   const random = toolButton('die', t('muster.random'), () => {
     ctx.adopt(army.roll(corner, { tier: view.tier, budgetScale: view.budgetScale }));
     view.brush[corner] = ctx.units[corner].find((unit) => ctx.sides[corner].men.some((inputs) => ctx.unitIdOf(corner, inputs) === unit.id))?.id ?? null;
+    ctx.matched();
     ctx.refresh();
   }, { className: 'setup-random', title: t('muster.randomTitle') });
   const tier = panelSlider({
@@ -209,6 +210,7 @@ export function drawTools(ctx) {
       view.budgetScale = 2 ** value;
       // (A budget set is an enemy asked for: rolled at it now, the game's again.)
       ctx.adopt(army.roll(ctx.other(own), { tier: view.tier, budgetScale: view.budgetScale }));
+      ctx.matched();
       ctx.refresh();
     },
   });
@@ -286,6 +288,8 @@ export function openEditor(ctx, corner, unit) {
     }));
   };
   drawChips();
+  // (The kit he wears brought into view in the row.)
+  requestAnimationFrame(() => chips.querySelector('.chip.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
   const apply = () => {
     const keep = ctx.own(corner);
     keep.edits = { ...(keep.edits ?? {}), [unit.id]: { ...draft } };

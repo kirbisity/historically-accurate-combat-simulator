@@ -427,9 +427,10 @@ export function rollSide(battle, corner) {
     return settleBattle({ ...battle, rolls, sides: { ...battle.sides, [corner]: side } });
   }
   const side = freshSide(battle.map, battle.factions[corner], corner, { men: battle.sides[corner].men.length || CUSTOM_BATTLE.first.men, tier, seed });
-  // (The player's own side, rolled: his, not the game's; the general his if he was playing on it.)
+  // (The player's own side, rolled: his, not the game's; its general played if he was playing on it or playing nobody, as
+  // after Clear all took his man away.)
   delete side.generated;
-  const lead = battle.lead?.corner === corner ? (side.general === null ? null : { corner, index: side.general }) : battle.lead;
+  const lead = !battle.lead || battle.lead.corner === corner ? (side.general === null ? null : { corner, index: side.general }) : battle.lead;
   return matchEnemy(settleBattle({ ...battle, rolls, lead, sides: { ...battle.sides, [corner]: side } }));
 }
 

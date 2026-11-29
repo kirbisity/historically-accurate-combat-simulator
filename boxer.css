@@ -1329,7 +1329,8 @@ body.cutscene .fight-ui, body.cutscene .hud, body.cutscene .player-status, body.
 .setup-sheet .row-head b { font: 500 11px var(--mono); color: var(--fg); }
 .setup-sheet .setup-slider .lab { font-size: 10px; }
 .setup-sheet .setup-slider input[type='range'] { height: 28px; }
-.setup-sheet .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.setup-sheet .chips { display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; padding-bottom: 4px; scrollbar-width: thin; }
+.setup-sheet .chip { flex: none; }
 .setup-sheet .chip { display: grid; gap: 1px; min-height: 40px; padding: 6px 10px; text-align: left; font: 500 12px var(--body); color: var(--soft); }
 .setup-sheet .chip small { font: 500 10px var(--mono); color: var(--muted); }
 .setup-sheet .chip.on { background: rgba(var(--gilt), 0.16); border-color: var(--gold); color: var(--fg); }

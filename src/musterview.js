@@ -536,7 +536,12 @@ export function musterScreen(root, { key, level, onStart, onBack, onChange = nul
     return { apart: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
   };
   canvas.addEventListener('pointerdown', (event) => {
-    canvas.setPointerCapture(event.pointerId);
+    // (A pointer the browser no longer counts as down cannot be captured: the press goes on without it.)
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // (Nothing to do: moves still reach the canvas while the finger is over it.)
+    }
     const point = [event.offsetX, event.offsetY];
     fingers.set(event.pointerId, point);
     if (fingers.size === 2) {
@@ -690,6 +695,8 @@ export function musterScreen(root, { key, level, onStart, onBack, onChange = nul
     resetLabel: () => musterLabel(resetLabel),
     other, playerCorner, unitById, unitIdOf, generalOf, makeMan,
     refresh: () => refresh(), say, own, replaceMen, adopt, clearSide, resetSide, drawUpSide, changed, matchNow,
+    // The enemy has just been rolled to the player's side as it now stands (Random, the budget): not to be rolled again until that changes.
+    matched: () => { clearTimeout(matchTimer); matchTimer = null; matchedCost = Math.round(sideCostOf(sides[playerCorner()].men)); },
   };
 
   function refresh() {
