@@ -432,7 +432,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // reference face's own, fitted to its photograph; not in a crowd, whose heads are a few pixels, are built by the
   // hundred and are their sets' mix alone). A made face's sliders are sculpted on top.
   const headShape = photo && PHOTO_HEAD.model.on ? shapeForCast(photo) : null;
-  const ownHead = headShape?.residual && !look.photoPainted ? faceHeadResidual(headShape.residual) : null;
+  // (`photoCrowdShape`: a crowd man given a face, render.js faceCrowdMan, keeps the crowd's head shape, which his baked helmet
+  // and his neck's join were fitted to.)
+  const ownHead = headShape?.residual && !look.photoPainted && !look.photoCrowdShape ? faceHeadResidual(headShape.residual) : null;
   // (On the head model, headlattice.js, or the drawn head: PHOTO_HEAD.model.on.)
   const photoHead = photo ? (PHOTO_HEAD.model.on ? buildLatticeHead : buildPhotoHead)({
     data: HEAD_GRID_DATA, radius: r,

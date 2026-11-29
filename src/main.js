@@ -69,13 +69,14 @@ import { withInfo } from './infopop.js';
 import { addIcon, dramaCamera, momentFor, momentPlaying, resetDrama, startMoment, timeScale, updateIcons } from './drama.js';
 import { beginCrowdBatches, CROWD_VIEW, endCrowdBatches } from './crowdview.js';
 import { crowdLod, protectedMen, STAGE_CROWD_VIEW } from './crowdlod.js';
+import { createNearFaces, NEAR_FACES, nearFaceStep } from './nearfaces.js';
 import { updateNets } from './arenaview.js';
 import { blastEvent, createBlastScreen, fragmentEvent, updateThrown } from './blastview.js';
 import { artilleryFired, artilleryHit, updateArtillery } from './artilleryview.js';
 import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
 import { CROWD_BATCH, fillCrowdBodies } from './crowdbatch.js';
-import { bareCrowdHead, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
+import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
 import { placeMounted } from './physics/mounted.js';
@@ -653,6 +654,8 @@ function rebuildViews({ progressive = false } = {}) {
   const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id));
   // (Kept: a man the player wakes as after a death joins them, drawn again in full: keepHandOff.)
   state.viewLeads = leads;
+  state.nearFaces = createNearFaces();
+  state.crowded = crowd;
   const build = (fighter) => {
     const view = buildFighterView(scene, fighter, { simple: crowd && !leads.has(fighter.id) });
     setLayer(view, state.layer);
@@ -1459,6 +1462,39 @@ function hideSummary() {
 // ---- Level mode: what the player's systems tell the screen ---------------------------------------
 
 /** A fighter's model built again (his body was made over: an outfit changed, a helm off, a man revived). */
+const nearFaceForward = new THREE.Vector3();
+
+/**
+ * The crowd men near the camera given faces (nearfaces.js; render.js faceCrowdMan: a photo head on the crowd's body, which
+ * takes the battle's expressions), one change a frame: the nearest crowd man in front of the camera within
+ * NEAR_FACES.promote given his, the furthest past NEAR_FACES.demote given back to the crowd. Not while an army is still
+ * being built, nor in a duel (everyone is drawn in full already).
+ */
+function keepNearFaces() {
+  if (!state.crowded || state.viewQueue?.length || !state.nearFaces) return;
+  const eye = scene.camera.position;
+  scene.camera.getWorldDirection(nearFaceForward);
+  const near = state.nearFaces.near;
+  const byId = new Map();
+  const men = [];
+  for (const view of state.views) {
+    const fighter = view.fighter;
+    byId.set(fighter.id, view);
+    // (Built again since, as a helmet's loss or a hand-off does: the face went with the old model.)
+    if (near.has(fighter.id) && !view.faced) near.delete(fighter.id);
+    const at = P.head * 3;
+    const dx = fighter.x[at] - eye.x;
+    const dy = fighter.x[at + 1] - eye.y;
+    const dz = fighter.x[at + 2] - eye.z;
+    const distance = Math.hypot(dx, dy, dz);
+    men.push({ id: fighter.id, distance, ahead: distance > 1e-6 ? (dx * nearFaceForward.x + dy * nearFaceForward.y + dz * nearFaceForward.z) / distance : 1, crowd: Boolean(view.baked) && !view.faceless, gone: Boolean(fighter.dormant) || Boolean(view.headDetached) || Boolean(view.culled) && !view.faced });
+  }
+  const change = nearFaceStep(state.nearFaces, men, realSeconds());
+  if (change.demote !== null && byId.get(change.demote)) unfaceCrowdMan(scene, byId.get(change.demote));
+  // (A man who turns out to have no face to give, a closed helm, is marked so and not asked again.)
+  if (change.promote !== null && !faceCrowdMan(scene, byId.get(change.promote))) near.delete(change.promote);
+}
+
 function rebuildFighterView(id) {
   const fighter = state.world.fighters[id];
   const at = state.views.findIndex((view) => view.fighter.id === id);
@@ -1791,6 +1827,7 @@ function drawWorld(dt, drawIt = true) {
   const duel = world.fighters.length <= 2;
   for (const fighter of world.fighters) drawnOf(fighter).softSwing = Boolean(fighter.player) || duel;
   for (const view of state.horseViews ?? []) updateHorseView(view, world, state.paused ? 0 : dt * state.speed * fightPace());
+  keepNearFaces();
   const safe = safeMen(world, followed);
   selectCrowdDraw(scene, state.views, safe, world.stage ? STAGE_CROWD_VIEW : CROWD_VIEW);
   if (world.stage && stageView) {
@@ -1819,9 +1856,9 @@ function drawWorld(dt, drawIt = true) {
       continue;
     }
     view.group.visible = true;
-    // His face's expression (faceexpr.js), for a man near the camera whose face is drawn (not a baked crowd man): read from what
+    // His face's expression (faceexpr.js), for a man near the camera whose face is drawn (not a baked crowd man, unless he has been given a face: keepNearFaces): read from what
     // he is doing, stepped at the fight's pace; null beyond, where it is not seen.
-    view.expression = !view.baked && !view.headDetached && expressionNear(view.fighter, scene.camera.position) ? stepExpression((view.expressionState ??= createExpression(view.fighter.id)), view.fighter, world, dt * (state.paused ? 0 : state.speed)) : null;
+    view.expression = (!view.baked || view.faced) && !view.headDetached && expressionNear(view.fighter, scene.camera.position) ? stepExpression((view.expressionState ??= createExpression(view.fighter.id)), view.fighter, world, dt * (state.paused ? 0 : state.speed)) : null;
     updateFighterView(view, dt * (state.paused ? 0 : state.speed), world.time);
     updateArms(scene, view, drawnTime);
     updateStumps(view);
@@ -5470,6 +5507,8 @@ const boxer = window.boxer = {
   // Send a fighter crawling away, as a badly hurt man in a panic does.
   crawl: (who = 0) => startCrawl(state.world, state.world.fighters[who], 'crawls away'),
   // Crowd drawing by distance (far bodies, off-screen men left out, fewer shadows) on or off, to compare the two in one page; returns whether it is on.
+  // The crowd men near the camera built in full (nearfaces.js): its settings, to tune and to compare, and who is built so now.
+  nearFaces: () => ({ config: NEAR_FACES, near: [...(state.nearFaces?.near ?? [])], eye: scene.camera.position.toArray(), headAt: P.head * 3 }),
   lod: (on) => {
     if (on !== undefined) crowdLod.enabled = Boolean(on);
     return crowdLod.enabled;
