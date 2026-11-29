@@ -45,7 +45,6 @@ await send('Page.enable');
 await send('Network.enable');
 await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__lockLog = true;" });
 await send("Page.navigate", { url });
 let ready = false;
 for (let waited = 0; waited < 180000; waited += 250) {

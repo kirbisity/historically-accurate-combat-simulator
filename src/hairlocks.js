@@ -66,8 +66,10 @@ export const HAIR_LOCKS = {
   // crop's 3 cm of hair stands at an angle off the scalp; long hair lies under its own weight; at 0.18 for short hair a
   // combed side parting stood in spikes).
   stand: { crop: 0.16, short: 0.09, medium: 0.05, long: 0.02, tied: 0 },
+  // (Hair combed to a parting, back or in to a tie is laid down by the comb: `combed` of that stand.)
+  combed: 0.3,
   fullAt: 0.1,
-  fullest: 1.8,
+  fullest: 1.3,
   flattest: 0.55,
   // A lock's section is bowed (its middle this share of its width above its edges), so it is not a flat card seen edge on.
   bow: 0.14,
@@ -246,11 +248,11 @@ export function hairFlowOf(shape) {
   if (shape.cap?.part !== undefined) return { kind: 'part', part: shape.cap.part };
   const tie = (shape.parts ?? []).find((part) => !part.mirror && Array.isArray(part.at) && ['knot', 'plait', 'tail'].includes(part.kind))
     ?? ((shape.parts ?? []).some((part) => part.kind === 'chonmage') ? { at: [0.6, Math.PI] } : null);
-  if (tie) return { kind: 'tie', towards: new THREE.Vector3(Math.sin(tie.at[0]) * Math.cos(tie.at[1]), Math.cos(tie.at[0]), Math.sin(tie.at[0]) * Math.sin(tie.at[1])) };
+  // (`towards`: the tie's direction from the head's centre, [x, y, z].)
+  if (tie) return { kind: 'tie', towards: [Math.sin(tie.at[0]) * Math.cos(tie.at[1]), Math.cos(tie.at[0]), Math.sin(tie.at[0]) * Math.sin(tie.at[1])] };
   return { kind: 'back' };
 }
 
-const headingUp = new THREE.Vector3(0, 1, 0);
 /**
  * The way the hair runs at a place of the scalp (a unit vector along the scalp): `flow` (hairFlowOf), `direction` the place's
  * from the head's centre, `normal` the scalp's there; `own`: a tuft's own way, carried along the scalp.
@@ -258,7 +260,7 @@ const headingUp = new THREE.Vector3(0, 1, 0);
 export function hairHeading(flow, direction, normal, own = null) {
   const way = new THREE.Vector3();
   if (own) way.copy(own);
-  else if (flow.kind === 'tie') way.copy(flow.towards).sub(direction);
+  else if (flow.kind === 'tie') way.fromArray(flow.towards).sub(direction);
   else if (flow.kind === 'part') {
     // Away from the parting and down, the more back the further behind the crown (the parting ends there and the hair falls).
     const front = lockSmooth(-0.35, 0.1, direction.x);
@@ -267,7 +269,7 @@ export function hairHeading(flow, direction, normal, own = null) {
   else way.set(0, -1, 0);
   way.addScaledVector(normal, -way.dot(normal));
   // (Where the way has no length along the scalp, at the crown of a fall or under a tie: down the scalp from the crown.)
-  if (way.lengthSq() < 1e-4) way.set(direction.x, 0, direction.z).addScaledVector(headingUp, -0.2).addScaledVector(normal, -way.dot(normal));
+  if (way.lengthSq() < 1e-4) way.set(direction.x, -0.2, direction.z).addScaledVector(normal, -way.dot(normal));
   return way.normalize();
 }
 
@@ -502,7 +504,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     return { direction: new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth)) };
   };
   let laid = 0;
-  const lift = config.tip[texture] * r * full + (tufts ? 0 : config.stand[lengthClass] * length);
+  const lift = config.tip[texture] * r * full + (tufts ? 0 : config.stand[lengthClass] * length * (flow.kind === 'down' ? 1 : config.combed));
   const lockOf = (seed) => {
     let want = length * (1 - config.vary + 2 * config.vary * random());
     let own = null;
@@ -537,6 +539,5 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     [seeds[k], seeds[other]] = [seeds[other], seeds[k]];
   }
   for (const seed of seeds) lockOf(seed);
-  if (window.__lockLog) console.error('locks', JSON.stringify({ count, laid, area: area / r / r, width: width / r, length: length / r, full, lift: lift / r }));
   return laid;
 }
