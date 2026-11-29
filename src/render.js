@@ -12,6 +12,7 @@ import { P, PARTICLES } from './body.js';
 import { buildBodyMesh } from './bodymesh.js';
 import { dualQuaternionSkinning } from './dqskin.js';
 import { CLOTH_SWAY, ClothSwing, swayCloth } from './clothsway.js';
+import { hairStyleFor } from './haircustoms.js';
 import { tuckHead } from './headtuck.js';
 import { BASE_BODY, NECK_JOIN } from './basebody.js';
 import { buildLoftBody, runSteps, TOPS } from './loftbody.js';
@@ -2543,7 +2544,8 @@ function detailedView(view, fighter, simple) {
   // A photographed face (photoface.js, #faces=photo), unless a machine's or a face no one sees; in a crowd painted per vertex.
   // (Not over a face of its own colour: Guan Yu's stays red.)
   const photoFace = machine || faceHidden || look.faceColor ? null : photoFaceFor(body.inputs, outfitOf(body.inputs).faceRegion);
-  const faceLook = { ...(dress.look.hair ? { ...look, hairStyle: dress.look.hair } : look), faceMorph: Boolean(styleSpec(wanted).face) && !faceHidden, photoFace, photoPainted: simple };
+  // His hair: the design's, his kit's, one dealt from his people's custom, or his own (haircustoms.js).
+  const faceLook = { ...look, hairStyle: hairStyleFor(body.inputs, dress.look.hair), faceMorph: Boolean(styleSpec(wanted).face) && !faceHidden, photoFace, photoPainted: simple };
   const headView = buildHead(body, faceLook, faceColor, corner);
   headView.group.matrixAutoUpdate = false;
   if (faceHidden) {
@@ -3800,7 +3802,9 @@ function dangleColliders(fighterView, points) {
 // the chest and the trapezius to what it reaches. `region`: the band of the body fitted, from this share of the way up the
 // trunk to this share of the way from the neck to the head (the head is the head's own ellipsoid).
 // `refit`: frames between fits; `margin`: m either side of the band its vertices are taken from in the bind pose.
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08 };
+// `skinShare`: the share of an axis's skinned points its capsule holds (hairFit).
+// `facing`: the cosine within which a point must lie of the way the back, the chest or the trapezius faces to fit it.
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {
@@ -3813,7 +3817,7 @@ function hairFitAxes(points) {
   const right = v(points[P.rShoulder]);
   const up = neck.clone().sub(pelvis).normalize();
   const side = left.clone().sub(right).multiplyScalar(0.5);
-  const forward = new THREE.Vector3().crossVectors(side, up).normalize();
+  const forward = new THREE.Vector3().crossVectors(up, side).normalize();
   return { neck, pelvis, head, left, right, up, side, forward, axes: (trunkRadius) => {
     const ahead = forward.clone().multiplyScalar(depth * trunkRadius);
     const low = pelvis.clone().lerp(neck, 0.35);
@@ -3912,14 +3916,34 @@ function hairFit(fighterView, points) {
   const now = hairFitAxes(points);
   const axes = now.axes(body.segments.trunk.skinRadius);
   const radii = axes.map(() => 0);
+  const spread = axes.map(() => []);
   const nowLow = now.pelvis.clone().lerp(now.neck, lowShare);
   const nowHigh = now.neck.clone().lerp(now.head, highShare);
   const point = new THREE.Vector3();
   const nearest = [0, 0];
-  const take = (loose) => {
+  const offset = new THREE.Vector3();
+  const along = new THREE.Vector3();
+  const facings = { back: now.forward.clone().negate(), chest: now.forward, trapezius: now.up };
+  // (A skinned point counts towards its axis's share, `skinShare`, of the furthest: a point of the armpit or the side of an
+  // arm hanging by the trunk lies nearer the back's axis than its own, and the furthest alone stood the back's capsule off the
+  // back. A rigid piece counts wholly: armour is where it is.)
+  const take = (loose, rigid) => {
     if (point.clone().sub(nowLow).dot(now.up) < 0 || point.clone().sub(nowHigh).dot(now.up) > 0) return;
     hairNearestAxis(axes, point, nearest);
-    if (nearest[0] >= 0 && axes[nearest[0]][3]) radii[nearest[0]] = Math.max(radii[nearest[0]], nearest[1] + loose);
+    if (nearest[0] < 0 || !axes[nearest[0]][3]) return;
+    // (The back's and the chest's capsules are fitted to what lies behind and before them, the trapezius's to what lies over
+    // it: a round capsule fitted to the side of an oval trunk stood out a hand's breadth behind the back.)
+    const facing = facings[axes[nearest[0]][2]];
+    if (facing) {
+      const [a, b] = axes[nearest[0]];
+      offset.subVectors(b, a);
+      const t = Math.max(0, Math.min(1, along.subVectors(point, a).dot(offset) / Math.max(1e-12, offset.lengthSq())));
+      offset.multiplyScalar(t).add(a);
+      along.subVectors(point, offset).normalize();
+      if (along.dot(facing) < HAIR_FIT.facing) return;
+    }
+    if (rigid) radii[nearest[0]] = Math.max(radii[nearest[0]], nearest[1]);
+    else spread[nearest[0]].push(nearest[1] + loose);
   };
   fit.meshes.forEach((mesh, m) => {
     mesh.updateWorldMatrix(true, false);
@@ -3930,8 +3954,13 @@ function hairFit(fighterView, points) {
     for (const i of fit.bands[m]) {
       hairSkinnedAt(mesh, i, point);
       const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
-      take(loose * CLOTH_SWAY.reach);
+      take(loose * CLOTH_SWAY.reach, false);
     }
+  });
+  spread.forEach((list, n) => {
+    if (!list.length) return;
+    list.sort((a, b) => a - b);
+    radii[n] = Math.max(radii[n], list[Math.min(list.length - 1, Math.floor(list.length * HAIR_FIT.skinShare))]);
   });
   // The rigid pieces, where they are drawn now.
   for (const { object } of fighterView.attachments ?? []) {
@@ -3942,7 +3971,7 @@ function hairFit(fighterView, points) {
       const position = mesh.geometry.attributes.position;
       for (let i = 0; i < position.count; i += 1) {
         point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-        take(0);
+        take(0, true);
       }
     });
   }

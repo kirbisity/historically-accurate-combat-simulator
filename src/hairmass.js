@@ -92,6 +92,13 @@ export const HAIR_MASS = {
   // Columns to a lock round the head (three: a lock some 2.5 cm wide at the head, wider as it falls), and how much shorter a
   // ragged lock's sides are than its middle (of how far it hangs: an uncut lock tapers to a point).
   lockColumns: 3,
+  // A hang falls in towards the head from where it leaves a volume by this share of its reach a row (5%: a bob's sides come
+  // in to the jaw over its length), and stands off the skin at most `hangStand` (of r) over the cap's edge.
+  fallIn: 0.05,
+  // (No further in than this share of where it left the head: below the ear the head's fitted surface runs in under the jaw,
+  // which the hair falls past, not into.)
+  fallFloor: 0.9,
+  hangStand: 0.06,
   // How far (of r) a fringe stands off the brow over the skin's fitted surface.
   fringeOff: 0.06,
   lockPoint: 0.06,
@@ -542,7 +549,10 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
   if (!shape?.cap) return null;
   const { cap, hang } = shape;
   const texture = HAIR_MASS.textures[shape.texture ?? 'straight'];
-  const bumps = texture.bump ? { height: texture.bump, noise: hairNoise(random, 12) } : null;
+  // (Two octaves: the mass's lumps and the curls in them.)
+  const coarse = texture.bump ? hairNoise(random, 12) : null;
+  const fine = texture.bump ? hairNoise(random, 34) : null;
+  const bumps = texture.bump ? { height: texture.bump, noise: (direction) => 0.7 * coarse(direction) + 0.45 * fine(direction) } : null;
   const centre = new THREE.Vector3(0, 0.05 * r, 0);
   const out = [];
   // Each lock (HAIR_MASS.lockColumns columns) waves in its own phase, stands out or in by its own amount and is cut to its own
@@ -612,10 +622,12 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
           // Over the ear (which the surface here leaves out) the hair stands off it by 0.12 r more, so as the hang swings the ear
           // stays under it.
           const ear = 0.12 * r * Math.exp(-(((Math.abs(azimuth) - 1.6) / 0.3) ** 2)) * Math.exp(-(((y / r + 0.1) / 0.25) ** 2));
-          const lifted = (stand.at(-1) ?? cap.edge) * r * 0.8;
+          // (Its stand off the skin: the cap's at the hairline, at most a lock's depth over its edge: a rounded volume's hair
+          // falls in from it towards the head as it hangs, a bob towards the jaw, rather than standing out like a helmet.)
+          const lifted = Math.min(stand.at(-1) ?? cap.edge, cap.edge + HAIR_MASS.hangStand) * r * 0.8;
           // (A fringe stands `fringeOff` clear of the brow: the head's own surface there runs out past the shape the hair is fitted to.)
           const brow = HAIR_MASS.fringeOff * r * Math.max(0, Math.cos(azimuth)) ** 2;
-          const reach = Math.max(radial.length() + lifted + brow + 0.06 * r * t + ear + (hang.flare ?? 0) * r * t, Math.hypot(last.x, last.z) * (1 - (Math.abs(azimuth) < 0.62 ? 0.08 : 0.01) * Math.min(1, t * 3)));
+          const reach = Math.max(radial.length() + lifted + brow + 0.06 * r * t + ear + (hang.flare ?? 0) * r * t, Math.hypot(last.x, last.z) * (1 - (Math.abs(azimuth) < 0.62 ? 0.08 : HAIR_MASS.fallIn) * Math.min(1, t * 3)), Math.hypot(from.x, from.z) * HAIR_MASS.fallFloor);
           point.set(0, y, 0).add(radial.setLength(reach));
         } else {
           // Below the head: straight down from where it left the head, the side hair falling back over the shoulder.
@@ -900,7 +912,10 @@ function hairCapAndHang(profile, chains, r) {
       let bind = HAIR_STILL;
       if (a >= 0 && below[k] > 0) bind = [a, b, share, below[k]];
       else if (shellBind && k <= HAIR_MASS.scalpRows && column.stand[k] > 0.02) bind = shellBind(column.stand[k]);
-      sheet.vertex(point, (c / columns.length) * repeat, rows === HAIR_MASS.scalpRows + 1 ? 1 - (1 - HAIR_MASS.capEdgeV) * (k / (rows - 1)) : 1 - k / (rows - 1), tangents[k], bind);
+      // (Coiled hair's strands do not run down the lock: its sheen is not a band along it but at its rim, the strands standing
+      // out from the head.)
+      const tangent = texture === 'coily' ? point.clone().sub(profile.centre).normalize() : tangents[k];
+      sheet.vertex(point, (c / columns.length) * repeat, rows === HAIR_MASS.scalpRows + 1 ? 1 - (1 - HAIR_MASS.capEdgeV) * (k / (rows - 1)) : 1 - k / (rows - 1), tangent, bind);
     });
   });
   for (let c = 0; c < columns.length; c += 1) {

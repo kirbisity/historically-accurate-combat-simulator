@@ -32,6 +32,7 @@ import { LAST_GATE, LAST_GATE_MODES, LAST_GATE_MODE_KEYS } from './lastgate.js';
 import { lastGateBoardList, lastStandBuilder } from './lastgateview.js';
 import { lastStandLevel } from './squad.js';
 import { uiIcon, withIcon } from './uiicons.js';
+import { hairStyleKey, hairStylesFor } from './hairmass.js';
 import { faceCustomScreen } from './faceui/view.js';
 import { readFaceStore, wearKeptFace } from './faceui/state.js';
 
@@ -72,7 +73,8 @@ const STYLE_NOTES = {
   langyaShield: { en: 'A wolf-tooth mace and an iron parry buckler: crushes armour.', zh: '狼牙棒配铁格挡盾：专砸盔甲。' }, jinLance: { en: 'The Jin heavy spear: couched at the gallop, fought at the point on foot; the wolf-tooth mace when it is lost.', zh: '金国重枪：纵马夹枪冲，步战用枪尖扎；枪丢了抽狼牙棒。' }, mingLance: { en: 'The Ming horseman\'s long cavalry spear: couched at the gallop, kept at the point after; the dao when it is lost.', zh: '明军骑兵长枪：纵马夹枪冲，冲过了接着用枪尖扎；枪丢了拔腰刀。' }, langya: { en: 'The wolf-tooth mace alone: crushes armour.', zh: '单手狼牙棒：专砸盔甲。' }, maceShield: { en: 'A flanged mace and kalkan: the answer to armour.', zh: '翼锤配圆盾：盔甲的克星。' }, champi: { en: 'The Inca star mace: a bronze star on a wooden haft, swung overhead and from the side.', zh: '印加星锤：木柄上一颗青铜星，过顶抡，侧面扫。' }, steppeBow: { en: 'A composite bow: a faster, harder arrow; the sabre up close.', zh: '复合弓：箭更快更狠；近身换马刀。' }, mingBow: { en: 'The Ming composite bow: a heavier arrow than the steppe bow\'s, a little slower; the sidearm up close.', zh: '明弓：箭比草原弓的沉，稍慢一点；近身换副武器。' }, archerYumi: { en: 'The long Japanese bow, shot from a distance; the sidearm up close.', zh: '和弓长弓，远远地射；近身换副武器。' }, kheshigBow: { en: 'Up to five quick arrows, then straight in with the flanged mace.', zh: '最多五支快箭，然后提着翼锤直冲上去。' }, cumanBow: { en: 'Up to five quick arrows from the composite bow, then the bow dropped and straight in with the sabre.', zh: '复合弓最多五支快箭，然后扔弓，拔马刀直冲。' }, swordShield: { en: 'A curved sabre and a small round shield.', zh: '弯刀配小圆盾。' }, guandao: { en: 'A heavy crescent blade on a long shaft: crushing cuts.', zh: '长杆上一片沉重的月牙刃：劈下去就是碾碎。' }, zhanmadao: { en: 'The iron men\'s long-hafted sabre: great cuts at men and at horses\' legs.', zh: '铁人的长柄斩马刀：大刀阔斧，砍人也砍马腿。' },
 };
 const HAIR = { black: '#120d0a', 'dark brown': '#2a1a10', brown: '#6b4a2a', blond: '#c9a25e', red: '#8a3a1c', grey: '#8d8d8d' };
-const HAIR_STYLES = { male: ['cleanShort', 'fade', 'buzz', 'spiky', 'cornrows', 'midLong', 'long', 'dreads', 'topknot', 'sakayaki', 'bald'], female: ['bun', 'ponytail', 'cleanShort', 'midLong', 'long', 'dreads', 'topknot'] };
+// Every hair style, each sex's own first (hairmass.js: any style can be chosen for anyone).
+const HAIR_STYLES = { male: hairStylesFor('male'), female: hairStylesFor('female') };
 /** A style's name, and its weapon when the name does not already say it. */
 const words = (key) => key.replace(/([A-Z])/g, ' $1').toLowerCase();
 // The creator's chips and swatches (hair, eyes, beards, skin, the cloth colours, a horse's barding), in either language.
@@ -731,7 +733,7 @@ export function installMenus(game) {
         el('label', { className: 'field' }, el('b', { textContent: t('wizard.name') }), name),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.sex') }), buttons(['male', 'female'], () => inputs.sex, (sex) => {
           inputs.sex = sex;
-          if (!HAIR_STYLES[sex].includes(inputs.look.hairStyle)) inputs.look.hairStyle = HAIR_STYLES[sex][0];
+          if (!HAIR_STYLES[sex].includes(hairStyleKey(inputs.look.hairStyle))) inputs.look.hairStyle = HAIR_STYLES[sex][0];
           if (sex === 'female') inputs.look.facialHair = 'none';
           // An origin chosen with no composite of this sex: the nearest that has one, the skin kept within its range.
           settleOrigin(inputs.look, photoFaceRegions(sex));
@@ -932,9 +934,10 @@ export function installMenus(game) {
       const origin = originNow();
       // His face shaped bone by bone (faceui/): the customizer, back here with the face on him as `look.faceCustom`.
       const shapeFace = () => faceScreen({
-        face: look.faceCustom ?? readFaceStore()?.face ?? null, sex: inputs.sex,
+        face: look.faceCustom ?? readFaceStore()?.face ?? null, sex: inputs.sex, hair: look.hairStyle ?? null,
         onBack: () => { show('wizard'); draw(); },
-        onUse: (face) => { look.faceCustom = face; show('wizard'); draw(); },
+        // (The hair chosen there is his own: not dealt by his people's custom, haircustoms.js.)
+        onUse: (face, hair) => { look.faceCustom = face; if (hair) Object.assign(look, { hairStyle: hair, hairDealt: false }); show('wizard'); draw(); },
       });
       content.append(...[
         el('div', { className: 'field face-field' }, el('b', { textContent: t('face.title') }), el('div', { className: 'chips' },
@@ -942,7 +945,7 @@ export function installMenus(game) {
           look.faceCustom ? el('button', { type: 'button', className: 'chip', textContent: t('face.customOff'), onclick: () => { delete look.faceCustom; draw(); } }) : null)),
         origin ? el('div', { className: 'field' }, el('b', { textContent: t('wizard.origin') }), originPicker(origin)) : null,
         skinSlider(origin),
-        el('div', { className: 'field' }, el('b', { textContent: t('wizard.hair') }), buttons(HAIR_STYLES[inputs.sex] ?? HAIR_STYLES.male, () => look.hairStyle, (style) => { look.hairStyle = style; })),
+        el('div', { className: 'field' }, el('b', { textContent: t('wizard.hair') }), buttons(HAIR_STYLES[inputs.sex] ?? HAIR_STYLES.male, () => hairStyleKey(look.hairStyle), (style) => { Object.assign(look, { hairStyle: style, hairDealt: false }); }, (style) => t(`builder.hair.${style}`))),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.hairColour') }), swatches(HAIR, () => look.hairColor, (hex) => { look.hairColor = hex; })),
         inputs.sex === 'male' ? el('div', { className: 'field' }, el('b', { textContent: t('wizard.facialHair') }), buttons(['none', 'stubble', 'mustache', 'beard'], () => look.facialHair, (hair) => { look.facialHair = hair; })) : null,
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.eyes') }), buttons(['brown', 'hazel', 'blue', 'green', 'grey', 'amber'], () => look.eyeColor, (eye) => { look.eyeColor = eye; })),

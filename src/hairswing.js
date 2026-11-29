@@ -78,8 +78,12 @@ export const HAIR_SWING = {
   wet: { stiffness: 0.25, damping: 5, cling: 0.3, reach: 0.9 },
   // A head moved more than this in one frame (m; a sprint's head moves 0.15 m a frame at 30 fps) was placed, not moved.
   jump: 0.4,
-  // A moving vertex is laid this far (m) off a collider's surface past its clearance: off the skin, not in its plane.
-  skin: 0.003,
+  // The head's ellipsoid drawn in at its sides by this share at its foot (the jaw and the neck are narrower than the skull: a
+  // bob's ends hanging in under the ears were held out from them).
+  jaw: 0.22,
+  // A moving vertex is laid this far (m) off a collider's surface past its clearance: off the skin, not in its plane (and over the
+  // few points of a fitted capsule's body that stand out past it, render.js HAIR_FIT skinShare).
+  skin: 0.006,
   // The rule each chain's swing comes from (hairSwingOf), from what its hair is: `bound` how it is held (loose; gathered
   // below a tie, a tail; plaited; a loc, felted; a ribbon, silk), its `thickness` (m: a sheet's depth, a plait's or rope's
   // width) and `texture`, and the length it hangs free.
@@ -221,7 +225,9 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     const [front, back, ay, az] = head.radii;
     const c = config.clearance;
     const ax = v.x > 0 ? front : back;
-    const inside = (v.x / (ax * c)) ** 2 + (v.y / (ay * c)) ** 2 + (v.z / (az * c)) ** 2;
+    // (Narrower below the ears, as the jaw and the back of the neck are: the ellipsoid's sides drawn in by `jaw` at its foot.)
+    const azAt = v.y < 0 ? az * (1 - config.jaw * Math.min(1, -v.y / ay)) : az;
+    const inside = (v.x / (ax * c)) ** 2 + (v.y / (ay * c)) ** 2 + (v.z / (azAt * c)) ** 2;
     let moved = false;
     if (inside < 1 && inside > 1e-9) {
       v.multiplyScalar(1 / Math.sqrt(inside));

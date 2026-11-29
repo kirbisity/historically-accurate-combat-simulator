@@ -24,7 +24,7 @@ import { buildPhotoHead, PHOTO_HEAD } from './photohead.js';
 import { HEAD_GRID_DATA } from './headgrid-data.js';
 import { buildLatticeHead } from './headlattice.js';
 import { buildPhotoBeard, photoScalp, scalpCover } from './photohair.js';
-import { buildHairMass, buildHairRim, headEllipsoid } from './hairmass.js';
+import { buildHairMass, buildHairRim, drawnHairStyle, HAIR_STYLE_KEYS, headEllipsoid } from './hairmass.js';
 import { buildHairSwing, HAIR_SWING } from './hairswing.js';
 import { faceSculptor, headExpressions, presetBaseline } from './facecustom/solver.js';
 import { skinMaterialFor } from './facecustom/skin.js';
@@ -32,7 +32,8 @@ import { makeupWorn } from './facecustom/makeup.js';
 import { stockOffsets } from './faceexpr.js';
 
 export const LOOK_OPTIONS = {
-  hairStyle: ['spiky', 'cleanShort', 'fade', 'buzz', 'cornrows', 'bun', 'ponytail', 'midLong', 'long', 'dreads', 'topknot', 'sakayaki', 'ringletPigtails', 'ringlets', 'ringletUpdo', 'hime', 'bald'],
+  // (Every style hairmass.js draws; the old keys midLong and ringletUpdo are aliases of pageboy and victorianUpdo.)
+  hairStyle: HAIR_STYLE_KEYS,
   facialHair: ['none', 'stubble', 'mustache', 'handlebar', 'beard', 'longBeard'],
   eyeColor: ['brown', 'hazel', 'blue', 'green', 'grey', 'amber'],
 };
@@ -966,7 +967,8 @@ function depthOf(dangle, anchor) {
 }
 
 function buildHair(group, look, r, shape, material, female, curtains = []) {
-  const style = look.hairStyle;
+  // (The drawn head knows the first styles: each later one is drawn as its nearest, hairmass.js `drawn`.)
+  const style = drawnHairStyle(look.hairStyle);
   const dangles = [];
   if (style === 'bald') return dangles;
   // A cap down to the hairline: high at the brow, low at the nape.

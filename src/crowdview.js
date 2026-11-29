@@ -6,6 +6,8 @@
 // build is met by stretching the template's bones to his lengths.
 
 import { BONE, BONES, frameMatrix } from './rig.js';
+import { hairPaintKey } from './haircustoms.js';
+import { OUTFITS } from './outfits.js';
 
 export const CROWD_VIEW = {
   // Builds this close (cm of height, BMI points) share a template: the bones
@@ -99,7 +101,17 @@ export function crowdKey(fighter) {
   const { name, heightCm, age, exercise, calories, stats, frame, style, ...look } = inputs;
   const height = Math.round(heightCm / CROWD_VIEW.heightStep);
   const bmi = Math.round(fighter.body.composition.bmi / CROWD_VIEW.bmiStep);
-  return JSON.stringify([fighter.corner, height, bmi, frame, look]);
+  return JSON.stringify([fighter.corner, height, bmi, frame, crowdHairLook(look, inputs)]);
+}
+
+/**
+ * A template key's inputs with the hair as a crowd's head draws it (haircustoms.js hairPaintKey: the painted scalp of the
+ * style he is drawn in) in place of the style stored (a dealt man's stored style is not the one drawn).
+ */
+function crowdHairLook(rest, inputs) {
+  if (!rest.look) return rest;
+  const { hairStyle, hairDealt, ...look } = rest.look;
+  return { ...rest, look: { ...look, hairPaint: hairPaintKey(inputs, OUTFITS[inputs.outfit?.kind]?.designs?.[inputs.outfit?.design]?.hair ?? null) } };
 }
 
 /**
@@ -112,7 +124,7 @@ export function crowdKey(fighter) {
 export function crowdShapeKey(fighter) {
   const inputs = fighter.body.inputs;
   const { name, heightCm, age, exercise, calories, stats, frame, style, skill, ...look } = inputs;
-  const shape = structuredClone(look);
+  const shape = structuredClone(crowdHairLook(look, inputs));
   if (shape.look) for (const colour of ['skinTone', 'hairColor', 'eyeColor']) delete shape.look[colour];
   if (shape.outfit) for (const colour of ['paint', 'theme', 'colors']) delete shape.outfit[colour];
   const height = Math.round(heightCm / CROWD_VIEW.heightStep);
