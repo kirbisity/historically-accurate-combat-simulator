@@ -83,8 +83,9 @@ export const HAIR_LOCKS = {
   stand: { crop: 0.16, short: 0.09, medium: 0.05, long: 0.02, tied: 0 },
   // (Hair combed to a parting, back or in to a tie is laid down by the comb: `combed` of that stand.)
   combed: 0.3,
-  // Hair drawn in to a tie lies under its tension: its locks' tips lift this share of what loose hair's do (at the full
-  // lift a wig dressed back to its queue stood in spikes along its top).
+  // Hair drawn in to a tie lies under its tension: its locks' tips lift this share of what loose hair's do, and lean
+  // across by this share (at the full lift and lean a wig dressed back to its queue was a shock of spikes fanned from
+  // its hairline).
   tied: 0.35,
   fullAt: 0.1,
   fullest: 1.3,
@@ -282,15 +283,17 @@ export function lockDetail(mesh, laid) {
  * (coiled hair, which is not combed any way: each tuft lies its own way). A shape may say (`flow`).
  */
 export function hairFlowOf(shape) {
+  const tie = (shape.parts ?? []).find((part) => !part.mirror && Array.isArray(part.at) && ['knot', 'plait', 'tail'].includes(part.kind))
+    ?? ((shape.parts ?? []).some((part) => part.kind === 'chonmage') ? { at: [0.6, Math.PI] } : null);
+  // (`towards`: the tie's direction from the head's centre, [x, y, z].)
+  const toTie = tie ? { kind: 'tie', towards: [Math.sin(tie.at[0]) * Math.cos(tie.at[1]), Math.cos(tie.at[0]), Math.sin(tie.at[0]) * Math.sin(tie.at[1])] } : null;
+  // (A shape that says 'tie' and has one: drawn in to it though it is parted in front too.)
+  if (shape.flow === 'tie' && toTie) return toTie;
   if (shape.flow) return { kind: shape.flow };
   if (shape.texture === 'coily') return { kind: 'out' };
   if (shape.hang && shape.hang.fringe !== null && shape.hang.fringe !== undefined) return { kind: 'down' };
   if (shape.cap?.part !== undefined) return { kind: 'part', part: shape.cap.part };
-  const tie = (shape.parts ?? []).find((part) => !part.mirror && Array.isArray(part.at) && ['knot', 'plait', 'tail'].includes(part.kind))
-    ?? ((shape.parts ?? []).some((part) => part.kind === 'chonmage') ? { at: [0.6, Math.PI] } : null);
-  // (`towards`: the tie's direction from the head's centre, [x, y, z].)
-  if (tie) return { kind: 'tie', towards: [Math.sin(tie.at[0]) * Math.cos(tie.at[1]), Math.cos(tie.at[0]), Math.sin(tie.at[0]) * Math.sin(tie.at[1])] };
-  return { kind: 'back' };
+  return toTie ?? { kind: 'back' };
 }
 
 /**
@@ -496,7 +499,8 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     const tile = Math.floor(random() * tiles);
     const flip = random() < 0.5 ? 1 : -1;
     const phase = random() * Math.PI * 2;
-    const lean = tufts ? 0 : (random() * 2 - 1) * config.lean * wide;
+    // (Hair drawn to a tie is combed side by side: it leans across by `tied` of that.)
+    const lean = tufts ? 0 : (random() * 2 - 1) * config.lean * wide * (flow.kind === 'tie' ? config.tied : 1);
     const base = sheet.positions.length / 3;
     let lockChain = -1;
     const lengths = [0];
