@@ -99,6 +99,9 @@ export const HAIR_SWING = {
   // there, hairlocks.js gives each lock to one chain), eased over by `parting` a frame: the hair divides over the
   // shoulder and shows a gap, as hair does (held as one sheet, it was drawn through it).
   parting: 0.3,
+  // A vertex gone over to one chain is drawn no further from its root than the hair between them is long, but for this
+  // slack (3%: what a waved lock gains pulled straight).
+  slack: 1.03,
   // Hair's friction on what it lies on (skin and smooth cloth): it holds until what would slide it is more than `static`
   // of what presses it (0.6: it lies on a slope of up to 30 degrees, a trapezius's; at 0.35 hair that had come to rest on a
   // shoulder crept down it at a few centimetres a second and fell off seconds later), and then rubs by `kinetic` of that
@@ -412,6 +415,10 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     const offsets = new Float32Array(rest.length);
     const ownOffsets = new Float32Array(rest.length);
     const own = new Uint8Array(rest.length / 3);
+    // (And its root, its chains' roots by its share of each, with the hair between them: a vertex gone over to one chain
+    // is drawn no further from its root than that, HAIR_SWING.slack.)
+    const roots = new Float32Array(rest.length);
+    const reach = new Float32Array(rest.length / 3);
     for (let vertex = 0; vertex < rest.length / 3; vertex += 1) {
       const down = binding[vertex * 4 + 3];
       if (down <= 0) continue;
@@ -424,12 +431,15 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           const [k, f] = placeOn(chain, down);
           const at = chain.rest[k * 3 + axis] + (chain.rest[k * 3 + 3 + axis] - chain.rest[k * 3 + axis]) * f;
           onChain += (pick ? share : 1 - share) * at;
+          roots[vertex * 3 + axis] += (pick ? share : 1 - share) * chain.rest[axis];
           if (pick === own[vertex]) ownOffsets[vertex * 3 + axis] = rest[vertex * 3 + axis] - at;
         }
         offsets[vertex * 3 + axis] = rest[vertex * 3 + axis] - onChain;
       }
+      const i = vertex * 3;
+      reach[vertex] = Math.max(down + Math.hypot(offsets[i], offsets[i + 1], offsets[i + 2]), Math.hypot(rest[i] - roots[i], rest[i + 1] - roots[i + 1], rest[i + 2] - roots[i + 2]));
     }
-    return { mesh, rest, binding, offsets, ownOffsets, own };
+    return { mesh, rest, binding, offsets, ownOffsets, own, roots, reach };
   });
   // A piece's chain is as thick as what is drawn on it stands from it (the mean of its own vertices' offsets across it).
   {
@@ -1389,7 +1399,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       for (const chain of chains) if (chain.turns) chainTurns(chain);
       for (const chain of ring) for (let k = 0; k < chain.count; k += 1) chain.part[k] += (chain.parted[k] - chain.part[k]) * config.parting;
       // What is drawn: each moving vertex at its two chains' blend at its depth, its offset from them turned as they have.
-      for (const { mesh, rest, binding, offsets, ownOffsets, own } of entries) {
+      for (const { mesh, rest, binding, offsets, ownOffsets, own, roots, reach } of entries) {
         const position = mesh.geometry.attributes.position;
         const array = position.array;
         for (let vertex = 0, i = 0; i < rest.length; vertex += 1, i += 3) {
@@ -1409,7 +1419,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
               const last = pair.count - 1;
               const along = Math.min(last, (down / (pair.length || 1)) * last);
               const k = Math.min(last - 1, Math.floor(along));
-              gone = pair.part[k] + (pair.part[k + 1] - pair.part[k]) * (along - k);
+              gone = (pair.part[k] + (pair.part[k + 1] - pair.part[k]) * (along - k));
             }
           }
           let x = 0;
@@ -1459,6 +1469,18 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             x += (sx - x) * gone;
             y += (sy - y) * gone;
             z += (sz - z) * gone;
+            // (And no further from its own root than its hair is long: a strand rooted between two chains slants to one
+            // of them, it does not stretch to it; near the scalp the sheet stays whole.)
+            const rx = x - roots[i];
+            const ry = y - roots[i + 1];
+            const rz = z - roots[i + 2];
+            const far = Math.sqrt(rx * rx + ry * ry + rz * rz);
+            const long = reach[vertex] * config.slack;
+            if (far > long) {
+              x = roots[i] + (rx * long) / far;
+              y = roots[i + 1] + (ry * long) / far;
+              z = roots[i + 2] + (rz * long) / far;
+            }
           }
           array[i] = x;
           array[i + 1] = y;
