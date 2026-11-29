@@ -195,7 +195,15 @@ export function drawTools(ctx) {
     className: 'tier', min: 0, max: 1, step: 0.05, value: view.tier, label: t('muster.tier'),
     words: [t('muster.levies'), t('muster.tier'), t('muster.elite')],
     oninput: (value) => { view.tier = value; },
-    onchange: (value) => { view.tier = value; ctx.refresh(); },
+    // (Moving it changes nothing on the field until the next Random or enemy roll: said, and the Random button lit to show where it acts.)
+    onchange: (value) => {
+      view.tier = value;
+      ctx.say(t('muster.tierNext'));
+      random.classList.remove('cue');
+      void random.offsetWidth;
+      random.classList.add('cue');
+      ctx.refresh();
+    },
   });
   // The enemy's budget: the player's cost times 2^value, a quarter of it to four times it (custombattle.js CUSTOM_BATTLE.budget).
   const [least, most] = army.budget ?? [0.25, 4];
@@ -208,9 +216,11 @@ export function drawTools(ctx) {
     oninput: (value) => showBudget(2 ** value),
     onchange: (value) => {
       view.budgetScale = 2 ** value;
-      // (A budget set is an enemy asked for: rolled at it now, the game's again.)
-      ctx.adopt(army.roll(ctx.other(own), { tier: view.tier, budgetScale: view.budgetScale }));
-      ctx.matched();
+      // (The game's enemy is rolled at the new budget now; an enemy the player built by hand is his, kept: the budget waits for a Random.)
+      if (ctx.sides[ctx.other(own)].generated) {
+        ctx.adopt(army.roll(ctx.other(own), { tier: view.tier, budgetScale: view.budgetScale }));
+        ctx.matched();
+      } else ctx.say(t('muster.budgetNext'));
       ctx.refresh();
     },
   });

@@ -126,6 +126,8 @@ export const UI_SQUAD = {
   'muster.random': { en: 'Random', zh: '随机' },
   'muster.randomTitle': { en: 'A random army of the period at this tier', zh: '按这个档次随机组一支当时的军队' },
   'muster.levies': { en: 'levies', zh: '杂兵' },
+  'muster.tierNext': { en: 'The tier is used at the next Random.', zh: '档次在下次“随机”时生效。' },
+  'muster.budgetNext': { en: 'The enemy is yours: the budget is used at its next Random.', zh: '敌方由你布置：军费在下次“随机”时生效。' },
   'muster.tier': { en: 'tier', zh: '档次' },
   'muster.elite': { en: 'elite', zh: '精锐' },
   'muster.budget': { en: 'enemy budget', zh: '敌方军费' },
