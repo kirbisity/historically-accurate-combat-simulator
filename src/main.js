@@ -30,7 +30,7 @@ import { nextScreenFrame, screenBox } from './screenbox.js';
 import { armedFor, handOffTarget, isCommander } from './battlegeneral.js';
 import { battleCounts } from './battlebar.js';
 import { installBattleBar } from './battlebarview.js';
-import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, hasShot, holdingFire } from './command.js';
+import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, giveOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
 import { fightUiWireToggle } from './fightui/toggle.js';
@@ -41,7 +41,7 @@ import { adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDyn
 import { keepDetailLoad, newDetailLoad } from './detailload.js';
 import { sceneryLodOn, sceneryLodStats, setSceneryLod } from './scenerylod.js';
 import { createTapper, createWatchCam, focusOn, frameAll, pickMan, stepAuto, stepFree, zoomBy, zoomLimits } from './watchcam.js';
-import { createKnightWatch, forgetTutorial, installTutorial, markTutorialDone, TUTORIAL, TUTORIAL_STEPS, tutorialDone, tutorialWanted } from './tutorial.js';
+import { createKnightWatch, forgetTutorial, installTutorial, markTutorialDone, TUTORIAL, TUTORIAL_STEPS, tutorialDone, tutorialWanted, YARD_PART } from './tutorial.js';
 import { checkButtons } from './uicheck.js';
 import { ARMIES, battleOf, crewFighter, SCENARIOS, scenarioFighters } from './scenarios.js';
 import { battleTally, clock, howBeaten, notableFacts, tallyRows } from './battletally.js';
@@ -54,7 +54,9 @@ import { createPerilMarks } from './perilmark.js';
 import { createExecuteMarks } from './executemark.js';
 import { createYardKit } from './yardkit.js';
 import { leadOf, musterLevel } from './muster.js';
-import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
+import { CUSTOM_BATTLE, customLevel, customSetup } from './custombattle.js';
+import { BATTLE_STEPS, BATTLE_STEPS_ZH, createBattleRun, createBattleWatch, mistakeWords, newestOrder, restartStepFor, tutorialBattle } from './battletutorial.js';
+import { createBattleGuide, flankRoad } from './battleguide.js';
 import { runSteps } from './loftbody.js';
 import { createLoadProgress, LOAD, runStepsOver, stepsOf } from './loadsteps.js';
 import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from './shaderprime.js';
@@ -274,6 +276,9 @@ const blastScreen = createBlastScreen($('#blast-flash'), { reduced: Boolean(glob
 
 // The tutorial's card (tutorial.js); installed below, once the yard it stages is defined.
 let tutorial = { signal() {}, update() {}, setDevice() {}, start() {}, stop() {}, active: false };
+// The battle tutorial under way (battletutorial.js; the section below enterTutorial): whether it is, the world's watcher,
+// the step to begin again at (a defeat), the ids held still, how long a guide stays up after Try again, the restarts.
+const battleTut = { active: false, watch: null, restartKey: null, held: [], guideUntil: null, restarts: 0, lastSeen: null };
 
 // The third-person camera of play mode (followcam.js). Where the camera stands wanted, the rig below keeps it clear of the scenery.
 // `cameraWalls`: where it may stand in a place that keeps it inside (the Colosseum's oval, the subway's wall) or in a stage (the cutscene's and the ending's use).
@@ -313,6 +318,8 @@ const perilMarks = createPerilMarks(scene);
 const executeMarks = createExecuteMarks(scene);
 // The training yard's bow and harness, lit in gold, and the harness's frame (yardkit.js).
 const yardKit = createYardKit(scene);
+// The battle tutorial's guides on the field: the range ring and the road round the flank (battleguide.js).
+const battleGuide = createBattleGuide(scene);
 // His place in the line in a story battle (story/placemark.js): a ring at his slot, an arrow to it while he is out of it.
 const storyPlaceMark = createStoryPlaceMark(scene);
 let fightMarksClock = 0;
@@ -575,6 +582,7 @@ function* newBoutSteps() {
   detailLoad = newDetailLoad();
   yield* presentWorldSteps(place, arena, scenario);
   if (state.game === 'tutorial') placeYard();
+  if (battleTut.active) placeBattle();
 }
 
 /** The world just made, shown: its place built (`scenario`: its weather and camera, or null for the usual ringside view), the views, the HUD, the controls fresh. */
@@ -964,6 +972,8 @@ function boutCommand(world) {
     command.scene = story.holding();
   }
   command.standStill = state.scenario ? '' : state.standStill;
+  // The battle tutorial's spearmen's leader, held where he stands while his men wait in their line (placeBattle).
+  if (battleTut.active) command.held = [...battleTut.held];
   if (me) {
     // (Shift is a pedal: the run's throttle grows as it is held, control.js keyThrottle.)
     command.stick = { keys: [...fightKeys], axes: floorAxes(), running: state.walkRunning, throttle: keyThrottle(realSeconds() - (state.runHeldSince ?? realSeconds())) };
@@ -1222,6 +1232,8 @@ const tickLog = [];
 function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   // The training yard begins again when a man in it is out (between frames: never while one is drawn).
   if (state.game === 'tutorial' && yard.restart) newBout();
+  // The battle tutorial begun again (a defeat, or a volley loosed too late), between frames as the yard is.
+  if (battleTut.active && battleTut.restartKey) newBout();
   // A level-mode card (the opening, a note, the finale) holds the world still behind it.
   if (state.world.stage?.level && storyBusy()) {
     state.accumulator = 0;
@@ -1257,6 +1269,8 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   if (state.game === 'story') return story.tick(state.world);
   // The intro has one side only, and the tutorial's partner is there to be struck: no bout to win.
   if (state.game === 'intro' || state.game === 'tutorial') return;
+  // The battle tutorial decides its own end (its run: the charge done, or a defeat begun again), with no banner over it.
+  if (battleTut.active) return;
   // A stage has no banner (levelmode bannerWinner is none there). A duel or a small fight ends with its last man;
   // a battle is decided before that, when a side's fighting strength has gone, or at its time limit (battleend.js).
   const verdict = state.world.stage ? null : judgeBattle(state.world);
@@ -1610,6 +1624,12 @@ function followCamera(fighter, dt) {
   }, realSeconds(), dt));
   Object.assign(orbit, { yaw: view.yaw, pitch: view.pitch, distance: view.distance });
   orbit.target.set(...view.target);
+  // The battle tutorial stopped on a mistake: the camera up over its guide, so the ring or the road is seen whole (drawBattleGuide).
+  const overview = battleTut.active && state.paused ? battleTut.overview : null;
+  if (overview) {
+    Object.assign(orbit, { yaw: overview.yaw ?? orbit.yaw, pitch: overview.pitch, distance: overview.distance });
+    orbit.target.set(...overview.target);
+  }
   if (endingCam) endingCamera(dt);
   cutsceneDirector.steer(dt);
   if (state.world.stage?.level) twistDirector.steer(state.world);
@@ -1851,6 +1871,7 @@ function drawWorld(dt, drawIt = true) {
   // The red dot on the face of a man broken open by the player's big deflect: his to execute (executemark.js).
   executeMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
   yardKit.update(state.game === 'tutorial' ? world : null, realSeconds());
+  keepBattleGuide();
   storyPlaceMark.update(world, state.game === 'story' ? story.placeMark() : null);
   // A cut-off piece's program (its man's material, unskinned) built while he is new, not on the frame of the cut (render.js warmSevered).
   warmSevered(scene, state.views);
@@ -2245,6 +2266,8 @@ segmented('#modes', (mode, button) => {
   document.body.classList.toggle('playing', mode === 'play');
 });
 $('#pause').addEventListener('click', () => {
+  // (The battle tutorial stopped on a mistake: only its card's Try again goes on, so the guide is read first.)
+  if (battleTut.active && tutorial.run?.mistake) return;
   state.paused = !state.paused;
   labelKeyed($('#pause'), state.paused ? 'fight.play' : 'fight.pause');
 });
@@ -3408,6 +3431,8 @@ function setGame(game, next = null) {
     if (state.game === 'tutorial') markTutorialDone();
     tutorial.stop();
     delete document.body.dataset.tutorialStep;
+    // (Out of the battle tutorial too, however he left it; entering it, it is begun again after this: enterBattleTutorialSteps.)
+    leaveBattleTutorial();
   }
   if (game !== 'lastgate') lastGateView.hide();
   if (state.game === 'story' && game !== 'story') story.leave();
@@ -4075,7 +4100,242 @@ function* enterTutorialSteps() {
   $('#side-pick').hidden = true;
   yield* matchSteps({ red: [YARD.trainee], blue: [YARD.partner], place: YARD.place, game: 'tutorial', next: { text: t('fight.again'), textKey: 'fight.again', retry: true, run: enterTutorial } });
   $('#modes button[data-value="play"]:not([data-side])').click();
-  tutorial.start();
+  // (Its finished card offers the second part, the battle.)
+  tutorial.start(YARD_THEN_BATTLE);
+}
+
+// ---- The tutorial's second part: the battle (spec goal 18) ------------------------------------------------------------
+// A custom battle made by battletutorial.js (tutorialBattle): the player its general on horse, two mounted retainers at
+// his back, twelve matchlock ashigaru scattered round him, sixteen ashigaru spearmen across the plain. Fought as Battle
+// Mode fights any battle (game 'level', the general's orders, the bar, the strength bar), with the tutorial's card over it.
+// What is staged, and only that: Hold fire on and his men told to Hold where they stand at the start; the spearmen drawn
+// up in a line by their leader and waiting (he held still) till the fire step, when he leads them on (Advance, which
+// turns into their charge near the guns: command.js). The rest is the world's own: the volleys, the spearmen's charge,
+// his ride round and the blows. A mistake (battletutorial.js judgeFire, judgeStrike) stops the fight and draws its guide
+// on the field (battleguide.js); a defeat, or a volley loosed too late, fights the battle again from the step's start.
+
+const BATTLE_GUIDE_SECONDS = 9;
+
+/** The battle part as the tutorial's card runs it (tutorial.js YARD_PART's shape). */
+const BATTLE_PART = {
+  key: 'battle', steps: BATTLE_STEPS, zh: BATTLE_STEPS_ZH, createRun: () => createBattleRun(),
+  label: 'tutorial.battle', count: 'tutorial.battleCount', welldone: 'tutorial.welldone', finished: 'tutorial.battleFinished',
+  mistakeWords: (kind) => mistakeWords(kind, getLang()),
+  hooks: {
+    stage: (what) => battleStage(what),
+    observe: () => observeBattle(),
+    again: () => enterBattleTutorial(),
+    mistake: (kind) => showBattleMistake(kind),
+    retry: (kind) => retryBattleMistake(kind),
+  },
+};
+/** The yard, its finished card offering the battle next. */
+const YARD_THEN_BATTLE = { ...YARD_PART, next: { label: 'tutorial.nextBattle', run: () => menuGame.battleTutorial() } };
+
+const battleGeneral = () => (state.world?.commanders ? state.world.fighters[state.world.commanders.red] ?? null : null);
+const battleFoeLeader = () => (state.world?.commanders?.blue !== null && state.world?.commanders?.blue !== undefined ? state.world.fighters[state.world.commanders.blue] : null);
+// The way from his side to the spearmen's ([x, z], a unit): their middle from his men's.
+function battleTowardFoe() {
+  const watch = battleTut.watch;
+  const from = watch?.shotCentre();
+  const to = watch?.enemyCentre();
+  if (!from || !to) return [1, 0];
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+  return [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+}
+
+/** Into the battle tutorial: the battle made and fought as the general, the card on its first step. */
+function enterBattleTutorial() {
+  runSteps(enterBattleTutorialSteps());
+}
+
+function* enterBattleTutorialSteps() {
+  yield* enterLevelSteps(CUSTOM_BATTLE.key, customSetup(tutorialBattle()));
+  // (After setGame, which ends any tutorial under way: this one begins here.)
+  Object.assign(battleTut, { active: true, restartKey: null, restarts: 0 });
+  placeBattle();
+  tutorial.start(BATTLE_PART);
+}
+
+/** Out of the battle tutorial (setGame to anything): nothing held, no guide. */
+function leaveBattleTutorial() {
+  if (!battleTut.active) return;
+  Object.assign(battleTut, { active: false, watch: null, restartKey: null, held: [], guideUntil: null });
+  battleGuide.hide();
+}
+
+/**
+ * A world just made for the battle tutorial: Hold fire on and his men holding where they stand, the spearmen in their
+ * line and waiting; begun again (a defeat), the run back at the step it starts from, staged as it begins.
+ */
+function placeBattle() {
+  const world = state.world;
+  const general = battleGeneral();
+  if (!world || !general) return;
+  battleTut.watch = createBattleWatch(world, { generalId: general.id });
+  battleGuide.hide();
+  battleTut.guideUntil = null;
+  giveFireOrder(world, general, true);
+  battleTut.startSerial = giveOrder(world, general, 'hold')?.serial ?? null;
+  battleTut.overview = null;
+  const leader = battleFoeLeader();
+  if (leader) giveOrder(world, leader, 'line', { dir: [-1, 0] });
+  battleTut.held = leader ? [leader.id] : [];
+  // Begun again: from where a defeat (or a late volley) sends it, or, the HUD's Restart, from where the step it was on starts,
+  // so its staging is done again on the new world (the spearmen let go at the fire, his line stood up after the first step).
+  // (Entering the part, the run is not yet made: nothing to begin again.)
+  const again = battleTut.restartKey ?? (tutorial.part?.key === 'battle' && tutorial.run?.step ? restartStepFor(tutorial.run.step.key) : null);
+  battleTut.restartKey = null;
+  if (again) {
+    battleTut.restarts += 1;
+    tutorial.restartAt(again);
+  }
+  // A volley loosed too late: the ring still drawn as the spearmen come on again, round his line as it now stands.
+  if (battleTut.guideAfter) {
+    drawBattleGuide(battleTut.guideAfter);
+    battleTut.guideUntil = realSeconds() + BATTLE_GUIDE_SECONDS;
+    battleTut.guideAfter = null;
+  }
+  battleTut.watch.skip();
+}
+
+/**
+ * His gunners drawn up in a line facing the spearmen (a step begun after the line's: begun again, or skipped to): the
+ * order given as he would give it; in a world just made, each man put straight into his place (no waiting while they walk).
+ */
+function battleLineUp({ place = false } = {}) {
+  const world = state.world;
+  const general = battleGeneral();
+  if (!world || !general) return;
+  // (Only where he never drew them up himself: a world just made, or the steps before skipped. A line he drew up and then
+  // held, marched or changed is his.)
+  const standing = newestOrder(world, 'red');
+  if (!place && standing?.serial !== battleTut.startSerial) return;
+  const command = giveOrder(world, general, 'line', { dir: battleTowardFoe() });
+  if (!command?.places || !place) return;
+  for (const [id, [x, z]] of Object.entries(command.places)) placeFighter(world.fighters[Number(id)], x, z);
+}
+
+/** What a step needs of the battle as it begins (BATTLE_STEPS `stage`, then 'step:key'; 'finished'). */
+function battleStage(what) {
+  const world = state.world;
+  if (what.startsWith('step:')) {
+    document.body.dataset.tutorialStep = what.slice(5);
+    // (The fire step skipped: the guns let go for the charge, as opening fire would have.)
+    const general = battleGeneral();
+    if (what === 'step:charge' && world && general && holdingFire(world, 'red')) giveFireOrder(world, general, false);
+    return;
+  }
+  if (what === 'finished') {
+    document.body.dataset.tutorialStep = 'finished';
+    battleGuide.hide();
+    return;
+  }
+  if (!world) return;
+  // (A world only just made has had no frame yet: its men can be stood in their places at once.)
+  const fresh = world.time < 0.5;
+  if (what === 'line') battleLineUp({ place: fresh });
+  else if (what === 'enemyAdvance') {
+    battleLineUp({ place: fresh });
+    const general = battleGeneral();
+    if (general && !holdingFire(world, 'red')) giveFireOrder(world, general, true);
+    // The spearmen come on: their leader let go, and his line told to advance (it becomes their charge near the guns).
+    const leader = battleFoeLeader();
+    battleTut.held = [];
+    if (leader) giveOrder(world, leader, 'advance', { dir: [-1, 0] });
+    battleTut.watch?.skip();
+  }
+}
+
+/** The battle each frame, for the run (battletutorial.js createBattleWatch); a defeat marks it to be fought again. */
+function observeBattle() {
+  const watch = battleTut.watch;
+  const quiet = { order: null, formed: 0, advanced: 0, holding: true, wasHolding: true, nearest: Infinity, range: 0, standing: 1, enemyLeft: 1, strikes: [] };
+  if (!watch || battleTut.restartKey) return quiet;
+  const seen = watch.see();
+  battleTut.lastSeen = { ...seen, strikes: seen.strikes.length };
+  // Beaten (he is down, or his guns are): the part begun again at the step it starts from (BATTLE_STEPS restartFrom).
+  if (seen.generalOut || seen.shotLeft === 0) {
+    battleTut.restartKey = restartStepFor(tutorial.run?.step?.key);
+    return quiet;
+  }
+  return seen;
+}
+
+/** A mistake's guide drawn on the field: the range ring round his guns, or the road round the spearmen's flank. */
+function drawBattleGuide(kind) {
+  const world = state.world;
+  const watch = battleTut.watch;
+  const general = battleGeneral();
+  if (!world || !watch || !general) return;
+  const floor = ringFloor(world);
+  const ground = (x, z) => floor(x, z, 10);
+  const guide = kind === 'earlyFire' || kind === 'lateFire' ? 'range' : 'flank';
+  if (guide === 'range') {
+    const centre = watch.shotCentre() ?? [general.x[P.pelvis * 3], general.x[P.pelvis * 3 + 2]];
+    battleGuide.showRange(centre, watch.range, ground);
+    // (Looking down on the ring from high over his line: the spearmen coming at its far side are in the picture.)
+    const toward = battleTowardFoe();
+    const look = [centre[0] + toward[0] * watch.range * 0.6, centre[1] + toward[1] * watch.range * 0.6];
+    // (Seen from the side: his line at one end of the wide screen, the spearmen coming from the other, the ring between.)
+    battleTut.overview = { target: [look[0], ground(look[0], look[1]), look[1]], yaw: Math.atan2(toward[0], -toward[1]), pitch: 1.0, distance: watch.range * 2.6 };
+    return;
+  }
+  const centre = watch.enemyCentre();
+  if (!centre) return;
+  const facing = watch.enemyFacing();
+  const left = [-facing[1], facing[0]];
+  let half = 2;
+  for (const fighter of world.fighters) {
+    if (fighter.corner !== 'blue' || fighter.state !== 'up') continue;
+    half = Math.max(half, Math.abs((fighter.x[P.pelvis * 3] - centre[0]) * left[0] + (fighter.x[P.pelvis * 3 + 2] - centre[1]) * left[1]));
+  }
+  const from = general.mount ? general.mount.at : [general.x[P.pelvis * 3], general.x[P.pelvis * 3 + 2]];
+  const road = flankRoad(from, centre, facing, half);
+  battleGuide.showFlank(road, ground);
+  // (Over the whole road, his horse at one end and the spearmen's backs at the other.)
+  const xs = road.map((at) => at[0]);
+  const zs = road.map((at) => at[1]);
+  const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+  const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 16);
+  // (Seen from the side the road goes round, so it runs across the wide screen and its loop comes nearest, under the card.)
+  const side = Math.sign((road[1][0] - centre[0]) * left[0] + (road[1][1] - centre[1]) * left[1]) || 1;
+  // (Looked at a little beyond its middle, so the spearmen at the far side sit below the card.)
+  const look = [middle[0] - left[0] * side * extent * 0.18, middle[1] - left[1] * side * extent * 0.18];
+  battleTut.overview = { target: [look[0], ground(look[0], look[1]), look[1]], yaw: Math.atan2(left[1] * side, left[0] * side), pitch: 1.0, distance: extent * 1.6 };
+}
+
+/** A mistake (the run's): the fight stopped, its guide drawn; the card says what went wrong (tutorial.js). */
+function showBattleMistake(kind) {
+  state.paused = true;
+  labelKeyed($('#pause'), 'fight.play');
+  drawBattleGuide(kind);
+  battleTut.guideUntil = null;
+}
+
+/** Try again: the fight goes on with the guide still drawn a while; the fire held again, or the spearmen begun again. */
+function retryBattleMistake(kind) {
+  state.paused = false;
+  battleTut.overview = null;
+  labelKeyed($('#pause'), 'fight.pause');
+  battleTut.guideUntil = realSeconds() + BATTLE_GUIDE_SECONDS;
+  const general = battleGeneral();
+  if (kind === 'earlyFire' && general) giveFireOrder(state.world, general, true);
+  if (kind === 'lateFire') Object.assign(battleTut, { restartKey: 'fire', guideAfter: kind });
+  battleTut.watch?.skip();
+}
+
+/** Each frame: the guide pulsing while it is up, put away its while after Try again (or the part left). */
+function keepBattleGuide() {
+  if (!battleTut.active) {
+    if (battleGuide.shown) battleGuide.hide();
+    return;
+  }
+  if (battleTut.guideUntil !== null && realSeconds() > battleTut.guideUntil) {
+    battleGuide.hide();
+    battleTut.guideUntil = null;
+  }
+  battleGuide.update(realSeconds());
 }
 
 // ---- Level mode: stages -----------------------------------------------------------
@@ -4643,6 +4903,7 @@ const menuGame = {
   sandbox: () => loadInto({ title: t('menu.home.sandbox.title') }, enterSandboxSteps),
   level: (key, setup = null) => loadInto(levelLoadInfo(key, setup), () => enterLevelSteps(key, setup)),
   tutorial: () => loadInto({ title: t('menu.levels.yard.title') }, enterTutorialSteps),
+  battleTutorial: () => loadInto({ title: t('tutorial.battle') }, enterBattleTutorialSteps),
   preview, portrait, setPortrait: (kind, key) => portrait(`set:${kind}/${key}`, setModel(kind, key)),
   // Level Mode: a stage from its card (levelmode/stages.js): its men all built behind the loading screen, the title card over the storm, the world held still behind it.
   onStage: (key) => loadInto(stageLoadInfo(), () => enterStageSteps(key, { opening: true })),
@@ -5145,6 +5406,14 @@ const boxer = window.boxer = {
     enterTutorial();
   },
   tutorialRun: () => tutorial.run,
+  // The battle tutorial (battletutorial.js), as Settings opens it; its run is tutorialRun's, sent to a step by tutorialAt.
+  battleTutorial: () => {
+    menus.close();
+    enterBattleTutorial();
+  },
+  battleTutorialState: () => ({ active: battleTut.active, step: tutorial.run?.step?.key ?? null, mistake: tutorial.run?.mistake ?? null, guide: battleGuide.shown, restarts: battleTut.restarts, seen: battleTut.lastSeen }),
+  // A guide put up as a mistake would (for a review of its look): 'range' or 'flank'.
+  battleGuide: (kind) => drawBattleGuide(kind === 'range' ? 'earlyFire' : 'earlyCharge'),
   // The yard's run sent to a step (its staging as it begins: the bow laid, the harness stood, the knight come on), for a review.
   tutorialAt: (key) => tutorial.restartAt?.(key),
   // The yard's gold marks (yardkit.js): where each shows.

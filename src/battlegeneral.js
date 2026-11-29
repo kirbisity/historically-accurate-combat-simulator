@@ -142,9 +142,10 @@ function addGuards(world, general, count, retainer) {
  * Battle Mode, once, as the world is made (sim.js createSim): each side's commander (`world.commanders`: the man played,
  * the `playerIndex`th of `playerCorner`, on his side; its standard leader on the other, or none where it is too small to
  * raise one), his bump, and his guards (`fighter.guardOf`: the commander's id), `guardCount` of his side's men: added on top
- * of them in a custom battle (`custom`; each made by `retainer`, as guardInputs'), drawn from them in a set battle.
+ * of them in a custom battle (`custom`; each made by `retainer`, as guardInputs'), drawn from them in a set battle; or,
+ * where `guards[corner]` is set, that many.
  */
-export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false, retainer = null } = {}) {
+export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false, retainer = null, guards: counts = null } = {}) {
   world.battleMode = true;
   world.commanders = { red: null, blue: null };
   for (const corner of ['red', 'blue']) {
@@ -153,7 +154,8 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
     if (!general) continue;
     world.commanders[corner] = general.id;
     bump(general);
-    const count = guardCount(side.length);
+    // (`guards`: a level's own count for a side, the battle tutorial's two retainers, battletutorial.js; else one for every ten.)
+    const count = counts?.[corner] ?? guardCount(side.length);
     if (!count) continue;
     const guards = custom ? addGuards(world, general, count, retainer) : drawGuards(world, general, count);
     for (const guard of guards) guard.guardOf = general.id;

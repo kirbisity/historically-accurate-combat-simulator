@@ -316,7 +316,7 @@ export const TUTORIAL_STEPS_ZH = {
 /** A step's words (`title`, `touch`, `mouse`) in the language in force: its English, or its `zh` (TUTORIAL_STEPS_ZH). */
 // A step's words with their `{icon:name}` marks drawn (uiicons.js): the button's own picture, as it shows on the button.
 const withDrawnIcons = (html) => String(html).replace(/\{icon:(\w+)\}/g, (_, name) => uiIconHtml(name));
-const tutorialWords = (step, field) => (getLang() === 'zh' && TUTORIAL_STEPS_ZH[step.key]?.[field]) || step[field];
+const tutorialWords = (step, field, zh = TUTORIAL_STEPS_ZH) => (getLang() === 'zh' && zh[step.key]?.[field]) || step[field];
 
 /** A step's progress, from nothing. */
 const freshProgress = () => ({
@@ -440,18 +440,32 @@ export function createKnightWatch(grace = TUTORIAL.executionGrace) {
 const cardElement = (tag, className, html) => Object.assign(document.createElement(tag), { className, ...(html ? { innerHTML: html } : {}) });
 
 /**
+ * A part of the tutorial, as the card runs it: the yard (the default) or another (the battle: battletutorial.js, main.js).
+ * `steps` and their Chinese `zh`; `createRun()` a run through them; `label`, the count's key (i18n, `{at}`/`{of}`) and the
+ * finished card's title and text keys; `hooks` (any of now, stage, observe, exit, again, as installTutorial's) over the
+ * card's own; `next` ({ label, run }): a button on the finished card to the part after (the yard offers the battle), and
+ * then no going to the menu by itself; `mistakeWords(kind)` ({ title, text }) for a run that stops on a mistake (its
+ * `mistake`, cleared by `clearMistake()`), shown with a Try again button that calls `hooks.retry(kind)`.
+ */
+export const YARD_PART = {
+  key: 'yard', steps: TUTORIAL_STEPS, zh: TUTORIAL_STEPS_ZH, createRun: () => createTutorialRun(),
+  label: 'tutorial.yard', count: 'tutorial.count', welldone: 'tutorial.welldone', finished: 'tutorial.finished',
+};
+
+/**
  * The tutorial's card over the fight, and a Skip tutorial button in the top
  * corner. `hooks`: now() (s), stage(key) (the yard does what a step needs as
  * it begins), observe() (the yard's state for the run, each frame), exit()
- * (back to the menu), again() (from the start).
- * Returns { start, stop, update, signal, setDevice, run }.
+ * (back to the menu), again() (from the start). A part (YARD_PART, or another
+ * handed to `start`) may bring hooks of its own.
+ * Returns { start, stop, update, signal, setDevice, run, part }.
  */
-export function installTutorial(root, hooks) {
+export function installTutorial(root, baseHooks) {
   const card = root.appendChild(cardElement('section', 'tutorial-card'));
   card.hidden = true;
   card.setAttribute('aria-live', 'polite');
   card.innerHTML = '<div class="head"><em class="count"></em><b class="title"></b><span class="tick">✓</span></div><p class="text"></p>'
-    + `<div class="actions"><button type="button" class="skip">${t('tutorial.skipStep')}</button><button type="button" class="exit" hidden>${t('tutorial.menu')}</button></div>`;
+    + `<div class="actions"><button type="button" class="retry" hidden></button><button type="button" class="skip">${t('tutorial.skipStep')}</button><button type="button" class="exit" hidden>${t('tutorial.menu')}</button><button type="button" class="next" hidden></button></div>`;
   // Out of the whole yard to the home screen, at any moment: big, in the corner, always there.
   const skipAll = root.appendChild(cardElement('button', 'tutorial-skip', t('tutorial.skipAll')));
   skipAll.type = 'button';
@@ -465,28 +479,53 @@ export function installTutorial(root, hooks) {
     skipAll.setAttribute('aria-label', t('tutorial.skipAllLabel'));
     if (run) show();
   });
+  let part = YARD_PART;
+  let hooks = baseHooks;
   let run = null;
   let device = 'touch';
   let doneAt = null;
   let finishedAt = null;
   let last = null;
+  // The mistake on the card now (the run's), or null.
+  let mistakeShown = null;
 
   function show() {
     const step = run?.step;
     card.classList.toggle('finished', !step);
     card.classList.remove('done');
+    card.classList.toggle('mistake', Boolean(mistakeShown));
+    const retry = card.querySelector('.retry');
+    const next = card.querySelector('.next');
+    retry.hidden = !mistakeShown;
+    next.hidden = true;
+    if (mistakeShown) {
+      const words = part.mistakeWords?.(mistakeShown) ?? { title: '', text: '' };
+      card.querySelector('.count').textContent = t(part.label);
+      card.querySelector('.title').textContent = words.title;
+      card.querySelector('.text').innerHTML = withDrawnIcons(words.text);
+      retry.textContent = t('tutorial.tryAgain');
+      card.querySelector('.skip').hidden = true;
+      card.querySelector('.exit').hidden = true;
+      skipAll.hidden = false;
+      return;
+    }
+    card.querySelector('.skip').hidden = false;
     if (!step) {
-      card.querySelector('.count').textContent = t('tutorial.yard');
-      card.querySelector('.title').textContent = t('tutorial.welldone');
-      card.querySelector('.text').innerHTML = t('tutorial.finished');
+      card.querySelector('.count').textContent = t(part.label);
+      card.querySelector('.title').textContent = t(part.welldone);
+      card.querySelector('.text').innerHTML = t(part.finished);
       card.querySelector('.skip').textContent = t('tutorial.again');
       card.querySelector('.exit').hidden = false;
+      if (part.next) {
+        next.hidden = false;
+        next.textContent = t(part.next.label);
+      }
       skipAll.hidden = true;
       return;
     }
-    card.querySelector('.count').textContent = t('tutorial.count', { at: run.index + 1, of: TUTORIAL_STEPS.length });
-    card.querySelector('.title').textContent = tutorialWords(step, 'title');
-    card.querySelector('.text').innerHTML = withDrawnIcons(tutorialWords(step, device === 'mouse' ? 'mouse' : 'touch'));
+    card.querySelector('.count').textContent = t(part.count, { at: run.index + 1, of: part.steps.length });
+    card.querySelector('.title').textContent = tutorialWords(step, 'title', part.zh);
+    card.querySelector('.text').innerHTML = withDrawnIcons(tutorialWords(step, device === 'mouse' ? 'mouse' : 'touch', part.zh));
     card.querySelector('.skip').textContent = t('tutorial.skipStep');
     card.querySelector('.exit').hidden = true;
     skipAll.hidden = false;
@@ -511,32 +550,57 @@ export function installTutorial(root, hooks) {
     else advance();
   });
   card.querySelector('.exit').addEventListener('click', () => hooks.exit());
+  card.querySelector('.next').addEventListener('click', () => part.next?.run());
+  card.querySelector('.retry').addEventListener('click', () => {
+    if (!run || !mistakeShown) return;
+    const kind = mistakeShown;
+    mistakeShown = null;
+    run.clearMistake?.();
+    hooks.retry?.(kind);
+    show();
+  });
 
   return {
-    start() {
-      run = createTutorialRun();
+    /** The part begun at its first step (the yard, unless another is handed in). */
+    start(newPart = YARD_PART) {
+      part = newPart;
+      hooks = { ...baseHooks, ...(part.hooks ?? {}) };
+      run = part.createRun();
       doneAt = null;
       finishedAt = null;
+      mistakeShown = null;
       last = hooks.now();
       card.hidden = false;
+      card.dataset.part = part.key;
+      skipAll.dataset.part = part.key;
       begin(run.step);
     },
     stop() {
       run = null;
+      mistakeShown = null;
       card.hidden = true;
       skipAll.hidden = true;
     },
-    /** Each frame: the yard observed, a done step ticked and then the next. */
+    /** Each frame: the yard observed, a done step ticked and then the next; a mistake (a part's run that has them) put on the card. */
     update() {
       if (!run) return;
       const now = hooks.now();
       const dt = Math.min(0.1, now - (last ?? now));
       last = now;
       if (run.finished) {
-        if (now - finishedAt > TUTORIAL.finishSeconds) hooks.exit();
+        // (A part that offers the next waits on the player: the button is the point of the card.)
+        if (!part.next && now - finishedAt > TUTORIAL.finishSeconds) hooks.exit();
         return;
       }
+      if (mistakeShown) return;
       run.observe(hooks.observe(), dt);
+      if (run.mistake) {
+        mistakeShown = run.mistake;
+        doneAt = null;
+        hooks.mistake?.(mistakeShown);
+        show();
+        return;
+      }
       if (run.done && doneAt === null) {
         doneAt = now;
         card.classList.add('done');
@@ -545,13 +609,14 @@ export function installTutorial(root, hooks) {
       if (doneAt !== null && now - doneAt > TUTORIAL.doneSeconds) advance();
     },
     signal(kind, detail) {
-      run?.signal(kind, detail);
+      run?.signal?.(kind, detail);
     },
     /** The run back at the step of `key`, staged again as it begins (the yard begun again after a death). */
     restartAt(key) {
       if (!run) return;
       doneAt = null;
       finishedAt = null;
+      mistakeShown = null;
       const step = run.restartAt(key);
       if (step) begin(step);
     },
@@ -561,6 +626,7 @@ export function installTutorial(root, hooks) {
       if (run) show();
     },
     get run() { return run; },
+    get part() { return run ? part : null; },
     get active() { return Boolean(run); },
   };
 }
