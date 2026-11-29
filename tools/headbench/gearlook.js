@@ -3,12 +3,12 @@
 //   __gearLook.measure(view): { cut, cutMax, eye, brow, closed }
 // - cut, cutMax: the head's points drawn in by the tuck that can still be seen (a ray from the point to a viewer in front,
 //   three-quarters, the side, above or below escapes the headgear): a face cut by its rim; their count and the deepest (mm).
-// - eye, brow: the rim's height (cm) over the eyes and over the brow on the face's middle: the lowest a ray straight ahead
-//   from over an eye meets the headgear, less the eye's (the brow's) height; null where nothing is met (no rim over the eye).
+// - eye, brow: the rim's height (cm) over the eyes and over the brows (photo atlas rows, as headfit.js reads them): the lowest a ray straight ahead
+//   from over an eye meets the headgear, less the eyes' (the brows') height; null where nothing is met.
 // - closed: the headgear stands in front of the eyes themselves (a closed helm, a visor, a mask over them).
 // It undoes the head's tuck to measure it (call it last).
 window.__gearLook = {
-  atlas: { eyeU: 0.0668, eyeRow: 0.44, hairlineRow: 0.22 },
+  atlas: { eyeU: 0.0668, eyeRow: 0.44, browRow: 0.4 },
   measure(view) {
     const head = view.head;
     const roots = [view.helmetWorn, ...(view.headProps ?? []).map((prop) => prop.worn)].filter(Boolean);
@@ -39,19 +39,20 @@ window.__gearLook = {
       if (!seen) continue;
       cut += 1; cutMax = Math.max(cutMax, moved * 1000);
     }
-    // The eyes and the brow (as headmeasure.js finds them), in the head's frame.
+    // The eyes and the brows (the atlas rows headfit.js reads), in the head frame.
     const back = new THREE.Matrix4().copy(toWorld).invert().multiply(world);
-    let eye = null; let eyeDistance = Infinity; let brow = null;
+    let eye = null; let eyeDistance = Infinity; let brow = null; let browDistance = Infinity;
     for (let i = 0; i < free.length / 3; i += 1) {
       const u = uv.getX(i); const row = 1 - uv.getY(i);
       const d = Math.hypot(Math.abs(u - 0.5) - this.atlas.eyeU, row - this.atlas.eyeRow);
       p.set(free[3 * i], free[3 * i + 1], free[3 * i + 2]).applyMatrix4(back);
       if (d < eyeDistance) { eyeDistance = d; eye = p.clone(); }
-      if (Math.abs(u - 0.5) < 0.004 && row > this.atlas.hairlineRow && row < this.atlas.eyeRow && (!brow || p.x > brow.x)) brow = p.clone();
+      const b = Math.hypot(Math.abs(u - 0.5) - this.atlas.eyeU, row - this.atlas.browRow);
+      if (b < browDistance) { browDistance = b; brow = p.clone(); }
     }
     const ahead = new THREE.Vector3(1, 0, 0).transformDirection(toWorld);
     const rimOver = (z) => {
-      for (let y = eye.y - 0.02 * r / scale; y < eye.y + 0.9 * r / scale; y += 0.005 * r / scale) {
+      for (let y = eye.y; y < eye.y + 1.2 * r / scale; y += 0.005 * r / scale) {
         const from = new THREE.Vector3(0, y, z).applyMatrix4(toWorld);
         const hit = blocked(from, ahead, 2.2 * r);
         if (hit) { (this.hits ??= []).push({ y, part: hit.object.geometry.type, name: hit.object.name, at: hit.point.clone().applyMatrix4(new THREE.Matrix4().copy(toWorld).invert()).divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) }); return y; }
@@ -62,6 +63,6 @@ window.__gearLook = {
     const rims = [rimOver(Math.abs(eye.z)), rimOver(-Math.abs(eye.z))].filter((y) => y !== null);
     const rim = rims.length ? Math.min(...rims) : null;
     const cm = (value) => (value === null ? null : +((value * scale) * 100).toFixed(2));
-    return { cut, cutMax: +cutMax.toFixed(1), eye: rim === null ? null : cm(rim - eye.y), brow: rim === null ? null : cm(rim - brow.y), closed: rim !== null && rim <= eye.y - 0.015 * r / scale, hit: this.hits, eyeAt: eye.clone().divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) };
+    return { cut, cutMax: +cutMax.toFixed(1), eye: rim === null ? null : cm(rim - eye.y), brow: rim === null ? null : cm(rim - brow.y), closed: rim !== null && rim <= eye.y + 0.001 * r / scale, hit: this.hits, eyeAt: eye.clone().divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) };
   },
 };
