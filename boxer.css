@@ -2384,3 +2384,15 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
 .hud.battle .card.blue.mine .bar { transform: none; }
 .player-status .gen { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; color: var(--gold); font-size: 11px; letter-spacing: 0.08em; }
 .player-status .gen .label-glyph { margin-right: 0; opacity: 1; }
+
+/* The Deadliest Warrior screen's unit editor (spec goal 14): the setup screen's sheet, held over the whole screen however it scrolls. */
+.dw-editor { position: fixed; z-index: 30; }
+.dw-editor .setup-codes .setup-code { flex-basis: 100%; }
+.dw-card.dw-mine { --z: 6; border-color: var(--gold); }
+.dw-card.dw-mine[hidden] { display: none; }
+.dw-side.red .dw-card.dw-mine { border-color: var(--red); }
+.dw-side.blue .dw-card.dw-mine { border-color: var(--blue); }
+/* (The wizard's own .chips wrap; the editor's armour stays one scrolling row, as on the setup screen.) */
+.dw-editor .chips { flex-wrap: nowrap; }
+/* (On its side the sheet runs to the top: its cost kept clear of the sound button, which sits above every screen.) */
+@media (min-aspect-ratio: 1/1) { .dw-editor .head { padding-right: 52px; } }

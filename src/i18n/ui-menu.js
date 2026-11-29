@@ -114,6 +114,13 @@ export const UI_MENU = {
   'menu.versus.armourTitle': { en: 'What he wears: its story and its stats', zh: '他身上穿的：来历和数据' },
   'menu.versus.armourLabel': { en: '{name}: armour', zh: '{name}：甲胄' },
   'menu.versus.yours': { en: 'Your fighter', zh: '你的战士' },
+  // His editor (spec goal 14: musterpanel.js unitEditor, one fighter).
+  'menu.versus.edit': { en: 'Adjust', zh: '调整' },
+  'menu.versus.editTitle': { en: 'His food, armour and sex, his cost, and his code to copy', zh: '伙食、甲胄、男女，身价，还有可复制的代码' },
+  'menu.versus.edited': { en: 'Adjusted', zh: '已调整' },
+  'menu.versus.editSub': { en: '{arm} · {faction}', zh: '{arm} · {faction}' },
+  'menu.versus.editNote': { en: 'Copy him, or paste a fighter\'s code onto this side.', zh: '复制他，或把别的战士代码贴到这一方。' },
+  'menu.versus.badCode': { en: 'That code is not a fighter.', zh: '这串代码不是战士。' },
   'menu.versus.fight': { en: 'Fight', zh: '开战' },
   'menu.versus.vs': { en: 'VS', zh: 'VS' },
   'menu.versus.rematch': { en: 'Rematch', zh: '再战一场' },
