@@ -66,9 +66,14 @@ export function handOffTarget(world, fallen) {
   return best;
 }
 
-/** The inputs a custom battle's guard is made from: his general's own, not leading (Task 4 makes them the general's retainers). */
-export function guardInputs(general) {
-  const { leads, ...inputs } = structuredClone(general.body.inputs);
+/**
+ * The inputs a custom battle's `index`th guard is made from: `retainer(general's inputs, index)` (the custom battle's,
+ * randomarmy.js guardRetainer: his faction's retainer, the Iron Man's general's retainers, the daimyō's samurai, plate for
+ * plate, Bayara for the Bayara, on horse if he rides, in his side's colours), else his general's own; never leading.
+ * (Handed in by the sim, sim.js createSim, so a fight that is no custom battle loads nothing of the random armies.)
+ */
+export function guardInputs(general, index = 0, retainer = null) {
+  const { leads, ...inputs } = retainer ? retainer(general.body.inputs, index) : structuredClone(general.body.inputs);
   return inputs;
 }
 
@@ -117,13 +122,13 @@ function drawGuards(world, general, count) {
   return guards;
 }
 
-/** A custom battle's guards: new men (guardInputs) in a ring round him, the first before him, facing as he does. */
-function addGuards(world, general, count) {
+/** A custom battle's guards: new men (guardInputs, of `retainer`) in a ring round him, the first before him, facing as he does. */
+function addGuards(world, general, count, retainer) {
   const at = general.mount ? general.mount.at : spotOf(general);
   const ring = general.mount ? Math.max(BATTLE_GENERAL.ring, mountFootprint(general.body.inputs).length) : BATTLE_GENERAL.ring;
   const guards = [];
   for (let index = 0; index < count; index += 1) {
-    const inputs = guardInputs(general);
+    const inputs = guardInputs(general, index, retainer);
     inputs.name = freshName(world, inputs.name);
     // (His facing on the floor is [cos yaw, -sin yaw]: the ring starts there and goes round.)
     const angle = general.yaw + (index / count) * 2 * Math.PI;
@@ -137,9 +142,9 @@ function addGuards(world, general, count) {
  * Battle Mode, once, as the world is made (sim.js createSim): each side's commander (`world.commanders`: the man played,
  * the `playerIndex`th of `playerCorner`, on his side; its standard leader on the other, or none where it is too small to
  * raise one), his bump, and his guards (`fighter.guardOf`: the commander's id), `guardCount` of his side's men: added on top
- * of them in a custom battle (`custom`), drawn from them in a set battle.
+ * of them in a custom battle (`custom`; each made by `retainer`, as guardInputs'), drawn from them in a set battle.
  */
-export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false } = {}) {
+export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false, retainer = null } = {}) {
   world.battleMode = true;
   world.commanders = { red: null, blue: null };
   for (const corner of ['red', 'blue']) {
@@ -150,7 +155,7 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
     bump(general);
     const count = guardCount(side.length);
     if (!count) continue;
-    const guards = custom ? addGuards(world, general, count) : drawGuards(world, general, count);
+    const guards = custom ? addGuards(world, general, count, retainer) : drawGuards(world, general, count);
     for (const guard of guards) guard.guardOf = general.id;
   }
 }

@@ -238,8 +238,8 @@
    "tables": [
     "CUSTOM_BATTLE"
    ],
-   "bytes": 5202,
-   "sha256": "13cc9fdd68df705c",
+   "bytes": 5219,
+   "sha256": "5e5e25017e1ab2b7",
    "nonFinite": 0,
    "omitted": 2,
    "omittedExamples": [

@@ -5,7 +5,8 @@ import { canRide, isMounted } from '../src/horses.js';
 import { createWorld } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
 import { inZone, MUSTER, musterLevel, roomFor, unitOf } from '../src/muster.js';
-import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, readCustomBattle, settleBattle, writeCustomBattle } from '../src/custombattle.js';
+import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, readCustomBattle, settleBattle, sideCost, writeCustomBattle } from '../src/custombattle.js';
+import { manCost } from '../src/armycost.js';
 
 const memoryStorage = () => {
   const kept = new Map();
@@ -161,4 +162,37 @@ test('the Jiangnan canal town: the wokou battle\'s court on the place\'s square,
   assert.equal(weathers[0].key, Object.keys(CANAL_TOWN_WEATHER)[0]);
   assert.equal(level.weather.town.name, 'damp');
   assert.equal(customLevel(changeBattle(battle, { weather: 'rain' })).weather.town.name, 'rain');
+});
+
+test('a side\'s units are its period armies\' ranks first, then its named fighters', () => {
+  const units = customUnitsOf('japanese');
+  const firstWarrior = units.findIndex((unit) => unit.warrior);
+  assert.ok(firstWarrior > 0 && units.slice(0, firstWarrior).every((unit) => unit.army && unit.rank && unit.style));
+  assert.ok(units.slice(firstWarrior).every((unit) => unit.warrior));
+  const yari = units.find((unit) => unit.id === 'east.samurai.yari');
+  assert.equal(yari.make(0).style, 'yari');
+  assert.notDeepEqual(yari.make(0).look, yari.make(1).look, 'each man of a rank his own');
+  assert.deepEqual(yari.make(3), yari.make(3));
+});
+
+test('a first visit: the player\'s side a random army under its general, played; the enemy generated to cost as much', () => {
+  const first = firstBattle();
+  const red = first.sides.red.men;
+  assert.equal(red.length, CUSTOM_BATTLE.first.men);
+  assert.deepEqual(first.lead, { corner: 'red', index: red.findIndex((man) => man.leads) });
+  assert.equal(red[first.lead.index].unit, 'plate', 'the Noble Knight his side\'s general');
+  const blue = first.sides.blue.men;
+  assert.equal(blue.filter((man) => man.leads).length, 1);
+  assert.ok(['nanban', 'odachi'].includes(blue.find((man) => man.leads).unit));
+  const cast = customLevel(first).cast();
+  assert.ok(!cast.red[first.lead.index].leads, 'the man played holds his own weapon, not the standard');
+  assert.ok(cast.blue.some((inputs) => inputs.leads), 'the enemy\'s general leads it');
+  // Within a man or so of the player's side's cost (the enemy's men are made again for the battle, each a little different).
+  const dearest = Math.max(...cast.blue.map((inputs) => manCost(inputs).total));
+  const [own, enemy] = [sideCost(first, 'red'), sideCost(first, 'blue')];
+  assert.ok(Math.abs(own - enemy) < 1.5 * dearest, `${own.toFixed(0)} against ${enemy.toFixed(0)}`);
+  // The enemy's faction changed: generated again to the player's side's cost.
+  const changed = changeBattle(first, { factions: { blue: 'chinese' } });
+  assert.ok(Math.abs(sideCost(changed, 'blue') - own) < 1.5 * Math.max(...customLevel(changed).cast().blue.map((inputs) => manCost(inputs).total)));
+  assert.deepEqual(changed.lead, first.lead);
 });
