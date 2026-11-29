@@ -97,7 +97,7 @@ const menuWithout = ({ story }) => (source) => {
   // (The intro's button is the last in Settings' More row: the row's closing brackets kept when it goes.)
   text = cut(text, 'game.intro(home)', '      )));\n');
   text = cut(text, "const yard = choice({ glyph: 'target'", '    const yard = null;\n');
-  return story ? text : cut(text, 'onClick: stories,');
+  return story ? text : cut(text, 'onClick: () => stories(),');
 };
 
 /** The two pages: each one's file, what it leaves out (stubbed where kept code imports it: CUSTOM_STUBS), its data cut down, its
