@@ -63,7 +63,7 @@ export const HAIR_LOCKS = {
   // `curlBand` of the pitch wide (the turns all but touch) and bowed by `curlBow` of its width, drawn to a point over its
   // last `curlEnd` of the way; each lock's radius and pitch its own by `curlVary` either way.
   mostCurls: 120,
-  curlLayers: 1.7,
+  curlLayers: 1.8,
   curlTurn: 8,
   curlBand: 0.9,
   curlBow: 0.16,
@@ -72,6 +72,8 @@ export const HAIR_LOCKS = {
   // (A curl's points at most: a ringlet to the chest is a dozen turns.)
   curlPoints: 104,
   curlUnder: 1.6,
+  // (The combed hair under curls waves this share of its texture's wave: at all of it, it lay as zigzags over the crown.)
+  curlCalm: 0.35,
   cover: 0.6,
   // Off the mass at its root, and further at its tip by texture (of r, for a style as full as `fullAt`; a fuller style's
   // locks lift more, a flat one's less: `fullest` and `flattest` of that): straight hair lies close, curls stand off.
@@ -121,7 +123,10 @@ export const HAIR_LOCKS = {
   // At a blunt cut the locks that run to it end at the cut: past it by `over` of that only (a millimetre or two), and
   // drawn with the first `tile` of the lock's texture alone, above where its first strands end (0.33), so each ends cut
   // square and full (a lock thinned to a wisp above a straight cut left the cut to the mass alone, and gaps in it).
-  blunt: { over: 0.25, tile: 0.3, through: 0.85 },
+  // `uneven`: how much of that little they differ by; `hem`: two rows of locks to the cut, not one (HAIR_LOCKS.hem), so
+  // that they overlap all along it; `lean`: a lock cut square leans across by this share of the usual (leaning, its
+  // square end stood as a tooth beside its neighbour's).
+  blunt: { over: 0.25, tile: 0.3, through: 0.85, uneven: 0.25, hem: [0.5, 0.9], lean: 0.3 },
   // Each cut edge's own locks (buildHairLocks): rooted about these shares of a lock's length above the cut (each from 0.4
   // to 1.6 of it, so their roots make no line), one of each to a lock's half width along it. (Two of each, at 0.45 and
   // 0.9, lay as a lighter band round a bob over its cut.)
@@ -483,7 +488,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       // Over the edge: straight on from the last two points, as far as `over` (a blunt cut's: a little only, but a
       // curtain's slanted edge is tips, not a cut).
       if (path.length < 2) break;
-      if (blunt && !columns[path[path.length - 1].column].curtain) past = config.over * r * pastShare * config.blunt.over;
+      if (blunt && !columns[path[path.length - 1].column].curtain) past = config.over * r * config.blunt.over * (1 - config.blunt.uneven * pastShare);
       const a = path[path.length - 2];
       const b = path[path.length - 1];
       drift.subVectors(b.point, a.point).normalize();
@@ -502,7 +507,8 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
   const tangent = new THREE.Vector3();
   const across = new THREE.Vector3();
   // A lock's card along a path. `rooted`: its root is on the scalp, in the shade of the hair over it.
-  const lay = (path, { wide, lift, shade, rooted = true, cut = false }) => {
+  // (`calm`: its waves this share of the texture's: the combed hair under curls.)
+  const lay = (path, { wide, lift, shade, rooted = true, cut = false, calm = 1 }) => {
     // (A tuft's coils do not run along it: its sheen is the mass's, strands standing out of the head, hairmass.js.)
     if (path.length < 2) return false;
     const tile = Math.floor(random() * tiles);
@@ -512,7 +518,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     const round = Math.atan2(path[0].point.z, path[0].point.x);
     const phase = 2.2 * Math.sin(2 * round) + 1.3 * Math.sin(5 * round + 1) + (random() - 0.5) * Math.PI * 2 * config.wavePhase;
     // (Hair drawn to a tie is combed side by side: it leans across by `tied` of that.)
-    const lean = tufts ? 0 : (random() * 2 - 1) * config.lean * wide * (flow.kind === 'tie' ? config.tied : 1);
+    const lean = tufts ? 0 : (random() * 2 - 1) * config.lean * wide * (flow.kind === 'tie' ? config.tied : 1) * (cut ? config.blunt.lean : 1);
     const base = sheet.positions.length / 3;
     let lockChain = -1;
     const lengths = [0];
@@ -529,7 +535,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       const set = cap.ripple ? cap.ripple[1] * ((node.point.y - centre.y) + 0.45 * node.point.x) / Math.max(1e-6, node.point.distanceTo(centre)) : null;
       const turns = set !== null ? set : wave.wave ? (lengths[k] / (wave.length * r)) * Math.PI * 2 + phase : 0;
       const grown = Math.min(1, t * 4);
-      const swayed = set !== null ? Math.cos(turns) * cap.ripple[0] * r * 2.2 * grown : wave.wave ? Math.sin(turns) * wave.wave * r * config.sway * grown : 0;
+      const swayed = set !== null ? Math.cos(turns) * cap.ripple[0] * r * 2.2 * grown : wave.wave ? Math.sin(turns) * wave.wave * r * config.sway * grown * calm : 0;
       const roll = config.turn[texture] * Math.PI * 2 * Math.sin(turns) * grown;
       const side = across.clone().multiplyScalar(Math.cos(roll)).addScaledVector(node.normal, Math.sin(roll));
       const out = node.normal.clone().multiplyScalar(Math.cos(roll)).addScaledVector(across, -Math.sin(roll));
@@ -670,7 +676,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       return;
     }
     const path = trace(seed, want, own, Boolean(seed.flat));
-    if (lay(path, { wide: (seed.flat ? config.width[texture] * r : width) * (0.75 + 0.5 * random()), lift: lift * (0.5 + random()), shade: 1 + config.tone * (random() * 2 - 1), rooted: seed.row === undefined, cut: blunt && want === Infinity && path.length > 0 && !columns[path[path.length - 1].column].curtain })) laid += 1;
+    if (lay(path, { wide: (seed.flat ? config.width[texture] * r : width) * (0.75 + 0.5 * random()), lift: lift * (0.5 + random()), shade: 1 + config.tone * (random() * 2 - 1), rooted: seed.row === undefined, calm: seed.flat ? config.curlCalm : 1, cut: blunt && want === Infinity && path.length > 0 && !columns[path[path.length - 1].column].curtain })) laid += 1;
   };
   // Along the hairline (every column that does not hang: a lock rooted on it, or ending over it), so no stretch of the edge
   // is left as the mass's own line; and the rest by area. Laid in a shuffled order, so that any first part of them is
@@ -689,7 +695,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     const column = columns[c];
     if (column.bare || !column.hangs) continue;
     const rows = column.points.length - 1;
-    for (const reach of config.hem) {
+    for (const reach of blunt && !column.curtain ? config.blunt.hem : config.hem) {
       const above = reach * length * (0.4 + 1.2 * random());
       const hung = column.total - column.scalpLength;
       const seed = above < hung ? seedOn(c, scalpRows + (1 - above / hung) * (rows - scalpRows)) : seedOn(c, scalpRows * Math.max(0, 1 - (above - hung) / Math.max(1e-6, column.scalpLength)));

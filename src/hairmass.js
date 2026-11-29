@@ -433,7 +433,7 @@ export const HAIR_SHAPES = {
     hang: { fringe: 0.3, sides: null, back: null },
     parts: [{ kind: 'pigtails', each: 3, length: 1.9 }],
     // (A fringe of small curls, wound from the root.)
-    curl: { radius: 0.07, pitch: 0.2, from: 0.15 },
+    curl: { radius: 0.09, pitch: 0.3, from: 0.15 },
     texture: 'curly', length: 'tied', drawn: 'ringletPigtails', sex: 'female',
   },
   // Cavalier curls (the 1640s lovelock and its fellows): long ringlets all round the sides and back from a full crown,
