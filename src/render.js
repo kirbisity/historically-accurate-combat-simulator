@@ -3835,7 +3835,7 @@ function helmetBackFoot(helmet, headGroup) {
 // `facing`: the cosine within which a point must lie of the way the back, the chest or the trapezius faces to fit it.
 // `backTop`: how far up the trunk the back's and the chest's capsules run (a capsule's round end stands as far above its axis
 // as behind it: run to 0.88 of the way to the neck, the back's stood a hand behind the nape and long hair lay out on it).
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.66 };
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.88 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {
