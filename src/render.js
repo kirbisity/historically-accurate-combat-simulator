@@ -2616,7 +2616,8 @@ function detailedView(view, fighter, simple) {
     const widen = headgear.fitted && headView.breadth > HELM_HEAD_BREADTH ? headView.breadth / HELM_HEAD_BREADTH : 1;
     headgear.group.scale.set(spanX, spanY, spanZ * widen);
     headView.group.add(headgear.group);
-    const hidden = headgear.hidesHair ? headView.hideHair({ beard: headgear.showsBeard }) : [];
+    // (What hangs below it shows: below the foot of its back, a neck guard's or a kabuto's flaring shikoro, not through it.)
+    const hidden = headgear.hidesHair ? headView.hideHair({ beard: headgear.showsBeard, below: helmetBackFoot(headgear.group, headView.group) }) : [];
     fitMasksToFace(headgear.group, headView.group);
     // A crowd template is baked with both heads (crowdview.js HEAD_VARIANT): the helmet, and the hair it hides, each marked.
     if (simple) {
@@ -3790,6 +3791,34 @@ function dangleColliders(fighterView, points) {
       { a: v(points[P[`${side}Knee`]]), b: v(points[P[`${side}Foot`]]), radius: body.segments[`${side}Shank`].skinRadius * 1.3 * (dress.armor ? 1.1 : 1), part: 'leg' },
     ]),
   ];
+}
+
+/**
+ * How low a worn helmet reaches behind the head (the head group's local height of its lowest point behind the ears, within
+ * the head's breadth): the hair hanging below its rim shows from there down (face.js hideHair, hairmass.js buildHairRim).
+ */
+function helmetBackFoot(helmet, headGroup) {
+  headGroup.updateWorldMatrix(true, true);
+  const toHead = headGroup.matrixWorld.clone().invert();
+  const relative = new THREE.Matrix4();
+  const point = new THREE.Vector3();
+  let lowest = Infinity;
+  helmet.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.userData.outline || !mesh.visible || !mesh.geometry?.attributes.position) return;
+    relative.multiplyMatrices(toHead, mesh.matrixWorld);
+    const position = mesh.geometry.attributes.position;
+    let below = Infinity;
+    let behind = false;
+    for (let i = 0; i < position.count; i += 1) {
+      point.fromBufferAttribute(position, i).applyMatrix4(relative);
+      if (point.x < 0 && Math.abs(point.z) < Math.abs(point.x) * 1.5) {
+        behind = true;
+        below = Math.min(below, point.y);
+      }
+    }
+    if (behind) lowest = Math.min(lowest, below);
+  });
+  return Number.isFinite(lowest) ? lowest : null;
 }
 
 // The body hair lies on (hairBodyColliders): capsules fitted to the man's own drawn body, not set from his lengths (the

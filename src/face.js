@@ -750,7 +750,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // buildHairRim: long hair, a ponytail's tail, ropes), still swinging; the
   // sideburns are painted on the skin. Returns the meshes hidden.
   let hidden = null;
-  function hideHair({ beard = false } = {}) {
+  function hideHair({ beard = false, below = null } = {}) {
     hidden = { meshes: [], dangles: dangles.slice(), face: [], rims: [] };
     group.traverse((object) => {
       if (object.isMesh && object.visible && (object.material === hairMaterial || object.userData.photoHair || (!beard && (object.material === beardMaterial || object.userData.photoBeard)))) {
@@ -760,7 +760,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     });
     if (!look.photoPainted) {
       for (const mesh of hidden.meshes.filter((object) => object.userData.photoHair)) {
-        const rim = buildHairRim(mesh, r);
+        const rim = buildHairRim(mesh, r, below);
         if (!rim) continue;
         if (!rim.parent) group.add(rim);
         rim.visible = true;

@@ -1502,14 +1502,18 @@ export function buildHairMass({ group, head, r, style, colour, random }) {
  * out of the back), or below the chin anywhere (a braid before the shoulder), sharing the mesh's vertices (so it swings with
  * them); null when none. Built once, when first wanted.
  */
-export function buildHairRim(mesh, r) {
-  if (mesh.userData.rim !== undefined) return mesh.userData.rim;
+export function buildHairRim(mesh, r, foot = null) {
+  if (mesh.userData.rim !== undefined && mesh.userData.rimFoot === foot) return mesh.userData.rim;
+  if (mesh.userData.rim) mesh.userData.rim.parent?.remove(mesh.userData.rim);
   const geometry = mesh.geometry;
   const position = geometry.attributes.position;
   const index = geometry.index.array;
   const kept = [];
   const { below, behind, chin } = HAIR_MASS.rim;
-  const shows = (vertex) => (position.getY(vertex) < below * r && position.getX(vertex) < behind * r) || position.getY(vertex) < chin * r;
+  // (Below the helmet's own foot behind, `foot` (the head's local height), where it reaches lower than the rim: a flaring
+  // neck guard, the kabuto's shikoro, hides what hangs inside it.)
+  const top = Math.min(below * r, foot ?? Infinity);
+  const shows = (vertex) => (position.getY(vertex) < top && position.getX(vertex) < behind * r) || position.getY(vertex) < Math.min(chin * r, top);
   for (let i = 0; i < index.length; i += 3) if (shows(index[i]) && shows(index[i + 1]) && shows(index[i + 2])) kept.push(index[i], index[i + 1], index[i + 2]);
   let rim = null;
   if (kept.length) {
@@ -1524,6 +1528,7 @@ export function buildHairRim(mesh, r) {
     rim.castShadow = true;
   }
   mesh.userData.rim = rim;
+  mesh.userData.rimFoot = foot;
   return rim;
 }
 
