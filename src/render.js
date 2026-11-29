@@ -3794,8 +3794,8 @@ function dangleColliders(fighterView, points) {
 }
 
 /**
- * How low a worn helmet reaches behind the head (the head group's local height of its lowest point behind the ears, within
- * the head's breadth): the hair hanging below its rim shows from there down (face.js hideHair, hairmass.js buildHairRim).
+ * How low a worn helmet reaches behind the head (the head group's local height of its lowest point behind the ears, a neck
+ * guard's flare to its edge): the hair hanging below its rim shows from there down (face.js hideHair, hairmass.js buildHairRim).
  */
 function helmetBackFoot(helmet, headGroup) {
   headGroup.updateWorldMatrix(true, true);
@@ -3811,7 +3811,7 @@ function helmetBackFoot(helmet, headGroup) {
     let behind = false;
     for (let i = 0; i < position.count; i += 1) {
       point.fromBufferAttribute(position, i).applyMatrix4(relative);
-      if (point.x < 0 && Math.abs(point.z) < Math.abs(point.x) * 1.5) {
+      if (point.x < 0) {
         behind = true;
         below = Math.min(below, point.y);
       }
