@@ -7,7 +7,7 @@ import { factionOf, outfitOf } from '../src/outfits.js';
 import { seededRandom } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
 import { ARMIES } from '../src/scenarios.js';
-import { FACTION_ARMIES, FACTION_ERAS, GENERALS, generalsOf, gradeShares, RANDOM_ARMY, randomArmy, retainerOf } from '../src/randomarmy.js';
+import { FACTION_ARMIES, FACTION_ERAS, GENERALS, generalsOf, gradeShares, NAMED_GENERALS, RANDOM_ARMY, randomArmy, retainerOf, roleOf } from '../src/randomarmy.js';
 
 const FIELD = { halfX: 45, halfZ: 30 };
 const ROLLED = ['chinese', 'japanese', 'knights', 'manchu', 'ottomans', 'romans', 'steppe', 'law', 'gladiators', 'mexica', 'ring'];
@@ -83,6 +83,34 @@ test('the katana is rarely a samurai\'s main weapon: 15% at most over 200 rolls'
   assert.ok(katana / samurai <= 0.15, `${katana} of ${samurai} with the katana`);
 });
 
+test('every period army is laid out with no two men on one spot: the long arms before the other foot, the light foot on the wings', () => {
+  const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const [faction, eras] of Object.entries(FACTION_ERAS)) {
+    for (const era of eras) {
+      for (const core of era.armies) {
+        for (const [men, tier] of [[20, 0.5], [40, 1]]) {
+          const army = randomArmy(faction, { men, tier, era: era.key, core, random: seededRandom(men), mapArena: FIELD });
+          const label = `${faction} ${era.key} ${core} ${men}`;
+          for (let a = 0; a < army.places.length; a += 1) {
+            for (let b = a + 1; b < army.places.length; b += 1) assert.ok(apart(army.places[a], army.places[b]) >= 0.8, `${label}: men ${a} and ${b} ${apart(army.places[a], army.places[b]).toFixed(2)} m apart`);
+          }
+          const roles = army.cast.map((inputs, index) => (index === army.lead ? 'general' : roleOf(inputs)));
+          const of = (role) => roles.map((each, index) => (each === role ? index : null)).filter((index) => index !== null);
+          const back = (index) => Math.abs(army.places[index][0]);
+          if (of('spear').length && of('foot').length) assert.ok(Math.min(...of('spear').map(back)) <= Math.min(...of('foot').map(back)) + 1e-9 && Math.max(...of('spear').map(back)) <= Math.max(...of('foot').map(back)) + 1e-9, `${label}: the spears in front`);
+          const body = [...of('spear'), ...of('foot')];
+          if (of('light').length && body.length) {
+            const widest = Math.max(...body.map((index) => Math.abs(army.places[index][1])));
+            assert.ok(of('light').every((index) => Math.abs(army.places[index][1]) > widest), `${label}: the light foot on the wings`);
+          }
+          const general = army.places[army.lead];
+          assert.ok(army.places.every((place, index) => index === army.lead || back(index) < Math.abs(general[0])), `${label}: the general behind`);
+        }
+      }
+    }
+  }
+});
+
 test('the general leads, centre-back; the shooters before the line, the horse on its wings', () => {
   for (const corner of ['red', 'blue']) {
     const army = randomArmy('chinese', { men: 40, tier: 0.8, era: 'lateMing', core: 'ming', random: seededRandom(5), mapArena: FIELD, corner });
@@ -150,8 +178,25 @@ test('the retainer: the Iron Man\'s general\'s retainers, the daimyō\'s samurai
   assert.ok(!isMounted(retainerOf('knights')));
   assert.deepEqual(retainerOf('knights', null, 1), retainerOf('knights', null, 1));
   assert.notDeepEqual(retainerOf('knights', null, 1), retainerOf('knights', null, 2));
-  // A general of another period has its retainers: the Han general's are Han horse, not the Ming's.
-  const han = randomArmy('chinese', { men: 5, era: 'han', random: seededRandom(1), mapArena: FIELD });
-  assert.equal(han.cast[0].rosterKey, 'hanCrossbow');
-  assert.equal(retainerOf('chinese', han.cast[0]).rankUnit, 'han.horse.dao');
+  // The steppe's periods each their own: the Huns' general's guards are Huns.
+  const huns = randomArmy('steppe', { men: 5, era: 'huns', random: seededRandom(1), mapArena: FIELD });
+  assert.equal(retainerOf('steppe', huns.cast[0]).rankUnit, 'huns.noble.steppeBow');
+});
+
+test('the user\'s named generals command every period of their factions, the troops of whichever period was rolled', () => {
+  const named = { chinese: ['ironManBlade'], japanese: ['nanban', 'odachi'], knights: ['plate'], manchu: ['bayara'] };
+  assert.deepEqual(NAMED_GENERALS, Object.keys(named));
+  for (const [faction, generals] of Object.entries(named)) {
+    for (const era of FACTION_ERAS[faction]) {
+      for (let seed = 1; seed <= 6; seed += 1) {
+        const army = randomArmy(faction, { men: 6, era: era.key, random: seededRandom(seed), mapArena: FIELD });
+        assert.equal(army.era, era.key);
+        assert.ok(generals.includes(army.cast[0].rosterKey), `${faction} ${era.key}: ${army.cast[0].rosterKey}`);
+        assert.deepEqual(retainerOf(faction, army.cast[0]), retainerOf(faction), `${faction} ${era.key}: his named retainers`);
+      }
+    }
+  }
+  // The Han and the Qing of 1841 give the troops.
+  const han = randomArmy('chinese', { men: 10, era: 'han', random: seededRandom(1), mapArena: FIELD });
+  assert.ok(han.units.slice(1).every((unit) => unit.startsWith('han.')), han.units.join());
 });

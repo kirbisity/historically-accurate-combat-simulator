@@ -5,7 +5,7 @@ import { canRide, isMounted } from '../src/horses.js';
 import { createWorld } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
 import { inZone, MUSTER, musterLevel, roomFor, unitOf } from '../src/muster.js';
-import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, readCustomBattle, settleBattle, sideCost, writeCustomBattle } from '../src/custombattle.js';
+import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, matchEnemy, readCustomBattle, settleBattle, sideCost, writeCustomBattle } from '../src/custombattle.js';
 import { manCost } from '../src/armycost.js';
 
 const memoryStorage = () => {
@@ -187,12 +187,30 @@ test('a first visit: the player\'s side a random army under its general, played;
   const cast = customLevel(first).cast();
   assert.ok(!cast.red[first.lead.index].leads, 'the man played holds his own weapon, not the standard');
   assert.ok(cast.blue.some((inputs) => inputs.leads), 'the enemy\'s general leads it');
-  // Within a man or so of the player's side's cost (the enemy's men are made again for the battle, each a little different).
-  const dearest = Math.max(...cast.blue.map((inputs) => manCost(inputs).total));
-  const [own, enemy] = [sideCost(first, 'red'), sideCost(first, 'blue')];
-  assert.ok(Math.abs(own - enemy) < 1.5 * dearest, `${own.toFixed(0)} against ${enemy.toFixed(0)}`);
+  // The men costed are the men fought: the enemy no dearer than the player's side, and short of it by less than a man.
+  const within = (battle) => {
+    const [own, enemy] = [sideCost(battle, 'red'), sideCost(battle, 'blue')];
+    const dearest = Math.max(...customLevel(battle).cast().blue.map((inputs) => manCost(inputs).total));
+    assert.ok(enemy <= own + 1e-9 && own - enemy < 1.5 * dearest, `${own.toFixed(1)} against ${enemy.toFixed(1)}`);
+  };
+  within(first);
+  assert.ok(first.sides.blue.generated && first.sides.red.generated);
   // The enemy's faction changed: generated again to the player's side's cost.
-  const changed = changeBattle(first, { factions: { blue: 'chinese' } });
-  assert.ok(Math.abs(sideCost(changed, 'blue') - own) < 1.5 * Math.max(...customLevel(changed).cast().blue.map((inputs) => manCost(inputs).total)));
-  assert.deepEqual(changed.lead, first.lead);
+  const chinese = changeBattle(first, { factions: { blue: 'chinese' } });
+  within(chinese);
+  assert.deepEqual(chinese.lead, first.lead);
+  // The player's side changed: a rolled enemy rolled again to its new cost; one set up by hand kept as it was.
+  const romans = changeBattle(first, { factions: { red: 'romans' } });
+  within(romans);
+  assert.notDeepEqual(romans.sides.blue, first.sides.blue);
+  assert.equal(romans.sides.red.men[romans.lead.index].unit, 'centurion');
+  const byHand = settleBattle({ ...first, sides: { ...first.sides, blue: { ...first.sides.blue, generated: false } } });
+  assert.deepEqual(changeBattle(byHand, { factions: { red: 'romans' } }).sides.blue, byHand.sides.blue);
+  const edited = settleBattle({ ...first, sides: { ...first.sides, red: { ...first.sides.red, men: first.sides.red.men.slice(0, 6) } } });
+  within(matchEnemy(edited));
+  assert.equal(matchEnemy(byHand), byHand);
+  // The same faction rolled again is another army.
+  const again = changeBattle(changeBattle(first, { factions: { blue: 'chinese' } }), { factions: { blue: 'japanese' } });
+  assert.notDeepEqual(again.sides.blue.men, first.sides.blue.men);
+  assert.ok(again.rolls > first.rolls);
 });

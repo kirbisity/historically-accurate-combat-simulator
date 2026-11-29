@@ -279,6 +279,8 @@ export function settleBattle(battle) {
     factions: Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, factions.has(battle?.factions?.[corner]) ? battle.factions[corner] : first.factions[corner]])),
     sides: {},
     lead: null,
+    // How many random sides the battle has rolled (freshSide's seeds: each roll another army).
+    rolls: Number.isInteger(battle?.rolls) && battle.rolls >= 0 ? battle.rolls : 0,
   };
   const weathers = customWeathersOf(settled.map);
   settled.weather = weathers.length ? (weathers.some((weather) => weather.key === battle?.weather) ? battle.weather : weathers[0].key) : null;
@@ -291,6 +293,8 @@ export function settleBattle(battle) {
       .map((man) => ({ unit: man.unit, at: intoZone(level, corner, man.at), ...(man.leads === true ? { leads: true } : {}) }));
     const formation = battle?.sides?.[corner]?.formation;
     settled.sides[corner] = { men, formation: formation === 'level' || formation === 'hand' || formation in MUSTER.formations ? formation : 'level' };
+    // (A side the game rolled, not set up by hand: the enemy's is rolled again to the player's side's cost when that changes.)
+    if (battle?.sides?.[corner]?.generated === true) settled.sides[corner].generated = true;
   }
   while (settled.sides.red.men.length + settled.sides.blue.men.length > level.caps.total) {
     const bigger = settled.sides.red.men.length >= settled.sides.blue.men.length ? 'red' : 'blue';
@@ -304,19 +308,40 @@ export function settleBattle(battle) {
 /**
  * A side of `faction` made afresh on `map`: a random army (randomarmy.js) of `men` at `tier`, or with `budget` (silver oz) as
  * many as it buys under the ground's cap, rolled from `seed` (CUSTOM_BATTLE.first's by default), in the standard layout
- * ('hand': each man where it put him), its general (`general`, his index) the man who `leads`.
+ * ('hand': each man where it put him), its general (`general`, his index) the man who `leads`; `generated`. Its men are made
+ * as the battle makes them (customUnitsOf make), so the men costed against the budget are the men who fight.
  */
 export function freshSide(map, faction, corner, { men = CUSTOM_BATTLE.first.men, tier = CUSTOM_BATTLE.first.tier, budget = null, seed = CUSTOM_BATTLE.first.seed } = {}) {
   const level = customLevel({ map, factions: { red: faction, blue: faction }, sides: { red: { men: [] }, blue: { men: [] } } });
-  const army = randomArmy(faction, { men: budget === null ? men : level.caps.side, tier, budget, random: seededRandom(seed), level, corner, front: level.formation[corner].front });
+  const byId = new Map(level.units[corner].map((unit) => [unit.id, unit]));
+  const makeUnit = (id, index) => byId.get(id)?.make(index) ?? null;
+  const army = randomArmy(faction, { men: budget === null ? men : level.caps.side, tier, budget, random: seededRandom(seed), level, corner, front: level.formation[corner].front, makeUnit });
   const known = new Set(level.units[corner].map((unit) => unit.id));
   const kept = army.cast.map((_, index) => index).filter((index) => known.has(army.units[index]));
   const general = kept.indexOf(army.lead);
   return {
     men: kept.map((index) => ({ unit: army.units[index], at: army.places[index], ...(index === army.lead ? { leads: true } : {}) })),
     formation: 'hand',
+    generated: true,
     general: general >= 0 ? general : null,
   };
+}
+
+/** The seed of a battle's `roll`th random side of `faction` on `corner` (a new army each roll; the same battle, the same armies). */
+const sideSeed = (roll, faction, corner) => rankSeedOf(`${faction}.${corner}.${roll}`) + CUSTOM_BATTLE.first.seed;
+
+/**
+ * The battle with its enemy (the side the player does not play) rolled again to cost what the player's side now costs,
+ * if the game rolled it (`generated`); a side he set up by hand is kept. The setup screen calls it when his own side changes.
+ */
+export function matchEnemy(battle) {
+  const own = playerCorner(battle);
+  const enemy = own === 'red' ? 'blue' : 'red';
+  if (!battle.sides[enemy]?.generated) return battle;
+  const rolls = (battle.rolls ?? 0) + 1;
+  const budget = sideCost({ ...battle, sides: { ...battle.sides, [enemy]: { men: [] } } }, own);
+  const side = freshSide(battle.map, battle.factions[enemy], enemy, { budget, seed: sideSeed(rolls, battle.factions[enemy], enemy) });
+  return settleBattle({ ...battle, rolls, sides: { ...battle.sides, [enemy]: side } });
 }
 
 /** What a side of a battle costs to field (silver oz, armycost.js): its men as the battle makes them. */
@@ -325,14 +350,16 @@ export function sideCost(battle, corner) {
 }
 
 /** The side the player plays (the man played's), else red's. */
-const playerCorner = (battle) => battle.lead?.corner ?? 'red';
+function playerCorner(battle) {
+  return battle.lead?.corner ?? 'red';
+}
 
 /** The battle a first visit opens on: the player's side a random army with its general played, the enemy's costing as much. */
 export function firstBattle() {
   const { map, factions } = CUSTOM_BATTLE.first;
-  const own = freshSide(map, factions.red, 'red');
+  const own = freshSide(map, factions.red, 'red', { seed: sideSeed(0, factions.red, 'red') });
   const half = { map, factions, sides: { red: own, blue: { men: [] } }, lead: own.general === null ? null : { corner: 'red', index: own.general } };
-  const enemy = freshSide(map, factions.blue, 'blue', { budget: sideCost(settleBattle(half), 'red') });
+  const enemy = freshSide(map, factions.blue, 'blue', { budget: sideCost(settleBattle(half), 'red'), seed: sideSeed(0, factions.blue, 'blue') });
   return settleBattle({ ...half, sides: { red: own, blue: enemy } });
 }
 
@@ -363,7 +390,8 @@ export function writeCustomBattle(battle, storage) {
 /**
  * The battle with its map, its weather or a side's faction changed: a side of a new faction starts afresh (freshSide): the
  * player's (the man played's, else red) with its general played, the enemy's costing what the player's side then costs;
- * any side moved onto a new map kept in its ground; a new map opens in its first weather.
+ * the player's side new, a rolled enemy rolled again to its cost (matchEnemy); any side moved onto a new map kept in its
+ * ground; a new map opens in its first weather.
  */
 export function changeBattle(battle, { map = battle.map, factions = {}, weather = map === battle.map ? battle.weather : null } = {}) {
   const fresh = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, factions[corner] ?? battle.factions[corner]]));
@@ -371,15 +399,19 @@ export function changeBattle(battle, { map = battle.map, factions = {}, weather 
   const enemy = own === 'red' ? 'blue' : 'red';
   const sides = { ...battle.sides };
   let lead = battle.lead;
-  if (fresh[own] !== battle.factions[own]) {
-    sides[own] = freshSide(map, fresh[own], own);
+  let rolls = battle.rolls ?? 0;
+  const ownNew = fresh[own] !== battle.factions[own];
+  if (ownNew) {
+    rolls += 1;
+    sides[own] = freshSide(map, fresh[own], own, { seed: sideSeed(rolls, fresh[own], own) });
     lead = battle.lead && sides[own].general !== null ? { corner: own, index: sides[own].general } : null;
   }
-  if (fresh[enemy] !== battle.factions[enemy]) {
+  if (fresh[enemy] !== battle.factions[enemy] || (ownNew && battle.sides[enemy]?.generated)) {
+    rolls += 1;
     const budget = sideCost(settleBattle({ map, factions: fresh, sides: { [own]: sides[own], [enemy]: { men: [] } }, lead }), own);
-    sides[enemy] = freshSide(map, fresh[enemy], enemy, { budget });
+    sides[enemy] = freshSide(map, fresh[enemy], enemy, { budget, seed: sideSeed(rolls, fresh[enemy], enemy) });
   }
-  const changed = settleBattle({ map, weather, factions: fresh, sides, lead });
+  const changed = settleBattle({ map, weather, factions: fresh, sides, lead, rolls });
   // A floor of another size: each side drawn up again in its own order (places on the old floor mean little on the new).
   if (map !== battle.map) {
     const level = customLevel(changed);

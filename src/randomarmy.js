@@ -22,30 +22,32 @@ import { WEAPONS } from './weapons.js';
  * Each faction's periods: the armies of `armies` (ARMIES keys) were realistic together (not one decade: the user's call,
  * 2026-11-28), and a side is rolled from one period's. `general` and `retainer` (his guards) are a roster key (WARRIORS),
  * or a rank ({ army, rank, style }); `alt` a second general, taken one time in `altShare`; `weight` how often the period is
- * rolled (1 if not given). The faction's first period's general is its default (GENERALS).
+ * rolled (1 if not given). The faction's first period's general is its default (GENERALS). Where the user named a faction's
+ * general (the Chinese, the Japanese, the knights, the banners: NAMED_GENERALS), every period has him and his retainers: an
+ * army of another period may give the troops, never the general.
  */
 export const FACTION_ERAS = {
   // The Ming of the Imjin war, Qi Jiguang's men and Koxinga's: the Iron Man and the general's retainer (the user's call). The
   // Han of Li Ling's day apart, under their own.
   chinese: [
     { key: 'lateMing', armies: ['ming', 'qi', 'coast', 'koxinga'], general: 'ironManBlade', retainer: 'mingGuandao' },
-    { key: 'han', armies: ['han'], general: 'hanCrossbow', retainer: { army: 'han', rank: 'horse', style: 'dao' }, weight: 0.25 },
+    { key: 'han', armies: ['han'], general: 'ironManBlade', retainer: 'mingGuandao', weight: 0.25 },
   ],
   // Sekigahara's two armies under the Christian Daimyō or the Ōdachi Champion, samurai his guards (the user's call); the
-  // wokou of the 1550s apart.
+  // wokou of the 1550s apart, under the same.
   japanese: [
     { key: 'sengoku', armies: ['east', 'west'], general: 'nanban', alt: 'odachi', retainer: { army: 'east', rank: 'samurai', style: 'yari' } },
-    { key: 'wokou', armies: ['raiders'], general: 'odachi', retainer: { army: 'raiders', rank: 'samurai', style: 'naginata' }, weight: 0.3 },
+    { key: 'wokou', armies: ['raiders'], general: 'nanban', alt: 'odachi', retainer: { army: 'east', rank: 'samurai', style: 'yari' }, weight: 0.3 },
   ],
   // The Hundred Years' War and the Italian wars, each under a knight in full plate with knights in plate his guards (the user's call).
   knights: [
     { key: 'hundredYears', armies: ['lords', 'england', 'france1415', 'commons', 'hospitallers'], general: 'plate', retainer: { army: 'lords', rank: 'knightFoot', style: 'longsword' } },
     { key: 'italianWars', armies: ['spanish', 'gonzalo', 'france1503', 'dutch', 'hospitallers'], general: 'plate', retainer: { army: 'lords', rank: 'knightFoot', style: 'longsword' } },
   ],
-  // The Later Jin's banners under a Bayara with Bayara guards (the user's call); the Qing of the Opium War apart.
+  // The Later Jin's banners under a Bayara with Bayara guards (the user's call); the Qing of the Opium War apart, under the same.
   manchu: [
     { key: 'laterJin', armies: ['banners'], general: 'bayara', retainer: 'bayara' },
-    { key: 'opiumWar', armies: ['qing1841'], general: 'guangxiBrave', retainer: { army: 'qing1841', rank: 'brave', style: 'dao' }, weight: 0.25 },
+    { key: 'opiumWar', armies: ['qing1841'], general: 'bayara', retainer: 'bayara', weight: 0.25 },
   ],
   ottomans: [{ key: 'ottomans', armies: ['ottomans'], general: 'sipahi', retainer: { army: 'ottomans', rank: 'heavy', style: 'maceShield' } }],
   romans: [
@@ -66,6 +68,9 @@ export const FACTION_ERAS = {
   street: [{ key: 'yakuza', armies: ['yakuza'], general: 'knife', retainer: 'knife' }],
   napoleonic: [{ key: 'opiumWar', armies: ['british1841'], general: 'lineInfantry', retainer: 'lineInfantry' }],
 };
+
+/** The factions whose general and retainers the user named (2026-11-28): every period of theirs under him (FACTION_ERAS). */
+export const NAMED_GENERALS = ['chinese', 'japanese', 'knights', 'manchu'];
 
 /** Each faction's period armies (ARMIES keys), every period's; a faction not here rolls from its named fighters. */
 export const FACTION_ARMIES = Object.fromEntries(Object.entries(FACTION_ERAS).map(([faction, eras]) => [faction, [...new Set(eras.flatMap((era) => era.armies))]]));
@@ -161,6 +166,11 @@ export function rankMan(army, rank, style, random) {
 function warriorMan(key) {
   const warrior = WARRIORS.find((each) => each.key === key);
   return warrior ? { ...structuredClone(warrior.inputs), rosterKey: key } : null;
+}
+
+/** The unit id (unitIdOf) of a unit named by a roster key or a rank ({ army, rank, style }). */
+function unitKeyOf(unit) {
+  return typeof unit === 'string' ? unitIdOf(warriorMan(unit)) : rankUnitId(unit.army, unit.rank, unit.style ?? ARMIES[unit.army].ranks[unit.rank].styles[0]);
 }
 
 /** A unit named by a roster key or a rank ({ army, rank, style }): a man of it, made with `random` (a rank's). */
@@ -282,9 +292,10 @@ function poolOf(faction, era, core) {
       const place = index / (warriors.length - 1);
       return place < 0.25 ? 'elite' : place > 0.6 ? 'levy' : 'line';
     };
-    return warriors.map((warrior, index) => ({
-      grade: gradeAt(index), weight: 1, plate: false, styles: [warrior.inputs.style], weights: null, make: () => warriorMan(warrior.key),
-    }));
+    return warriors.map((warrior, index) => {
+      const unit = unitKeyOf(warrior.key);
+      return { grade: gradeAt(index), weight: 1, plate: false, styles: [warrior.inputs.style], weights: null, unitOf: () => unit, make: () => warriorMan(warrior.key) };
+    });
   }
   const ranks = era.armies.flatMap((army) => Object.keys(ARMIES[army].ranks).map((rank) => ({ army, rank })));
   const cheapest = Math.min(...ranks.map(({ army, rank }) => rankSample(army, rank).cost));
@@ -298,6 +309,7 @@ function poolOf(faction, era, core) {
       // (Full plate is common only with the army whose it was, as its core: England's men-at-arms of 1415, not as allies.)
       plate: rankSample(army, rank).plate && !(army === core && RANDOM_ARMY.plateArmies.includes(army)),
       styles: spec.styles, weights: spec.weights ?? null,
+      unitOf: (style) => rankUnitId(army, rank, style),
       make: (style, random) => rankMan(army, rank, style, random),
     };
   });
@@ -318,8 +330,8 @@ export function unitIdOf(inputs) {
 
 // ---- The standard layout ----
 
-/** What a man does in the standard layout: rides, shoots, holds a long arm in front, fights light on a wing, or fights in the body. */
-function roleOf(inputs) {
+/** What a man does in the standard layout: rides ('horse'), shoots ('shot'), holds a long arm in front ('spear'), fights light on a wing ('light'), or fights in the body ('foot'). */
+export function roleOf(inputs) {
   if (isMounted(inputs)) return 'horse';
   const style = STYLES[inputs.style];
   if (style?.ranged) return 'shot';
@@ -369,11 +381,15 @@ export function armyPlaces(level, corner, cast, { general = null, front = MUSTER
     rows(right, screen, out, wide);
     wingOut = out + ((wide - 1) * A.spacing) / 2;
   }
-  if (groups.horse.length) {
+  if (groups.horse.length && !bodyMen.length) {
+    // An army all of horse (the Xiongnu, the Huns, Parthia): its riders a body of their own across the frontage, in open order.
+    const wide = Math.max(1, Math.min(A.perRow, Math.floor((2 * half) / A.horseSpacing) + 1));
+    rows(groups.horse, screen, 0, wide, A.horseSpacing, A.horseRows);
+  } else if (groups.horse.length) {
     const left = groups.horse.filter((_, at) => at % 2 === 0);
     const right = groups.horse.filter((_, at) => at % 2 === 1);
     const wide = Math.max(1, Math.min(3, Math.ceil(groups.horse.length / 4)));
-    const out = (bodyMen.length ? wingOut + A.horseGap : 0) + ((wide - 1) * A.horseSpacing) / 2;
+    const out = wingOut + A.horseGap + ((wide - 1) * A.horseSpacing) / 2;
     rows(left, screen, -out, wide, A.horseSpacing, A.horseRows);
     rows(right, screen, out, wide, A.horseSpacing, A.horseRows);
   }
@@ -393,16 +409,18 @@ export function armyPlaces(level, corner, cast, { general = null, front = MUSTER
  * 'general', 'elite', 'line' or 'levy'), era and core (the period and the army it was mostly drawn from, or null) }. `men` in all (the general among them), or with `budget` (silver oz, armycost.js) as many as it buys,
  * the next man not passing it (at most `men`, RANDOM_ARMY.most if not given). `tier` 0 (levies) to 1 (elite); `random` a
  * seeded generator (physics.js seededRandom) for a roll that comes out the same each time; `front` as armyPlaces'; `era`
- * and `core` a period (FACTION_ERAS key) and its army to roll from, rather than rolled.
+ * and `core` a period (FACTION_ERAS key) and its army to roll from, rather than rolled. `makeUnit(unit id, index)`: the
+ * man the side's `index`th of that unit is to be, where the caller makes its men its own way (the custom battle's
+ * customUnitsOf make), so the men costed are the men fought; null, or not given, makes him here.
  */
-export function randomArmy(faction, { men = null, tier = 0.5, random = seededRandom(1), budget = null, mapArena = null, level = null, corner = 'red', front, era: eraKey = null, core: coreKey = null } = {}) {
+export function randomArmy(faction, { men = null, tier = 0.5, random = seededRandom(1), budget = null, mapArena = null, level = null, corner = 'red', front, era: eraKey = null, core: coreKey = null, makeUnit = null } = {}) {
   const eras = FACTION_ERAS[faction] ?? null;
   // (A period and its core army may be asked for, `era` and `core`; else rolled.)
   const era = eras ? eras.find((each) => each.key === eraKey) ?? armyPick(eras, (each) => each.weight ?? 1, random) : null;
   const core = era ? (era.armies.includes(coreKey) ? coreKey : era.armies[Math.floor(random() * era.armies.length)]) : null;
   const pool = poolOf(faction, era, core);
   const leader = era ? eraGeneral(era, random) : generalsOf(faction)?.general;
-  const general = leader ? unitMan(leader, random) : null;
+  const general = leader ? makeUnit?.(unitKeyOf(leader), 0) ?? unitMan(leader, random) : null;
   const cast = general ? [{ ...general, leads: true }] : [];
   const grades = general ? ['general'] : [];
   const most = Math.max(cast.length, men ?? (budget === null ? RANDOM_ARMY.men : RANDOM_ARMY.most));
@@ -424,7 +442,8 @@ export function randomArmy(faction, { men = null, tier = 0.5, random = seededRan
     if (!choices.length) choices = pool.filter((entry) => !entry.plate);
     if (!choices.length) break;
     const entry = armyPick(choices, (each) => each.weight, random);
-    const man = entry.make(styleFor(entry, random), random);
+    const style = styleFor(entry, random);
+    const man = makeUnit?.(entry.unitOf(style), cast.length) ?? entry.make(style, random);
     if (budget !== null) {
       const cost = manCost(man).total;
       if (spent + cost > budget) break;
