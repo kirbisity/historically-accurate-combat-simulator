@@ -11,7 +11,7 @@ import { paintHealth } from './healthbar.js';
 import { withTanks } from './physics/flame.js';
 import { CUSTOM_STYLE_KEYS, MOVES, STRATEGIES, STYLE_KEYS, STYLES } from './moves.js';
 import { armourSpotAt, wearArmour, wearWork } from './physics/armourwear.js';
-import { advance, armourPieceAt, capsules, opponentFor, collapseAt, cutOff, dropWeapon, concussionCapacity, createWorld, perform, placeFighter, placeOnFloor, point, reviveFighter, startCrawl, throwPunch, WORLD } from './physics.js';
+import { advance, armourPieceAt, capsules, opponentFor, collapseAt, cutOff, dropWeapon, concussionCapacity, createWorld, goToGrips, layWeapon, perform, placeFighter, placeOnFloor, point, reviveFighter, startCrawl, throwPunch, WORLD } from './physics.js';
 import { bleedingFast } from './maiming.js';
 import { DEFAULT_LOOK, LOOK_OPTIONS } from './face.js';
 import { createExpression, expressionNear, stepExpression } from './faceexpr.js';
@@ -52,6 +52,7 @@ import { reliefAt, softAt, worksOf } from './physics/fieldworks.js';
 import { mudRaise } from './mudview.js';
 import { createPerilMarks } from './perilmark.js';
 import { createExecuteMarks } from './executemark.js';
+import { createYardKit } from './yardkit.js';
 import { leadOf, musterLevel } from './muster.js';
 import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
 import { runSteps } from './loftbody.js';
@@ -310,6 +311,8 @@ function ringFloor(world) {
 }
 const perilMarks = createPerilMarks(scene);
 const executeMarks = createExecuteMarks(scene);
+// The training yard's bow and harness, lit in gold, and the harness's frame (yardkit.js).
+const yardKit = createYardKit(scene);
 // His place in the line in a story battle (story/placemark.js): a ring at his slot, an arrow to it while he is out of it.
 const storyPlaceMark = createStoryPlaceMark(scene);
 let fightMarksClock = 0;
@@ -971,7 +974,8 @@ function boutCommand(world) {
 
 // The page's own modes inside a step (sim.js thinkStep): the training yard's partner, a story scene's staging of the man played.
 const BOUT_HOOKS = {
-  yardPartner: () => yardPartner(),
+  // (The knight of the last steps is no one's to hold: he thinks for himself.)
+  yardPartner: () => (yard.knight ? null : yardPartner()),
   yardStep: (world, partner) => yardStep(world, partner),
   scene: (world) => story.think(world),
   moved: () => tutorial.signal('move', 1),
@@ -1846,6 +1850,7 @@ function drawWorld(dt, drawIt = true) {
   perilMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
   // The red dot on the face of a man broken open by the player's big deflect: his to execute (executemark.js).
   executeMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
+  yardKit.update(state.game === 'tutorial' ? world : null, realSeconds());
   storyPlaceMark.update(world, state.game === 'story' ? story.placeMark() : null);
   // A cut-off piece's program (its man's material, unskinned) built while he is new, not on the frame of the cut (render.js warmSevered).
   warmSevered(scene, state.views);
@@ -3821,28 +3826,42 @@ const story = installStory({
 });
 
 // ---- The tutorial: the training yard ----------------------------------------------
-// The player with a katana, in the Colosseum's sand, against Sir Edric in
-// full plate with a training staff: he stands still to be struck (his plate
-// turns most cuts), and only at the guard step does he swing, every
-// `TUTORIAL.swingEvery` s, stepping in if the player is out of reach.
+// The player, bareheaded (no hat, no helmet: the sakayaki), with a katana, in the Colosseum's sand, against Sir Edric in full
+// plate with a training staff: he stands still to be struck (his plate turns most cuts), swings at the guard and evade steps
+// every `TUTORIAL.swingEvery` s (stepping in if the player is out of reach), and at the brawl lets his staff fall and swings
+// his fists. A bow is laid out for the bow's steps, a samurai harness on its frame for the armour's (both lit: yardkit.js).
+// Last, Edric takes up his sword and fights for real (the AI's own mind, nothing staged): the player can die, and the yard
+// starts again at the knight's first step (TUTORIAL.restartFrom).
 
 const YARD = {
   place: 'colosseum',
-  trainee: { ...PRESETS.ronin, style: 'katana', name: 'Trainee', skill: 0.5 },
+  trainee: { ...PRESETS.ronin, style: 'katana', name: 'Trainee', skill: 0.5, hero: false, accessories: [], look: { ...PRESETS.ronin.look, hairStyle: 'sakayaki' } },
   partner: { ...PRESETS.knight, style: 'staff' },
-  // Where each stands at the start (x, z: m), facing the other.
+  // The trainee once the harness is on him: a tōsei gusoku and its kabuto, the katana in his hands and the wakizashi at his belt.
+  armoured: { outfit: { kind: 'samuraiTosei', design: 0 }, accessories: ['crest'], style: 'katana' },
+  // The knight of the last steps: Edric with his longsword, trained but no master (`skill`: a tutorial's foe can be beaten).
+  knight: { ...PRESETS.knight, style: 'longsword', skill: 0.45 },
+  // Where each stands at the start (x, z: m), facing the other; where the bow is laid and the harness stands.
   traineeAt: [-2.6, 0.6],
   partnerAt: [1.4, 0],
-  // His swing: the staff's overhead blow at the head; he steps in from beyond `reach` m.
+  bowAt: [-1.6, 2.6],
+  standAt: [-4.2, -1.6],
+  // The knight comes on from here (m, x z), a few strides off.
+  knightAt: [2.6, 0],
+  // His swing: the staff's overhead blow at the head; he steps in from beyond `reach` m. At the brawl, his fists' blow.
   swing: 'naginataCut',
+  fist: 'cross',
   reach: 1.9,
 };
-const yard = { swinging: false, eventCursor: 0, lastAt: null, restart: false, disarm: false };
+const yard = { swinging: false, eventCursor: 0, lastAt: null, restart: false, disarm: false, knight: false, executed: false };
 
 const yardPartner = () => state.world?.fighters.find((fighter) => fighter.corner === 'blue') ?? null;
 const yardTrainee = () => state.world?.fighters.find((fighter) => fighter.corner === 'red') ?? null;
+const yardStepAt = (key) => TUTORIAL_STEPS.findIndex((entry) => entry.key === key);
+/** Whether the step of `key` comes at or after the step of `from`. */
+const yardFrom = (key, from) => yardStepAt(key) >= 0 && yardStepAt(key) >= yardStepAt(from);
 
-/** Both in their places, facing each other; what the yard watches, from now. */
+/** Both in their places, facing each other; what the yard watches, from now; the step under way staged again (begun again mid-lesson). */
 function placeYard() {
   const [trainee, partner] = [yardTrainee(), yardPartner()];
   if (!trainee || !partner) return;
@@ -3851,16 +3870,24 @@ function placeYard() {
   trainee.yaw = 0;
   partner.yaw = Math.PI;
   state.before = null;
-  yard.eventCursor = 0;
-  yard.lastAt = null;
-  yard.restart = false;
-  // Started again mid-lesson (a man out): the lock as it was.
+  Object.assign(yard, { eventCursor: 0, lastAt: null, restart: false, knight: false, executed: false });
   const step = tutorial.run?.step?.key;
-  if (step && TUTORIAL_STEPS.findIndex((entry) => entry.key === step) > TUTORIAL_STEPS.findIndex((entry) => entry.key === 'lock') && step !== 'unlock') state.orders.lock = partner.id;
-  if (step === 'pickUp') yardStage('disarm');
+  if (!step) return;
+  // Dead (or the knight dead other than by the execution) in the knight's steps: back to his first, and he comes on again.
+  if (yardFrom(step, TUTORIAL.restartFrom)) {
+    tutorial.restartAt?.(TUTORIAL.restartFrom);
+    return;
+  }
+  // The lock as it was, from the lock to the let go.
+  if (yardStepAt(step) > yardStepAt('lock') && yardStepAt(step) < yardStepAt('unlock')) state.orders.lock = partner.id;
+  // The step's own staging, again (a bow laid, the harness stood up, his staff let fall, his sword knocked away).
+  yardStage(`step:${step}`);
+  const staged = TUTORIAL_STEPS.find((entry) => entry.key === step)?.stage;
+  if (staged) yardStage(staged);
+  if (step === 'shoot' || step === 'sidearm') yardStage('bow');
 }
 
-/** The partner, each step: at the guard step he closes in and swings; otherwise he stands. A man out starts the yard again. */
+/** The partner, each step (while he is the yard's, not the knight): at the guard, evade and brawl steps he closes in and swings; otherwise he stands. A man out starts the yard again. */
 function yardStep(world, partner) {
   const trainee = yardTrainee();
   if (partner.state === 'out' || trainee.state === 'out') yard.restart = true;
@@ -3887,22 +3914,81 @@ function yardStep(world, partner) {
   partner.move = 0;
   partner.goTo = null;
   if (!partner.punch && world.time >= (yard.swingAt ?? 0) && trainee.state === 'up') {
-    throwPunch(world, partner, YARD.swing, 'head');
+    throwPunch(world, partner, partner.weapon?.held ? YARD.swing : YARD.fist, 'head');
     yard.swingAt = world.time + TUTORIAL.swingEvery;
   }
 }
 
+/** The bow laid on the sand, lit (none if it is laid already, or in his hands or on his back). */
+function yardLayBow(world, trainee) {
+  if (trainee.weapon?.spec.bow || trainee.stowed?.weapon?.spec.bow) return;
+  if (world.debris.some((debris) => debris.offered && !debris.taken)) return;
+  layWeapon(world, 'yumi', YARD.bowAt, { offered: true, yaw: 0.4 });
+}
+
+/** The harness stood on its frame, lit (once a world). */
+function yardStandKit(world) {
+  if (world.kitStands?.length) return;
+  world.kitStands = [{ id: 0, x: [YARD.standAt[0], groundHeightAt(YARD.standAt[0], YARD.standAt[1]) || 0, YARD.standAt[1]], yaw: 0.6, taken: false }];
+}
+
+/** The partner made over where he stands (`inputs`: the knight, or the trainee's harness), his model built again, kept for a restart. */
+function yardRemake(fighter, inputs) {
+  const world = state.world;
+  const made = normaliseInputs(structuredClone(inputs));
+  reviveFighter(world, fighter, made, { at: [fighter.x[P.pelvis * 3], feetFloor(fighter), fighter.x[P.pelvis * 3 + 2]], yaw: fighter.yaw });
+  rebuildFighterView(fighter.id);
+  // (A restart rebuilds the yard from the rosters: he stays as he is now made.)
+  state.rosters[fighter.corner][0] = made;
+}
+
+/** The harness put on (control.js doAction 'putOn'): the trainee in the tōsei gusoku, helmet and all, his swords with it. */
+function yardPutOn() {
+  const trainee = yardTrainee();
+  yardRemake(trainee, { ...state.rosters.red[0], ...YARD.armoured });
+  trainee.offerWrestle = false;
+}
+
 /** What a step needs of the yard as it begins. */
 function yardStage(what) {
+  const world = state.world;
+  const trainee = yardTrainee();
+  const partner = yardPartner();
   if (what.startsWith('step:')) {
     const key = what.slice(5);
     document.body.dataset.tutorialStep = key;
-    yard.swinging = key === 'guard';
-    yard.swingAt = (state.world?.time ?? 0) + 1;
+    yard.swinging = key === 'guard' || key === 'evade' || key === 'brawl';
+    yard.swingAt = (world?.time ?? 0) + 1;
+    if (trainee) trainee.offerWrestle = key === 'brawl';
   } else if (what === 'finished') {
     document.body.dataset.tutorialStep = 'finished';
     yard.swinging = false;
   } else if (what === 'disarm') yard.disarm = true;
+  else if (!world || !trainee || !partner) return;
+  else if (what === 'bow') yardLayBow(world, trainee);
+  else if (what === 'brawl') {
+    // His staff let fall; his fists up (STYLES.ringen).
+    if (partner.weapon?.held) goToGrips(world, partner);
+  } else if (what === 'armour') {
+    yardStandKit(world);
+    // (Begun again at the armour, after the brawl: he is bare-handed as he left it.)
+    if (trainee.weapon?.held && !isYardArmoured(trainee)) goToGrips(world, trainee);
+  } else if (what === 'knight') {
+    if (!isYardArmoured(trainee)) yardPutOn();
+    // Edric with his sword, a few strides off, coming on: his own mind from now (BOUT_HOOKS.yardPartner: none to hold him).
+    yardRemake(partner, YARD.knight);
+    placeFighter(partner, ...YARD.knightAt);
+    partner.yaw = Math.PI;
+    yard.knight = true;
+    yard.swinging = false;
+    yard.executed = false;
+    state.orders.lock = partner.id;
+  }
+}
+
+/** Whether the trainee wears the yard's harness. */
+function isYardArmoured(trainee) {
+  return trainee?.body.inputs.outfit?.kind === YARD.armoured.outfit.kind;
 }
 
 /** What the tutorial sees of the yard, each frame. */
@@ -3914,17 +4000,53 @@ function observeYard() {
   // Walked: his hips' way over the floor, not their sway (a step's worth a frame at most).
   const walked = yard.lastAt && trainee.state === 'up' ? Math.min(0.2, Math.hypot(at[0] - yard.lastAt[0], at[2] - yard.lastAt[2])) : 0;
   yard.lastAt = at;
-  let blocked = 0;
-  let landed = 0;
+  const seen = { blocked: 0, landed: 0, evaded: 0, rolled: 0, loosed: 0, arrowHits: 0, hits: 0, deflected: 0, bigDeflected: 0 };
+  let putOn = false;
   for (; yard.eventCursor < world.events.length; yard.eventCursor += 1) {
     const event = world.events[yard.eventCursor];
+    const his = event.fighter === trainee.id;
+    const byHim = event.attacker === trainee.id;
     // A jump of his own, come down on his feet.
-    if (event.kind === 'land' && event.fighter === trainee.id) landed += 1;
+    if (event.kind === 'land' && his) seen.landed += 1;
     // Met on his guard, his shield, or his blade (a limb on it, or blade on blade).
-    if ((event.kind === 'blocked' && event.defender === trainee.id) || (event.kind === 'bladeBlock' && event.attacker === trainee.id) || (event.kind === 'clash' && event.fighter === trainee.id && event.other === undefined)) blocked += 1;
+    if ((event.kind === 'blocked' && event.defender === trainee.id) || (event.kind === 'bladeBlock' && byHim) || (event.kind === 'clash' && his && event.other === undefined)) seen.blocked += 1;
+    // Out of a blow's way: a step out, or the dive into a roll (physics.js startEvade, physics/diveroll.js).
+    if (event.kind === 'evade' && his) seen.evaded += 1;
+    if (event.kind === 'diveRoll' && his) seen.rolled += 1;
+    if (event.kind === 'loosed' && byHim) seen.loosed += 1;
+    if (event.kind === 'arrow' && byHim && event.defender === partner?.id) seen.arrowHits += 1;
+    // Bare-handed: a blow landed on him, or a hold taken.
+    if ((event.kind === 'landed' || event.kind === 'clinch') && byHim && event.defender === partner?.id) seen.hits += 1;
+    // The knight's blow turned by the trainee's blade; the big one throws him open (physics.js throwDownOpen).
+    if (event.kind === 'deflect' && his && event.attacker === partner?.id) {
+      seen.deflected += 1;
+      if (event.big) seen.bigDeflected += 1;
+    }
+    if (event.kind === 'executionBlow' && byHim && event.fighter === partner?.id) yard.executed = true;
+    if (event.kind === 'putOn' && his) putOn = true;
   }
+  if (putOn) yardPutOn();
+  // The knight's steps: he is not the yard's to watch for a man out (yardStep), so here: the player dead, or the knight dead
+  // but not by the execution, and the yard begins again at the knight.
+  if (yard.knight && (trainee.state === 'out' || (partner?.state === 'out' && !yard.executed))) yard.restart = true;
   const apart = partner ? Math.hypot(partner.x[P.pelvis * 3] - at[0], partner.x[P.pelvis * 3 + 2] - at[2]) : Infinity;
-  return { walked: walked > 0.004 ? walked : 0, near: apart < TUTORIAL.nearFrom, locked: state.orders.lock !== null, guarding: state.orders.guard, blocked, armed: Boolean(trainee.weapon?.held), landed, crawling: Boolean(trainee.crawling), standing: trainee.state === 'up' && !trainee.crawling };
+  const weapon = trainee.weapon?.held ? trainee.weapon : null;
+  return {
+    ...seen,
+    walked: walked > 0.004 ? walked : 0,
+    // (Run: his own run held, on his feet, a stride's worth of ground covered.)
+    ran: trainee.running && trainee.state === 'up' && walked > 0.004 ? walked : 0,
+    near: apart < TUTORIAL.nearFrom,
+    locked: state.orders.lock !== null,
+    guarding: state.orders.guard,
+    armed: Boolean(weapon),
+    bow: Boolean(weapon?.spec.bow),
+    sidearm: Boolean(trainee.stowed && weapon && !weapon.spec.ranged),
+    unarmed: !weapon,
+    armoured: isYardArmoured(trainee),
+    executed: yard.executed,
+    foeOut: yard.knight && partner?.state === 'out',
+  };
 }
 
 /** Into the training yard: the player plays the trainee at once (no side to choose), the card on its first step. */
@@ -5007,6 +5129,10 @@ const boxer = window.boxer = {
     enterTutorial();
   },
   tutorialRun: () => tutorial.run,
+  // The yard's run sent to a step (its staging as it begins: the bow laid, the harness stood, the knight come on), for a review.
+  tutorialAt: (key) => tutorial.restartAt?.(key),
+  // The yard's gold marks (yardkit.js): where each shows.
+  yardKit: () => yardKit.marks.map(({ sprite }) => ({ visible: sprite.visible, at: sprite.position.toArray() })),
   // Whether this visitor has been through the yard; forget it (the next load opens in the yard again).
   tutorialDone,
   forgetTutorial: () => {

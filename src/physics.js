@@ -2545,6 +2545,23 @@ export function shedStandard(world, fighter) {
   return debris;
 }
 
+/**
+ * A weapon laid on the floor by no one (the training yard's bow): dropped from a little above `at` = [x, z] (m) so that it
+ * settles as any loose weapon does, to be taken up. `offered`: it is there to be taken, so the special button offers it
+ * whatever is in his hands (control.js looseNearby). Returns the debris.
+ */
+export function layWeapon(world, kind, at, { offered = false, height = 0.25, yaw = 0 } = {}) {
+  const spec = WEAPONS[kind];
+  const floor = world.arena?.terrain ? floorAt(world.arena.terrain, at[0], at[1], 5) : 0;
+  const debris = {
+    id: world.debris.length, kind: 'weapon', weapon: kind, owner: null, x: [at[0], (Number.isFinite(floor) ? floor : 0) + height, at[1]],
+    v: [0, 0, 0], q: quatFromTo([0, 1, 0], [Math.cos(yaw), 0, -Math.sin(yaw)]), spin: [0, 0, 0], radius: spec.radius * 1.6, axis: [0, 1, 0],
+    half: (spec.length + spec.handle) / 2, resting: false, offered: offered || undefined,
+  };
+  world.debris.push(debris);
+  return debris;
+}
+
 // ---- Frames -------------------------------------------------------------
 
 export function point(array, index) {
@@ -9880,7 +9897,7 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   if (assistedDeflect(world, attacker, punch, defender)) {
     punch.stopped = true;
     const big = bigDeflect(defender, world.time);
-    const event = { time: world.time, kind: 'deflect', fighter: defender.id, byPlayer: Boolean(defender.player), attacker: attacker.id, punch: punch.type, weapon: defender.weapon.kind, point: closest.onFirst, normal, impulse, energy, parts: ['blade', weaponPart(weapon, distance)], slide: relative, assisted: true, effects: [`deflected with the ${defender.weapon.spec.label.toLowerCase()}`] };
+    const event = { time: world.time, kind: 'deflect', fighter: defender.id, byPlayer: Boolean(defender.player), attacker: attacker.id, big: big || undefined, punch: punch.type, weapon: defender.weapon.kind, point: closest.onFirst, normal, impulse, energy, parts: ['blade', weaponPart(weapon, distance)], slide: relative, assisted: true, effects: [`deflected with the ${defender.weapon.spec.label.toLowerCase()}`] };
     world.pendingImpulses.push({ fighter: attacker, shares: [[main, 1], [P[`${weapon.main}Elbow`], 0.5]], direction: normal, impulse });
     reel(world, attacker, energy, event);
     if (big) throwDownOpen(world, attacker, event);
@@ -10674,7 +10691,7 @@ function clashWeapons(world, first, second, a = first.weapon, b = second.weapon)
     const energy = 0.5 * ((massA * massB) / (massA + massB)) * Math.max(0, closing) ** 2;
     // (As a parry's: which of his blades, and whether his other was cutting as it did.)
     const answering = parrier.punch && strokeOf(parrier, blade) === null && parrier.punch.t <= parrier.punch.spec.extendUntil;
-    const event = { time: world.time, kind: 'deflect', fighter: parrier.id, byPlayer: Boolean(parrier.player), attacker: striker.id, punch: stroke.type, weapon: blade.kind, off: blade === parrier.offWeapon || undefined, answering: answering || undefined, point: met, normal, impulse, energy, parts, slide, effects: [`deflected with the ${blade.spec.label.toLowerCase()}`] };
+    const event = { time: world.time, kind: 'deflect', fighter: parrier.id, byPlayer: Boolean(parrier.player), attacker: striker.id, big: big || undefined, punch: stroke.type, weapon: blade.kind, off: blade === parrier.offWeapon || undefined, answering: answering || undefined, point: met, normal, impulse, energy, parts, slide, effects: [`deflected with the ${blade.spec.label.toLowerCase()}`] };
     reel(world, striker, energy, event);
     if (big) throwDownOpen(world, striker, event);
     world.events.push(event);
