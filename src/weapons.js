@@ -2006,26 +2006,45 @@ export const BLADES = {
   // and organs round it, fat outside), so a thick arm resists more than a thin one, a big man's femur more than a small
   // woman's, an old or starved man's bone less (the user's call, 2026-11-24: a wrist came off in 66 of 80 katana duels).
   // - `fleshJ` (J per m2 of muscle cut across) and `soft` (what a m2 of the rest, fat and viscera, takes beside muscle):
-  //   the soft tissue parts under an edge for little, the blade's drag on its faces most of it (forensic stab tests: a
-  //   knife through skin and muscle for ~50-100 N over its depth, Knight 1975, O'Callaghan et al. 1999; a hand's breadth
-  //   of muscle across for a few tens of joules). Kept as the trunk's figure was.
-  // - `boneJ` (J per m2 of bone section, for the reference man's bone: body.js boneStrength): the bone takes most of the
-  //   work. A butcher's cleaver (~1 kg at ~10 m/s, ~50 J a blow) takes several hard chops through a pig's or a man's femur
-  //   and goes through a rib or a forearm-sized bone in one or two: a femur ~200-250 J, the forearm's two bones ~80 J. The
-  //   segments' bone sections (body.js: the segment's bone volume over its length, the epiphyses and the hand's bones in
-  //   it) are ~13 cm2 for an ordinary man's thigh and ~5 cm2 for his forearm, hence 150 kJ/m2 (butchers' practice and
-  //   test cutting on carcasses, e.g. the ARMA forum's
-  //   cuts on meat and bone, "into the bone was usually possible, clean through was hard"; no instrumented measurement
-  //   found, unverified). It was 94 kJ/m2 and every figure besides taken at BODY.toughness (0.47, the game's knob for how
-  //   much harm tells): a forearm parted for ~15-25 J, a quarter of a katana's ordinary blow. The energy to part tissue is
-  //   its mechanics, not a tolerance of harm: no toughness. The bone's material is this body's (mineral and age: body.js
-  //   boneStrength's toughness over its section, the section being the segment's own).
+  //   the soft tissue parts under an edge for little, the blade's drag on its faces most of it. Set at skin's toughness
+  //   to a blade, the toughest of the soft tissues: 2.79 +/- 0.55 kJ/m2 cut by a blade (Doran et al. 2004; a tear test
+  //   gives ~10x as much, Comley & Fleck 2010: an edge parts it far more easily than tearing does; both second-hand, not
+  //   read in the primary), the drag of a deep cut taken as making up muscle's own lesser toughness (no measured figure
+  //   for muscle found). It was 3430, from forensic stab forces (a knife through skin and muscle for ~50-100 N over its
+  //   depth, Knight 1975, O'Callaghan et al. 1999; second-hand).
+  // - `boneJ` (J per m2 of bone section as the segments lump it, for the reference man's bone: body.js boneStrength): the
+  //   bone takes most of the work. Measured: an 8.2 kg axe dropped at 2.7 m/s (30 J) broke 18 of 20 defleshed subadult
+  //   pig femoral shafts clean across, 30 J being the least that did so reliably and ~50 J shattering them (Okaluk,
+  //   Dallmann, Cohen & Shai 2026, Front. Environ. Archaeol. 5: 1733292, read; the thresholds of the same group's
+  //   pretesting, Int. J. Osteoarchaeol. oa.70058, second-hand). A subadult pig's femoral shaft has ~2.4 cm2 of cortex
+  //   (a ~2.5 cm shaft with a ~3.5 mm wall: an estimate, the paper gives no size), so a long bone's cortex breaks across
+  //   for ~125 kJ/m2; a blade breaks it at `limbCut.splits` of its work (below), so going through it takes ~280 kJ/m2 of
+  //   cortex, ~10x the energy a crack takes to run across cortical bone (J ~31 kJ/m2 transverse, ~0.1 along: Koester,
+  //   Ager & Ritchie 2008, Nature Materials 7: 672, read: the wedge's work, not the crack's, is most of it). The segments
+  //   lump the bone (body.js: the segment's bone volume over its length, the epiphyses and the marrow in it: a femur's
+  //   ~13.7 cm2 for a mid-shaft cortical ring of ~3.7 cm2, 0.27 of it), hence 0.27 x 280 = 75 kJ/m2 of lumped section:
+  //   a human femur breaks across for ~45 J of square edge, as the pig's for 30 with its smaller shaft. It was 150 kJ/m2,
+  //   from butchers' practice (a cleaver's several chops through a femur; unmeasured), and nothing in the game could cut
+  //   a waist through: its best blows (~150-230 J of edge, below) stood under the ~320 J it took.
+  //   Checked against what was cut: Edo test-cutters (the Yamada Asaemon line) cut through one body at the do as the
+  //   ordinary proof of a sound blade and through two or three stacked on the mound with a fine one (of ~120 NBTHK
+  //   Juyo blades with a cut-test inscription ~80 record two bodies, ~40 three, two record four; five to seven known
+  //   outside them: samuraisword.com's tally, read; the saidan-mei of 1690, "mitsu-do otoshi", Nezu Mitsumasa, read);
+  //   a Visby (1361) skeleton has both shins cut through in one blow (Ingelmark in Thordeman 1939, second-hand). At these
+  //   figures the ordinary man's waist takes ~200 J and both his shins ~200: a great blade's best square blow, not a
+  //   katana's ordinary one. Swords' blows measured are no harder than the game's (a long sword's point at 11-14 m/s in
+  //   drill, Merkert 2019, Bielefeld MSc thesis, read; elite sabre tips 17.5-19.5 m/s; estimates of 60-130 J for a
+  //   sword's or an axe's blow and ~200 J a halberd's, Williams, The Knight and the Blast Furnace, second-hand), so the
+  //   two or three bodies of the records stay out of reach of a fight's blow in the game: test cuts were the whole
+  //   wound-up swing of a specialist into a still body backed by the mound, and only the successes were inscribed.
+  //   The energy to part tissue is its mechanics, not a tolerance of harm: no toughness. The bone's material is this
+  //   body's (mineral and age: body.js boneStrength's toughness over its section, the section being the segment's own).
   // - `limbs`: joint -> [the segment cut through, its flesh there and its bone there against the segment's mean section].
   //   The forearm thins to tendon at the wrist (its girth there ~0.6 of the forearm's greatest, ANSUR's wrist and forearm
   //   circumferences: area ~0.4-0.6) while the radius widens to its distal end; the shank thins likewise to the ankle;
   //   near the elbow, the knee and the hip the bellies are thickest (estimates from the girths, unverified).
   // - The neck: its own section (`neckCut`), on the same figures.
-  tissueCut: { fleshJ: 3430, soft: 0.6, boneJ: 150000, materialFloor: 0.3 },
+  tissueCut: { fleshJ: 2800, soft: 0.6, boneJ: 75000, materialFloor: 0.3 },
   limbs: {
     wrist: ['Forearm', 0.6, 1], elbow: ['Forearm', 1.2, 1], shoulder: ['UpperArm', 1.1, 1],
     ankle: ['Shank', 0.5, 1], knee: ['Shank', 1.2, 1], hip: ['Thigh', 1.1, 1], neck: ['neck', 1, 1],
@@ -2072,17 +2091,20 @@ export const BLADES = {
   //    each that much of the trunk's length: a shoulder-to-hip cut meets most of the ribs twice); `girdle` for each
   //    shoulder (clavicle and scapula) the section reaches above `girdleFrom`; `pelvis` for each iliac wing below
   //    `pelvisTo` (through both and the sacrum: the hardest cut there is).
-  //  - Graded so by the Edo sword testers (tameshigiri on the bodies of the executed, the Yamada Asaemon line; the chart
-  //    of cuts in the Kaiho Kenjaku, 1797, and in Sato Kanzan, The Japanese Sword): ryo-kuruma, across the hips through
-  //    the pelvis, the hardest; tai-tai and karigane, across the chest at the armpits and shoulders, next; the do cuts
-  //    across the belly (ichi-, ni-, san-no-do) the standard test of a blade, done on one body by any sound sword and on
-  //    two or three stacked by a famous one; o-kesa, shoulder to hip, among the hard ones. (From memory, unverified: the
-  //    order, not the names.) Those were bound, still bodies on a sand mound, cut with the whole swing of a specialist:
-  //    the ceiling of what a two-handed long blade does on a body that does not move or give. In a fight the trunk is put
-  //    well above every limb of the same body (the user's call, 2026-11-24: a trunk cut takes more force than a limb cut
-  //    and may stop part-way, by the trunk's thickness): a level waist of a middling man ~500 J, his thigh ~270, his
-  //    forearm ~100, so a man is cut in two only by a great blade's best stroke into a slight body, and a cut short of it
-  //    is in him as deep as it went (physics.js: into the spine, past the great vessels).
+  //  - Graded so by the Edo sword testers (tameshigiri on the bodies of the executed, the Yamada Asaemon line; the
+  //    chart of cuts in the Kaiho Kenjaku (1797; 1815 by the Japanese Sword Index) and in Sato Kanzan, The Japanese
+  //    Sword): ryo-kuruma, across the hips through the pelvis, the hardest; tai-tai and karigane, across the chest at
+  //    the armpits and shoulders, next; the do cuts across the belly (ichi-, ni-, san-no-do) the standard test of a
+  //    blade, done on one body by any sound sword and on two or three stacked by a famous one; o-kesa, shoulder to hip,
+  //    among the hard ones. (From memory, unverified: the order, not the names.) Those were bound, still bodies on an
+  //    earthen mound (the inscription "mitsu-do kiri-otoshi dodan-iri", three bodies and into the mound, read), cut
+  //    with the whole swing of a specialist: the ceiling of what a two-handed long blade does on a body that does not
+  //    move or give. In a fight the trunk is put well above every limb of the same body (the user's call, 2026-11-24: a
+  //    trunk cut takes more force than a limb cut and may stop part-way, by the trunk's thickness): at `tissueCut`'s
+  //    figures (set on axe chops through femora, and checked against the testers' body counts) an ordinary man's level
+  //    waist ~200 J square, his chest ~300, shoulder to hip ~600-850, his thigh ~135, his forearm ~50 (it was ~320,
+  //    500, 1000-1500, 250 and 90), so a man is cut in two only by a great blade's best level stroke, and a cut short
+  //    of it is in him as deep as it went (physics.js: into the spine, past the great vessels).
   //  - `steepest`: the least cos(tilt) that is still a cut across him (steeper, the blade runs down the body and its
   //    section is the trunk's length: it never parts him). `from`/`to`: where on the pelvis-to-neck line a section still
   //    leaves two parts. `edge`: the blade must be this share of the section's width long, or it is buried before it

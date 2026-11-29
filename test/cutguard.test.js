@@ -25,9 +25,10 @@ const parts = (body) => {
 test('a limb is parted by its own flesh and bone: the wrist and forearm easiest, the thigh hard, the trunk far harder than any', () => {
   const ordinary = parts(fighter(man(75)));
   assert.ok(ordinary.wrist < ordinary.upper && ordinary.upper < ordinary.thigh && ordinary.thigh < ordinary.waist, JSON.stringify(ordinary));
-  // A forearm needs a strong cut (an ordinary katana blow lands at ~65-75 J), a thigh more than all but the great blades bring.
-  assert.ok(ordinary.wrist > 70 && ordinary.wrist < 150, `wrist ${ordinary.wrist.toFixed(0)} J`);
-  assert.ok(ordinary.thigh > 180 && ordinary.thigh < 400, `thigh ${ordinary.thigh.toFixed(0)} J`);
+  // A forearm needs a square cut of a sword's ordinary blow (a katana's lands at ~65-75 J; a graze takes ~3x the bone's
+  // share, BLADES.bone grazeShare), a thigh a hard one (BLADES.tissueCut: the bone's figure from axe chops on femora).
+  assert.ok(ordinary.wrist > 35 && ordinary.wrist < 100, `wrist ${ordinary.wrist.toFixed(0)} J`);
+  assert.ok(ordinary.thigh > 100 && ordinary.thigh < 300, `thigh ${ordinary.thigh.toFixed(0)} J`);
   assert.ok(ordinary.waist > 1.2 * ordinary.thigh, `waist ${ordinary.waist.toFixed(0)} J`);
 });
 
