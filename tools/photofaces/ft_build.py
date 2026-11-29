@@ -99,6 +99,8 @@ UNDER_BROW = {'gap': 0.02, 'lid': 1.2, 'sigma': 4.0, 'across': 0.04}
 # skin's grain: on the head model, lit again, they read ten years older. Over `reach` about a point `drop` (of the atlas's
 # height) under each eye, the skin's lightness between the two blurs `band` (texels) is taken out, `share` of it.
 UNDER_EYE = {'reach': (0.04, 0.022), 'drop': 0.035, 'band': (1.5, 8.0), 'share': 0.8}
+# The upper lip's lightness brought `share` of the way to the two lips' mean, by no more than `most`.
+LIP_EVEN = {'share': 0.8, 'most': 1.5}
 ASYM_SIGMA = 5
 ASYM_RANGE = (0.75, 1.33)
 # A lock of hair's shadow on the forehead is darker than a one-sided light: where the forehead (over the brows, so it is
@@ -467,6 +469,13 @@ def build(fid, entry, closeup, out):
     inside_mouth = np.clip(blur(sample(polygon_mask(img.shape, [P[MOUTH]]), sx, sy), 1.0) * 2.0, 0, 1)
     if inside_mouth.max() > 0.2:
         flat = fill_from(flat, 1 - inside_mouth, sigmas=(2, 4, 8))
+    # The upper lip's shade (LIP_EVEN): under a light from above it faces down and is photographed dark, a band over the mouth
+    # that the head model, lit again, darkens once more. Its lightness is brought towards the two lips' together.
+    lips_now = sample(polygon_mask(img.shape, [P[LIPS]]), sx, sy) * (1 - inside_mouth)
+    upper_lip, lower_lip = lips_now * (YY < MR), lips_now * (YY >= MR)
+    if upper_lip.sum() > 30 and lower_lip.sum() > 30:
+        light = lum(flat); upper_level = float((light * upper_lip).sum() / upper_lip.sum()); both = float((light * lips_now).sum() / lips_now.sum())
+        flat = flat * (1 + (min(LIP_EVEN['most'], (both / max(upper_level, 1e-3)) ** LIP_EVEN['share']) - 1) * np.clip(blur(upper_lip, 1.0), 0, 1))[..., None]
     # A lock of hair's shadow on the forehead (FOREHEAD_TOL): the mirror image's skin.
     over_brows = smoothstep(R_BROW * H - 0.02 * H, R_BROW * H - 0.045 * H, YY) * oval * oval[:, ::-1]
     soft = blur(lum(flat), 2.0)
