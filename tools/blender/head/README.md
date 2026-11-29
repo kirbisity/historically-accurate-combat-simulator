@@ -130,3 +130,16 @@ goes through the viewport: facebuilder.py makes those calls directly. Its licenc
 royalties (the summary and clause 2; clause 2.6, "any purpose, including paid services", lists the paid and free licences
 and not the Trial). After the trial the script stops with an `UnlicensedException` until a licence is bought; the heads
 already made, and everything in the repository, do not need it.
+
+## The bench
+
+`tools/headbench/` draws and measures the heads in the game itself (the bundled page over Chrome's DevTools port 9353,
+the repository served on 8997) and against the photographs:
+
+- `heads.mjs` + `sheets.py`: likeness sheets (photo beside the game's tiles, head alone or on its body under a studio
+  light); `join.py` reads its answer for the head against the body (the map against flat skin, the join).
+- `seam.mjs`: the jaw's seam with each of the head's layers off. `battle.mjs`: a 200-man fight and two duels.
+  `skin.mjs`: a fighter's skin colour on head and body.
+- `tones.py`, `eyes.py`, `features.py`, `trace.py`: a face's tone, its painted eye, its mouth and eye landmarks, and
+  those stage by stage from photograph to lattice, against the photograph.
+- `grazing.py`: template, set mix, own head and residual bare under a raking light.
