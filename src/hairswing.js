@@ -114,6 +114,8 @@ export const HAIR_SWING = {
   // what slows hair that slides is what it slides on. (Damped as in the air, at seven per cent a substep, hair thrown
   // over a shoulder slid back off it at a crawl, ten or twenty centimetres a second for a second or two.)
   rubbing: 0.02,
+  // Whether what lies held on something is held through the closing length pass as well (close).
+  holdAtRest: true,
   // However hard it is pressed, the rub moves a node no more than as if pressed in this far (m) in a substep: hair is
   // light, and a glove driven up the cheek slides under it rather than carrying it up over the head.
   press: 0.003,
@@ -1164,6 +1166,32 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         previous[i - 1] += (pz - oz) * config.drawBack;
       }
       if (wet > 0.05 && !chain.shell) clingTo(chain, k, radius, radius / scale, config.wet.cling * wet);
+      if (marks[k] && config.holdAtRest) {
+        // What lies on something and was held there stays held through the length pass too: the pass sets each node
+        // from the one above after the last rub, a fraction of a millimetre along the surface every substep, less than
+        // its friction holds, and by that alone hair lying over a shoulder's top crept for seconds (a centimetre or two
+        // a second) and then fell. Friction is a force like the link's pull: while the pull moves it less than `static`
+        // of its press it does not move; the link is left that hair's breadth long and the next substep's solving shares
+        // it up the chain.
+        sx = previous[i];
+        sy = previous[i + 1];
+        sz = previous[i + 2];
+        nx = out[i];
+        ny = out[i + 1];
+        nz = out[i + 2];
+        let tx = px - sx - carried[i];
+        let ty = py - sy - carried[i + 1];
+        let tz = pz - sz - carried[i + 2];
+        const into = tx * nx + ty * ny + tz * nz;
+        tx -= nx * into;
+        ty -= ny * into;
+        tz -= nz * into;
+        if (Math.sqrt(tx * tx + ty * ty + tz * tz) <= config.friction.static * Math.min(chain.pressed[k], config.press)) {
+          px -= tx;
+          py -= ty;
+          pz -= tz;
+        }
+      }
       world[i] = px;
       world[i + 1] = py;
       world[i + 2] = pz;
