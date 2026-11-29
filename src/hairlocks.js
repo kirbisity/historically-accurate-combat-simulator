@@ -113,9 +113,10 @@ export const HAIR_LOCKS = {
   // drawn with the first `tile` of the lock's texture alone, above where its first strands end (0.33), so each ends cut
   // square and full (a lock thinned to a wisp above a straight cut left the cut to the mass alone, and gaps in it).
   blunt: { over: 0.25, tile: 0.3, through: 0.85 },
-  // Each cut edge's own locks (buildHairLocks): rooted these shares of a lock's length above the cut, one of each to a
-  // lock's half width along it.
-  hem: [0.45, 0.9],
+  // Each cut edge's own locks (buildHairLocks): rooted about these shares of a lock's length above the cut (each from 0.4
+  // to 1.6 of it, so their roots make no line), one of each to a lock's half width along it. (Two of each, at 0.45 and
+  // 0.9, lay as a lighter band round a bob over its cut.)
+  hem: [0.7],
   // The roots are in the shade of the hair over them: a lock rooted on the scalp is this dark at its root, light from
   // `lightFrom` (of r) along it; and each lock a little lighter or darker than its neighbours by `tone`.
   rootShade: 0.72,
@@ -666,8 +667,8 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     const column = columns[c];
     if (column.bare || !column.hangs) continue;
     const rows = column.points.length - 1;
-    for (const reach of curl ? config.hem.slice(-1) : config.hem) {
-      const above = reach * length * (0.6 + 0.8 * random());
+    for (const reach of config.hem) {
+      const above = reach * length * (0.4 + 1.2 * random());
       const hung = column.total - column.scalpLength;
       const seed = above < hung ? seedOn(c, scalpRows + (1 - above / hung) * (rows - scalpRows)) : seedOn(c, scalpRows * Math.max(0, 1 - (above - hung) / Math.max(1e-6, column.scalpLength)));
       seeds.push({ ...seed, through: true });
