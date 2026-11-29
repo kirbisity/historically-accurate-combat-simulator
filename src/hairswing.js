@@ -429,6 +429,8 @@ export function buildHairSwing(meshes, chainSpecs, head) {
 
   return {
     chains,
+    /** Each swinging mesh with its rest positions and its vertices' bindings (for the tools that measure the hair). */
+    entries,
     /** How wet the hair is, 0..1 (HAIR_SWING.wet). */
     get wet() {
       return wet;

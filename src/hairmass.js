@@ -1667,7 +1667,11 @@ export function buildHairMass({ group, head, r, style, colour, random, painted =
     add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(HAIR_LOCKS.under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
     add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: 0.5, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
     // (The locks thin out and go with distance, hairlocks.js lockDetail.)
-    if (laid) lockDetail(result.meshes.at(-1), laid);
+    if (laid) {
+      lockDetail(result.meshes.at(-1), laid);
+      // (Told from the mass by the tools that measure hair in the body, tools/clipcheck/hairclip.js.)
+      result.meshes.at(-1).userData.hairLocks = true;
+    }
   }
   const parts = hairSheet();
   const worn = hairSheet({ coloured: true });
@@ -1705,6 +1709,7 @@ export function buildHairRim(mesh, r, foot = null) {
     shared.userData.headTuckOwn = true;
     rim = new THREE.Mesh(shared, mesh.material);
     rim.userData.photoHairRim = true;
+    rim.userData.hairLocks = mesh.userData.hairLocks;
     rim.castShadow = true;
   }
   mesh.userData.rim = rim;

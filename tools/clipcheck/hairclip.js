@@ -88,6 +88,11 @@ window.__hairClip = (() => {
     const tris = [];
     for (const source of capture.sources) {
       const isHair = source.meshes.some((mesh) => mesh.userData.photoHair || mesh.userData.photoHairRim);
+      // (The locks laid over the mass, hairlocks.js, follow it: the mass is the measure, like for like with hair that has
+      // none. window.__hairClipWhich = 'cards' measures them alone, 'all' both.)
+      const cards = source.meshes.some((mesh) => mesh.userData.hairLocks);
+      const which = window.__hairClipWhich ?? 'mass';
+      if (isHair && which !== 'all' && cards !== (which === 'cards')) continue;
       if (isHair) {
         for (let i = 0; i < source.attr.count; i += 1) if (source.written[i]) hair.push([source.pos[i * 3], source.pos[i * 3 + 1], source.pos[i * 3 + 2]]);
         continue;
