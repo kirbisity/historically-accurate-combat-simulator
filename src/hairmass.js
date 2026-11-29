@@ -62,6 +62,8 @@ export const HAIR_MASS = {
   // two parted chains was drawn through the shoulder).
   chainEvery: 4,
   chainFiner: [0.6, 1.9],
+  // (A column is not bound to a chain shorter than this share of its own hang: hairCapAndHang.)
+  stepShare: 0.6,
   // A hang's chain has a node each `link` (of r, some 4.5 cm: a link lying over a shoulder's round sags under half a
   // centimetre into it), between `ringNodes` in all.
   link: 0.45,
@@ -1113,6 +1115,16 @@ function hairCapAndHang(profile, chains, r) {
     let share = (c - from) / (to - from);
     if (a < 0) [a, share] = [b, 1];
     if (b < 0) [b, share] = [a, 0];
+    // At a step in the cut (a hime's cheek-length sides beside the long back) a column goes with the chain that is as long
+    // as it is, alone: bound part to a chain much shorter than itself (under `stepShare` of its own hang), its lower
+    // rows followed that chain's last link on past its end, and a side lock lifted by a shoulder threw the back's first
+    // strand over the head.
+    if (a >= 0 && b >= 0 && a !== b) {
+      const hung = (other) => other.total - other.scalpLength;
+      const [shortA, shortB] = [hung(columns[from]) < HAIR_MASS.stepShare * hung(column), hung(columns[to % columns.length]) < HAIR_MASS.stepShare * hung(column)];
+      if (shortA && !shortB) [a, share] = [b, 1];
+      else if (shortB && !shortA) [b, share] = [a, 0];
+    }
     // Its shell chains (by azimuth round the head) and how far along each a point standing fully out lies.
     let shellBind = null;
     if (shell.length) {
