@@ -74,9 +74,10 @@ export const mirrorShares = (dus) => [...dus.slice(1).reverse().map((du) => -du)
 /**
  * The triangles of every `step`-th row and column of a whole lattice (`rowCount` rows of `stride` points, the half's
  * columns mirrored about the middle one), the last row and the seam's columns always kept: a coarser surface over the same
- * points, for a head drawn small (latticeIndices for the whole).
+ * points, for a head drawn small (latticeIndices for the whole). `keep`: rows kept whatever the step (the lip line's two,
+ * latticeLipRows: the mouth's inside is drawn on the strip between them, and opens with it, at any size).
  */
-export function thinnedIndices(rowCount, stride, step) {
+export function thinnedIndices(rowCount, stride, step, keep = []) {
   const kept = (count) => {
     const list = [];
     for (let index = 0; index < count - 1; index += step) list.push(index);
@@ -86,7 +87,7 @@ export function thinnedIndices(rowCount, stride, step) {
   const middle = (stride - 1) / 2;
   const half = kept(middle + 1);
   const columns = [...half.slice(1).reverse().map((k) => middle - k), ...half.map((k) => middle + k)];
-  const rows = kept(rowCount);
+  const rows = [...new Set([...kept(rowCount), ...keep])].sort((a, b) => a - b);
   const indices = [];
   for (let row = 0; row < rows.length - 1; row += 1) {
     for (let column = 0; column < columns.length - 1; column += 1) {
@@ -98,6 +99,17 @@ export function thinnedIndices(rowCount, stride, step) {
     }
   }
   return indices;
+}
+
+/**
+ * The two rows of a lattice the lip line lies between (`rows`: each row's place down the atlas; `mouthRow`: the atlas's lip
+ * line): [the upper lip's last, the lower lip's first]. The strip between them is what an open mouth pulls open
+ * (facecustom/solver.js jawShares), and where its inside is drawn (photoface.js).
+ */
+export function latticeLipRows(rows, mouthRow) {
+  let lower = rows.findIndex((row) => row >= mouthRow);
+  if (lower < 1) lower = rows.length - 1;
+  return [lower - 1, lower];
 }
 
 /** The lattice's triangles: two for each cell. */
@@ -470,7 +482,7 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
     colors,
     indices: latticeIndices(rows.length, stride),
     /** The same points joined coarser, for the head drawn small (face.js HEAD_LOD); none for a crowd's, coarse already. */
-    farIndices: coarse ? null : thinnedIndices(rows.length, stride, HEAD_LATTICE.far),
+    farIndices: coarse ? null : thinnedIndices(rows.length, stride, HEAD_LATTICE.far, latticeLipRows(rows, atlas.mouthRow)),
     /** The ink outline's share of its width per point (toon.js outlineFor): none along the lid, where the neck meets the head. */
     ink,
     /** Each point's level row, for what is drawn on the face by its proportions (the makeup: photoface.js). */
