@@ -23,10 +23,8 @@ const NAMED = {
 };
 const NOT_WORN = /Head$|^proximityHood$/;
 const CASES = { ...NAMED };
-if (process.env.CASES === 'all') {
-  for (const [key, value] of Object.entries(gearKinds())) if (!NOT_WORN.test(value.kind)) CASES[key] = { preset: 'contender', outfit: { kind: value.outfit, design: value.index } };
-}
-const wanted = !process.env.CASES || process.env.CASES === 'all' ? Object.keys(CASES) : process.env.CASES.split(',');
+for (const [key, value] of Object.entries(gearKinds())) if (!NOT_WORN.test(value.kind)) CASES[key] = { preset: 'contender', outfit: { kind: value.outfit, design: value.index } };
+const wanted = process.env.CASES === 'all' ? Object.keys(CASES) : !process.env.CASES ? Object.keys(NAMED) : process.env.CASES.split(',');
 const page = await openPage();
 if (!(await page.game(300))) { console.log('the game did not come up', JSON.stringify(page.errors.slice(0, 5))); await page.close(); process.exit(1); }
 for (const file of [...(CLIP ? ['../clipcheck/clipdetect.js', '../clipcheck/cliprun.js'] : []), 'gearlook.js']) await page.evaluate(`(async () => { ${readFileSync(new URL(file, import.meta.url), 'utf8')} })()`);
@@ -60,7 +58,7 @@ for (const name of wanted) {
     const row = { key: `${name}/${face}`, ...result };
     appendFileSync(out, JSON.stringify(row) + '\n');
     const look = result.look ?? {};
-    console.log(row.key, result.error ?? `${result.head ? `head rest ${result.head.rest} mean ${result.head.mean} max ${result.head.max} | ` : ''}cut ${look.cut} (${look.cutMax} mm) eye ${look.eye} brow ${look.brow}${look.closed ? " closed" : ""}${look.fit ? ' fit ' + JSON.stringify(look.fit) : ''}`);
+    console.log(row.key, result.error ?? `${result.head ? `head rest ${result.head.rest} mean ${result.head.mean} max ${result.head.max} | ` : ''}cut ${look.cut} dent ${look.dent} (${look.cutMax} mm) eye ${look.eye} brow ${look.brow}${look.closed ? " closed" : ""}${look.fit ? ' fit ' + JSON.stringify(look.fit) : ''}`);
   }
 }
 console.log('errors:', JSON.stringify(page.errors.slice(0, 8)).slice(0, 800));

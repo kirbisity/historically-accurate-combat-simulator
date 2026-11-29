@@ -1,8 +1,10 @@
 // Page side, evaluated by gear.mjs after tools/clipcheck: what the clip detector cannot see of a head under its headgear,
 // because headtuck.js has already drawn the head in under it.
 //   __gearLook.measure(view): { cut, cutMax, eye, brow, closed }
-// - cut, cutMax: the head's points drawn in by the tuck that can still be seen (a ray from the point to a viewer in front,
-//   three-quarters, the side, above or below escapes the headgear): a face cut by its rim; their count and the deepest (mm).
+// - cut, dent, cutMax: the head's points drawn in by the tuck that can still be seen (a ray from the point to a viewer in
+//   front, three-quarters, the side, above or below escapes the headgear): a face cut by its rim. `cut` counts those drawn in
+//   5 mm or more (past the tuck's own 3 mm lining and headfit.js's 2 mm slight contact), `dent` those drawn in 1 mm or
+//   more, `cutMax` the deepest (mm).
 // - eye, brow (looking from just behind the eye's surface, so what lies inside the head is not met): the rim's height (cm) over the eyes and over the brows (photo atlas rows, as headfit.js reads them): the lowest a ray straight ahead
 //   from over an eye meets the headgear, less the eyes' (the brows') height; null where nothing is met.
 // - closed: the headgear stands in front of the eyes themselves (a closed helm, a visor, a mask over them).
@@ -29,7 +31,7 @@ window.__gearLook = {
     const blocked = (from, direction, far) => { caster.set(from, direction); caster.far = far; return caster.intersectObjects(meshes, false)[0] ?? null; };
     // The viewers: in front, at three-quarters each side, the sides, from above and below the front (head frame: x ahead, z left).
     const views = [[1, 0, 0], [0.7, 0, 0.7], [0.7, 0, -0.7], [0, 0, 1], [0, 0, -1], [0.8, 0.6, 0], [0.8, -0.6, 0]].map((v) => new THREE.Vector3(...v).transformDirection(toWorld));
-    let cut = 0; let cutMax = 0; const p = new THREE.Vector3(); const n = new THREE.Vector3(); const o = new THREE.Vector3();
+    let cut = 0; let dent = 0; let cutMax = 0; const p = new THREE.Vector3(); const n = new THREE.Vector3(); const o = new THREE.Vector3();
     for (let i = 0; i < free.length / 3; i += 1) {
       const moved = Math.hypot(tucked[3 * i] - free[3 * i], tucked[3 * i + 1] - free[3 * i + 1], tucked[3 * i + 2] - free[3 * i + 2]) * scale;
       if (moved < 0.001) continue;
@@ -37,7 +39,8 @@ window.__gearLook = {
       n.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize();
       const seen = views.some((v) => v.dot(n) > 0.2 && !blocked(o.copy(p).addScaledVector(v, 0.0005), v, 0.5));
       if (!seen) continue;
-      cut += 1; cutMax = Math.max(cutMax, moved * 1000);
+      dent += 1; cutMax = Math.max(cutMax, moved * 1000);
+      if (moved >= 0.005) cut += 1;
     }
     // The eyes and the brows (the atlas rows headfit.js reads), in the head frame.
     const back = new THREE.Matrix4().copy(toWorld).invert().multiply(world);
@@ -63,6 +66,6 @@ window.__gearLook = {
     const rims = [rimOver(Math.abs(eye.z)), rimOver(-Math.abs(eye.z))].filter((y) => y !== null);
     const rim = rims.length ? Math.min(...rims) : null;
     const cm = (value) => (value === null ? null : +((value * scale) * 100).toFixed(2));
-    return { cut, cutMax: +cutMax.toFixed(1), eye: rim === null ? null : cm(rim - eye.y), brow: rim === null ? null : cm(rim - brow.y), closed: rim !== null && rim <= eye.y + 0.001 * r / scale, hit: this.hits, eyeAt: eye.clone().divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) };
+    return { cut, dent, cutMax: +cutMax.toFixed(1), eye: rim === null ? null : cm(rim - eye.y), brow: rim === null ? null : cm(rim - brow.y), closed: rim !== null && rim <= eye.y + 0.001 * r / scale, hit: this.hits, eyeAt: eye.clone().divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) };
   },
 };

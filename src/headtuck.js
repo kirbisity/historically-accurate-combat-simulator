@@ -87,23 +87,24 @@ export function headTuckGrid(roots, frame) {
 }
 
 /**
- * How far along `d` (a unit vector) from `o` the nearest of the grid's triangles lies within `far` (HEAD_TUCK.reach), or
- * Infinity: the cells the ray crosses in that reach, looked through.
+ * How far along `d` (a unit vector) from `o` the nearest of the grid's triangles lies between `near` and `far` (HEAD_TUCK.reach),
+ * or Infinity: the cells the ray crosses in that reach, looked through.
  */
-export function headTuckNearest(grid, o, d, seen = new Set(), far = HEAD_TUCK.reach) {
+export function headTuckNearest(grid, o, d, seen = new Set(), far = HEAD_TUCK.reach, near = 0) {
   const { tris, cells, key } = grid;
   const step = HEAD_TUCK.cell * 0.25;
   let nearest = Infinity;
   seen.clear();
   let last = '';
-  for (let along = 0; along <= far + step; along += step) {
+  for (let along = near; along <= far + step; along += step) {
     const here = key(...[0, 1, 2].map((k) => Math.floor((o[k] + d[k] * Math.min(along, far)) / HEAD_TUCK.cell)));
     if (here === last) continue;
     last = here;
     for (const t of cells.get(here) ?? []) {
       if (seen.has(t)) continue;
       seen.add(t);
-      nearest = Math.min(nearest, headTuckRay(o, d, tris, t));
+      const hit = headTuckRay(o, d, tris, t);
+      if (hit >= near && hit <= far) nearest = Math.min(nearest, hit);
     }
   }
   return nearest;

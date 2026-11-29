@@ -62,6 +62,10 @@ export const HEAD_FIT = {
   // A piece met by the look from the eye itself within this of the eye (head radii) is made to cover it (a visor, a mask
   // with eye holes, an eye slit's bar): it is left at its height. Farther off, it is a brim or a peak come down too low.
   visor: 0.15,
+  // How far under the eye (head radii) a piece is looked for (a brim sloping down, its edge far out, comes lower than the
+  // eye), and how far under it a piece that covers the eye must still lie close on the face to be made to cover it.
+  under: 0.5,
+  closed: 0.3,
   // The most a piece is lowered to its seat, and raised (head radii): a piece drawn high is brought down a centimetre at most
   // (its own look kept), and a piece is never raised off the head by more than half a head's radius.
   drop: 0.1,
@@ -71,6 +75,11 @@ export const HEAD_FIT = {
   most: 1.35,
   passes: 4,
   gap: 0.003,
+  // A point standing out through a piece by less than this (m) is not counted as seen: drawn in, it is dented by no more
+  // than a lining's thickness along the piece's edge, which no one sees at the distances the game is watched from.
+  slight: 0.002,
+  // How far out past the head (head radii) a rigid piece's wall is looked for, to widen it by: a hat's band, a bowl's side.
+  wall: 0.5,
   // A soft piece laid over the head: the head's outline seen from its middle, in cells of this many steps round and up and
   // down; the cloth within `reach` (head radii) inside it laid out onto it, `gap` (m) over it.
   cloth: { around: 48, up: 24, reach: 0.35, centre: 0.1 },
@@ -129,22 +138,30 @@ export function headFitMarks(head, r, points) {
 
 /**
  * Where a piece meets a look straight ahead from over the eye (the column of the head at the eye's distance from the
- * face's middle, both sides), from the eye up: { band, brim, covers }, the lowest height (m) at which it is met near
- * the forehead (its band), the lowest at which it is met at all (a brim's or a peak's edge), and whether it is met at the
- * eye itself close before it (HEAD_FIT.visor: it is made to cover the eyes). Nulls where it is never met.
+ * face's middle, both sides), from under the eye (HEAD_FIT.under) up: { band, brim, covers }.
+ * - band: the lowest height (m) from the eye up at which it is met near the face (HEAD_FIT.near: what lies on the head);
+ * - brim: the lowest at which it is met standing off the face (a brim's or a peak's edge, which may come lower than the
+ *   eye), or the band where nothing stands off lower;
+ * - covers: it is met close before the eye itself (HEAD_FIT.visor) and close before the face under it too: a visor or a
+ *   closed face made to cover the eyes, not a band come down too low.
+ * Nulls where it is never met. What it meets close before the face under the eye alone (a mask, a cowl's face cloth)
+ * is neither band nor brim.
  */
-function headFitColumn(grid, points, marks, r) {
+function headFitColumn(grid, points, marks, r, soft) {
   const spec = HEAD_FIT;
   const { tris } = grid;
   const step = 0.01 * r;
-  const from = marks.eye[1];
-  const to = marks.eye[1] + 1.4 * r;
+  const eye = marks.eye[1];
+  // (Cloth has no brim to come down past the eye: what hangs before the face under it is a face cloth.)
+  const from = eye - (soft ? 0 : spec.under) * r;
+  const to = eye + 1.4 * r;
   let band = null;
   let brim = null;
-  let covers = false;
+  let atEye = false;
+  let under = false;
   for (const side of [1, -1]) {
     const z = side * marks.eye[2];
-    // The forehead's front at each height along this column, and the triangles that span it.
+    // The face's front at each height along this column, and the triangles that span the column.
     const front = new Map();
     for (let index = 0; index < points.count; index += 1) {
       const y = points.points[index * 3 + 1];
@@ -167,27 +184,21 @@ function headFitColumn(grid, points, marks, r) {
         if (along >= ahead - HEAD_TUCK.reach) hit = Math.min(hit, along);
       }
       if (hit === Infinity || hit > ahead + 2.5 * r) continue;
-      if (y < from + step / 2 && hit <= ahead + spec.visor * r) covers = true;
-      if (brim === null || y < brim) brim = y;
-      if (hit <= ahead + spec.near * r && (band === null || y < band)) band = y;
-      break;
-    }
-    // (Past the first height met, the band may still be higher: look on up for it.)
-    if (band === null || band > (brim ?? Infinity)) {
-      for (let y = brim ?? from; y <= to; y += step) {
-        const ahead = near(Math.round(y / step));
-        if (ahead === null) continue;
-        let hit = Infinity;
-        for (const t of spanning) {
-          if (Math.min(tris[t + 1], tris[t + 4], tris[t + 7]) > y || Math.max(tris[t + 1], tris[t + 4], tris[t + 7]) < y) continue;
-          const along = headFitRayAhead(y, z, tris, t);
-          if (along >= ahead - HEAD_TUCK.reach) hit = Math.min(hit, along);
-        }
-        if (hit <= ahead + spec.near * r) { band = band === null ? y : Math.min(band, y); break; }
+      const onFace = hit <= ahead + spec.near * r;
+      if (y < eye - step / 2) {
+        if (!onFace) brim = brim === null ? y : Math.min(brim, y);
+        else if (y <= eye - spec.closed * r && hit <= ahead + spec.visor * r) under = true;
+        continue;
+      }
+      if (y < eye + step / 2 && hit <= ahead + spec.visor * r) atEye = true;
+      brim = brim === null ? y : Math.min(brim, y);
+      if (onFace) {
+        band = band === null ? y : Math.min(band, y);
+        break;
       }
     }
   }
-  return { band, brim, covers };
+  return { band, brim, covers: atEye && under };
 }
 
 /** Where a ray from (0, y, z) straight ahead (+x) meets the triangle at `t`: its x, or Infinity. */
@@ -220,7 +231,7 @@ function headFitSeen(grid, points) {
     const p = points.points.subarray(index * 3, index * 3 + 3);
     const n = points.normals.subarray(index * 3, index * 3 + 3);
     const depth = headTuckNearest(grid, [p[0], p[1], p[2]], [-n[0], -n[1], -n[2]], near);
-    if (depth > HEAD_TUCK.reach) continue;
+    if (depth > HEAD_TUCK.reach || depth < spec.slight) continue;
     const under = [0, 1, 2].map((k) => p[k] - n[k] * (depth + HEAD_TUCK.margin));
     const visible = spec.views.some((v) => {
       if (v[0] * n[0] + v[1] * n[1] + v[2] * n[2] < 0.2) return false;
@@ -229,7 +240,7 @@ function headFitSeen(grid, points) {
       for (let k = 0; k < 3; k += 1) o[k] = under[k] + d[k] * 0.0005;
       return !headTuckBlocked(grid, o, d, spec.far, blocked);
     });
-    if (visible) seen.push({ p: [p[0], p[1], p[2]], surface: [0, 1, 2].map((k) => p[k] - n[k] * depth) });
+    if (visible) seen.push({ p: [p[0], p[1], p[2]], surface: [0, 1, 2].map((k) => p[k] - n[k] * depth), depth });
   }
   return seen;
 }
@@ -267,7 +278,7 @@ function headFitPiece(head, piece, kind, r) {
   // (Kept on the piece for the bench: tools/headbench/gear.mjs.)
   piece.userData.headFit = done;
   // 1. The seat.
-  const column = headFitColumn(grid, points, marks, r);
+  const column = headFitColumn(grid, points, marks, r, spec.soft.includes(kind));
   done.measured = { eye: marks.eye[1] / r, brow: marks.brow[1] / r, band: column.band === null ? null : column.band / r, brim: column.brim === null ? null : column.brim / r, covers: column.covers };
   if (!column.covers && column.brim !== null) {
     const seat = spec.seats[spec.kinds[kind]];
@@ -286,25 +297,33 @@ function headFitPiece(head, piece, kind, r) {
     done.laid = layHeadgear(head, piece, points, r);
     return done;
   }
-  // (Each pass made larger by what the points seen ask; a pass that leaves as many seen as before is undone and the
-  // fitting stops: what is left does not go by widening, a part of the piece that lies across the face.)
-  let before = Infinity;
+  // (Each pass made larger by what the points seen ask; a pass that leaves as many seen as before, none less deep, is undone
+  // and the fitting stops: what is left does not go by widening, a part of the piece that lies across the face.)
+  let before = [Infinity, Infinity];
   for (let pass = 0; pass <= spec.passes && grid; pass += 1) {
     const seen = headFitSeen(grid, points);
-    if (seen.length >= before && pass > 0) {
+    (done.seenAt ??= []).push(seen.filter((_, k) => k % Math.max(1, Math.floor(seen.length / 6)) === 0).map(({ p, surface }) => [...p, ...surface].map((v) => +(v / r).toFixed(2))));
+    (done.scales ??= []).push([piece.scale.x, piece.scale.z].map((v) => +v.toFixed(3)));
+    const deepest = seen.reduce((most, point) => Math.max(most, point.depth), 0);
+    if (pass > 0 && seen.length >= before[0] && deepest >= before[1]) {
       piece.scale.x *= done.undo[0];
       piece.scale.z *= done.undo[1];
       done.widen = [done.widen[0] * done.undo[0], done.widen[1] * done.undo[1]];
       break;
     }
-    before = seen.length;
+    before = [seen.length, deepest];
     done.seen = seen.length;
     if (!seen.length || pass === spec.passes) break;
     let wantX = 1;
     let wantZ = 1;
+    const look = new Set();
     for (const { p, surface } of seen) {
-      const from = Math.hypot(surface[0], surface[2]);
+      // (The piece's own wall at the point's height and bearing, looked for out from the head's axis past the head's inner
+      // reach: what the piece is made larger by; where it has none there, the surface under the point.)
       const to = Math.hypot(p[0], p[2]) + spec.gap;
+      const bearing = [p[0] / Math.max(1e-6, to - spec.gap), 0, p[2] / Math.max(1e-6, to - spec.gap)];
+      const wall = headTuckNearest(grid, [0, p[1], 0], bearing, look, to + spec.wall * r, Math.max(0, to - HEAD_TUCK.reach));
+      const from = wall < Infinity ? wall : Math.hypot(surface[0], surface[2]);
       if (from < 1e-4 || to <= from) continue;
       const share = to / from;
       if (Math.abs(p[0]) >= 0.5 * Math.hypot(p[0], p[2])) wantX = Math.max(wantX, share);

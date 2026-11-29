@@ -620,6 +620,22 @@ const MORION = {
  * A turned and roped edge along `points` (head-radius points times `r`): a tube `MORION.rope.r` thick whose radius swells and
  * falls in a spiral, a twist every `MORION.rope.twist`, so it reads as the rope filed into the roll.
  */
+/**
+ * A peak (a shako's, a helmet's): a half ring of leather or steel round the front of the head from the band (`inner`, head
+ * radii from the head's upright axis) out to its edge (`outer`), its root at the band's foot (`foot`, head radii up), tilted
+ * down by `tilt` (radians) from there, `thick` thick. Only the part outside the band: none of it lies inside the head.
+ */
+function visorPeak(r, { inner, outer, foot, tilt, thick = 0.04 }, material) {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, outer * r, -Math.PI / 2, Math.PI / 2, false);
+  shape.absarc(0, 0, inner * r, Math.PI / 2, -Math.PI / 2, true);
+  const peak = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: thick * r, bevelEnabled: false, curveSegments: 12 }), material);
+  // (Laid flat, its thickness up; then tilted about the head's axis, raised so that at the band it stands at the foot.)
+  peak.rotation.set(-Math.PI / 2, 0, -tilt, 'ZYX');
+  peak.position.y = (foot + Math.tan(tilt) * inner) * r - thick * r;
+  return peak;
+}
+
 function ropedEdge(points, r, material, closed = false) {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x * r, y * r, z * r)), closed);
   const twists = Math.max(4, Math.round(curve.getLength() / (MORION.rope.twist * r)));
@@ -1011,12 +1027,7 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       crown.position.y = 1.65 * r;
       const band = new THREE.Mesh(new THREE.CylinderGeometry(1.0 * r, 0.99 * r, 0.16 * r, 22, 1, true), leather);
       band.position.y = 0.26 * r;
-      // (The half-disc's arc from the left side round the front to the right: a cylinder's angle runs from +z through +x.)
-      const peak = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * r, 1.2 * r, 0.04 * r, 20, 1, false, 0, Math.PI), leather);
-      // (Its root at the band's foot, the tube's front: tilted down about its middle, the half-disc's own middle is raised
-      // by the tilt over the band's reach, so the peak runs out and down from the band and its tip shades the eyes.)
-      peak.position.set(0.12 * r, (0.2 + Math.tan(0.22) * 0.88) * r, 0);
-      peak.rotation.z = -0.22;
+      const peak = visorPeak(r, { inner: 0.98, outer: 1.32, foot: 0.2, tilt: 0.22 }, leather);
       const plate = new THREE.Mesh(new THREE.CircleGeometry(0.34 * r, 6), brass);
       plate.position.set(1.07 * r, 0.9 * r, 0);
       plate.rotation.set(0, Math.PI / 2, -0.04);
@@ -1063,11 +1074,7 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       mane.rotation.z = -0.18;
       const top = new THREE.Mesh(new THREE.SphereGeometry(0.2 * r, 10, 8), hair);
       top.position.set(-0.3 * r, 1.48 * r, 0);
-      // (The half-disc round the front, as the shako's.)
-      const peak = new THREE.Mesh(new THREE.CylinderGeometry(1.18 * r, 1.18 * r, 0.04 * r, 20, 1, false, 0, Math.PI), iron);
-      // (Its root at the skull's foot in front, as the shako's.)
-      peak.position.set(0.12 * r, (0.18 + Math.tan(0.18) * 0.98) * r, 0);
-      peak.rotation.z = -0.18;
+      const peak = visorPeak(r, { inner: 1.1, outer: 1.32, foot: 0.18, tilt: 0.18 }, iron);
       const plume = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * r, 0.04 * r, 1.1 * r, 8), surface(head.plume ?? 0xa8161a, { roughness: 0.95 }));
       plume.position.set(0, 1.0 * r, 1.12 * r);
       group.add(skull, fur, crest, mane, top, peak, plume);
@@ -1648,8 +1655,13 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       // The Janissary's börk: a tall white felt hat, its long flap falling
       // down the back, a brass sheath (for the plume spoon) on the brow.
       const felt = surface(color, { roughness: 0.9 });
-      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.92 * r, 1.12 * r, 1.9 * r, 20), felt);
+      // (Open below, as a hat is: the head goes into it. Its top closed by a disc.)
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.92 * r, 1.12 * r, 1.9 * r, 20, 1, true), felt.clone());
+      hat.material.side = THREE.DoubleSide;
       hat.position.y = 0.85 * r;
+      const top = new THREE.Mesh(new THREE.CircleGeometry(0.92 * r, 20), felt);
+      top.rotation.x = -Math.PI / 2;
+      top.position.y = 1.8 * r;
       const flapFelt = felt.clone();
       flapFelt.side = THREE.DoubleSide;
       const flap = new THREE.Mesh(new THREE.PlaneGeometry(1.1 * r, 2.6 * r), flapFelt);
@@ -1660,7 +1672,7 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       const band = new THREE.Mesh(new THREE.TorusGeometry(1.12 * r, 0.08 * r, 6, 22), metal(steel, head.gold ?? 0xd6a743));
       band.rotation.x = Math.PI / 2;
       band.position.y = 0.0;
-      group.add(hat, flap, sheath, band);
+      group.add(hat, top, flap, sheath, band);
       break;
     }
     case 'turban': {
