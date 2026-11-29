@@ -6,9 +6,9 @@ person.
 
 - `ai-nationality-composites/<group>/<set>.jpg`: 29 sets, each a grid of four men over four women. Every face is used.
 - `master-sheets/`: one man and one woman a set (`picks.txt`), a tight front close-up (about twice as sharp as the grid)
-  and a left profile. The close-up is the front of that face's map; the profile is its sides, and the skin under
-  its jaw, laid on the atlas through the person's fitted head (`tools/blender/head/unwrap.py`), and the sides of the
-  other faces of its set and sex. Three profiles are another person (the README says) and are not used.
+  and a left profile. The close-up is the front of that face's map. The profiles are not laid on the maps: the head's
+  sides are the person's own skin with its grain (laid as patches they painted an ear beside the model's, a flushed
+  cheek on the jaw and a line where they met the front); the head tools read each profile's outline for the head's shape.
 
 ## The order to run
 
@@ -19,10 +19,9 @@ Python 3.11 with numpy, scipy and Pillow; `ft_landmarks.py` needs MediaPipe too 
 
 1. `v/bin/python -I tools/photofaces/ft_landmarks.py <refs> face_landmarker.task <work>`: finds every face (the 232 grid
    faces, and the master sheets' close-ups and profiles) and its 478 landmarks: `<work>/landmarks.json`.
-2. `python3 -I tools/photofaces/ft_build.py <refs> <work>/landmarks.json <work>/out --fronts=<fronts> --sides=<sides> --shade=<work>/shade.npy`:
+2. `python3 -I tools/photofaces/ft_build.py <refs> <work>/landmarks.json <work>/out --fronts=<fronts> --shade=<work>/shade.npy`:
    lays each face on the head atlas. `<fronts>` is the folder `tools/blender/head/fronts.py` writes (each set's head seen
-   from the front: needed), `<sides>` the folder `tools/blender/head/unwrap.py` writes (the profiles on the atlas;
-   without it the sides are the face's own skin carried on). `--shade` names the light the photographs share: a
+   from the front: needed). `--shade` names the light the photographs share: a
    full build with no such file yet runs twice, the first time to find it and write it, and a build of a few faces
    afterwards reads it. Writes
    `<faceId>-albedo.jpg` (1024 x 512), `<faceId>-normal.jpg` (768 x 384, its fine relief and its lids), `rough.png`, `manifest.json`

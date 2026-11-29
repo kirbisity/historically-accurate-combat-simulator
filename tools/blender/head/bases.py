@@ -87,6 +87,7 @@ CORRECT = dict(
     # with fewer than `least` of its rows usable is not used. The outline moves the fit's middle line forward and back
     # only (up and down is the front's), and nothing further than `side` from the middle line.
     over=0.12, reach=0.07, least=0.6, along=2.0, side=0.36, trim=0.9,
+    standing=0.0,
 )
 FIELD = dict(
     coarse=4,             # the field is worked out at every fourth point of the fine picture (2 mm on the face) and read between
@@ -596,6 +597,12 @@ def main(work, repo):
     log(f'  the middle slope of the features a face\'s pins do not fix: {np.median([raw[key] for key in raw if key not in ("eyeHeight", "eyeWidth", "lowerFace")]):.2f} (EXPRESS.gain is its inverse: {EXPRESS["gain"]})')
     larger = lambda points: raw_mean + EXPRESS['gain'] * (points - raw_mean)
     bias = np.mean([front_miss(topology, fit, larger(fit['points']), marks[name]) for fits_, marks in ((faces, face_marks), (fronts, close_marks)) for name, fit in fits_.items()], 0)
+    # (How much of that mean miss is taken for the two's standing disagreement and left out: CORRECT.standing. The landmarks'
+    # places on the heads are themselves the fits' mean places, so little of it is disagreement; most is what FaceBuilder's
+    # heads cannot do at all and every photograph has, a mouth's corners a little up, lids apart, and left out it was
+    # missing from every head.)
+    log(f'the landmarks\' mean miss over all fits: mouth corners {bias[[61, 291], 1].mean() * 100:+.2f} mm up, upper lids {bias[[159, 386], 1].mean() * 100:+.2f}, lower lids {bias[[145, 374], 1].mean() * 100:+.2f} (a 10 cm head radius)')
+    bias = bias * CORRECT['standing']
     corrected = lambda fit, marks: (lambda points: points + front_correction(topology, fit, points, marks, bias))(larger(fit['points']))
     final = {name: corrected(fit, face_marks[name]) for name, fit in faces.items()}
     final_front = {name: corrected(fit, close_marks[name]) for name, fit in fronts.items()}

@@ -48,9 +48,8 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
     node <repo>/tools/headrings.mjs > rings.js && mv rings.js <repo>/src/headrings-data.js   # (not straight into the file: the tool reads it)
     node <repo>/tools/facefits.mjs fits.json        # writes src/facebases-data.js (the sets' shares)
     $PY $H/residuals.py . <repo>     # writes src/faceheads-data.js (each face's own head on its set's mix)
-    $PY $H/unwrap.py . sides         # sides/<faceId>.png: each picked person's profile on the atlas
     $PY $H/fronts.py . fronts        # fronts/<faceId>.npz: each face's own head as seen from the front
-    python3 -I <repo>/tools/photofaces/ft_build.py $R <landmarks.json> faces --fronts=fronts --sides=sides --shade=shade.npy   # the faces' maps (tools/photofaces/README.md)
+    python3 -I <repo>/tools/photofaces/ft_build.py $R <landmarks.json> faces --fronts=fronts --shade=shade.npy   # the faces' maps (tools/photofaces/README.md)
     Blender -b --python $H/blend.py -- . <repo> male ../hacs-heads-male.blend renders
     Blender -b --python $H/blend.py -- . <repo> female ../hacs-heads-female.blend renders
     node --test <repo>/test/headlattice.test.js <repo>/test/facebases.test.js <repo>/test/facecustom.test.js
@@ -101,8 +100,6 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
   point of the atlas is seen from the front, and where the face detector's landmarks lie on a drawing of the bare
   template. ft_build.py lays each photograph on its head through it (the atlas's rows are not level over the head:
   beside the nose they climb two centimetres).
-- `unwrap.py`: each picked person's profile photograph laid on the atlas through that person's fitted head and the
-  profile's own camera (fields.npz), both sides alike: the sides, ears and under-jaw skin of the faces' maps.
 - `headview.py`: the 95 mm camera and the drawing of a head that bases.py fits and checks with.
 - `tools/headbases.mjs`: packs bases.json as src/headgrid-data.js (generated: do not edit by hand).
 - `tools/facefits.mjs`: the sets' shares as src/facebases-data.js (generated). (It used to fit the customiser's sliders to
