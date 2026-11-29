@@ -1326,8 +1326,8 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .muster-pick button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 40px; }
 .setup-rail { display: grid; align-content: start; background: var(--panel); border-top: 1px solid var(--line); min-width: 0; min-height: 0; }
 .setup-tools { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-width: 0; }
-.setup-tools > button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 10px; font: 600 11px var(--display); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
-.setup-tools > button .glyph { font-size: 15px; }
+.setup-tools > button, .setup-roll > button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 10px; font: 600 11px var(--display); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+.setup-tools > button .glyph, .setup-roll > button .glyph { font-size: 15px; }
 .setup-tools .setup-save { width: 40px; padding: 0; justify-content: center; }
 /* The tier slider moved: Random, where it acts, lit for a moment. */
 .setup-tools .setup-random.cue { border-color: rgba(var(--gilt), 0.75); animation: setup-cue 1.2s ease-out 2; }
@@ -1336,7 +1336,13 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .setup-tools .muster-formation.on { border-color: var(--gold); color: var(--fg); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(var(--gilt), 0.12); }
 .setup.locked .setup-tools { flex-wrap: wrap; }
 .setup-tools-note { min-width: 0; font: 500 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.setup-sliders { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* Random and its tier slider as one group, framed together: the slider sets what the button rolls. The enemy's budget and the saved setups a row below. */
+.setup-tools:has(.setup-roll) { flex-wrap: wrap; row-gap: 4px; }
+.setup-roll { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; border: 1px solid rgba(var(--gilt), 0.35); border-radius: var(--r); background: rgba(var(--gilt), 0.05); }
+.setup-roll > .setup-random { border-width: 0 1px 0 0; border-radius: var(--r) 0 0 var(--r); }
+.setup-roll > .setup-slider { flex: 1; }
+.setup-tools > .setup-slider.budget { order: 5; flex: 1 1 60%; }
+.setup-tools:has(.setup-roll) > .setup-save { order: 6; }
 .setup-slider { display: grid; min-width: 0; }
 .setup-slider .lab { display: flex; justify-content: space-between; gap: 6px; font: 500 9.5px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; }
 .setup-slider .lab b { color: var(--fg); font-weight: 600; }
@@ -1357,6 +1363,7 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .setup-card .crown .glyph.drawn { color: #1b1508; }
 .setup-card .c { font: 500 9.5px var(--mono); color: var(--muted); text-align: center; white-space: nowrap; }
 .setup-card .c b { color: var(--fg); font-weight: 600; }
+.setup-card .c small { display: block; font-size: 8.5px; line-height: 1.1; }
 .setup-card-edit { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border-color: rgba(0, 0, 0, 0.5); background: var(--gold); font-size: 15px; }
 .setup-card-edit:hover { background: #e6c374; }
 .setup-card-edit .glyph.drawn { color: #1b1508; }
@@ -1373,6 +1380,8 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .setup-sheet .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .setup-sheet .row-head span { font: 600 10.5px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .setup-sheet .row-head b { font: 500 11px var(--mono); color: var(--fg); }
+.setup-sheet .row .hint { font: 500 10.5px var(--mono); color: var(--muted); }
+.setup-sheet > .ppp { margin: -4px 0 0; font: 500 11px var(--mono); color: var(--muted); }
 .setup-sheet .setup-slider .lab { font-size: 10px; }
 .setup-sheet .setup-slider input[type='range'] { height: 28px; }
 .setup-sheet .chips { display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; padding-bottom: 4px; scrollbar-width: thin; }
@@ -1403,7 +1412,6 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
   .setup-rail { grid-template-rows: auto minmax(0, 1fr); border-top: 0; border-left: 1px solid var(--line); }
   .setup-tools { flex-wrap: wrap; }
   .setup-tools .setup-save { margin-left: auto; }
-  .setup-sliders { order: 5; flex-basis: 100%; }
   .setup-strip { flex-wrap: wrap; align-content: flex-start; overflow: hidden auto; }
   .setup-card { width: 52px; }
   .setup-sheet { left: auto; top: 0; width: min(440px, 100%); max-height: none; border-top: 0; border-left: 1px solid rgba(var(--gilt), 0.5); }
