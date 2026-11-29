@@ -11,7 +11,7 @@
 // (the front with the face's own normal map at that strength); body-front, body-quarter, body-profile (the head on its
 // body under this bench's light, 42 cm of it: the neck's join is judged there; with body-front the answer carries the
 // drawn colours of cheek, chin, neck and upper chest). The answer printed: each head's lid at rest, and the
-// page's errors. BEARD=full (or goatee, mustache) in the environment gives the men that beard;
+// page's errors. BEARD=beard (or longBeard, mustache, handlebar, stubble: the game's own keys, face.js; any other key grows nothing) in the environment gives the men that beard;
 // MAKEUP=<a look of facecustom/makeup.js> makes each a made face that wears its reference face with that makeup;
 // PRESET=<a fighter preset> dresses each as that preset (its helmet and hair kept: the body tiles show the headgear on the face's head).
 import { writeFileSync } from 'node:fs';
