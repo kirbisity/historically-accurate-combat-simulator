@@ -664,7 +664,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     const colour = new THREE.Color(photoHair);
     const coarse = Boolean(look.photoPainted);
     photo.hairTriangles = buildPhotoBeard({ group, head: photoHead, r, facialHair: look.facialHair, colour, random, coarse });
-    if (!coarse) {
+    // (`photoNoHair`: a head whose hair nothing will show, a crowd man's under his baked helmet, render.js faceCrowdMan: its
+    // painted scalp only, the hair's mass, a third of a head's build, not made.)
+    if (!coarse && !look.photoNoHair) {
       // (`painted`: the scalp's paint with no thinning or shaving, as the hairline alone: the mass begins behind it, hairmass.js.)
       const hairline = { ...scalp, density: 1, crown: 0 };
       const hair = buildHairMass({ group, head: photoHead, r, style: look.hairStyle, colour, random, painted: (u, v) => scalpCover(u, v, hairline) });

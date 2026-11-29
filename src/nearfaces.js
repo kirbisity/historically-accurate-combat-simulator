@@ -18,11 +18,12 @@ export const NEAR_FACES = {
   // who turns out of view keeps his face until he is really gone.
   promote: 6,
   demote: 9,
-  // At most this many at once (the leads apart): a full man is his own meshes, skeleton and soft flesh where a crowd man
-  // is an index into shared ones (measured, tools/headbench/promote.js: see the numbers beside the module's use in
-  // main.js). With the cap full, a nearer man takes the place of the furthest only if he is `swap` m nearer: the front
-  // rank facing the camera is kept, not shuffled.
-  most: 12,
+  // At most this many at once. Measured (tools/headbench/promote.js, a 200-man battle from the front rank, 2026-11-29):
+  // some 40 men stand within 6 m there, about 24 of them in front of the camera with a face to show (the rest behind it
+  // or in closed helms); 24 heads cost 0.3 ms of a frame's 6 ms of posing and some 5 MB of the page's heap each, and each
+  // head's build stalls its one frame 30 to 45 ms. 16 is the nearest two ranks. With the cap full, a nearer man takes the
+  // place of the furthest only if he is `swap` m nearer: the front rank facing the camera is kept, not shuffled.
+  most: 16,
   swap: 2,
   // No sooner than this (s, real time) after the last build: the builds of a rank walked into are spread over a second or
   // two, one hitch at a time, not one long stall.

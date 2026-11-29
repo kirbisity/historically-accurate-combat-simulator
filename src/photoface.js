@@ -171,13 +171,19 @@ function photoTexture(file) {
   texture.userData = { pending: true };
   texture.needsUpdate = true;
   new THREE.ImageLoader().load(url, (image) => {
-    texture.image = image;
-    // (As THREE.TextureLoader has it: a JPEG has no alpha.)
-    texture.format = /\.jpe?g$/i.test(file) ? THREE.RGBFormat : THREE.RGBAFormat;
-    texture.userData.pending = false;
-    texture.needsUpdate = true;
-    const entry = photoTextures.get(file);
-    if (entry) entry.bytes = Math.round(image.width * image.height * 4 * (4 / 3));
+    const ready = () => {
+      texture.image = image;
+      // (As THREE.TextureLoader has it: a JPEG has no alpha.)
+      texture.format = /\.jpe?g$/i.test(file) ? THREE.RGBFormat : THREE.RGBAFormat;
+      texture.userData.pending = false;
+      texture.needsUpdate = true;
+      const entry = photoTextures.get(file);
+      if (entry) entry.bytes = Math.round(image.width * image.height * 4 * (4 / 3));
+    };
+    // (Decoded off the frame before it is first drawn: a face given to a crowd man mid-battle, render.js faceCrowdMan, decoded
+    // its megapixel of photo on the frame that first drew it.)
+    if (image.decode) image.decode().then(ready, ready);
+    else ready();
   });
   texture.wrapS = THREE.RepeatWrapping;
   texture.anisotropy = 4;

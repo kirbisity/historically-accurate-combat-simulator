@@ -76,7 +76,7 @@ import { artilleryFired, artilleryHit, updateArtillery } from './artilleryview.j
 import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
 import { CROWD_BATCH, fillCrowdBodies } from './crowdbatch.js';
-import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
+import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
 import { placeMounted } from './physics/mounted.js';
@@ -1472,6 +1472,11 @@ const nearFaceForward = new THREE.Vector3();
  */
 function keepNearFaces() {
   if (!state.crowded || state.viewQueue?.length || !state.nearFaces) return;
+  // (Once an army: the face's programs built while it musters. render.js warmCrowdFaces.)
+  if (!state.nearFaces.warmed) {
+    state.nearFaces.warmed = true;
+    if (NEAR_FACES.on) warmCrowdFaces(scene, state.views);
+  }
   const eye = scene.camera.position;
   scene.camera.getWorldDirection(nearFaceForward);
   const near = state.nearFaces.near;
@@ -1992,6 +1997,8 @@ function consumeEvents() {
     // drawn in full has his own lifted off. (Built again only if his template has no second head.)
     if (event.kind === 'accessory' && event.helmet) {
       const view = state.views.find((entry) => entry.fighter.id === event.fighter);
+      // (A crowd man with a face of his own, keepNearFaces, gives it back first: it was built for the helmet, with no hair.)
+      if (view?.faced) unfaceCrowdMan(scene, view);
       if (view?.baked && !bareCrowdHead(view)) rebuildFighterView(event.fighter);
     }
     if (event.kind === 'severed') {

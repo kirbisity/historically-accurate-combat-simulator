@@ -3610,8 +3610,8 @@ function crowdView(view, fighter, template) {
  * crowd's baked one; the head baked into it (its skull, ears, hair and beard: what was baked on the head's bone that is not
  * his helmet) is left out of his own index, and a photo head is built in its place on his head's frame, as a man drawn in
  * full has (face.js buildHead: its lids, jaw and the battle's expressions), in the head shape the crowd's has (his set's mix,
- * `photoCrowdShape`: the baked helmet and the neck's join were fitted to that one). Under a baked helmet its hair is hidden as
- * a full man's is. Chosen over building the whole man in full by measurement (tools/headbench/promote.js, a 200-man battle,
+ * `photoCrowdShape`: the baked helmet and the neck's join were fitted to that one). Under a baked helmet that hides the hair it has none
+ * (main.js gives him back to the crowd when the helmet is knocked off, and he is given a face again bare-headed, with hair). Chosen over building the whole man in full by measurement (tools/headbench/promote.js, a 200-man battle,
  * 2026-11-29): a man built in full stalled the frame 160 to 830 ms as he was built, cost 1.3 ms of every frame after and some
  * 20 MB; see NEAR_FACES for the head's own figures. False (and nothing done) for a man with no photo face, a closed helm, or
  * no head. `time`: the world's, for the face he is given to be the one he has now.
@@ -3627,12 +3627,12 @@ export function faceCrowdMan(view, fighterView, time = 0) {
     fighterView.faceless = true;
     return false;
   }
-  const faceLook = { ...look, hairStyle: hairStyleFor(body.inputs, dress.look.hair), faceMorph: Boolean(styleSpec('lofted').face), photoFace, photoPainted: false, photoCrowdShape: true };
+  const helmed = Boolean(template.helm) && !fighterView.bareHead;
+  const faceLook = { ...look, hairStyle: hairStyleFor(body.inputs, dress.look.hair), faceMorph: Boolean(styleSpec('lofted').face), photoFace, photoPainted: false, photoCrowdShape: true, photoNoHair: helmed && template.helm.hidesHair };
   const head = buildHead(body, faceLook, skinHex(look), CORNER_COLORS[fighter.corner]);
   head.group.matrixAutoUpdate = false;
   // (His hair as it lies: a crowd man's body has none of what a swinging lock rests on, and a rank of them is not worth the chains.)
   if (head.hairSwing) head.hairSwing.enabled = false;
-  const helmed = Boolean(template.helm) && !fighterView.bareHead;
   if (helmed && template.helm.hidesHair) head.hideHair({ beard: template.helm.showsBeard });
   // (Sweat, water and mud on it as on the rest of him: his own wetness, wetview.js.)
   const hairDangles = fighterView.wet?.hairDangles;
@@ -3667,6 +3667,25 @@ export function faceCrowdMan(view, fighterView, time = 0) {
   return true;
 }
 
+/**
+ * The programs a crowd man's face is drawn with, built now (as an army's models are finished), not on the frame the first man
+ * comes near: a battle whose leads wear closed helms has drawn no photo head till then, and that frame stalled a second.
+ */
+export function warmCrowdFaces(view, fighterViews) {
+  // (One man of each template, up to a few: a bare head's hair, a helmeted one's none, a made-up face are programs apart.)
+  const seen = new Set();
+  for (const fighterView of fighterViews) {
+    if (seen.size >= CROWD_FACE_WARM || !fighterView.baked || seen.has(fighterView.template) || !faceCrowdMan(view, fighterView)) continue;
+    seen.add(fighterView.template);
+    warmWorn(view, [fighterView.faced.head.group]);
+    unfaceCrowdMan(view, fighterView);
+  }
+  return seen.size;
+}
+
+// How many templates' faces are warmed as an army is built (warmCrowdFaces): each is a head built and let go, some 20 ms of the muster.
+const CROWD_FACE_WARM = 8;
+
 /** A faced crowd man given back to the crowd: his photo head let go, the baked head drawn again (unless it has been cut off). */
 export function unfaceCrowdMan(view, fighterView) {
   const faced = fighterView.faced;
@@ -3685,11 +3704,6 @@ export function unfaceCrowdMan(view, fighterView) {
     whole.set(index);
     whole.set(taken, index.length);
     geometry.setIndex(new THREE.BufferAttribute(whole, 1));
-  }
-  // (His helmet knocked off while he had a face: the hair it hid, which the face drew itself, is now the baked one's to draw.)
-  if (faced.bareOwed) {
-    fighterView.bareHead = false;
-    bareCrowdHead(fighterView);
   }
   return true;
 }
@@ -3724,13 +3738,8 @@ export function bareCrowdHead(fighterView) {
   if (fighterView.bareHead) return true;
   const bodies = [fighterView.near, fighterView.far].filter(Boolean);
   if (!bodies.length || !bodies.every((body) => body.source.bare)) return false;
-  // (A head cut off took its helmet with it: nothing to show in its place. A man with a face of his own, faceCrowdMan, shows
-  // that head's own hair; the baked hair is owed him when he goes back to the crowd.)
-  const headOn = !fighterView.headDetached && !fighterView.faced;
-  if (fighterView.faced) {
-    fighterView.faced.head.showHair();
-    fighterView.faced.bareOwed = true;
-  }
+  // (A head cut off took its helmet with it: nothing to show in its place.)
+  const headOn = !fighterView.headDetached;
   for (const { mesh, steel, source } of bodies) {
     for (const [part, own, ink] of [[mesh, 'bodyIndex', 'bodyOutlineIndex'], [steel, 'steelIndex', 'steelOutlineIndex']]) {
       if (!part) continue;
