@@ -314,7 +314,9 @@ export const HAIR_SHAPES = {
   // Long, parted, falling straight past the face and over the shoulders to the shoulder blades (the long straight curtain).
   long: {
     cap: { crown: 0.09, edge: 0.05, part: 0 },
-    hang: { fringe: null, sides: -2.5, back: -3.7, drape: 0.55, curtain: 0.2 },
+    // (The curtain begins beside the parting: the reference's hair falls from the part over the corners of the forehead, the
+    // face open in a narrow strip at the top; begun at 0.2 the corner showed as a bare notch at the temple.)
+    hang: { fringe: null, sides: -2.5, back: -3.7, drape: 0.55, curtain: 0.12 },
     length: 'long', drawn: 'long', sex: 'any',
   },
   // Renaissance long waves: parted in the middle, falling in soft waves past the shoulders.
@@ -741,6 +743,10 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
       const at = (polar) => new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth));
       const downRim = new THREE.Vector3(Math.cos(leave) * Math.cos(azimuth), -Math.sin(leave), Math.cos(leave) * Math.sin(azimuth));
       if (hairHeading(flow, at(leave), at(leave)).dot(downRim) >= away) return 0;
+      // (Nor where the column hangs: its hair falls on over the hairline, so the hang, not the roots, is what is seen there;
+      // drawn back, a curtain beside an open face began behind the painted hairline and left a bare notch at the temple.)
+      const cut = hang ? hairHangEnd(hang, azimuth) : null;
+      if (cut !== null && cut !== undefined && cut < 0.3) return 0;
       let back = 0;
       while (back < most && painted(at(leave - back)) < full) back += step;
       return back > 0 && back < most ? back + behind : 0;
