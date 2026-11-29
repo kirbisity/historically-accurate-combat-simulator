@@ -13,6 +13,7 @@
 // drawn colours of cheek, chin, neck and upper chest). The answer printed: each head's lid at rest, and the
 // page's errors. BEARD=beard (or longBeard, mustache, handlebar, stubble: the game's own keys, face.js; any other key grows nothing) in the environment gives the men that beard;
 // MAKEUP=<a look of facecustom/makeup.js> makes each a made face that wears its reference face with that makeup;
+// HAIRS=a,b,... gives the faces those hair styles in turn (hairmass.js's keys; else a bun and a clean short cut).
 // FRAMES=n steps the fight exactly n frames before the pictures (the same pose every run).
 // PRESET=<a fighter preset> dresses each as that preset (its helmet and hair kept: the body tiles show the headgear on the face's head).
 import { writeFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ if (!(await page.game())) { console.log('the game did not come up; errors:', JSO
 const result = await page.evaluate(`(async () => {
   boxer.skipIntro?.(); boxer.closeMenus?.();
   const process_preset = ${JSON.stringify(process.env.PRESET ?? 'contender')}; const base = boxer.presets[process_preset].look ?? {}; const geared = process_preset !== 'contender';
-  const process_frames = ${Number(process.env.FRAMES ?? 0)}; const process_beard = ${JSON.stringify(process.env.BEARD ?? 'none')}; const process_makeup = ${JSON.stringify(process.env.MAKEUP ?? null)};
+  const process_hairs = ${JSON.stringify((process.env.HAIRS ?? '').split(',').filter(Boolean))}; const process_frames = ${Number(process.env.FRAMES ?? 0)}; const process_beard = ${JSON.stringify(process.env.BEARD ?? 'none')}; const process_makeup = ${JSON.stringify(process.env.MAKEUP ?? null)};
   const faces = ${JSON.stringify(faces)}; const kinds = ${JSON.stringify(kindsText.split(','))}; const size = ${Number(sizeText)};
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(size * kinds.length, size * faces.length); renderer.setScissorTest(true);
@@ -35,7 +36,7 @@ const result = await page.evaluate(`(async () => {
   const info = [];
   for (let row = 0; row < faces.length; row += 1) {
     const sex = /-w[1-4]$/.test(faces[row]) ? 'female' : 'male';
-    boxer.fight([{ preset: process_preset, name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, ...(geared ? {} : { hairStyle: sex === 'female' ? 'bun' : 'cleanShort' }), facialHair: process_beard, faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row], ...(process_makeup ? { faceCustom: { sex, photo: faces[row], makeup: process_makeup } } : {}) } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
+    boxer.fight([{ preset: process_preset, name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, ...(geared ? {} : { hairStyle: process_hairs[row] ?? (sex === 'female' ? 'bun' : 'cleanShort') }), facialHair: process_beard, faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row], ...(process_makeup ? { faceCustom: { sex, photo: faces[row], makeup: process_makeup } } : {}) } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
     boxer.finishBuilding?.(); boxer.finishSkins?.();
     // (Not paused from the start: the body is painted in the face's skin over the fight's first frames, and a fight
     // paused at once shows a head on a body still in its kit's skin.)

@@ -150,13 +150,10 @@ export const BASE_BODY = {
   // `tuck`: where the neck is wider than the head's wall at the sides and the nape it keeps its width to the line and is
   // inside the wall by this share of `rise` above it.
   // `wallMargin`: the margin where the line is the head's wall itself (the jaw's angle round the nape: neckMarginAt), 2 mm:
-  // there the neck's top turns with the head (`carry`) and cannot slide into its surface, and at 3 mm the head's lower
-  // edge stood over the neck as a lip; nearer still, the heads narrower than the head of no face were widened to cover it
-  // by more than 3 mm (headlattice.js `cover`).
-  // `carry`: the neck's skin turns with the head's bone where it meets the head, none of it this far (head radii) under
-  // the line and all of it from the second up: the bend between head and neck is the 4 cm of neck under the join, and the
-  // join itself does not open or slide when the head pitches or turns.
-  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, clear: 0.08, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3, carry: [0.5, 0.1], tuck: 0.6, wallMargin: 0.02 },
+  // at 3 mm the head's lower edge stood over the neck as a lip; nearer still, the heads narrower than the head of no face
+  // were widened to cover the neck's top by more than 3 mm (headlattice.js `cover`). (The head's bone is the neck's
+  // segment's own frame, rig.js: the head does not turn on the neck's top, and the two surfaces keep their places.)
+  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, clear: 0.08, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3, tuck: 0.6, wallMargin: 0.02 },
   // The head as it is drawn on its joint (render.js HEAD_SCALE, HEAD_SEAT), in head radii (body.js headRadius, 0.055 of
   // stature: 96 mm on a man of 1.75 m). `size` and `seat`: 1.12 of the radius and 0.18 of a radius under the joint, as the
   // helmets and the neck's top were fitted. `lift`: how far above that seat it is drawn, and `smaller`: the share taken off
@@ -1470,7 +1467,7 @@ export function headJawLine(female, morph) {
  * bone's frame at rest ({ origin, x, y, z }, x forward) and the body's morph (facemorph.js faceMorphWeights).
  */
 function neckUnderHead(rig, placed, { frame, morph }, height) {
-  const { from: below, rise, margin, clear, band, inward, reach, shade, carry, tuck } = BASE_BODY.neckUnder;
+  const { from: below, rise, margin, clear, band, inward, reach, shade, tuck } = BASE_BODY.neckUnder;
   const normals = new Map();
   const { size, seat, lift, smaller } = BASE_BODY.head;
   const radius = 0.055 * height;
@@ -1562,13 +1559,9 @@ function neckUnderHead(rig, placed, { frame, morph }, height) {
     placed.set(vec.add(origin, vec.add(vec.scale(frame.y, lifted * unit), vec.add(vec.scale(frame.x, x * scale * unit), vec.scale(frame.z, z * scale * unit)))), vertex * 3);
     // (Its normal, near the line, the head's wall's there: `shade` head radii under the line none of it, at the line all.)
     const share = ease(line.y - shade, line.y, lifted) * weight;
-    // (And how much of the head's bone it turns with, `carry`: the model's own weights have no head bone, the neck's skin
-    // was the neck's bone's to its top, and a head pitched or turned on its neck slid over the neck's top: forward in a
-    // guard, the neck's back stood out behind the skull in a roll at the nape and the jaw's angle left it in a kink.)
-    const held = ease(line.y - carry[0], line.y - carry[1], lifted) * weight;
-    if ((share > 0 || held > 0) && rho > 1e-6) {
+    if (share > 0 && rho > 1e-6) {
       const wall = vec.normalize(vec.sub(vec.add(vec.scale(frame.x, x / rho), vec.scale(frame.z, z / rho)), vec.scale(frame.y, line.slope)));
-      normals.set(vertex, { normal: wall, share, held });
+      normals.set(vertex, { normal: wall, share });
     }
   }
   return normals;

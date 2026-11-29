@@ -2,8 +2,9 @@
 // posed. A contender wearing british-m2 in the fight's own guard: the skin's points behind the ears (azimuth past 110
 // degrees) within 14 cm under the head's joint, by height under the head group's origin in centimetre bins (bind pose):
 // how many, their mean share of the head's bone, and (posed, in the head's own frame) how far back of the head's axis
-// they stand at rest and now. A join that opens at the nape when the head pitches on the neck shows as points high
-// under the head with little of the head's bone, moved back or forward of where they were bound.
+// they stand at rest and now. (The head's bone is the neck's segment's own frame, rig.js: the two never turn on one
+// another, and the neck's skin is the neck's bone's to its top; what moves these points off the head is their share of
+// the chest's.)
 (async () => {
   boxer.skipIntro?.(); boxer.closeMenus?.();
   const base = boxer.presets.contender.look ?? {};

@@ -281,7 +281,7 @@ export const LOFT = {
   // `slim`: the share of that girth the neck is drawn at, the builds' own columns under it drawn in by the same share
   // (tools/blender/family girdle.py NECK.slim: the two are one dial); 1 the survey's neck.
   neck: { slim: 0.85, male: { at22: 0.375, perBmi: 0.005, lean: 0.012, trained: 0.025, height: 1.78 }, female: { at22: 0.325, perBmi: 0.0033, lean: 0.0094, trained: 0.012, height: 1.65 } },
-  heat: { reach: 0.06, bones: { trunk: ['trunk', 'lThigh', 'rThigh'], neck: ['neck', 'trunk', 'head'], '*Upper': ['*UpperArm', '*Clavicle', 'trunk'], '*Fore': ['*Forearm', '*UpperArm'], '*Thigh': ['*Thigh', 'trunk'], '*Shin': ['*Shin', '*Thigh'] } },
+  heat: { reach: 0.06, bones: { trunk: ['trunk', 'lThigh', 'rThigh'], neck: ['neck', 'trunk'], '*Upper': ['*UpperArm', '*Clavicle', 'trunk'], '*Fore': ['*Forearm', '*UpperArm'], '*Thigh': ['*Thigh', 'trunk'], '*Shin': ['*Shin', '*Thigh'] } },
   // PROOF OF CONCEPT (shoulder-poc): the armpit's hand-over from the trunk's bones to the upper arm's made narrow. Below the
   // shoulder's cap (t of the upper arm from `from` to `to`, eased) and on the arm's inner side, facing the trunk, the arm's share of
   // a point (upper arm and forearm) and the rest's are each raised to the power 1 + `sharpen` and summed to one again: whichever
@@ -3330,10 +3330,7 @@ function addBaseSkin(mesh, rig, parts, traits, uv, height, starve, { skin, reach
   mesh.heat = new Map();
   for (let index = 0; index < render.count; index += 1) {
     const heat = rig.sources.heat?.[render.source[index]];
-    // (The neck's top turns with the head, basebody.js BASE_BODY.neckUnder `carry`: that share given to the head's bone,
-    // which the model's skeleton has not: one past its own, HEAT_HEAD.)
-    const held = heat ? neckNormals?.get(render.source[index])?.held ?? 0 : 0;
-    if (heat) mesh.heat.set(start + index, held > 0 ? new Map([...[...heat].map(([bone, w]) => [bone, w * (1 - held)]), [HEAT_HEAD(), held]]) : heat);
+    if (heat) mesh.heat.set(start + index, heat);
   }
   const firstIndex = mesh.indices.length;
   for (const index of rig.triangles) mesh.indices.push(start + index);
@@ -3504,9 +3501,6 @@ function baseSlosh(figures, positions, rigid, trunk, belly, trunkShare, skin) {
  * weighted at (its weight position: the body's surface beneath it), within `LOFT.heat.reach` (m), so the cloth turns as the skin
  * under it does.
  */
-/** The head's bone among the bone-heat weights' (the model's skeleton ends at the neck): the index one past its own. */
-const HEAT_HEAD = () => baseHeatBones().length;
-
 function clothHeat(mesh) {
   const count = mesh.positions.length / 3;
   const out = new Array(count).fill(null);
@@ -3524,7 +3518,7 @@ function clothHeat(mesh) {
     const key = keyOf(p);
     (cells.get(key) ?? cells.set(key, []).get(key)).push([p, weights, skinPart(vertex)]);
   }
-  const names = [...baseHeatBones(), 'head'];
+  const names = baseHeatBones();
   // (Only the bones its part may move: a waistband or a shirt's side whose nearest skin was a hanging forearm's took the hand's
   // weight and was dragged out to the wrist in a strip. The trunk's the thighs' too: under a fat belly the waist's front drops
   // to the groin (tiltWaist), whose skin turns with the thigh; a waistband held to the trunk alone stayed as the skin and the
@@ -3575,7 +3569,7 @@ function clothHeat(mesh) {
  * breastplate), which keep theirs. The answer is written into `weights` ({ skinIndex, skinWeight }).
  */
 function baseHeatWeights(weights, heat, positions, frames, rigid) {
-  const names = [...baseHeatBones(), 'head'];
+  const names = baseHeatBones();
   const trunkBones = [BONE.pelvis, BONE.spine, BONE.chest];
   const picked = [];
   heat.forEach((weightsOf, vertex) => {
@@ -6100,7 +6094,7 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
   if (mesh.base?.neckNormals?.size) {
     for (let index = 0; index < mesh.base.count; index += 1) {
       const wall = mesh.base.neckNormals.get(mesh.base.source[index]);
-      if (!wall || !wall.share) continue;
+      if (!wall) continue;
       const at = (mesh.base.start + index) * 3;
       const mixed = [0, 1, 2].map((axis) => normals[at + axis] * (1 - wall.share) + wall.normal[axis] * wall.share);
       const length = Math.hypot(...mixed) || 1;
