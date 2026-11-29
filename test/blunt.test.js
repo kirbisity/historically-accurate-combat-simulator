@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FRAMES, P, PRESETS, buildBody } from '../src/body.js';
 import { caloriesForWeight } from '../src/physiology.js';
 import { MOVES } from '../src/moves.js';
-import { advance, armGuard, createWorld, guardOverrun, holdGuard, injuryOf, placeFighter, throwPunch } from '../src/physics.js';
+import { advance, armGuard, createWorld, guardOverrun, holdGuard, injuryOf, placeFighter, point, throwPunch } from '../src/physics.js';
 import { BLUNT, bluntPart, fleshStretch, guardGives } from '../src/physics/blunt.js';
 
 // Bodies of one height (1.75 m, a man of 27 unless said) at a weight: what feeding and training settle into (physiology.js).
@@ -11,6 +11,7 @@ const man = (kg, extra = {}) => {
   const inputs = { sex: 'male', heightCm: 175, frame: 'medium', age: 27, exercise: 0.4, style: 'boxing', ...extra };
   return { ...inputs, calories: Math.round(caloriesForWeight(inputs, kg, FRAMES[inputs.frame].lean)) };
 };
+const chestOf = (fighter) => { const hips = point(fighter.x, P.pelvis); const neck = point(fighter.x, P.neck); return hips.map((value, axis) => value + (neck[axis] - value) * 0.6); };
 const starved = man(42, { exercise: 0.15 });
 const thin = man(55, { exercise: 0.2 });
 const ordinary = man(75);
@@ -19,7 +20,7 @@ const fat = man(110, { exercise: 0.15 });
 const old = man(70, { age: 68, exercise: 0.2 });
 
 /** One blow thrown at a man standing `distance` off (his guard held against it if `guard`): the event and the man. */
-function blow(attacker, move, zone, distance, defender, { guard = false, seed = 1 } = {}) {
+function blow(attacker, move, zone, distance, defender, { guard = false, seed = 1, at = null } = {}) {
   const world = createWorld([attacker, defender], { seed });
   const [striker, struck] = world.fighters;
   placeFighter(striker, -distance / 2, 0);
@@ -27,7 +28,7 @@ function blow(attacker, move, zone, distance, defender, { guard = false, seed = 
   const think = guard ? (current) => holdGuard(current, struck, striker) : undefined;
   advance(world, 0.8, think);
   world.events.length = 0;
-  throwPunch(world, striker, move, zone);
+  throwPunch(world, striker, move, zone, at ? { at: at(struck) } : {});
   advance(world, MOVES[move].duration + 0.3, think);
   const hit = world.events.find((event) => event.attacker === striker.id && event.defender === struck.id && (event.kind === 'landed' || event.kind === 'blocked'));
   return { hit, struck, world };
@@ -96,7 +97,8 @@ test('the same staff blow on the arm: it breaks a starved man\'s and an old man\
   const taken = (defender) => {
     const rows = [];
     for (const distance of [1.6, 1.9, 2.2]) {
-      const { hit, struck } = blow(staff, 'naginataSweep', 'body', distance, defender);
+      // (Chest-high, where the guard arm is: a level sweep at the body goes to the waist, physics.js aimPoint.)
+      const { hit, struck } = blow(staff, 'naginataSweep', 'body', distance, defender, { at: (man) => chestOf(man) });
       if (hit && /Forearm|UpperArm/.test(hit.target)) rows.push({ injury: injuryOf(struck, hit.target), broke: struck.broken.size > 0, force: hit.force });
     }
     assert.ok(rows.length >= 2, 'the sweep met an arm');

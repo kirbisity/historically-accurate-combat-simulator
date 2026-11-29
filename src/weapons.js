@@ -2777,6 +2777,32 @@ export function contactShare(move, spec) {
   return move.sweetSpot ? (spec.strikeFrom + spec.length) / (2 * spec.length) : move.contactAt ?? 0.7;
 }
 
+const LEVEL_CUTS = new WeakMap();
+
+/**
+ * Whether a move is a level cut: a blade swung on a plane nearer level than upright, the planes the blade turns through from
+ * its cocked line to where it meets the mark and on to its follow-through (its `from`, `mid` and `to` directions), their
+ * mean normal within 45° of the vertical, and the hands travelling more across than down or up.
+ * Shomen, kesa and the rising cuts are upright or slanting; yoko-giri, the Mittelhau, the side blows are level.
+ */
+export function levelCut(spec) {
+  if (!spec || spec.path !== 'blade' || spec.mode !== 'swing' || !spec.from?.dir) return false;
+  let level = LEVEL_CUTS.get(spec);
+  if (level === undefined) {
+    const from = vec.normalize(spec.from.dir);
+    const to = vec.normalize(spec.to.dir);
+    const middle = spec.mid ? vec.normalize(spec.mid) : slerpDir(from, to, 0.5);
+    const unit = (v) => (vec.length(v) > 1e-6 ? vec.normalize(v) : [0, 0, 0]);
+    const normal = vec.add(unit(vec.cross(from, middle)), unit(vec.cross(middle, to)));
+    const size = vec.length(normal);
+    // (And the hands carry it more across than down or up: a draw cut turned flat as the hands drop is still a cut down.)
+    const travel = vec.sub(spec.to.hand, spec.from.hand);
+    level = size > 1e-6 && Math.abs(normal[1]) / size > Math.SQRT1_2 && Math.abs(travel[1]) < Math.hypot(travel[0], travel[2]);
+    LEVEL_CUTS.set(spec, level);
+  }
+  return level;
+}
+
 /**
  * Targets for a weapon move at time t: the main hand (local) and the blade's
  * direction. A swing is a curve from the cocked position to the follow-
@@ -2808,8 +2834,6 @@ export function bladeTargets(move, t, aim, body, spec, reachShare = 1) {
     return { hand: vec.lerp(from.hand, end, out * out), dir };
   }
   const to = { hand: scale3(move.to.hand, H), dir: vec.normalize(move.to.dir) };
-  if (t < move.windup) return from;
-  const u = Math.min(1, (t - move.windup) / (move.extendUntil - move.windup));
   const middleDir = move.mid ? vec.normalize(move.mid) : slerpDir(from.dir, to.dir, 0.5);
   // (Swung hilt first, `hilt`: the mordhau, the sword held reversed, its hilt end the hammer's head: laid on the mark by the
   // middle of the pommel's span behind the hand, physics/arts.js ART_MECHANICS.hilt: −(handle + knob 0.03) to −(handle − grip 0.07).)
@@ -2817,6 +2841,19 @@ export function bladeTargets(move, t, aim, body, spec, reachShare = 1) {
   // A quadratic curve through `middle` at u = `meet` (½ unless the move says: a weapon art meets its mark later in the
   // stroke, where the weapon, lagging the hands that drive it, has come up to its full speed).
   const meet = move.meet ?? 0.5;
+  // A level cut (levelCut) is cocked and carried through at the height it is to meet its mark, so it crosses him level there:
+  // the hands' whole path raised or lowered with the mark (to no lower than his hips nor higher than his shoulders, where
+  // a man's hands sweep a blade level). Laid at the move's own heights, a cut at a lower mark dipped to it and rose
+  // again, and met his flank still going down, its section slanting into his hips or his ribs.
+  if (levelCut(move)) {
+    const hips = body.lengths.ankle + body.lengths.shank + body.lengths.thigh;
+    const want = Math.min(hips + body.lengths.trunk, Math.max(hips, middle[1]));
+    const lift = want - (from.hand[1] * (1 - meet) + to.hand[1] * meet);
+    from.hand = [from.hand[0], from.hand[1] + lift, from.hand[2]];
+    to.hand = [to.hand[0], to.hand[1] + lift, to.hand[2]];
+  }
+  if (t < move.windup) return from;
+  const u = Math.min(1, (t - move.windup) / (move.extendUntil - move.windup));
   const control = vec.scale(vec.sub(vec.sub(middle, scale3(from.hand, (1 - meet) ** 2)), scale3(to.hand, meet * meet)), 1 / (2 * meet * (1 - meet)));
   const hand = addVec(addVec(scale3(from.hand, (1 - u) ** 2), scale3(control, 2 * u * (1 - u))), scale3(to.hand, u * u));
   return { hand, dir: u < meet ? slerpDir(from.dir, middleDir, u / meet) : slerpDir(middleDir, to.dir, (u - meet) / (1 - meet)) };

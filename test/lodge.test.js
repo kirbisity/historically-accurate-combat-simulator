@@ -116,9 +116,10 @@ test('lodging is the exception in real duels, and never a light blow', () => {
     advance(world, 40, (w, dt) => thinkAll(w, dt));
     bouts += 1;
     for (const event of world.events) {
-      if (event.kind !== 'lodged') continue;
+      if (event.kind !== 'landed' || !event.lodged) continue;
       lodged += 1;
-      assert.ok(event.depth >= 0.03, `held ${(event.depth * 100).toFixed(1)} cm in`);
+      // (Shallower only where the bone holds it: an edge in the skull's vault, LODGE.skullWall, is gripped by the bone alone.)
+      assert.ok(event.lodged.depth >= 0.03 || event.lodged.bone, `held ${(event.lodged.depth * 100).toFixed(1)} cm in`);
     }
     assert.ok(![...world.fighters[0].x, ...world.fighters[1].x].some(Number.isNaN));
   }

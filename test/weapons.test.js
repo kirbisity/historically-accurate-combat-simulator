@@ -240,7 +240,8 @@ test('a shield on arm straps is harder to tear away than one held in the fist', 
     placeFighter(swordsman, 0.8, 0);
     advance(world, 0.8);
     for (let blow = 0; blow < 3 && knight.shield; blow += 1) {
-      throwPunch(world, swordsman, 'yokogiri', 'body');
+      // (Laid on the shield's face: a level cut at the body goes to the waist, physics.js aimPoint, under a buckler held at the chest.)
+      throwPunch(world, swordsman, 'yokogiri', 'body', { at: shieldDisc(knight).centre });
       // (0.8 s, was 0.5: the ōdachi's sweep, held to its turn limit, takes longer than that, physics.js turnLimit.)
       advance(world, 0.8);
     }
