@@ -3736,6 +3736,9 @@ function shareIndex(geometry, source, name) {
 export function bareCrowdHead(fighterView) {
   if (!fighterView.baked) return false;
   if (fighterView.bareHead) return true;
+  // (A crowd man with a face of his own, faceCrowdMan, gives it back first: it was built for the helmet, with no hair. Bare-headed
+  // he is given one again, main.js keepNearFaces, with his hair.)
+  if (fighterView.faced) unfaceCrowdMan(null, fighterView);
   const bodies = [fighterView.near, fighterView.far].filter(Boolean);
   if (!bodies.length || !bodies.every((body) => body.source.bare)) return false;
   // (A head cut off took its helmet with it: nothing to show in its place.)

@@ -1997,8 +1997,6 @@ function consumeEvents() {
     // drawn in full has his own lifted off. (Built again only if his template has no second head.)
     if (event.kind === 'accessory' && event.helmet) {
       const view = state.views.find((entry) => entry.fighter.id === event.fighter);
-      // (A crowd man with a face of his own, keepNearFaces, gives it back first: it was built for the helmet, with no hair.)
-      if (view?.faced) unfaceCrowdMan(scene, view);
       if (view?.baked && !bareCrowdHead(view)) rebuildFighterView(event.fighter);
     }
     if (event.kind === 'severed') {
