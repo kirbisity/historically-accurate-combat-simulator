@@ -41,7 +41,7 @@ import { adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDyn
 import { keepDetailLoad, newDetailLoad } from './detailload.js';
 import { sceneryLodOn, sceneryLodStats, setSceneryLod } from './scenerylod.js';
 import { createTapper, createWatchCam, focusOn, frameAll, pickMan, stepAuto, stepFree, zoomBy, zoomLimits } from './watchcam.js';
-import { forgetTutorial, installTutorial, markTutorialDone, TUTORIAL, TUTORIAL_STEPS, tutorialDone, tutorialWanted } from './tutorial.js';
+import { createKnightWatch, forgetTutorial, installTutorial, markTutorialDone, TUTORIAL, TUTORIAL_STEPS, tutorialDone, tutorialWanted } from './tutorial.js';
 import { checkButtons } from './uicheck.js';
 import { ARMIES, battleOf, crewFighter, SCENARIOS, scenarioFighters } from './scenarios.js';
 import { battleTally, clock, howBeaten, notableFacts, tallyRows } from './battletally.js';
@@ -3852,8 +3852,6 @@ const YARD = {
   swing: 'naginataCut',
   fist: 'cross',
   reach: 1.9,
-  // s an execution takes from its start to its blow home and him down, at most (finisher.js: the step in, the thrust, the fall).
-  executionSeconds: 5,
 };
 const yard = { swinging: false, eventCursor: 0, lastAt: null, restart: false, disarm: false, knight: false, executed: false };
 
@@ -3872,7 +3870,7 @@ function placeYard() {
   trainee.yaw = 0;
   partner.yaw = Math.PI;
   state.before = null;
-  Object.assign(yard, { eventCursor: 0, lastAt: null, restart: false, knight: false, executed: false, executingUntil: null });
+  Object.assign(yard, { eventCursor: 0, lastAt: null, restart: false, knight: false, executed: false, watch: createKnightWatch() });
   const step = tutorial.run?.step?.key;
   if (!step) return;
   // Dead (or the knight dead other than by the execution) in the knight's steps: back to his first, and he comes on again.
@@ -3886,7 +3884,9 @@ function placeYard() {
   yardStage(`step:${step}`);
   const staged = TUTORIAL_STEPS.find((entry) => entry.key === step)?.stage;
   if (staged) yardStage(staged);
-  if (step === 'shoot' || step === 'sidearm') yardStage('bow');
+  // Begun again after the bow was his: the bow given back into his hands (the step is about the shot or the sidearm, not the
+  // bow's finding), his sword left as the bow's step left it.
+  if (step === 'shoot' || step === 'sidearm') yardRemake(trainee, { ...state.rosters.red[0], style: 'yumi' }, { keep: false });
 }
 
 /** The partner, each step (while he is the yard's, not the knight): at the guard, evade and brawl steps he closes in and swings; otherwise he stands. A man out starts the yard again. */
@@ -3939,14 +3939,14 @@ function yardStandKit(world, trainee) {
   world.kitStands = [{ id: 0, x: [YARD.standAt[0], feetFloor(trainee), YARD.standAt[1]], yaw: 0.6, taken: false }];
 }
 
-/** The partner made over where he stands (`inputs`: the knight, or the trainee's harness), his model built again, kept for a restart. */
-function yardRemake(fighter, inputs) {
+/** A man of the yard made over where he stands (`inputs`: the knight, the trainee in his harness or with his bow again), his model built again. */
+function yardRemake(fighter, inputs, { keep = true } = {}) {
   const world = state.world;
   const made = normaliseInputs(structuredClone(inputs));
   reviveFighter(world, fighter, made, { at: [fighter.x[P.pelvis * 3], feetFloor(fighter), fighter.x[P.pelvis * 3 + 2]], yaw: fighter.yaw });
   rebuildFighterView(fighter.id);
-  // (A restart rebuilds the yard from the rosters: he stays as he is now made.)
-  state.rosters[fighter.corner][0] = made;
+  // (A restart rebuilds the yard from the rosters: he stays as he is now made, unless `keep` is false.)
+  if (keep) state.rosters[fighter.corner][0] = made;
 }
 
 /** The harness put on (control.js doAction 'putOn'): the trainee in the tōsei gusoku, helmet and all, his swords with it. */
@@ -3989,7 +3989,7 @@ function yardStage(what) {
     yard.knight = true;
     yard.swinging = false;
     yard.executed = false;
-    yard.executingUntil = null;
+    yard.watch = createKnightWatch();
     state.orders.lock = partner.id;
   }
 }
@@ -4010,6 +4010,7 @@ function observeYard() {
   yard.lastAt = at;
   const seen = { blocked: 0, landed: 0, evaded: 0, rolled: 0, loosed: 0, arrowHits: 0, hits: 0, deflected: 0, bigDeflected: 0 };
   let putOn = false;
+  const blows = [];
   for (; yard.eventCursor < world.events.length; yard.eventCursor += 1) {
     const event = world.events[yard.eventCursor];
     const his = event.fighter === trainee.id;
@@ -4030,17 +4031,19 @@ function observeYard() {
       seen.deflected += 1;
       if (event.big) seen.bigDeflected += 1;
     }
-    if (event.kind === 'executionBlow' && byHim && event.fighter === partner?.id) yard.executed = true;
-    // An execution begun on him: a death while it is under way is the execution's (he may fall a step before its blow is
-    // counted home: finisher.js pushes 'executionBlow' after the blow has gone in).
-    if (event.kind === 'execution' && byHim && event.fighter === partner?.id) yard.executingUntil = event.time + YARD.executionSeconds;
+    if (event.kind === 'executionBlow' && byHim && event.fighter === partner?.id) blows.push(event.time);
     if (event.kind === 'putOn' && his) putOn = true;
   }
   if (putOn) yardPutOn();
   // The knight's steps: he is not the yard's to watch for a man out (yardStep), so here: the player dead, or the knight dead
   // but not by the execution, and the yard begins again at the knight.
-  if (yard.knight && partner?.state === 'out' && world.time < (yard.executingUntil ?? -Infinity)) yard.executed = true;
-  if (yard.knight && (trainee.state === 'out' || (partner?.state === 'out' && !yard.executed))) yard.restart = true;
+  // The knight's steps: he is not the yard's to watch for a man out (yardStep), so here (createKnightWatch): the player dead, or
+  // the knight dead but not of the execution, and the yard begins again at the knight; dead of it, the finale is done.
+  if (yard.knight && !yard.executed) {
+    const verdict = yard.watch.see({ time: world.time, blows, foeOut: partner?.state === 'out', foeUp: partner?.state === 'up', playerOut: trainee.state === 'out' });
+    if (verdict === 'executed') yard.executed = true;
+    else if (verdict === 'restart') yard.restart = true;
+  }
   const apart = partner ? Math.hypot(partner.x[P.pelvis * 3] - at[0], partner.x[P.pelvis * 3 + 2] - at[2]) : Infinity;
   const weapon = trainee.weapon?.held ? trainee.weapon : null;
   return {
@@ -4057,7 +4060,8 @@ function observeYard() {
     unarmed: !weapon,
     armoured: isYardArmoured(trainee),
     executed: yard.executed,
-    foeOut: yard.knight && partner?.state === 'out',
+    // (Out of the execution only: a death of something else is the restart's, not the finale's.)
+    foeOut: yard.knight && yard.executed && partner?.state === 'out',
   };
 }
 

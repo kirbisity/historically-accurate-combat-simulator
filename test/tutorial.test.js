@@ -2,7 +2,7 @@
 // languages, and the start again from the knight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTutorialRun, TUTORIAL, TUTORIAL_STEPS, TUTORIAL_STEPS_ZH } from '../src/tutorial.js';
+import { createKnightWatch, createTutorialRun, TUTORIAL, TUTORIAL_STEPS, TUTORIAL_STEPS_ZH } from '../src/tutorial.js';
 
 const keys = TUTORIAL_STEPS.map((step) => step.key);
 const at = (key) => {
@@ -123,4 +123,64 @@ test('a death in the knight\'s steps starts the run again at his first, from not
   assert.equal(run.progress.deflected, 0);
   assert.equal(run.done, false);
   assert.equal(run.restartAt('nowhere'), null, 'no such step: nothing');
+});
+
+test('a big deflect first, then the execution: the finale is done whichever knight step he dies in', () => {
+  for (const key of ['deflect', 'bigDeflect']) {
+    const run = at(key);
+    run.observe({ deflected: 1, bigDeflected: 1, executed: true, foeOut: true }, tick);
+    assert.equal(run.step.key, 'execute', `from ${key}, on to the last step`);
+    assert.equal(run.done, true, 'and done at once');
+    run.next();
+    assert.equal(run.finished, true, 'the tutorial complete');
+  }
+  const early = at('armour');
+  early.observe({ executed: true, foeOut: true, armoured: false }, tick);
+  assert.equal(early.step.key, 'armour', 'not before the knight\'s steps');
+});
+
+/** A knight watch fed frame by frame (60 a second) from `start` s for `seconds`, `state(t)` the frame's; the verdicts seen. */
+const watchFor = (watch, start, seconds, state) => {
+  const seen = [];
+  for (let t = start; t < start + seconds; t += 1 / 60) {
+    const verdict = watch.see({ time: t, ...state(t) });
+    if (verdict) seen.push(verdict);
+  }
+  return seen;
+};
+
+test('the knight watch: dead of the execution\'s blow (counted a step before or after his going out) is executed', () => {
+  const after = createKnightWatch();
+  assert.deepEqual(watchFor(after, 0, 0.5, (t) => ({ blows: t === 0 ? [0] : [], foeOut: t > 0.05, foeUp: t <= 0.05 })).slice(0, 1), ['executed']);
+  // Out a frame before the blow is counted home: the yard waits out the grace, then it is the execution's.
+  const before = createKnightWatch();
+  const seen = [];
+  seen.push(before.see({ time: 1, foeOut: true }));
+  seen.push(before.see({ time: 1 + 1 / 60, foeOut: true, blows: [1 + 1 / 60] }));
+  assert.deepEqual(seen, [null, 'executed']);
+  // Down from the blow and out a while later, never on his feet between: still the execution's.
+  const slow = createKnightWatch();
+  slow.see({ time: 2, blows: [2], foeUp: true });
+  assert.equal(slow.see({ time: 2.1, foeUp: false }), null);
+  assert.equal(slow.see({ time: 4, foeOut: true }), 'executed');
+});
+
+test('the knight watch: an execution he lives through, then killed otherwise, is not credited: the yard begins again', () => {
+  const watch = createKnightWatch();
+  watch.see({ time: 0, blows: [0], foeUp: true });
+  // On his feet after the blow, past the grace: forgotten.
+  assert.deepEqual(watchFor(watch, 0.02, 2, () => ({ foeUp: true })), []);
+  // Cut down by an ordinary blow later: no execution's blow near it, and after the grace, the restart.
+  const verdicts = watchFor(watch, 5, 1, () => ({ foeOut: true }));
+  assert.equal(verdicts[0], 'restart');
+  assert.ok(!verdicts.includes('executed'));
+});
+
+test('the knight watch: the player dead is a restart at once; nothing while both stand', () => {
+  const watch = createKnightWatch();
+  assert.equal(watch.see({ time: 0, foeUp: true }), null);
+  assert.equal(watch.see({ time: 0.1, playerOut: true, foeUp: true }), 'restart');
+  const killed = createKnightWatch();
+  assert.equal(killed.see({ time: 3, foeOut: true }), null, 'the grace waited out first');
+  assert.equal(killed.see({ time: 3 + TUTORIAL.executionGrace + 0.01, foeOut: true }), 'restart');
 });

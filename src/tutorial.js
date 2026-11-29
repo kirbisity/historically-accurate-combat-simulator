@@ -34,6 +34,9 @@ export const TUTORIAL = {
   brawlHits: 2,
   // The step the yard starts again from when the player dies (or the knight dies other than by the execution): the knight's first.
   restartFrom: 'deflect',
+  // s of world time an execution's blow and his going out may lie apart and still be one thing (the blow is counted a sim step
+  // or two after it has gone in: finisher.js), and the time the yard waits on a death before calling it something else.
+  executionGrace: 0.25,
   // Where a visitor's having been through the yard (finished, skipped or left) is kept.
   storageKey: 'gladiator.tutorialDone',
 };
@@ -205,6 +208,9 @@ export const TUTORIAL_STEPS = [
     mouse: 'While the <b>red point</b> shows on him, <b>click him</b> (or press <b>F</b>, <b>Finish him</b>): your point goes in through the sights of his helm. If the moment passes, big-deflect him again.',
     // Only his death by the execution ends it: a knight who lives through it fights on, and the step stays.
     done: (progress) => progress.executed && progress.foeOut,
+    // (The knight executed in any of his steps ends the finale here: a first deflect can be a big one, and he can be executed
+    // before the big deflect's lesson has come: createTutorialRun.)
+    finale: true,
   },
 ];
 
@@ -378,6 +384,10 @@ export function createTutorialRun(steps = TUTORIAL_STEPS) {
       progress.bigDeflected += state.bigDeflected ?? 0;
       progress.executed = Boolean(state.executed);
       progress.foeOut = Boolean(state.foeOut);
+      // The knight dead of the execution before his last step: on to it (its progress kept, so it is done at once).
+      const finale = steps.findIndex((each) => each.finale);
+      const from = steps.findIndex((each) => each.key === TUTORIAL.restartFrom);
+      if (progress.executed && progress.foeOut && finale > run.index && from >= 0 && run.index >= from) run.index = finale;
       if (state.guarding) progress.guarded += dt;
       check();
     },
@@ -396,6 +406,33 @@ export function createTutorialRun(steps = TUTORIAL_STEPS) {
       if (at < 0) return null;
       Object.assign(run, { index: at, progress: freshProgress(), done: false, finished: false });
       return step();
+    },
+  };
+}
+
+/**
+ * What the yard makes of the knight's end, frame by frame: `see({ time, blows, foeOut, foeUp, playerOut })` (world time s; the
+ * times of execution blows by the player on him seen this frame) returns 'executed' (he went out after an execution's blow
+ * without standing again in between, or within TUTORIAL.executionGrace before it was counted), 'restart' (the player out; or the knight out with no such blow, once the grace
+ * has passed with none) or null (nothing yet, or waiting out the grace). A blow he lives through (seen standing after the
+ * grace) is forgotten: a later death of something else is not the execution's.
+ */
+export function createKnightWatch(grace = TUTORIAL.executionGrace) {
+  let blowAt = null;
+  let outAt = null;
+  return {
+    see({ time, blows = [], foeOut = false, foeUp = false, playerOut = false }) {
+      if (playerOut) return 'restart';
+      for (const at of blows) blowAt = at;
+      if (blowAt !== null && foeUp && !foeOut && time - blowAt > grace) blowAt = null;
+      if (!foeOut) {
+        outAt = null;
+        return null;
+      }
+      outAt ??= time;
+      // (Out after the blow without having stood again since, or out a moment before it was counted home.)
+      if (blowAt !== null && outAt >= blowAt - grace) return 'executed';
+      return time - outAt > grace ? 'restart' : null;
     },
   };
 }
