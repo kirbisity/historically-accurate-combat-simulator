@@ -62,6 +62,9 @@ export const HAIR_MASS = {
   // two parted chains was drawn through the shoulder).
   chainEvery: 4,
   chainFiner: [0.6, 1.9],
+  // The ear (for a cap drawn down over it, `overEars`): its middle and spread round the head (rad from the face), and how far
+  // (of r) the hair over its top stands off the scalp to clear it (the head's fitted surface leaves the ear out).
+  ear: [1.6, 0.32, 0.17],
   // A roll's pinches (capRollSwell): at the temple and behind the ear (rad from the face), each this wide.
   rollPinch: [0.8, 2.15, 0.28],
   // (A column is not bound to a chain shorter than this share of its own hang: hairCapAndHang.)
@@ -202,8 +205,8 @@ export const HAIR_MASS = {
  *        offset (of r, + left); `round` [front, back, up, side, lift], a rounded volume (an ellipsoid about a centre lifted
  *        `lift`) the surface is blown out to; `ripple` [height, waves], finger waves; `hairline`, how far (rad) forward of the head's
  *        own hairline it comes down in front (a wig's); `roll` { out, at, atBack, sweep, width, sag, front, side, back, pinch }, a roll round the
- *        head above the hairline that the hair is combed up into (capRollSwell: a pompadour's, a wing's); none: painted
- *        only (a buzz).
+ *        head above the hairline that the hair is combed up into (capRollSwell: a pompadour's, a wing's); `overEars`, how much further
+ *        down (rad) it is drawn over the ears' tops (HAIR_MASS.ear); none: painted only (a buzz).
  *   hang: how far down it is cut at the front (`fringe`, null: the face left open), sides and back (null: not hanging
  *        there); `blunt` (cut straight) or ragged; `slope`: the sides longer to the front (an A-line bob); `drape`: how far
  *        the long hair below the jaw falls back behind the shoulders; `curl`: a bob's tips turned under; `flare`: how far
@@ -499,7 +502,8 @@ export const HAIR_SHAPES = {
   // back, a single ringlet left at each temple.
   victorianUpdo: {
     // (Parted in front and drawn back smooth to the chignon, `flow`: no cut edge at the ear; a few soft curls left at the nape.)
-    cap: { crown: 0.07, edge: 0.06, part: 0 },
+    // (`overEars`: the hair drawn down smooth over the tops of the ears, as the reference's covers them.)
+    cap: { crown: 0.07, edge: 0.06, part: 0, overEars: 0.38 },
     flow: 'tie',
     parts: [
       // (One heavy plait coiled on itself into a chignon standing out behind the head. It was a cluster of plaited loops,
@@ -770,6 +774,9 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     const forward = (cap.hairline ?? 0) * Math.max(0, Math.cos(azimuth));
     let leave = Math.min(hairLeavePolar(azimuth) + forward, cap.top ?? Infinity);
     leave -= insets[column];
+    // (Hair drawn down over the ears, `overEars`: the cap comes that much further down over each, standing off it.)
+    const overEar = (cap.overEars ?? 0) * Math.exp(-(((Math.abs(azimuth) - HAIR_MASS.ear[0]) / HAIR_MASS.ear[1]) ** 2));
+    if (overEar > 0.01) leave = Math.max(leave, hairLeavePolar(azimuth) + overEar);
     // (A shaved crown, `shaved`: the hair begins lower, and in front not at all: a bare column lies on the skin, sunk under it.)
     const start = cap.shaved ? hairShavedFrom(cap.shaved, azimuth) : 0.03;
     const bare = start >= leave - 0.04;
@@ -788,7 +795,10 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
       // Thick over the crown, thinning to the edge (a fade's cap down to nothing, so it meets the painted stubble).
       const share = (polar - start) / Math.max(1e-6, leave - start);
       let thickness = bare ? -0.02 : capThickness(cap, direction, azimuth, share, bumps);
-      if (!bare && !hangsHere) thickness *= 1 - (1 - HAIR_MASS.edgeThin) * hairSmoothstep(0.8, 1, share);
+      // (Over the ear the edge does not thin onto the skin: it lies over the ear's top, which stands out from it.)
+      const overShare = overEar > 0.01 ? Math.min(1, overEar / Math.max(1e-6, cap.overEars)) : 0;
+      if (!bare && !hangsHere) thickness *= 1 - (1 - HAIR_MASS.edgeThin) * hairSmoothstep(0.8, 1, share) * (1 - overShare);
+      if (overShare) thickness += HAIR_MASS.ear[2] * overShare * hairSmoothstep(leave - overEar - 0.1, leave - 0.12, polar);
       let length = radial.length() + thickness * r;
       // A rounded volume: blown out to it, coming back in towards the scalp at the hairline.
       const reach = bare ? 0 : roundReach(cap.round, radial.clone().normalize(), r);
