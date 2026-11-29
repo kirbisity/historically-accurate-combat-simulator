@@ -210,6 +210,8 @@ BROWS = ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 2
 NOSTRILS = [98, 97, 2, 326, 327, 294, 278, 344, 440, 275, 4, 45, 220, 115, 48, 64]
 BROW_MID = ([105, 66, 52, 65], [334, 296, 282, 295])
 IRIS = (468, 473)
+# (the lips' inner edge: what is inside it is the mouth's inside)
+MOUTH = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]
 
 
 def smoothstep(a, b, x):
@@ -447,6 +449,11 @@ def build(fid, entry, closeup, out):
     # crease) are finer than the blur and stay too.
     lo = blur(lum(flat) * cover + ref * (1 - cover), ASYM_SIGMA)
     flat = flat * np.clip(np.sqrt(lo[:, ::-1] / np.maximum(lo, 1e-3)), *ASYM_RANGE)[..., None]
+    # Nothing of the mouth's inside: where a photo's lips are parted, the dark between them and the teeth's edge are painted
+    # over with the lips' own colour from either side (the head model's mouth is shut, and its lips meet on that line).
+    inside_mouth = np.clip(blur(sample(polygon_mask(img.shape, [P[MOUTH]]), sx, sy), 1.0) * 2.0, 0, 1)
+    if inside_mouth.max() > 0.2:
+        flat = fill_from(flat, 1 - inside_mouth, sigmas=(2, 4, 8))
     # A lock of hair's shadow on the forehead (FOREHEAD_TOL): the mirror image's skin.
     over_brows = smoothstep(R_BROW * H - 0.02 * H, R_BROW * H - 0.045 * H, YY) * oval * oval[:, ::-1]
     soft = blur(lum(flat), 2.0)
