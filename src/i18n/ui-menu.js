@@ -3,6 +3,7 @@
 export const UI_MENU = {
   // ---- Home
   'menu.home.lede': { en: 'Fighters of bone, muscle and steel — every blow simulated.', zh: '骨肉为躯，钢铁为刃——每一击都是真算出来的。' },
+  // (Career is not on the home screen any more; these words wait for it.)
   'menu.home.career.kicker': { en: 'Coming soon', zh: '即将推出' },
   'menu.home.career.title': { en: 'Career', zh: '生涯' },
   'menu.home.career.text': { en: 'One fighter, bout after bout, as he rises. Being built now.', zh: '一个人，一场接一场，往上爬。正在打造中。' },
@@ -37,6 +38,10 @@ export const UI_MENU = {
   'settings.dynres.off': { en: 'Off', zh: '关' },
   'settings.dynres.on.text': { en: 'When the graphics card falls behind, the picture is drawn with fewer pixels (down to half across) and sharpens again once there is room. The menus and the fight panel stay sharp.', zh: '显卡跟不上时，画面以更少的像素绘制（最低到一半），有余力时再恢复清晰。菜单和战斗面板保持清晰。' },
   'settings.dynres.off.text': { en: 'Always the full pixels, even when the frame rate drops.', zh: '始终满分辨率，即使帧率下降。' },
+  'settings.controls': { en: 'Controls', zh: '操作' },
+  'settings.more': { en: 'More', zh: '更多' },
+  'settings.more.level': { en: 'Level Mode', zh: '关卡模式' },
+  'settings.more.levelText': { en: 'The stage levels (Dunnottar), listed with the stories.', zh: '关卡（邓诺特城堡），和故事列在一起。' },
   'settings.language': { en: 'Language', zh: '语言' },
   'settings.bench': { en: 'Open the sound bench', zh: '打开声音调试台' },
   'settings.audio': { en: 'Audio', zh: '音频' },
@@ -57,7 +62,6 @@ export const UI_MENU = {
   'settings.hitfeel.intensity': { en: '{label} intensity', zh: '{label}强度' },
   'settings.hitfeel.note': { en: 'How your blows land, each scaled by the blow itself. To try some alone: #hitfeel=kick,thump at the end of the address (or all, none).', zh: '你的每一击落下去是什么感觉，力道越大反馈越重。想单独试几项：在网址末尾加 #hitfeel=kick,thump（或 all、none）。' },
   // ---- The controls' home switch
-  'menu.controls': { en: 'Controls: {name}', zh: '操作：{name}' },
   'menu.controls.body': { en: 'Body', zh: '点身体' },
   'menu.controls.buttons': { en: 'Buttons', zh: '按键' },
   'menu.controls.legend': { en: 'Colours of the blows', zh: '招式颜色' },

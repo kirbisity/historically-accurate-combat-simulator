@@ -53,7 +53,7 @@ function faceUiRng(seed) {
  *   onBack()   leave the screen (after it has been taken down)
  *   hair       the hair to start with (a hairmass.js style), else the one kept with the face, else the sex's first
  *   onUse(face, hair) where the face is wanted (the creator's fighter), with the hair chosen: its button "Use this face"; without it the screen keeps the
- *              face in this browser and offers "Your fighter wears it" (the player's fighter in every quick fight)
+ *              face in this browser and offers "Your fighter wears it" (worn by the fighter made in Deadliest Warrior's "Make your own": menu.js wearKeptFace)
  *   storage    where the face is kept (localStorage by default)
  * Returns { face(), setFace(face), close() } (and the stage, for tests).
  */
