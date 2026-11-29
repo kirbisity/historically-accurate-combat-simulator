@@ -698,8 +698,9 @@ export function musterScreen(root, { key, level, onStart, onBack, onChange = nul
     pick.replaceChildren(
       musterEl('div', { className: 'muster-who' }, musterEl('b', {}, general ? uiIcon('crown') : null, tname(inputs.name)), musterEl('span', { textContent: kindOf(chosen.corner, inputs) })),
       musterEl('button', { type: 'button', className: played ? 'on' : 'primary', textContent: played ? t('muster.playing') : t('muster.playAs'), onclick: () => {
-        // (A side he takes a man of is his from then on: not rolled again under him.)
-        if (!played) own(chosen.corner);
+        // (A side he takes a man of is no longer the game's to roll again under him; its men and their order are left as
+        // they stand, so a set battle's side keeps the level's own formation.)
+        if (!played) sides[chosen.corner].generated = false;
         view.lead = played ? null : { corner: chosen.corner, man: inputs };
         view.order[chosen.corner] = null;
         refresh();

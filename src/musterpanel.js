@@ -186,11 +186,12 @@ export function drawTools(ctx) {
     return;
   }
   const random = toolButton('die', t('muster.random'), () => {
+    view.tierCue = false;
     ctx.adopt(army.roll(corner, { tier: view.tier, budgetScale: view.budgetScale }));
     view.brush[corner] = ctx.units[corner].find((unit) => ctx.sides[corner].men.some((inputs) => ctx.unitIdOf(corner, inputs) === unit.id))?.id ?? null;
     ctx.matched();
     ctx.refresh();
-  }, { className: 'setup-random', title: t('muster.randomTitle') });
+  }, { className: `setup-random${view.tierCue ? ' cue' : ''}`, title: t('muster.randomTitle') });
   const tier = panelSlider({
     className: 'tier', min: 0, max: 1, step: 0.05, value: view.tier, label: t('muster.tier'),
     words: [t('muster.levies'), t('muster.tier'), t('muster.elite')],
@@ -198,11 +199,11 @@ export function drawTools(ctx) {
     // (Moving it changes nothing on the field until the next Random or enemy roll: said, and the Random button lit to show where it acts.)
     onchange: (value) => {
       view.tier = value;
+      // (Kept in the view until the next Random, so the row drawn again keeps it lit.)
+      view.tierCue = true;
       ctx.say(t('muster.tierNext'));
-      random.classList.remove('cue');
-      void random.offsetWidth;
-      random.classList.add('cue');
       ctx.refresh();
+      tools.querySelector('.setup-random')?.classList.add('cue');
     },
   });
   // The enemy's budget: the player's cost times 2^value, a quarter of it to four times it (custombattle.js CUSTOM_BATTLE.budget).
