@@ -27,7 +27,7 @@ const stub = new Proxy(function stand() {}, { get: (_, key) => (key === Symbol.t
 
 async function withPage(run) {
   const kept = { THREE: globalThis.THREE, document: globalThis.document };
-  const page = fakeDocument(['home', 'quick', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen']);
+  const page = fakeDocument(['home', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen', 'face-screen']);
   globalThis.THREE = stub;
   globalThis.document = page.document;
   try {
@@ -50,7 +50,7 @@ test('Story mode holds both stories (no Level Mode card): the soldier\'s life an
     const menus = installMenus({ onMenu() {}, attract() {}, onStage: (key) => started.push(key), story: () => { lives += 1; }, level() {}, tutorial() {} });
     menus.home();
     const titles = cards(byId.home).map(titleOf);
-    assert.deepEqual(titles, ['Career', 'Story', 'Battle Mode', 'Last Stand Squad', 'Deadliest Warrior', 'Who Wins?'], 'the sandbox is a link beside the tutorial, not a mode');
+    assert.deepEqual(titles, ['Career', 'Story', 'Battle Mode', 'Last Stand Squad', 'Deadliest Warrior'], 'the sandbox is a link beside the tutorial, not a mode');
     cardTitled(byId.home, 'Story').onclick();
     assert.equal(byId['stages-screen'].hidden, false);
     assert.equal(byId.home.hidden, true);

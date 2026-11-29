@@ -202,7 +202,7 @@ const state = {
   sandboxRosters: null,
   levelRosters: {},
   // Which part of the game is on: 'home' (the fight behind the menus),
-  // 'quick', 'versus', 'level' or 'sandbox'; and what the banner's button does.
+  // 'versus', 'level' or 'sandbox'; and what the banner's button does.
   game: 'home',
   next: null,
   // The sandbox's own fighters, sizes and place, kept while elsewhere.
@@ -1650,7 +1650,7 @@ function watchCamera(world, middle, dt) {
 const cameraBar = $('#camera-bar');
 let cameraNote = '';
 function showCameraBar(watching) {
-  const show = watching && state.mode !== 'play' && !state.viewQueue?.length && $('#builder').hidden && ['sandbox', 'quick', 'versus', 'level'].includes(state.game);
+  const show = watching && state.mode !== 'play' && !state.viewQueue?.length && $('#builder').hidden && ['sandbox', 'versus', 'level'].includes(state.game);
   cameraBar.hidden = !show;
   if (!show) return;
   const free = watchCam.mode === 'free';
@@ -4359,7 +4359,7 @@ const introStage = {
     if (state.mode === 'play') $('#modes button[data-value="watch"]').click();
     state.sideAsked = false;
     $('#side-pick').hidden = true;
-    for (const id of ['home', 'quick', 'levels-screen', 'stages-screen', 'versus', 'wizard']) $(`#${id}`).hidden = true;
+    for (const id of ['home', 'levels-screen', 'stages-screen', 'versus', 'wizard']) $(`#${id}`).hidden = true;
     setGame('intro');
     state.scenario = null;
     for (const view of state.views) disposeFighterView(scene, view);

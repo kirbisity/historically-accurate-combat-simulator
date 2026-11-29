@@ -7,7 +7,7 @@
 // Nothing here draws. An edit is plain data ({ fed, armour, women }, each left out where it is not changed), kept per unit
 // on a side (custombattle.js `edits`) and applied whenever the side's men are made, so it holds for men added later too.
 
-import { FRAMES, normaliseInputs } from './body.js';
+import { DEFAULT_INPUTS, FRAMES, normaliseInputs } from './body.js';
 import { redress } from './cast.js';
 import { boltedOn, canRide, isMounted } from './horses.js';
 import { manCost } from './armycost.js';
@@ -156,4 +156,21 @@ export function armOf(inputs) {
     return weapon.shot.thrown || weapon.shot.dart ? 'spear' : 'crossbow';
   }
   return weapon.pointFrom !== undefined || (weapon.length ?? 0) >= 1.4 ? 'spear' : 'blade';
+}
+
+/**
+ * A pasted fighter's inputs made safe to draw: normalised, with every number his sheet carries (height, age, diet, training,
+ * skill) a real number, or null for a code that forges one (a string or NaN in a number's place would reach the portrait and
+ * the cost as NaN, or throw there). A code is only ever read, never trusted.
+ */
+export function soundInputs(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  let inputs;
+  try {
+    inputs = normaliseInputs(structuredClone(raw));
+  } catch {
+    return null;
+  }
+  const numbers = Object.keys(DEFAULT_INPUTS).filter((key) => typeof DEFAULT_INPUTS[key] === 'number');
+  return numbers.every((key) => Number.isFinite(inputs[key])) ? inputs : null;
 }

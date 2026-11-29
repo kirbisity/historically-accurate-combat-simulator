@@ -154,10 +154,12 @@ function fakeDocument(ids) {
   const make = (tag) => {
     const node = {
       tag, children: [], className: '', hidden: false, dataset: {}, style: { setProperty(name, value) { node.style[name] = value; } }, onclick: null, textContent: '', parent: null,
-      classList: { add(name) { node.className += ` ${name}`; }, remove() {}, contains: (name) => node.className.split(' ').includes(name) },
+      classList: { add(name) { node.className += ` ${name}`; }, toggle() {}, remove() {}, contains: (name) => node.className.split(' ').includes(name) },
       append(...items) { for (const item of items) { if (item && typeof item === 'object') item.parent = node; node.children.push(item); } },
+      prepend(...items) { for (const item of items) if (item && typeof item === 'object') item.parent = node; node.children.unshift(...items); },
       replaceChildren(...items) { node.children = []; node.append(...items); },
-      addEventListener() {}, focus() {},
+      addEventListener() {}, focus() {}, querySelector: () => null, removeAttribute() {},
+      get parentElement() { return node.parent ?? node; },
       all(test, found = []) { if (test(node)) found.push(node); node.children.forEach((child) => child?.all?.(test, found)); return found; },
     };
     return node;
@@ -177,10 +179,10 @@ function seededRandom(seed) {
   };
 }
 
-/** The menus on a fake page, the creator opened for the arena (Blood & Sand) and set to `sex` on its first step. */
+/** The menus on a fake page, the creator opened from the Deadliest Warrior screen (Make your own) and set to `sex` on its first step. */
 async function creator(sex) {
   await photoFaces();
-  const page = fakeDocument(['home', 'quick', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen']);
+  const page = fakeDocument(['home', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen', 'face-screen']);
   // render.js comes in with the menu's imports: a THREE that answers anything. (Put back for the photo faces after.)
   const stub = new Proxy(function stand() {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : stub), apply: () => stub, construct: () => stub });
   const keptThree = globalThis.THREE;
@@ -189,9 +191,9 @@ async function creator(sex) {
   const { installMenus } = await import('../src/menu.js');
   globalThis.THREE = keptThree;
   const matches = [];
-  const menus = installMenus({ onMenu() {}, attract() {}, preview() {}, stats: () => ({ weight: 80, bodyFat: 0.15, bench: 100, sprint: 4.2 }), calorieRange: () => [1500, 4000], hours: () => 5, match: (setup) => matches.push(setup) });
-  menus.quickEvent();
-  page.byId.quick.all((node) => node.tag === 'button' && /Blood & Sand/.test(node.textContent))[0].onclick();
+  const menus = installMenus({ onMenu() {}, attract() {}, preview() {}, stats: () => ({ weight: 80, bodyFat: 0.15, bench: 100, sprint: 4.2 }), calorieRange: () => [1500, 4000], hours: () => 5, match: (setup) => matches.push(setup), portrait: () => new Promise(() => {}) });
+  menus.versus();
+  page.byId.versus.all((node) => node.tag === 'button' && node.className === 'dw-own')[0].onclick();
   const wizard = page.byId.wizard;
   const find = (test) => wizard.all(test)[0];
   // The dealt fighter is a man or a woman by chance (why this test once failed in the full run, on a woman): say which.
@@ -199,7 +201,7 @@ async function creator(sex) {
   const step = (title) => find((node) => node.tag === 'button' && node.title === title).onclick();
   const select = () => find((node) => node.tag === 'select');
   const skin = () => find((node) => node.tag === 'input' && node.type === 'range' && node.ariaLabel === 'Skin');
-  return { find, step, select, skin, matches, wizard };
+  return { find, step, select, skin, matches, wizard, versus: page.byId.versus };
 }
 
 test('the creator offers the origins of the fighter\'s sex, preselects his kit\'s, and a pick resets the skin to the origin\'s tone and range', async () => {
@@ -233,7 +235,7 @@ test('the creator\'s Skin slider moves the shade within the origin\'s range, and
   const keptRandom = Math.random;
   Math.random = seededRandom(11);
   try {
-    const { find, step, select, skin, matches } = await creator('male');
+    const { find, step, select, skin, matches, versus } = await creator('male');
     step('Their face');
     select().value = 'westAfrica';
     select().onchange();
@@ -246,7 +248,8 @@ test('the creator\'s Skin slider moves the shade within the origin\'s range, and
     assert.equal(select().value, 'westAfrica');
     assert.equal(Number(skin().value), 4.3);
     step('Ready');
-    find((node) => node.tag === 'button' && node.textContent === 'Fight!').onclick();
+    find((node) => node.tag === 'button' && node.textContent === 'Use this fighter').onclick();
+    versus.all((node) => node.tag === 'button' && /\bdw-fight\b/.test(node.className))[0].onclick();
     const player = matches[0].red[0];
     assert.equal(player.look.faceRegion, 'westAfrica');
     assert.equal(player.look.skinShade, 4.3);

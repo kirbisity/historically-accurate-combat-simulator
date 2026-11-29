@@ -1,12 +1,12 @@
 // The way in: a home screen, and from it (in this order) Career (to come), Story,
-// Battle Mode, Level Mode, The Last Gate, Deadliest Warrior, Who Wins? (the quick battle: a random fighter) and the Sandbox; and a character
+// Battle Mode, Level Mode, The Last Gate, Deadliest Warrior and the Sandbox; and a character
 // creator that goes one plain
 // question at a time. The menus only choose fighters and places; the
 // fights themselves are the same world as everywhere else (main.js does
 // the starting, through the hooks it hands over).
 
 import { normaliseInputs, PRESETS } from './body.js';
-import { GLADIATORS, randomBoxer, randomCharacter, randomGladiator, weightOf } from './cast.js';
+import { randomCharacter } from './cast.js';
 import { STYLE_KEYS, STYLES } from './moves.js';
 import { CLOTH_COLORS, FACTION_KEYS, FACTIONS, factionOf, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, helmChoices, helmSlotOf, outfitOf, outfitSets, OUTFITS, pickableSets, randomColors, setCard, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
@@ -18,8 +18,9 @@ import { addBattleThumb } from './battlethumbs.js';
 import { musterScreen } from './musterview.js';
 import { customBattleScreen } from './custombattleview.js';
 import { CUSTOM_BATTLE } from './custombattle.js';
-import { lineShown, pairedOpponent, ratingOf, starsOf, styleName, WARRIORS } from './roster.js';
+import { lineShown, ratingOf, starsOf, styleName, WARRIORS } from './roster.js';
 import { WEAPONS } from './weapons.js';
+import { randomPair } from './randomfight.js';
 import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadout.js';
 import { boltedOn, breedOf, canRide, mountOf } from './horses.js';
 import { shadeGradient, shadeTone, toneShade } from './skintones.js';
@@ -36,20 +37,8 @@ import { faceCustomScreen } from './faceui/view.js';
 import { unitEditor } from './musterpanel.js';
 import { portraitPrint } from './portraits.js';
 import { fighterCode, fighterFromCode } from './savedsetups.js';
-import { armOf, armourChoices, boutFighter, editFighter } from './unitedit.js';
-import { readFaceStore, wearKeptFace } from './faceui/state.js';
-
-// The two quick battles: what each is called, where it is fought, who fights.
-export const EVENTS = {
-  boxing: {
-    title: { en: 'Prize Fight', zh: '职业拳赛' }, kicker: { en: 'Boxing', zh: '拳击' }, place: 'ring', glyph: 'glove',
-    blurb: { en: 'Gloves on, in the ring, one weight class. Any unarmed style — and they mix them.', zh: '戴上拳套，上擂台，同一个量级。徒手流派随便用——还能混着来。' },
-  },
-  gladiator: {
-    title: { en: 'Blood & Sand', zh: '血与沙' }, kicker: { en: 'Gladiator', zh: '角斗' }, place: 'colosseum', glyph: 'swords',
-    blurb: { en: 'The Colosseum. Knights, samurai, gladiators — steel, any weight, no rules.', zh: '罗马斗兽场。骑士、武士、角斗士——真刀真枪，不分量级，没有规矩。' },
-  },
-};
+import { armOf, armourChoices, boutFighter, editFighter, soundInputs } from './unitedit.js';
+import { readFaceStore } from './faceui/state.js';
 
 // What the character creator offers in each kind of fight.
 // Passive is the sandbox's: nobody makes a fighter who will not fight.
@@ -151,7 +140,7 @@ export function installMenus(game) {
   });
   const show = (id) => {
     if (!id) redraw = null;
-    for (const other of ['home', 'quick', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen', 'face-screen']) document.getElementById(other).hidden = other !== id;
+    for (const other of ['home', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen', 'face-screen']) document.getElementById(other).hidden = other !== id;
     document.body.dataset.overlay = id ?? '';
   };
   const close = () => show(null);
@@ -169,8 +158,7 @@ export function installMenus(game) {
       choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: stories, tone: 'gold' }),
       choice({ glyph: 'banner', kicker: t('menu.home.battle.kicker'), title: t('menu.home.battle.title'), text: t('menu.home.battle.text'), onClick: levels, tone: 'gold' }),
       choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' }),
-      choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus }),
-      choice({ glyph: 'bolt', kicker: t('menu.home.quick.kicker'), title: t('menu.home.quick.title'), text: t('menu.home.quick.text'), onClick: quickEvent })),
+      choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus })),
       el('div', { className: 'home-links' },
         el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
         // The sandbox (every setting: teams, bodies, layers) is a tool, not a way to play: a link here, beside the tutorial.
@@ -186,7 +174,7 @@ export function installMenus(game) {
   }
 
   // ---- The face customizer (faceui/view.js) ------------------------------------------------------------------------
-  // Opened from home (the face kept and, if ticked, worn by the player's fighter in a quick fight) and from the creator's Look
+  // Opened from home (the face kept and, if ticked, worn by the player's fighter) and from the creator's Look
   // step (`onUse`: the face put on the fighter being made, as `look.faceCustom`). It redraws itself on a switch of language.
   function faceScreen(options) {
     redraw = null;
@@ -251,36 +239,6 @@ export function installMenus(game) {
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
     body.append(panel);
     show('settings-screen');
-  }
-
-  // ---- Who Wins? (the quick battle) ------------------------------------------------
-  // One tap from here to the fight (then the side): a random fighter for you. Making your own is the smaller way.
-  function quickEvent() {
-    redraw = quickEvent;
-    const body = screen('quick', t('menu.home.quick.title'), t('menu.quick.lede'), home);
-    const random = (eventKey) => (eventKey === 'boxing' ? randomBoxer() : randomGladiator());
-    body.append(
-      el('div', { className: 'choices two' }, ...Object.entries(EVENTS).map(([key, event]) => choice({ glyph: event.glyph, kicker: pick(event.kicker), title: pick(event.title), text: pick(event.blurb), onClick: () => startQuick(key, random(key)) }))),
-      el('div', { className: 'quick-make' }, el('span', { textContent: t('menu.quick.make') }),
-        ...Object.entries(EVENTS).map(([key, event]) => el('button', { type: 'button', icon: 'pencil', textContent: pick(event.title), onclick: () => wizard({ event: key, start: random(key), finish: () => t('wizard.fight'), onDone: (inputs) => startQuick(key, inputs), onBack: quickEvent }) }))),
-    );
-    show('quick');
-  }
-
-  function startQuick(eventKey, player) {
-    const event = EVENTS[eventKey];
-    // The prize fight pairs by weight (every man fights mixed, gloved); the arena by rating: one of each kind of man, the nearer his rating to yours the likelier.
-    const arenaOpponent = () => {
-      const kinds = GLADIATORS.map((key) => ({ key, inputs: PRESETS[key] }));
-      const { key } = pairedOpponent(player, kinds.map((kind) => ({ ...kind.inputs, key: kind.key })), Math.random);
-      return randomGladiator(Math.random, key);
-    };
-    const opponent = () => (eventKey === 'boxing' ? randomBoxer(Math.random, { weightKg: weightOf(player) }) : arenaOpponent());
-    close();
-    // (The face made in the customizer, on the player's fighter when it is to be worn: faceui/state.js wearKeptFace.)
-    const worn = wearKeptFace(player);
-    const fight = () => game.match({ red: [worn], blue: [opponent()], place: event.place, game: 'quick', label: pick(event.title), next: { text: t('menu.quick.next'), run: fight } });
-    fight();
   }
 
   // ---- Last Stand Squad: a level, the squad, its places, and in (lastgate.js, squad.js) ----------------------------
@@ -520,7 +478,7 @@ export function installMenus(game) {
         side.mine.dataset.key = shown.key;
         side.mineImage.removeAttribute('src');
         const key = shown.key;
-        game.portrait(key, shown.inputs).then((url) => { if (side.mine.dataset.key === key) side.mineImage.src = url; });
+        game.portrait(key, shown.inputs).then((url) => { if (side.mine.dataset.key === key) side.mineImage.src = url; }).catch(() => {});
       }
       // His strength in stars (roster.js), the rating behind them on hover.
       const stars = starsOf(shown.inputs);
@@ -574,9 +532,21 @@ export function installMenus(game) {
             words.textContent = t('menu.versus.badCode');
             return;
           }
-          mounted[corner] = pasted.mounted;
+          // A code is whatever was pasted: its numbers checked, and the drawing guarded, so a forged one is refused, not thrown.
+          const inputs = soundInputs(pasted.inputs);
+          const before = { fighter: custom[corner], mounted: mounted[corner] };
+          try {
+            if (!inputs) throw new Error('forged code');
+            mounted[corner] = pasted.mounted;
+            setFighter(corner, { inputs, title: pasted.title, faction: pasted.faction ?? factionOf(inputs) });
+          } catch {
+            custom[corner] = before.fighter;
+            mounted[corner] = before.mounted;
+            try { draw(corner); } catch { /* the side was drawn from this before: it draws again */ }
+            words.textContent = t('menu.versus.badCode');
+            return;
+          }
           closeSheet();
-          setFighter(corner, { inputs: pasted.inputs, title: pasted.title, faction: pasted.faction ?? factionOf(pasted.inputs) });
         };
         return [el('div', { className: 'row' }, el('div', { className: 'row-head' }, el('span', { textContent: t('muster.set.code') })),
           el('div', { className: 'setup-codes' }, el('button', { type: 'button', icon: 'copy', textContent: t('muster.set.copy'), onclick: copy }), code),
@@ -610,7 +580,21 @@ export function installMenus(game) {
       const fight = () => game.match({ red: [red], blue: [blue], place, game: 'versus', label: t('menu.home.versus.title'), next: { text: t('menu.versus.rematch'), retry: true, run: fight } });
       fight();
     };
-    body.append(sides.red.section, el('div', { className: 'dw-middle' }, el('span', { className: 'dw-vs', textContent: t('menu.versus.vs') }), fightButton), sides.blue.section, sheet);
+    // Random fight (spec goal 15, randomfight.js): both corners are given the two drawn, by faction and carousel place, so the
+    // screen shows who fights, and the bout starts at once as any Deadliest Warrior bout does.
+    const randomButton = el('button', { className: 'dw-random', type: 'button', icon: 'die', textContent: t('menu.versus.random'), title: t('menu.versus.randomTitle') });
+    randomButton.onclick = () => {
+      const picked = randomPair();
+      ['red', 'blue'].forEach((corner, index) => {
+        faction[corner] = picked[index].faction;
+        at[corner] = Math.max(0, roster(corner).findIndex((warrior) => warrior.key === picked[index].key));
+        custom[corner] = null;
+        mounted[corner] = false;
+        build(corner);
+      });
+      fightButton.onclick();
+    };
+    body.append(sides.red.section, el('div', { className: 'dw-middle' }, el('span', { className: 'dw-vs', textContent: t('menu.versus.vs') }), fightButton, randomButton), sides.blue.section, sheet);
     build('red');
     build('blue');
     show('versus');
@@ -1040,5 +1024,5 @@ export function installMenus(game) {
 
   // Back to the menu from a fight.
   game.onMenu(home);
-  return { lastGate, home, levels, stories, versus, quickEvent, customBattle, close };
+  return { lastGate, home, levels, stories, versus, customBattle, close };
 }

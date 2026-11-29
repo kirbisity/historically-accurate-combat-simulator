@@ -1,4 +1,4 @@
-// The menus' strings (home, settings, the quick fight, the battle and stage lists, Deadliest Warrior, the character creator),
+// The menus' strings (home, settings, the battle and stage lists, Deadliest Warrior, the character creator),
 // the intro's and the tutorial's, by key: { en, zh } (src/i18n/ui.js).
 export const UI_MENU = {
   // ---- Home
@@ -17,9 +17,6 @@ export const UI_MENU = {
   'menu.home.versus.kicker': { en: 'Who would win?', zh: '谁更能打？' },
   'menu.home.versus.title': { en: 'Deadliest Warrior', zh: '史上最强战士' },
   'menu.home.versus.text': { en: 'Pick any two warriors and watch them, or fight as one.', zh: '任选两名战士，看他们打，或者亲自上。' },
-  'menu.home.quick.kicker': { en: 'Play now', zh: '马上开打' },
-  'menu.home.quick.title': { en: 'Who Wins?', zh: '谁会赢？' },
-  'menu.home.quick.text': { en: 'A random fighter against whoever comes. One tap.', zh: '随机一个战士，对上谁算谁。点一下就开打。' },
   'menu.home.sandbox.title': { en: 'Sandbox', zh: '沙盒' },
   'menu.home.sandbox.text': { en: 'Every setting: teams, bodies grown from diet and training, every layer.', zh: '什么都能调：阵营、靠饮食和训练长出来的身体、每一层透视。' },
   'menu.home.tutorial': { en: 'Tutorial', zh: '教学' },
@@ -59,10 +56,6 @@ export const UI_MENU = {
   'settings.hitfeel': { en: 'Hit feel', zh: '打击手感' },
   'settings.hitfeel.intensity': { en: '{label} intensity', zh: '{label}强度' },
   'settings.hitfeel.note': { en: 'How your blows land, each scaled by the blow itself. To try some alone: #hitfeel=kick,thump at the end of the address (or all, none).', zh: '你的每一击落下去是什么感觉，力道越大反馈越重。想单独试几项：在网址末尾加 #hitfeel=kick,thump（或 all、none）。' },
-  // ---- Who Wins? (the quick fight)
-  'menu.quick.lede': { en: 'Tap a fight: you get a random fighter.', zh: '选一场：给你随机发一个战士。' },
-  'menu.quick.make': { en: 'Or make your own fighter first:', zh: '或者先捏一个自己的战士：' },
-  'menu.quick.next': { en: 'Next opponent', zh: '下一个对手' },
   // ---- The controls' home switch
   'menu.controls': { en: 'Controls: {name}', zh: '操作：{name}' },
   'menu.controls.body': { en: 'Body', zh: '点身体' },
@@ -98,6 +91,8 @@ export const UI_MENU = {
   // ---- Deadliest Warrior
   'menu.versus.prev': { en: 'Previous', zh: '上一个' },
   'menu.versus.next': { en: 'Next', zh: '下一个' },
+  'menu.versus.random': { en: 'Random fight', zh: '随机对战' },
+  'menu.versus.randomTitle': { en: 'Two fighters of about the same cost and period, drawn by weight, and straight into the bout', zh: '抽两个花费相近、年代相同的战士，直接开打' },
   'menu.versus.own': { en: 'Make your own', zh: '自己捏一个' },
   'menu.versus.use': { en: 'Use this fighter', zh: '就用他' },
   'menu.versus.red': { en: 'RED', zh: '红方' },

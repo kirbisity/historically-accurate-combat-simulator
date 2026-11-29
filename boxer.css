@@ -944,8 +944,6 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
   .choices.home-choices .choice .glyph { font-size: 28px; }
 }
 /* Quick Battle: the two fights are the buttons; making your own the smaller way under them. */
-.quick-make { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; color: var(--muted); }
-.quick-make button { min-height: 44px; padding: 8px 16px; }
 
 /* The character creator's small parts, finger-sized. */
 .steps { flex-wrap: wrap; gap: 4px; }
@@ -958,7 +956,7 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
 
 /* Deadliest Warrior: tabs, arrows, the mount and make-your-own, finger-sized. */
 .dw-tab { min-height: 44px; min-width: 44px; justify-content: center; }
-.dw-mount, .dw-own { min-height: 44px; margin-top: 0; padding: 6px 14px; font-size: 13px; border-radius: var(--r-pill); }
+.dw-mount, .dw-own, .dw-random { min-height: 44px; margin-top: 0; padding: 6px 14px; font-size: 13px; border-radius: var(--r-pill); }
 /* "Make your own" sits beside the mount under his name (not over the tabs): the tabs take the top line, after the corner's name. */
 .dw-own { position: static; }
 .dw-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
@@ -1837,13 +1835,13 @@ html:lang(zh) .banner-actions button { letter-spacing: 0.04em; font-size: 14px; 
 .dw-name .dw-stars { color: var(--gold); letter-spacing: 3px; font-size: 0.9em; }
 .dw-name span { font-size: 12.5px; }
 .dw-arrow { background: rgba(var(--pit), 0.5); font-family: var(--title); }
-.dw-mount, .dw-own { font: 600 11.5px var(--display); letter-spacing: 0.08em; text-transform: uppercase; }
+.dw-mount, .dw-own, .dw-random { font: 600 11.5px var(--display); letter-spacing: 0.08em; text-transform: uppercase; }
 .dw-mount.on { background: rgba(var(--gilt), 0.2); color: var(--fg); }
 .dw-middle { position: relative; gap: 22px; }
 .dw-middle::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(var(--gilt), 0.5) 20%, rgba(var(--gilt), 0.5) 80%, transparent); z-index: -1; }
 .dw-vs { font: italic 600 24px var(--title); letter-spacing: 0.04em; background: var(--bg); padding: 0 12px; }
 .dw-fight { padding: 10px 44px; font: 700 15px var(--display); letter-spacing: 0.16em; text-transform: uppercase; box-shadow: 0 0 0 4px var(--bg); }
-html:lang(zh) .dw-fight, html:lang(zh) .dw-mount, html:lang(zh) .dw-own { letter-spacing: 0.06em; }
+html:lang(zh) .dw-fight, html:lang(zh) .dw-mount, html:lang(zh) .dw-own, html:lang(zh) .dw-random { letter-spacing: 0.06em; }
 html:lang(zh) .dw-vs { font-style: italic; }
 
 /* ---- The battles: a wall of plates, each a picture, its date in the measuring face and its name in the book face ---- */
@@ -1866,7 +1864,7 @@ html:lang(zh) .choices.home-choices .choice::after { font-size: 15px; font-famil
 .replay-intro .label-glyph { color: var(--gold); opacity: 1; }
 html:lang(zh) .replay-intro { font-size: 14.5px; }
 .dw-name span { font-size: 14px; color: var(--soft); }
-.dw-mount, .dw-own { font-size: 13px; color: var(--fg); background: rgba(var(--pit), 0.55); border-color: var(--line-strong); padding: 6px 14px; }
+.dw-mount, .dw-own, .dw-random { font-size: 13px; color: var(--fg); background: rgba(var(--pit), 0.55); border-color: var(--line-strong); padding: 6px 14px; }
 .dw-tab b { font-size: 13px; letter-spacing: 0.06em; }
 .dw-tab { color: var(--soft); }
 .dw-tab.on { color: var(--fg); }

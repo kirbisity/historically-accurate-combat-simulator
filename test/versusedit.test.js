@@ -5,7 +5,7 @@ import { manCost } from '../src/armycost.js';
 import { customUnitsOf } from '../src/custombattle.js';
 import { WARRIORS } from '../src/roster.js';
 import { fighterCode, fighterFromCode, setupCode } from '../src/savedsetups.js';
-import { armourChoices, boutFighter, editFighter, fedOf, kitArmourOf } from '../src/unitedit.js';
+import { armourChoices, boutFighter, editFighter, fedOf, kitArmourOf, soundInputs } from '../src/unitedit.js';
 
 const knight = WARRIORS.find((warrior) => warrior.faction === 'knights');
 
@@ -64,4 +64,15 @@ test('a whole side\'s code pasted gives its general (else its first man)', () =>
   assert.deepEqual(fighterFromCode(setupCode(side)).inputs, named.make(0));
   side.men[1].leads = false;
   assert.deepEqual(fighterFromCode(setupCode(side)).inputs, rank.make(0));
+});
+
+test('a pasted fighter with forged numbers is refused, and a good one comes back normalised', () => {
+  const good = soundInputs(knight.inputs);
+  assert.equal(good.style, knight.inputs.style);
+  assert.ok(Number.isFinite(manCost(good).total));
+  for (const bad of [{ heightCm: 'tall' }, { heightCm: NaN }, { calories: Infinity }, { skill: {} }, { age: '27; drop' }]) {
+    assert.equal(soundInputs({ ...knight.inputs, ...bad }), null, JSON.stringify(bad));
+  }
+  assert.equal(soundInputs(null), null);
+  assert.equal(soundInputs('x'), null);
 });
