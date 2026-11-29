@@ -83,6 +83,9 @@ export const HAIR_LOCKS = {
   stand: { crop: 0.16, short: 0.09, medium: 0.05, long: 0.02, tied: 0 },
   // (Hair combed to a parting, back or in to a tie is laid down by the comb: `combed` of that stand.)
   combed: 0.3,
+  // Hair drawn in to a tie lies under its tension: its locks' tips lift this share of what loose hair's do (at the full
+  // lift a wig dressed back to its queue stood in spikes along its top).
+  tied: 0.35,
   fullAt: 0.1,
   fullest: 1.3,
   flattest: 0.55,
@@ -125,6 +128,9 @@ export const HAIR_LOCKS = {
   // The mass under the locks is drawn this dark (it is seen only between them, in their shade; at 0.5 a crop and an afro
   // read as light patches on a dark ground, not as one head of hair).
   under: 0.72,
+  // (White or fair hair lets light through and scatters it between its locks: the depth between them is hardly darker,
+  // `underPale` for pure white. At 0.72 a powdered wig was white streaks on grey.)
+  underPale: 0.93,
   // With distance the locks thin out (lockDetail): all of them to `full` m (a duel's two men and the men about the one
   // played), `least` of them by `none` m and none beyond, where a head is a few dozen pixels and the mass alone reads the same.
   detail: { full: 6, none: 16, least: 0.35 },
@@ -631,7 +637,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     return { direction: new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth)) };
   };
   let laid = 0;
-  const lift = config.tip[texture] * r * full + (tufts ? 0 : config.stand[lengthClass] * length * (flow.kind === 'down' ? 1 : config.combed));
+  const lift = config.tip[texture] * r * full * (flow.kind === 'tie' ? config.tied : 1) + (tufts ? 0 : config.stand[lengthClass] * length * (flow.kind === 'down' ? 1 : config.combed));
   // (How far a place of the scalp lies to one side of the parting, of r; null where there is none, or behind its end.)
   const fromPart = (direction) => (flow.kind === 'part' && direction.x > -0.1 ? direction.z - flow.part : null);
   const lockOf = (seed) => {

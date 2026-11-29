@@ -185,7 +185,9 @@ export const HAIR_MASS = {
  *        back; none in front); `front`, more thickness at the front (lifted, swept back); `part`, a parting at this side
  *        offset (of r, + left); `round` [front, back, up, side, lift], a rounded volume (an ellipsoid about a centre lifted
  *        `lift`) the surface is blown out to; `ripple` [height, waves], finger waves; `hairline`, how far (rad) forward of the head's
- *        own hairline it comes down in front (a wig's); none: painted only (a buzz).
+ *        own hairline it comes down in front (a wig's); `roll` { out, at, width, sag, front, side, back }, a roll round the
+ *        head above the hairline that the hair is combed up into (capRollSwell: a pompadour's, a wing's); none: painted
+ *        only (a buzz).
  *   hang: how far down it is cut at the front (`fringe`, null: the face left open), sides and back (null: not hanging
  *        there); `blunt` (cut straight) or ragged; `slope`: the sides longer to the front (an A-line bob); `drape`: how far
  *        the long hair below the jaw falls back behind the shoulders; `curl`: a bob's tips turned under; `flare`: how far
@@ -469,12 +471,9 @@ export const HAIR_SHAPES = {
     cap: { crown: 0.07, edge: 0.06, part: 0 },
     hang: { fringe: null, sides: -0.35, back: -0.55, drape: 0.3 },
     parts: [
-      // (A cluster of plaited loops standing out behind the head.)
-      { kind: 'knot', at: [1.55, Math.PI], size: [0.26, 0.24, 0.26], lift: 0.12 },
-      { kind: 'knot', at: [1.7, 2.75], size: [0.24, 0.22, 0.24], lift: 0.1, mirror: true },
-      { kind: 'knot', at: [1.85, Math.PI], size: [0.24, 0.22, 0.26], lift: 0.12 },
-      { kind: 'knot', at: [1.35, 2.85], size: [0.22, 0.2, 0.22], lift: 0.1, mirror: true },
-      { kind: 'knot', at: [1.95, 2.8], size: [0.2, 0.2, 0.22], lift: 0.08, mirror: true },
+      // (One heavy plait coiled on itself into a chignon standing out behind the head. It was a cluster of plaited loops,
+      // seven knots, which read as balls.)
+      { kind: 'knot', at: [1.62, Math.PI], size: [0.34, 0.5, 0.5], lift: 0.04, coil: true },
       { kind: 'temples', length: 1.2 },
     ],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
@@ -482,21 +481,25 @@ export const HAIR_SHAPES = {
   // The Gibson girl (1890s-1900s): the hair puffed up and out all round the face over a pad in a soft roll, the rest twisted
   // into a knot on the top of the head.
   gibson: {
-    // (The swell round the face is the hair itself, rolled back over a pad: one full rounded volume, widest over the
-    // temples, its locks drawn up to the knot. It was a ring of separate puffs, which read as balls.)
-    cap: { crown: 0.16, edge: 0.07, front: 0.16, round: [1.26, 1.18, 1.3, 1.24, 0.18] },
-    parts: [{ kind: 'knot', at: [0.42, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.12, coil: true }],
+    // (The swell round the face is the hair itself, rolled back over a pad: a roll standing off the head all round, widest
+    // over the temples, its locks drawn up over it to the knot. It was a ring of separate puffs, which read as balls, then
+    // one rounded volume, which read as a bowl.)
+    cap: { crown: 0.1, edge: 0.07, roll: { out: 0.3, at: 0.7, width: 0.55, sag: 0.1, front: 1.1, side: 1.05, back: 0.9 } },
+    parts: [{ kind: 'knot', at: [0.3, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.1, coil: true }],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
   },
   // An Edo woman's dressed hair (the shimada family of nihongami): the sides puffed out in wings, the front lifted, a looped
   // knot on top, the back swept up from the nape in a rounded tail, pins and a comb thrust through it with hanging strands.
   edoPinned: {
     // (The wings are the hair's own volume at the sides, the cap's `round`: they were a knot each side, which read as balls.)
-    cap: { crown: 0.12, edge: 0.06, front: 0.12, round: [1.16, 1.22, 1.26, 1.36, 0.1] },
+    // (And then the cap's round volume, which read as a bowl: now the cap's roll, full at the sides (the bin), less before
+    // the brow (the maegami), and standing clear at the nape (the tabo); the knot a folded mage tied with a red cord, a comb
+    // before it and lacquered pins through it.)
+    cap: { crown: 0.07, edge: 0.06, roll: { out: 0.3, at: 0.74, width: 0.4, sag: 0.15, front: 0.5, side: 1.4, back: 1 } },
     parts: [
-      { kind: 'knot', at: [0.38, Math.PI], size: [0.26, 0.28, 0.4], lift: 0.12, band: true },
-      { kind: 'knot', at: [1.55, Math.PI], size: [0.3, 0.34, 0.5], lift: 0.06 },
-      { kind: 'pins', at: [0.45, Math.PI], count: 4, length: 0.55, colour: '#3a2216', tip: '#a8241e', dangles: { colour: '#c9a24a', length: 0.9 } },
+      { kind: 'chonmage', from: -0.85, to: -0.02, lift: 0.26, radius: 0.17, tie: '#a8241e' },
+      { kind: 'comb', at: [0.28, 0], width: 0.62, height: 0.2, colour: '#c9a24a' },
+      { kind: 'pins', at: [0.5, Math.PI], count: 4, length: 0.85, thick: 0.028, colour: '#3a2216', tip: '#a8241e', dangles: { colour: '#c9a24a', length: 0.9 } },
     ],
     length: 'tied', drawn: 'bun', sex: 'female',
   },
@@ -622,6 +625,22 @@ function capThickness(cap, direction, azimuth, share, bumps) {
   return Math.max(0.004, thickness);
 }
 
+/**
+ * How far a cap's roll (`roll`: `out` its swell, of r; `at` where its crest lies, of the way from the crown to the
+ * hairline; `width` its half width, of that way; `front`, `side`, `back`: its share before the face, over the ears and
+ * at the nape) swells the cap at an azimuth and a share of the way down, to nothing at the hairline itself (the hair's
+ * roots).
+ */
+function capRollSwell(roll, azimuth, share) {
+  const a = Math.abs(azimuth);
+  const [front, side, back] = [roll.front ?? 1, roll.side ?? 1, roll.back ?? 1];
+  const weight = a < Math.PI / 2 ? front + (side - front) * hairSmoothstep(0, Math.PI / 2, a) : side + (back - side) * hairSmoothstep(Math.PI / 2, Math.PI, a);
+  // (It rises to its crest from `width` above it, as the hair comes down from the crown, and turns under from the crest
+  // to the hairline on a round: a bell either side of the crest drew a brim.)
+  const rise = share < roll.at ? hairSmoothstep(roll.at - roll.width, roll.at, share) : Math.sqrt(Math.max(0, 1 - ((share - roll.at) / (1 - roll.at)) ** 2));
+  return roll.out * weight * rise;
+}
+
 /** How far out (from `centre`) the rounded volume `round` reaches along `direction` (a unit vector), or 0. */
 function roundReach(round, direction, r) {
   if (!round) return 0;
@@ -716,8 +735,14 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
       // (A volume rises from the hairline as the hair grows out from it: it comes back in over the last two thirds of the way
       // to an edge that does not hang, and halfway in where the hang carries on below it.)
       if (reach > length) length += (reach - length) * (hangsHere ? 1 - 0.5 * hairSmoothstep(0.5, 1, share) : 1 - hairSmoothstep(0.35, 1, share));
+      // A roll (the hair combed up and back over a pad, or dressed out in a wing): a swell of the cap round the head above
+      // the hairline, its belly sagging out over the hairline so that it stands clear of the head with a turn under it.
+      const swell = bare || !cap.roll ? 0 : capRollSwell(cap.roll, azimuth, share);
+      length += swell * r;
       thickness = (length - radial.length()) / r;
-      points.push(centre.clone().add(radial.setLength(length)));
+      const point = centre.clone().add(radial.setLength(length));
+      if (swell) point.addScaledVector(new THREE.Vector3(Math.cos(polar) * Math.cos(azimuth), -Math.sin(polar), Math.cos(polar) * Math.sin(azimuth)), swell * (cap.roll.sag ?? 0.5) * r);
+      points.push(point);
       stand.push(Math.max(0, thickness));
     }
     const scalpLength = hairLengthsOf(points).at(-1);
@@ -1512,15 +1537,24 @@ function buildHairParts(shape, parts, worn, chains, { surface, centre, r, random
       } else if (part.kind === 'chonmage') {
         // The chonmage: tied at the back of the crown where the grown hair ends, the queue laid forward over the shaved pate, over
         // the top to just short of the front, thick and oiled, its end cut square.
-        const tie = at(0.6, Math.PI, 0.03);
+        // (Its own run where the part says: `from` and `to`, rad over the top from behind the crown (negative) to before it;
+        // `lift` off the scalp and `radius` (of r); `tie`: a cord round its middle in that colour (a shimada's folded mage).)
+        const [from, to] = [part.from ?? -0.58, part.to ?? 0.34];
+        const lift = part.lift ?? 0.12;
+        const thick = part.radius ?? 0.14;
+        const tie = at(Math.abs(from) + 0.02, Math.PI, 0.03);
         addHairKnot(parts, tie.point.clone().addScaledVector(tie.normal, 0.05 * r), [0.06 * r, 0.11 * r, 0.11 * r], { segments: 10, rings: 5, facing: tie.normal });
         const path = [];
         for (let k = 0; k <= 10; k += 1) {
-          const s = -0.58 + (0.92 * k) / 10;
-          path.push(at(Math.abs(s), s < 0 ? Math.PI : 0, 0.12 + 0.04 * Math.sin((k / 10) * Math.PI)).point);
+          const s = from + ((to - from) * k) / 10;
+          path.push(at(Math.abs(s), s < 0 ? Math.PI : 0, lift + 0.04 * Math.sin((k / 10) * Math.PI)).point);
+        }
+        if (part.tie) {
+          worn.paint.set(part.tie);
+          addHairKnot(worn, path[5], [0.05 * r, (thick + 0.035) * r * 0.78, (thick + 0.035) * r], { segments: 10, rings: 5, facing: path[6].clone().sub(path[4]) });
         }
         addHairTube(parts, path, {
-          radius: (t) => r * (0.14 + 0.03 * Math.sin(t * Math.PI) - 0.02 * t),
+          radius: (t) => r * (thick + 0.03 * Math.sin(t * Math.PI) - 0.02 * t),
           sides: 10,
           flat: 0.72,
           up: new THREE.Vector3(0, 1, 0),
@@ -1593,9 +1627,11 @@ function buildHairParts(shape, parts, worn, chains, { surface, centre, r, random
           const from = point.clone().addScaledVector(heading, -0.15 * r);
           const to = point.clone().addScaledVector(heading, part.length * r);
           worn.paint.set(part.colour);
-          addHairTube(worn, [from, to], { radius: () => 0.012 * r, sides: 4 });
+          // (`thick`: the stick's radius, of r: a hairpin's 1 mm, a kanzashi's lacquered stick 3 mm and its head to match.)
+          const thick = (part.thick ?? 0.012) * r;
+          addHairTube(worn, [from, to], { radius: () => thick, sides: 4 });
           worn.paint.set(part.tip);
-          addHairKnot(worn, to, [0.035 * r, 0.035 * r, 0.035 * r], { segments: 6, rings: 4 });
+          addHairKnot(worn, to, [thick * 3, thick * 3, thick * 3], { segments: 6, rings: 4 });
           if (part.dangles && (k === 0 || k === part.count - 1)) {
             worn.paint.set(part.dangles.colour);
             for (let d = 0; d < 3; d += 1) {
@@ -1606,6 +1642,12 @@ function buildHairParts(shape, parts, worn, chains, { surface, centre, r, random
             }
           }
         }
+      } else if (part.kind === 'comb') {
+        // A comb set in the hair (a kushi before the knot): a thin half-round plate standing out of the hair at `at`, `width`
+        // across and `height` high (of r), facing the way the head faces, in its own colour.
+        const { point, normal } = at(part.at[0], mirror(part.at[1]), (shape.cap?.crown ?? 0.03) * 0.5);
+        worn.paint.set(part.colour);
+        addHairKnot(worn, point, [0.02 * r, part.height * r, (part.width * r) / 2], { segments: 12, rings: 6, facing: new THREE.Vector3(1, 0, 0).addScaledVector(normal, -normal.x).normalize() });
       } else if (part.kind === 'ropes') {
         // Locs (or fine braids, `plaited`): each rooted over the crown, lying along the scalp down to the hairline behind or
         // beside the head, then hanging free (to the shoulders behind, the jaw beside the face). The front ones start behind the
@@ -1778,7 +1820,10 @@ export function buildHairMass({ group, head, r, style, colour, random, painted =
     const locks = hairSheet({ coloured: true, lit: true });
     const laid = buildHairLocks(locks, { profile, shape, r, random, bindAt: mass.bindAt, textures: HAIR_MASS.textures, scalpRows: HAIR_MASS.scalpRows });
     const gloss = (HAIR_MASS.textures[shape.texture] ?? HAIR_MASS.textures.straight).gloss;
-    add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(HAIR_LOCKS.under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
+    // (Pale hair is less dark between its locks, HAIR_LOCKS.underPale: by the square of how light it is.)
+    const light = (0.3 * tone.r + 0.59 * tone.g + 0.11 * tone.b) ** 2;
+    const under = HAIR_LOCKS.under + (HAIR_LOCKS.underPale - HAIR_LOCKS.under) * light;
+    add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
     add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: 0.5, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
     // (The locks thin out and go with distance, hairlocks.js lockDetail.)
     if (laid) {
