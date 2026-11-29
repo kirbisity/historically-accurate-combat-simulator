@@ -215,6 +215,42 @@ export function headLattice(data, sex) {
   return read[sex];
 }
 
+/**
+ * How far a head's own points stand out past the points they were mixed from (`from` and `to`: the same lattice's points,
+ * head radii), as a ground table's entries (`polars` + 1 by `azimuths`): each point's change of distance from the centre
+ * shared among the four entries round its direction; an entry no point fell by takes its neighbours' (the table is finer
+ * than the lattice at the crown's back), and the whole is smoothed once (the lattice's points are not the table's).
+ */
+export function groundLift(from, to, polars, azimuths) {
+  const rows = polars + 1;
+  const sum = new Float32Array(rows * azimuths);
+  const weight = new Float32Array(rows * azimuths);
+  from.forEach((p, vertex) => {
+    const length = Math.hypot(p[0], p[1], p[2]);
+    if (length < 1e-9) return;
+    const change = Math.hypot(to[vertex][0], to[vertex][1], to[vertex][2]) - length;
+    const row = Math.min(polars - 1e-6, (Math.acos(Math.max(-1, Math.min(1, p[1] / length))) / Math.PI) * polars);
+    const column = ((Math.atan2(p[2], p[0]) + Math.PI) / (2 * Math.PI)) * azimuths;
+    const [r0, c0] = [Math.floor(row), Math.floor(column)];
+    for (const [r, c, share] of [[r0, c0, (1 - (row - r0)) * (1 - (column - c0))], [r0, c0 + 1, (1 - (row - r0)) * (column - c0)], [r0 + 1, c0, (row - r0) * (1 - (column - c0))], [r0 + 1, c0 + 1, (row - r0) * (column - c0)]]) {
+      const index = r * azimuths + (c % azimuths);
+      sum[index] += share * change; weight[index] += share;
+    }
+  });
+  let lift = sum.map((value, index) => (weight[index] > 1e-6 ? value / weight[index] : NaN));
+  const around = (table, r, c, own) => {
+    let [total, count] = [0, 0];
+    for (const [dr, dc] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      if ((!dr && !dc && !own) || r + dr < 0 || r + dr >= rows) continue;
+      const value = table[(r + dr) * azimuths + ((c + dc + azimuths) % azimuths)];
+      if (!Number.isNaN(value)) { total += value; count += 1; }
+    }
+    return count ? total / count : NaN;
+  };
+  for (let pass = 0; pass < rows && lift.some(Number.isNaN); pass += 1) lift = lift.map((value, index) => (Number.isNaN(value) ? around(lift, Math.floor(index / azimuths), index % azimuths, false) : value));
+  return lift.map((value, index) => (Number.isNaN(value) ? 0 : around(lift, Math.floor(index / azimuths), index % azimuths, true)));
+}
+
 /** A ground table's surface in direction (x, y, z) (any length), head radii: its distance along it, read between the table's samples. */
 export function tablePoint(table, polars, azimuths, x, y, z) {
   const length = Math.hypot(x, y, z) || 1;
@@ -379,6 +415,13 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
   // The hair's and the beard's ground: the lattices' own, mixed as they are, with the morph.
   const table = new Float32Array(lattice.bases[0].table.length);
   shares.forEach((share, base) => { if (share > 0) lattice.bases[base].table.forEach((value, index) => { table[index] += share * value; }); });
+  // (A face's own head stands off that mix by its residual, a centimetre at the sides of the widest: the ground goes
+  // with it, or hair cut to the mix lies inside the skull. A crowd's head has no residual and keeps the mix's table.)
+  if (residual) {
+    const mixed = mirrorLattice(keptRows.map((row) => keptColumns.map((column) => [0, 1, 2].map((axis) => shares.reduce((sum, share, base) => sum + share * lattice.bases[base].half[row][column][axis], 0))))).flat();
+    const lift = groundLift(mixed, own.map((p) => [p[0] * skull[0], p[1] * skull[1], p[2] * skull[2]]), data.polars, data.azimuths);
+    for (let index = 0; index < table.length; index += 1) table[index] += lift[index];
+  }
   const ground = (x, y, z) => {
     const p = tablePoint(table, data.polars, data.azimuths, x, y, z);
     return [p[0] / skull[0], p[1] / skull[1], p[2] / skull[2]];
