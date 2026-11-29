@@ -35,7 +35,7 @@ import { arenaColosseum, arenaForgetPainted, arenaPaintSteps } from './props/are
 import { harbourPort } from './props/harbour.js';
 import { subwayPuddleFilm, subwayStation } from './props/subway.js';
 import { PLACE_ARENAS } from './props/arenasize.js';
-import { swayGrass } from './clothwind.js';
+import { AIR_NOW, CLOTH_WIND, swayGrass } from './clothwind.js';
 import { coastFarPlaneGuard, coastFort, coastGabions, coastHouses, coastNetRacks, coastPalms, coastPier, coastSampans, coastShip, coastShipMaterials } from './props/coast.js';
 import { buildHarness, buildLionPelt, buildRomanKit, buildScaleShirt, netCord } from './arenaview.js';
 import { ankleFit, footFit } from './footwear.js';
@@ -3957,7 +3957,10 @@ function helmetBackFoot(helmet, headGroup) {
 //     over all of them;
 //   - about an axis from the neck out to each shoulder joint (the shoulder's top and what lies level with it before and
 //     behind: `shoulderReach`, m, and `shoulderFacing`, the least cosine between a point's way from the axis and the
-//     trunk's way up for the axis to see it);
+//     trunk's way up for the axis to see it; only what lies on its own side of the neck's root, and no round end there:
+//     with one, each shoulder's table held at its neck end the neck's column and the other shoulder as a ball some 10 to
+//     19 cm about the neck's root, and long hair on the far shoulder lay on that ball, centimetres above the skin, and
+//     slid down it outwards to the upper arm);
 //   - about a point (the thorax: a point in the chest below the neck's root): rows from below to above, columns round,
 //     as a globe's parallels and meridians. From inside the chest the shoulders' tops, the slope up into the neck, the
 //     upper back and the chest all face the point squarely, so one table holds them as one surface with no seam along
@@ -3993,15 +3996,24 @@ function helmetBackFoot(helmet, headGroup) {
 // ends an open collider's side runs on, drawn in to nothing (hairswing.js: no edge for hair to catch on). `least`: the
 // least share of a point an entry must have been given to count as reached. `proud`: how many of its points' standard
 // deviations an entry stands above their mean (the bumps within a step, a shoulder blade's edge, are under it).
-// `loose`: the share of a loose cloth's swing (clothsway.js: its looseness, at least the soft swing's floor, of the most a
-// swing reaches: 2.4 to 6.5 cm on a line infantryman's coat) its points are entered further out by. At 1 hair stands off
-// such a coat's shoulders like wings (its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
-// sheet's own half-depth) and none of it is in the coat; at 0.5, 36 mm and 2 vertices in; at 0, 27 mm and 20 in, most of
-// them at the root of the stand collar, which the tables round off (measured 2026-11-29, long hair at rest). Left at 1
-// until the collar's crease is held some other way.
+// `loose`: the share of a loose cloth's swing its points are entered further out by: of the swing as it is (hairClothStir:
+// how far his cloth hangs off his bones now, the most since the last fit, with the wind's bow and the soft swing's
+// flutter), by each point's looseness (clothsway.js: at least the soft swing's floor where the garment takes the wind).
+// A coat hanging still is where it is drawn, and hair lies on it; a coat swinging stands out by its swing. (Entered by
+// the most a swing can ever reach, 2.4 to 6.5 cm on a line infantryman's coat whether it moved or not, hair stood off
+// such a coat's shoulders like wings: its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
+// sheet's own half-depth; measured 2026-11-29, long hair at rest.)
+// `centring`: a limb's flesh does not lie round its bone's line (a forearm's stands some 3 cm to one side of the line from
+// elbow to wrist, which runs along its edge; the glove at its end is round that line): seen from a line along its edge, a
+// round limb is a table running from 1 cm to 7 in a quarter turn, which a few columns read between do not hold (the drawn
+// forearm stood up to a centimetre and more out of its collider, and hair lay in the skin). Each row of an arm's or a
+// forearm's table is therefore read about its own centre, off the axis in the bone's frame (hairFieldCentre): after a fit
+// each row's centre is moved by this share of where its table says the middle of the limb lies, so the next fit's
+// table is near enough one radius all round; `firstFits`: a man's first fit is done this many times over, for the centres
+// to be found before any hair lies on him.
 export const HAIR_FIT = {
   region: [0.12, 0.9], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, thoraxAt: 0.2, thoraxReach: 0.34, thoraxBelow: 0.16, neckMost: 0.78,
-  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1,
+  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1, centring: 0.7, firstFits: 4,
   tables: { neck: [8, 16], thorax: [19, 36], shoulder: [9, 24], trunk: [16, 36], arm: [6, 12], forearm: [7, 8] },
 };
 
@@ -4026,8 +4038,11 @@ function hairFieldsNew() {
     return {
       part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around,
       table: new Float32Array(size), sum: new Float32Array(size), squares: new Float32Array(size), weight: new Float32Array(size), radius: 0,
+      // (An arm's rows' centres, off the axis along `u` and across it: HAIR_FIT.centring.)
+      centre: own ? new Float32Array(along * 2) : null, off: 0,
       // (About a point, `ball`; with no round ends, `open`.)
-      ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
+      // (The shoulder's is open at the neck alone, `openEnd` at its far end: the upper arm begins round its joint.)
+      ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' || kind === 'shoulder' ? HAIR_FIT.open : 0, openEnd: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
     };
   });
 }
@@ -4081,8 +4096,15 @@ function hairFieldSeen(field, point) {
   } else {
     const t = Math.max(0, Math.min(1, along));
     hairFieldD.addScaledVector(hairFieldW, -t);
-    distance = hairFieldD.length();
     hairFieldAt.row = t * (field.along - 1);
+    if (field.centre) {
+      // (From its row's own centre, read between the rows as hairswing.js reads it.)
+      const r0 = Math.min(field.along - 2, Math.floor(hairFieldAt.row));
+      const fr = hairFieldAt.row - r0;
+      hairFieldD.addScaledVector(hairFieldU, -(field.centre[r0 * 2] * (1 - fr) + field.centre[r0 * 2 + 2] * fr));
+      hairFieldD.addScaledVector(hairFieldV, -(field.centre[r0 * 2 + 1] * (1 - fr) + field.centre[r0 * 2 + 3] * fr));
+    }
+    distance = hairFieldD.length();
   }
   hairFieldAt.column = field.around > 1 ? (Math.atan2(hairFieldD.dot(hairFieldV), hairFieldD.dot(hairFieldU)) / (2 * Math.PI) + 1) * field.around : 0;
   return distance;
@@ -4161,6 +4183,47 @@ function hairFieldClose(field) {
   }
 }
 
+/**
+ * An arm's rows' centres moved towards the middle of the limb as its table, just fitted, holds it (HAIR_FIT.centring): a
+ * round limb seen from a point `e` off its middle stands e further off on that side and e nearer on the other, so the mean
+ * of its reach each way times that way, doubled, is e. A row not reached all round (the armpit's side of the shoulder end)
+ * takes the centre of the row beside it. Returns the furthest any centre stands off the axis.
+ */
+function hairFieldCentre(field) {
+  const { along, around, table, centre } = field;
+  let most = 0;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let row = 0; row < along; row += 1) {
+      let whole = true;
+      let eu = 0;
+      let ev = 0;
+      for (let column = 0; column < around; column += 1) {
+        const reach = table[row * around + column];
+        if (reach <= 0) whole = false;
+        const angle = (column / around) * 2 * Math.PI;
+        eu += reach * Math.cos(angle);
+        ev += reach * Math.sin(angle);
+      }
+      if (pass === 0) {
+        field.sum[row] = whole ? 1 : 0;
+        if (whole) {
+          centre[row * 2] += (HAIR_FIT.centring * 2 * eu) / around;
+          centre[row * 2 + 1] += (HAIR_FIT.centring * 2 * ev) / around;
+        }
+      } else if (!field.sum[row]) {
+        const beside = row + 1 < along && field.sum[row + 1] ? row + 1 : row > 0 && field.sum[row - 1] ? row - 1 : -1;
+        if (beside >= 0) {
+          centre[row * 2] = centre[beside * 2];
+          centre[row * 2 + 1] = centre[beside * 2 + 1];
+        }
+      }
+      if (pass === 1) most = Math.max(most, Math.hypot(centre[row * 2], centre[row * 2 + 1]));
+    }
+  }
+  field.sum.fill(0, 0, along);
+  return most;
+}
+
 const hairSkinBase = new THREE.Vector3();
 const hairSkinPart = new THREE.Vector3();
 const hairSkinBones = [];
@@ -4231,7 +4294,7 @@ function hairFit(fighterView) {
     owners.push(Int8Array.from(owner));
     return Uint32Array.from(list);
   });
-  fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields, fitted: false, age: Infinity };
+  fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields, fitted: false, age: Infinity, stir: 0, stirSeen: 0 };
   return fit;
 }
 
@@ -4259,7 +4322,7 @@ function hairFitTables(fighterView, fit, points) {
       const { along } = hairFieldAt;
       const seen = only >= 0
         || (field.kind === 'thorax' ? distance < HAIR_FIT.thoraxReach && along * hairFieldW.length() > -HAIR_FIT.thoraxBelow
-          : field.kind === 'shoulder' ? distance < HAIR_FIT.shoulderReach && hairFieldD.dot(up) > HAIR_FIT.shoulderFacing * distance
+          : field.kind === 'shoulder' ? along >= 0 && distance < HAIR_FIT.shoulderReach && hairFieldD.dot(up) > HAIR_FIT.shoulderFacing * distance
             : along >= 0 && along <= 1 && (field.kind !== 'neck' || distance < neckMost));
       if (seen) {
         if (rigid) hairFieldRaise(field, distance + loose);
@@ -4272,7 +4335,7 @@ function hairFitTables(fighterView, fit, points) {
     mesh.updateWorldMatrix(true, false);
     hairSkinPose(mesh);
     // (Loose cloth is drawn moved off where it was cut by its swing and the wind, clothsway.js: as far as its looseness, at
-    // least the soft swing's floor for a garment that takes the wind, of the most a swing reaches.)
+    // least the soft swing's floor for a garment that takes the wind, of how far the swing stands now.)
     const sway = mesh.geometry.attributes.clothSway?.array ?? null;
     const air = mesh.geometry.attributes.clothAir?.array ?? null;
     const band = fit.bands[m];
@@ -4281,7 +4344,7 @@ function hairFitTables(fighterView, fit, points) {
       const i = band[n];
       hairSkinnedAt(mesh, i, point);
       const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
-      take(owner[n], loose * CLOTH_SWAY.reach * HAIR_FIT.loose, false);
+      take(owner[n], loose * fit.stir * HAIR_FIT.loose, false);
     }
     for (const field of fields) hairFieldLayer(field);
   });
@@ -4306,8 +4369,25 @@ function hairFitTables(fighterView, fit, points) {
     hairFieldClose(field);
     let most = 0;
     for (const value of field.table) if (value > most) most = value;
-    field.radius = most;
+    // (Its furthest reach from the axis itself: its centres stand off it.)
+    field.radius = most + (field.centre ? field.off : 0);
+    if (field.centre) field.off = hairFieldCentre(field);
   }
+}
+
+/**
+ * How far (m) his wholly loose cloth hangs off where it was cut, now: the furthest any bone's swing stands (clothsway.js
+ * ClothSwing), the wind's bow and flap at its strength now, and the soft swing's flutter where he has it; never more than
+ * a swing reaches.
+ */
+function hairClothStir(fighterView) {
+  const swing = fighterView.bones?.swing;
+  if (!swing) return 0;
+  const hung = swing.uniform.value;
+  let far = 0;
+  for (let i = 0; i < hung.length; i += 3) far = Math.max(far, Math.hypot(hung[i], hung[i + 1], hung[i + 2]));
+  const wind = Math.min(1, AIR_NOW.speed / CLOTH_WIND.fullAt);
+  return Math.min(CLOTH_SWAY.reach, far + wind * (CLOTH_SWAY.bow + CLOTH_SWAY.flap) + swing.soft.value * CLOTH_SWAY.soft.flutter.amp);
 }
 
 /**
@@ -4319,10 +4399,13 @@ function hairBodyColliders(fighterView, points, colliders) {
   const fit = hairFit(fighterView);
   hairFieldsPlace(fit.fields, points, fighterView.frames);
   fit.age += 1;
+  fit.stirSeen = Math.max(fit.stirSeen, hairClothStir(fighterView));
   if (!fit.fitted || fit.age >= HAIR_FIT.refit) {
     fit.age = 0;
+    fit.stir = fit.stirSeen;
+    fit.stirSeen = 0;
+    for (let again = fit.fitted ? 1 : HAIR_FIT.firstFits; again > 0; again -= 1) hairFitTables(fighterView, fit, points);
     fit.fitted = true;
-    hairFitTables(fighterView, fit, points);
   }
   return [colliders[0], ...fit.fields];
 }

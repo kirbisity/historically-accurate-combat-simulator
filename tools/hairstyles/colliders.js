@@ -1,12 +1,13 @@
 // Page side (not part of the game; pasted into a probe): the hair's colliders and its chains drawn over fighter 0.
 // window.__hairDebug(view) adds them to the scene and returns the group. Each collider is drawn as the surface its table
-// holds (render.js HAIR_FIT: rows along its axis, or from below to above its point, columns round from `u`), a plain capsule as a tube.
-window.__hairDebug = (v) => {
+// holds (render.js HAIR_FIT: rows along its axis, or from below to above its point, columns round from `u`), a plain capsule as a tube;
+// `only`: the parts to draw (['arm', 'forearm']).
+window.__hairDebug = (v, only = null) => {
   const sw = v.head.hairSwing;
   const g = new THREE.Group();
   const cols = { neck: 0xff00ff, thorax: 0x0000ff, shoulder: 0x00ffff, trunk: 0x00ff00, arm: 0xffff00, forearm: 0xff8800 };
   for (const c of sw.colliders) {
-    if (!cols[c.part] || c.a === c.b) continue;
+    if (!cols[c.part] || c.a === c.b || (only && !only.includes(c.part))) continue;
     const w = c.b.clone().sub(c.a);
     const u = (c.u ?? new THREE.Vector3(1, 0, 0)).clone().addScaledVector(w, -(c.u ?? new THREE.Vector3(1, 0, 0)).dot(w) / w.lengthSq()).normalize();
     const side = new THREE.Vector3().crossVectors(w, u).normalize();
@@ -30,7 +31,10 @@ window.__hairDebug = (v) => {
         const lat = (t - 0.5) * Math.PI;
         return c.a.clone().addScaledVector(w.clone().normalize(), Math.sin(lat) * radius).addScaledVector(u, Math.cos(lat) * Math.cos(angle) * radius).addScaledVector(side, Math.cos(lat) * Math.sin(angle) * radius);
       }
-      return c.a.clone().addScaledVector(w, t).addScaledVector(u, Math.cos(angle) * radius).addScaledVector(side, Math.sin(angle) * radius);
+      // (An arm's rows about their own centres, render.js HAIR_FIT.centring.)
+      const cu = c.centre ? c.centre[r0 * 2] * (1 - fr) + c.centre[r0 * 2 + 2] * fr : 0;
+      const cv = c.centre ? c.centre[r0 * 2 + 1] * (1 - fr) + c.centre[r0 * 2 + 3] * fr : 0;
+      return c.a.clone().addScaledVector(w, t).addScaledVector(u, cu + Math.cos(angle) * radius).addScaledVector(side, cv + Math.sin(angle) * radius);
     };
     for (let row = 0; row <= (rows - 1) * fine; row += 1) {
       for (let column = 0; column < around * fine; column += 1) {

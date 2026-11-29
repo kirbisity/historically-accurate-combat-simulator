@@ -92,7 +92,27 @@ window.__hairRun = async (entry, duel) => {
   const worst = (list) => list.reduce((a, b) => (b.visible > a.visible ? b : a), list[0]);
   const all = Object.values(rows);
   const w = worst([...all, ...duelRows]);
-  const strip = (row) => ({ visible: row.visible, places: row.visiblePlaces, hand: row.visibleHand, trunkOnly: row.visibleTrunkOnly, pressed: row.pressed, touching: row.touching, deepest: row.deepest, overEyes: row.overEyes, hair: row.hair, hairPlaces: row.hairPlaces, regions: row.regions });
+  // Where each deep point stands: far, over 0.6 m from his head (not hair on his body: the capture's positions for
+  // vertices it did not draw this frame; such points were all of the still poses' counts on 2026-11-29); else against the
+  // hair's own colliders (hairswing.js depthsAt, where the tree has it): outside them all by over 4 mm (missed: the tables
+  // do not hold the body there), or in one (past: the hair is drawn past where its chain was held), by the part it is
+  // deepest in.
+  const against = (row) => {
+    const swing = view.head?.hairSwing;
+    const found = { far: 0, near: 0, missed: 0, past: {} };
+    for (const p of row.deep) {
+      if (Math.hypot(p[0] - x[P.head * 3], p[1] - x[P.head * 3 + 1], p[2] - x[P.head * 3 + 2]) > 0.6) { found.far += 1; continue; }
+      found.near += 1;
+      if (!swing?.depthsAt) continue;
+      const inside = swing.depthsAt(p[0], p[1], p[2]).filter((e) => e[2] > 0.004).sort((a, b) => b[2] - a[2])[0];
+      if (!inside) found.missed += 1;
+      else found.past[inside[1]] = (found.past[inside[1]] ?? 0) + 1;
+    }
+    return found;
+  };
+  for (const row of Object.values(rows)) row.against = against(row);
+  for (const row of duelRows) row.against = against(row);
+  const strip = (row) => ({ against: row.against, visible: row.visible, places: row.visiblePlaces, hand: row.visibleHand, trunkOnly: row.visibleTrunkOnly, pressed: row.pressed, touching: row.touching, deepest: row.deepest, overEyes: row.overEyes, hair: row.hair, hairPlaces: row.hairPlaces, regions: row.regions });
   return {
     poses: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, strip(v)])),
     duel: { worstVisible: worst(duelRows).visible, meanVisible: duelRows.reduce((t, r) => t + r.visible, 0) / duelRows.length, deepest: Math.max(...duelRows.map((r) => r.deepest)), overEyes: Math.max(...duelRows.map((r) => r.overEyes)) },
@@ -112,7 +132,7 @@ for (const body of spec.bodies) {
     if (result?.error) console.log(row.key, 'ERR', result.error);
     else {
       const p = result.poses;
-      console.log(row.key.padEnd(34), 'rest', p.rest.visible, 'turnL', p.turnL.visible, 'turnR', p.turnR.visible, 'down', p.down.visible, 'back', p.back.visible, '| duel worst', result.duel.worstVisible, 'mean', result.duel.meanVisible.toFixed(1), 'deepest', Math.max(result.duel.deepest, ...Object.values(p).map((v) => v.deepest)), 'mm | eyes', Math.max(result.duel.overEyes, ...Object.values(p).map((v) => v.overEyes)));
+      console.log(row.key.padEnd(34), 'near his body: rest', p.rest.against.near, 'turned most', Math.max(p.turnL.against.near, p.turnR.against.near, p.down.against.near, p.back.against.near), 'duel worst', Math.max(...result.frames.map((f) => f.against.near)), 'mean', (result.frames.reduce((t, f) => t + f.against.near, 0) / result.frames.length).toFixed(1), '| all:', 'rest', p.rest.visible, 'turnL', p.turnL.visible, 'turnR', p.turnR.visible, 'down', p.down.visible, 'back', p.back.visible, '| duel worst', result.duel.worstVisible, 'mean', result.duel.meanVisible.toFixed(1), 'deepest', Math.max(result.duel.deepest, ...Object.values(p).map((v) => v.deepest)), 'mm | eyes', Math.max(result.duel.overEyes, ...Object.values(p).map((v) => v.overEyes)));
     }
   }
 }
