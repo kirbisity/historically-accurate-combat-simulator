@@ -199,7 +199,8 @@ export const HAIR_MASS = {
  *        beside it begins (HAIR_MASS.curtainFall); `stepped`: a blunt fringe meets the sides in a step (a hime cut); `sidesTo`: how far round
  *        (rad from the face) a blunt cut's sides run before the back's length begins (1.45: before the ear).
  *   parts: what else is drawn (see buildHairParts).
- *   texture: 'straight' (the default), 'wavy', 'curly', 'coily'. colour: the style's own (a powdered wig), else the
+ *   texture: 'straight' (the default), 'wavy', 'curly', 'coily'; `wave` { wave, length }: its own waves' height and length
+ *        in place of the texture's; `curl` { radius, pitch, from }: its own curls (hairlocks.js layCurl). colour: the style's own (a powdered wig), else the
  *        fighter's. length: the painted scalp's class (photohair.js); stubble: how dense the painted scalp is where it is
  *        shaved to stubble (an undercut's sides: the crop's density otherwise). scalp: what of the scalp is shaved bare ('pate': the
  *        front and crown; 'front': the forehead back to the crown; 'band': a band over the top). drawn: the nearest style of
@@ -221,7 +222,8 @@ export const HAIR_SHAPES = {
   cleanShort: { cap: { crown: 0.08, edge: 0.018, front: 0.2, part: -0.42 }, length: 'short', drawn: 'cleanShort', sex: 'any' },
   // The Victorian side part: longer than a short back and sides on top, oiled flat and combed over from a deep parting on
   // the left, a soft wave at the front; the sides short over the ears.
-  sidePart: { cap: { crown: 0.12, edge: 0.03, front: 0.26, part: 0.5 }, length: 'short', drawn: 'cleanShort', sex: 'male' },
+  // (Its locks the longer hair's, laid over from the parting: as short hair's they stood.)
+  sidePart: { cap: { crown: 0.12, edge: 0.03, front: 0.26, part: 0.5 }, length: 'medium', drawn: 'cleanShort', sex: 'male' },
   // Short, cut close at the sides, the top in stiff spikes standing up and back.
   spiky: { cap: { crown: 0.05, edge: 0.02 }, parts: [{ kind: 'spikes', count: 26, length: 0.34 }], length: 'short', drawn: 'spiky', sex: 'male' },
   // A fade: a raised flat top over sides shaved to stubble (the cap ends 60° down from the crown; the stubble is painted).
@@ -274,6 +276,8 @@ export const HAIR_SHAPES = {
   sweptBack: {
     cap: { crown: 0.12, edge: 0.05, front: 0.24 },
     hang: { fringe: null, sides: -0.45, back: -1.45 },
+    // (Combed back and smooth, a slow bend only: with wavy hair's own waves its ends at the nape were a tangle.)
+    wave: { wave: 0.035, length: 1.3 },
     texture: 'wavy', length: 'medium', drawn: 'midLong', sex: 'male',
   },
   // Renaissance curls: a full head of curls to the collar, standing out from the head and bushing as they fall.
@@ -287,12 +291,15 @@ export const HAIR_SHAPES = {
   // The 1920s finger-wave bob: set flat to the head in deep S-waves from a side parting, the ends in pin curls at the jaw.
   fingerWave: {
     cap: { crown: 0.06, edge: 0.04, part: 0.45, ripple: [0.06, 9] },
-    hang: { fringe: null, sides: -0.62, back: -0.55, curl: 0.14 },
-    // (Pin curls set flat in a row at the nape.)
+    hang: { fringe: null, sides: -0.62, back: -0.55, curl: 0.14, blunt: true },
+    // (Pin curls set flat in a row along the ends, from the jaw before each ear round the nape: each a lock coiled flat,
+    // two fingers across.)
     parts: [
-      { kind: 'knot', at: [1.95, Math.PI], size: [0.1, 0.13, 0.13], coil: true },
-      { kind: 'knot', at: [1.9, 2.55], size: [0.1, 0.13, 0.13], coil: true, mirror: true },
-      { kind: 'knot', at: [1.75, 2.0], size: [0.1, 0.13, 0.13], coil: true, mirror: true },
+      // (Lifted clear of the bob's own thickness, on which they lie.)
+      { kind: 'knot', at: [2.05, Math.PI], size: [0.07, 0.19, 0.19], coil: true, lift: 0.13 },
+      { kind: 'knot', at: [2.0, 2.6], size: [0.07, 0.19, 0.19], coil: true, lift: 0.13, mirror: true },
+      { kind: 'knot', at: [1.92, 2.05], size: [0.07, 0.2, 0.2], coil: true, lift: 0.14, mirror: true },
+      { kind: 'knot', at: [1.82, 1.4], size: [0.07, 0.21, 0.21], coil: true, lift: 0.17, mirror: true },
     ],
     // (Straight hair, set: the waves are the set's, the cap's `ripple`, not the hair's own curl.)
     texture: 'wavy', length: 'medium', drawn: 'midLong', sex: 'female',
@@ -307,6 +314,8 @@ export const HAIR_SHAPES = {
   longWaves: {
     cap: { crown: 0.1, edge: 0.06, part: 0 },
     hang: { fringe: null, sides: -2.3, back: -3.2, drape: 0.5, flare: 0.05, curtain: 0.2 },
+    // (Deep waves, a hand's width from crest to crest: its own, deeper than wavy hair's.)
+    wave: { wave: 0.12, length: 0.9 },
     texture: 'wavy', length: 'long', drawn: 'long', sex: 'any',
   },
   // The hime cut: a blunt fringe at the brow, side locks cut straight at the chin, the rest straight to the shoulder blades.
@@ -672,6 +681,11 @@ function roundReach(round, direction, r) {
   return (-b + Math.sqrt(Math.max(0, b * b - 4 * a * c))) / (2 * a);
 }
 
+/** A style's texture numbers (HAIR_MASS.textures), with its own waves where it gives them (`wave` on the shape). */
+export function hairTextureOf(shape) {
+  return { ...(HAIR_MASS.textures[shape.texture ?? 'straight'] ?? HAIR_MASS.textures.straight), ...(shape.wave ?? {}) };
+}
+
 /**
  * The style's columns: for each azimuth, points from the crown over the scalp to the hairline and (hanging) down to the cut,
  * in the head's local space, with the length along them (`along`, 0..1), their directions (`tangents`), the length over
@@ -685,7 +699,7 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
   const shape = hairShapeOf(style);
   if (!shape?.cap) return null;
   const { cap, hang } = shape;
-  const texture = HAIR_MASS.textures[shape.texture ?? 'straight'];
+  const texture = hairTextureOf(shape);
   // (Two octaves: the mass's lumps and the curls in them.)
   const coarse = texture.bump ? hairNoise(random, 12) : null;
   const fine = texture.bump ? hairNoise(random, 34) : null;
@@ -1854,8 +1868,10 @@ export function buildHairMass({ group, head, r, style, colour, random, painted =
     const laid = buildHairLocks(locks, { profile, shape, r, random, bindAt: mass.bindAt, textures: HAIR_MASS.textures, scalpRows: HAIR_MASS.scalpRows });
     const gloss = (HAIR_MASS.textures[shape.texture] ?? HAIR_MASS.textures.straight).gloss;
     // (Pale hair is less dark between its locks, HAIR_LOCKS.underPale: by the square of how light it is.)
+    // (Coiled hair is a felt: no depth between its tufts, HAIR_LOCKS.underFelt.)
     const light = (0.3 * tone.r + 0.59 * tone.g + 0.11 * tone.b) ** 2;
-    const under = HAIR_LOCKS.under + (HAIR_LOCKS.underPale - HAIR_LOCKS.under) * light;
+    const shade = shape.texture === 'coily' ? HAIR_LOCKS.underFelt : HAIR_LOCKS.under;
+    const under = shade + (HAIR_LOCKS.underPale - shade) * light;
     add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
     add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: 0.5, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
     // (The locks thin out and go with distance, hairlocks.js lockDetail.)

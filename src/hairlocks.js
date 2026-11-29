@@ -100,6 +100,7 @@ export const HAIR_LOCKS = {
   perWave: 6,
   // A lock sways across by this share of its texture's wave height (the rest of the wave is the mass's own, under it).
   sway: 0.75,
+  wavePhase: 0.18,
   segments: [2, 22],
   // A wavy lock bends side to side and a curl turns about its own length (a share of a full turn each wave: a curl is a
   // ribbon wound round, a wave a ribbon swaying); the wavelength and height are the texture's own (hairmass.js HAIR_MASS.textures).
@@ -109,7 +110,11 @@ export const HAIR_LOCKS = {
   lean: 0.6,
   // Where the hair is parted no lock is rooted within this (of r) of the parting, and none crosses it: the parting shows as
   // a line of scalp's shade between the two sides.
-  partClear: 0.07,
+  partClear: 0.022,
+  // Along a parting a lock is rooted each side of it every half width, within `partRoots` (of r) of it: the parting is
+  // the line the two rows of roots leave between them (a clear strip 0.07 either side with locks by chance beside it was
+  // a smooth bare patch, not a line).
+  partRoots: [0.03, 0.07],
   // A lock runs on past a free edge by up to this (of r), each by its own share of it: a centimetre or so of tips over the
   // hairline, the cut or the hem, no two ending level.
   over: 0.14,
@@ -132,6 +137,9 @@ export const HAIR_LOCKS = {
   // (White or fair hair lets light through and scatters it between its locks: the depth between them is hardly darker,
   // `underPale` for pure white. At 0.72 a powdered wig was white streaks on grey.)
   underPale: 0.93,
+  // (Coiled hair is a felt, tuft against tuft: the mass between them is hardly darker; at 0.72 an afro's tufts were flakes
+  // on a dark ground face-on.)
+  underFelt: 0.9,
   // With distance the locks thin out (lockDetail): all of them to `full` m (a duel's two men and the men about the one
   // played), `least` of them by `none` m and none beyond, where a head is a few dozen pixels and the mass alone reads the same.
   detail: { full: 6, none: 16, least: 0.35 },
@@ -178,7 +186,7 @@ export function lockTexture(texture = 'straight') {
       // wide where a tuft is about square.)
       paint.translate(tile * wide, 0);
       paint.scale(1, size / wide);
-      const gaps = Array.from({ length: 9 }, () => [random() * wide, random() * wide, wide * (0.05 + 0.07 * random())]);
+      const gaps = Array.from({ length: 5 }, () => [random() * wide, random() * wide, wide * (0.04 + 0.05 * random())]);
       for (let coil = 0; coil < 230; coil += 1) {
         const x = wide * (0.5 + (random() + random() - 1) * 0.42);
         const y = wide * (0.04 + 0.92 * random());
@@ -371,7 +379,8 @@ function lockSurface(profile, scalpRows) {
 export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textures, scalpRows }) {
   const config = HAIR_LOCKS;
   const texture = shape.texture ?? 'straight';
-  const wave = textures[texture] ?? textures.straight;
+  // (With the style's own waves, hairmass.js hairTextureOf.)
+  const wave = { ...(textures[texture] ?? textures.straight), ...(shape.wave ?? {}) };
   const flow = hairFlowOf(shape);
   const surface = lockSurface(profile, scalpRows);
   const { columns, centre } = profile;
@@ -498,7 +507,10 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     if (path.length < 2) return false;
     const tile = Math.floor(random() * tiles);
     const flip = random() < 0.5 ? 1 : -1;
-    const phase = random() * Math.PI * 2;
+    // (Waves run together: neighbouring locks wave nearly in step, the phase turning slowly round the head, each lock
+    // `wavePhase` of a turn off it. Each in its own phase, deep waves crossed one another as a crimp.)
+    const round = Math.atan2(path[0].point.z, path[0].point.x);
+    const phase = 2.2 * Math.sin(2 * round) + 1.3 * Math.sin(5 * round + 1) + (random() - 0.5) * Math.PI * 2 * config.wavePhase;
     // (Hair drawn to a tie is combed side by side: it leans across by `tied` of that.)
     const lean = tufts ? 0 : (random() * 2 - 1) * config.lean * wide * (flow.kind === 'tie' ? config.tied : 1);
     const base = sheet.positions.length / 3;
@@ -693,6 +705,19 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     // (A curl is rooted on the scalp, as the hair is: begun part of the way down a hang, curls lay every way over one another.)
     const row = along < column.scalpLength || !column.hangs || curl ? Math.sqrt(random()) * scalpRows : scalpRows + ((along - column.scalpLength) / Math.max(1e-6, column.total - column.scalpLength)) * (rows - scalpRows) * 0.92;
     seeds.push(seedOn(c, row));
+  }
+  if (flow.kind === 'part') {
+    const along = (width * 0.5) / r;
+    for (let turn = -0.1; turn < 1.6; turn += along) {
+      for (const side of [-1, 1]) {
+        const z = flow.part + side * (config.partRoots[0] + (config.partRoots[1] - config.partRoots[0]) * random());
+        const flat = Math.sqrt(Math.max(0, 1 - z * z));
+        const direction = new THREE.Vector3(Math.sin(turn + along * random()) * flat, Math.cos(turn) * flat, z).normalize();
+        const place = surface.at(direction);
+        if (place.bare || place.past > -0.05 || place.before > 0) continue;
+        seeds.push({ direction, flat: Boolean(curl) });
+      }
+    }
   }
   // Under curls the scalp's own hair is combed locks, as any head's: flat locks over the scalp alone, `curlUnder` deep
   // (with curls only, wound where they hang free, the crown between them was the bare mass, a shell).
