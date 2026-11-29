@@ -9,8 +9,9 @@
 // plain (the bare shape from the front); quarter-fine0 (three quarters without the face's own normal map),
 // quarter-relief0 (without the base's relief map either), quarter-plain (the bare shape); gain0, gain1, gain2
 // (the front with the face's own normal map at that strength); body-front, body-quarter, body-profile (the head on its
-// body in the game's own scene and light, 42 cm of it: the neck's join is judged there). The answer printed: each head's lid at rest, and the
-// page's errors.
+// body under this bench's light, 42 cm of it: the neck's join is judged there; with body-front the answer carries the
+// drawn colours of cheek, chin, neck and upper chest). The answer printed: each head's lid at rest, and the
+// page's errors. BEARD=full (or goatee, mustache) in the environment gives the men that beard.
 import { writeFileSync } from 'node:fs';
 import { openPage } from './cdp.mjs';
 const [out, sizeText, kindsText, ...faces] = process.argv.slice(2);
@@ -19,6 +20,7 @@ if (!(await page.game())) { console.log('the game did not come up; errors:', JSO
 const result = await page.evaluate(`(async () => {
   boxer.skipIntro?.(); boxer.closeMenus?.();
   const base = boxer.presets.contender.look ?? {};
+  const process_beard = ${JSON.stringify(process.env.BEARD ?? 'none')};
   const faces = ${JSON.stringify(faces)}; const kinds = ${JSON.stringify(kindsText.split(','))}; const size = ${Number(sizeText)};
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(size * kinds.length, size * faces.length); renderer.setScissorTest(true);
@@ -30,33 +32,46 @@ const result = await page.evaluate(`(async () => {
   const info = [];
   for (let row = 0; row < faces.length; row += 1) {
     const sex = /-w[1-4]$/.test(faces[row]) ? 'female' : 'male';
-    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: 'none', faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
+    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: process_beard, faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
     boxer.finishBuilding?.(); boxer.finishSkins?.();
     // (Not paused from the start: the body is painted in the face's skin over the fight's first frames, and a fight
     // paused at once shows a head on a body still in its kit's skin.)
     await new Promise((resolve) => setTimeout(resolve, 4500));
     boxer.state.paused = true;
-    // (On the body first, while the head is still the fight's: the game's scene through this camera.)
+    // (On the body first, while the head is still the fight's: the whole fighter under this bench's light, and in the
+    // front view the drawn colour of four patches down him: cheek, chin, neck, upper chest.)
+    const patches = {};
     {
-      const head = boxer.state.views[0].head; head.group.updateWorldMatrix(true, false);
+      const fighterView = boxer.state.views[0]; const head = fighterView.head; head.group.updateWorldMatrix(true, false);
       const lid = head.shell.mesh.material.userData.lid; if (lid) lid.value = 0;
       const at = new THREE.Vector3().setFromMatrixPosition(head.group.matrixWorld);
       const forward = new THREE.Vector3(1, 0, 0).transformDirection(head.group.matrixWorld); const left = new THREE.Vector3(0, 0, 1).transformDirection(head.group.matrixWorld);
       const wide = new THREE.PerspectiveCamera(16, 1, 0.05, 200);
+      const home = fighterView.group.parent; scene.add(fighterView.group);
+      const gl = renderer.getContext();
       kinds.forEach((kind, tile) => {
         const [view, how] = kind.split('-');
         if (view !== 'body') return;
         const [x, z] = how === 'quarter' ? [0.8, 0.6] : how === 'profile' ? [0.02, 1] : [1, 0];
         wide.position.copy(at).addScaledVector(forward, x * 1.5).addScaledVector(left, z * 1.5); wide.position.y -= 0.05;
-        wide.lookAt(at.x, at.y - 0.06, at.z);
+        wide.lookAt(at.x, at.y - 0.06, at.z); wide.updateMatrixWorld();
+        sun.position.copy(at).addScaledVector(forward, x * 2 + 0.5).addScaledVector(left, z * 2); sun.position.y += 1.2; sun.target.position.copy(at); sun.target.updateMatrixWorld();
         const leftEdge = tile * size; const bottom = (faces.length - 1 - row) * size;
         renderer.setViewport(leftEdge, bottom, size, size); renderer.setScissor(leftEdge, bottom, size, size);
-        let world = head.group; while (world.parent) world = world.parent;
-        renderer.render(world, wide);
+        renderer.render(scene, wide);
+        if (how !== 'front') return;
+        for (const [name, across, down] of [['cheek', 0.035, 0.03], ['chin', 0, 0.092], ['neck', 0, 0.15], ['chest', 0, 0.25]]) {
+          const point = at.clone().addScaledVector(left, across).addScaledVector(forward, 0.06); point.y -= down; point.project(wide);
+          const px = Math.round(leftEdge + (point.x * 0.5 + 0.5) * size); const py = Math.round(bottom + (point.y * 0.5 + 0.5) * size);
+          const bytes = new Uint8Array(9 * 9 * 4); gl.readPixels(px - 4, py - 4, 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+          patches[name] = [0, 1, 2].map((c) => Math.round(bytes.filter((_, i) => i % 4 === c).reduce((sum, v) => sum + v, 0) / 81));
+        }
       });
+      (home ?? scene).add(fighterView.group); if (!home) scene.remove(fighterView.group);
+      sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
     }
     const head = boxer.state.views[0].head; const mesh = head.shell.mesh; const painted = mesh.material; const uniforms = painted.userData.scalp;
-    info.push({ face: faces[row], worn: painted.userData.photoFace ?? null, lid: painted.userData.lid?.value ?? null });
+    info.push({ face: faces[row], worn: painted.userData.photoFace ?? null, lid: painted.userData.lid?.value ?? null, patches });
     if (painted.userData.lid) painted.userData.lid.value = 0;
     if (mesh.geometry.userData.headLod) mesh.geometry.setIndex(mesh.geometry.userData.headLod.near);
     mesh.onBeforeRender = () => {};

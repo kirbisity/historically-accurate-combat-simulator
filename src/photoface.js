@@ -285,6 +285,13 @@ export function customFaceId(face, sex) {
 }
 
 /**
+ * A fighter's one skin colour where he has a photo face ('#rrggbb': his cast's, which is his face's own photograph's tone,
+ * a shade off where his look asks for one), or null where he has none. The head's material is this colour (photoSkinMaterial),
+ * and the body, the hands and a crowd's batch are painted in it (render.js lookOf), so head and neck are one skin.
+ */
+export const fighterSkin = (inputs, outfitRegion = null) => photoFaceFor(inputs, outfitRegion)?.skin ?? null;
+
+/**
  * The cast of a made face (facecustom/schema.js): its face (customFaceId), its skin at the face's tone (its head is its
  * preset's own mix of the base heads, its sliders the fighter's own departures: facecustom/solver.js), and the detail a
  * man of that people and age is painted with. The same for the same face, every time. Null as photoFaceFor's is.

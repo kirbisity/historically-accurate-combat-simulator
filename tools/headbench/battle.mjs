@@ -15,7 +15,7 @@ if (up) {
   await sleep(9000); await shot('battle');
   await page.evaluate(`(() => { boxer.fight([{ preset: 'knight' }], [{ preset: 'samurai' }], { place: 'meadow', seed: 3 }); boxer.finishBuilding?.(); })()`);
   await sleep(3500); await shot('helmets');
-  await page.evaluate(`(() => { const look = boxer.presets.contender.look ?? {}; boxer.fight([{ preset: 'contender', look: { ...look, facialHair: 'full', faceId: 'iranian-m1' } }], [{ preset: 'contender', look: { ...look, facialHair: 'goatee', faceId: 'westAfrican-m1' } }], { place: 'meadow', seed: 3 }); boxer.finishBuilding?.(); })()`);
+  await page.evaluate(`(() => { const look = boxer.presets.contender.look ?? {}; boxer.fight([{ preset: 'contender', sex: 'male', look: { ...look, skinShade: undefined, skinTone: undefined, facialHair: 'full', faceRegion: 'iranian', faceId: 'iranian-m1' } }], [{ preset: 'contender', sex: 'male', look: { ...look, skinShade: undefined, skinTone: undefined, facialHair: 'goatee', faceRegion: 'westAfrican', faceId: 'westAfrican-m1' } }], { place: 'meadow', seed: 3 }); boxer.finishBuilding?.(); })()`);
   await sleep(3500); await shot('beards');
 }
 console.log('game up:', up, 'errors:', JSON.stringify(page.errors.slice(0, 8)).slice(0, 800));

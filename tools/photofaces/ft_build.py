@@ -95,22 +95,24 @@ SIDE_DELIGHT = (8, 0.7, 0.3)
 # over `across` (share of its width, a Gaussian's) about each eye; the eyes' openings kept as they are.
 UNDER_BROW = {'gap': 0.02, 'lid': 1.2, 'sigma': 4.0, 'across': 0.04}
 # One-sided light divided out over this blur (texels), each texel moved by no more than ASYM_RANGE.
+# Under the eyes a photo's bags are a light fold over a dark one, finer than the broad light's blur and coarser than the
+# skin's grain: on the head model, lit again, they read ten years older. Over `reach` about a point `drop` (of the atlas's
+# height) under each eye, the skin's lightness between the two blurs `band` (texels) is taken out, `share` of it.
+UNDER_EYE = {'reach': (0.04, 0.022), 'drop': 0.035, 'band': (1.5, 8.0), 'share': 0.8}
 ASYM_SIGMA = 5
 ASYM_RANGE = (0.75, 1.33)
 # A lock of hair's shadow on the forehead is darker than a one-sided light: where the forehead (over the brows, so it is
 # not a brow) is darker than its mirror image by more than FOREHEAD_TOL of it, it is the mirror image's skin.
 FOREHEAD_TOL = 0.88
-# A beard does not end at the chin's edge: under the chin it goes on for BEARD_UNDER (a share of the atlas's height:
-# three centimetres), thinning to the neck's skin (the chin's own beard laid on again, upside down, fading out).
-BEARD_UNDER = 0.07
+# The head model ends at the jaw (src/headlattice.js HEAD_LATTICE.lid, the chin's row): the body's neck, in the fighter's
+# flat skin colour, meets it there. So the map is that skin colour by that row, eased to it over NECK_FADE of the atlas's
+# height above it (a centimetre): a photo's shade under the jaw, a beard or the profile's side carried to the last row
+# stood against the neck as a hard edge along the jaw.
+NECK_FADE = 0.04
 # The sockets' and the nose's sides' shade lifted: over a blur of `sigma` texels, by no more than `range`, `share` of it;
 # `socket` the sockets' reach about each eye (Gaussian, shares of the atlas's width and height), `nose` the bridge's half
 # width (share of the width), from the eyes' row to the nostrils'.
 SHADE_LIFT = {'sigma': 5, 'range': (0.8, 1.6), 'share': 0.85, 'socket': (0.055, 0.045), 'nose': 0.045}
-# Skin's hues and saturation (HSV; hue in degrees): the photos' skins all fall in them but for their grading (a grey or green
-# film look, a black-and-white photo); a skin outside is brought to the nearest edge (skin_in_range), its brightness kept.
-SKIN_HUE = (8, 24)
-SKIN_SAT = (0.25, 0.55)
 # A face's tone (build): the discs' size, and how much darker than the cheeks the forehead's may be.
 TONE_DISC = 0.07
 TONE_FOREHEAD = 0.25
@@ -185,8 +187,9 @@ RELIEF_SET = 0.2
 # head (shares of the width: where the sideburn begins), is where hair falls: skin there is read as strictly as over
 # the forehead (UPPER_FLOOR), and a beard is kept as the man's own only this side of it. `feather`: the blur (texels:
 # a centimetre and a half, so the join is some four centimetres wide) of the front's edge where the side takes over. `flat`:
-# the blur (texels: three or four millimetres) over which the side's own light is taken out.
-SIDES = {'ear': (0.272, 0.575, 0.035, 0.11), 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6}
+# the blur (texels: three or four millimetres) over which the side's own light is taken out; `tint`: the share kept of the
+# side's own colouring about its middle colour.
+SIDES = {'ear': (0.272, 0.575, 0.035, 0.11), 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6, 'tint': 0.3}
 # Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
 # given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
 # `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
@@ -313,15 +316,6 @@ def fill_from(img, keep, sigmas=(3, 6, 12, 24, 48, 96)):
     return img * keep[..., None] + out * (1 - keep[..., None])
 
 
-def skin_in_range(rgb):
-    """A skin colour kept to skin's hues and saturation (SKIN_HUE, SKIN_SAT): a photo's grading (grey, green) taken out of it, its brightness its own."""
-    import colorsys
-    h, s_, v = colorsys.rgb_to_hsv(*np.clip(rgb, 0, 1))
-    h = min(max(h * 360, SKIN_HUE[0]), SKIN_HUE[1]) / 360
-    s_ = min(max(s_, SKIN_SAT[0]), SKIN_SAT[1])
-    return np.array(colorsys.hsv_to_rgb(h, s_, v))
-
-
 def under_brow(img, ref, eye_open):
     """The shade between brow and eye divided out over a narrow blur (UNDER_BROW), the brow's hair and the eyes kept."""
     spec = UNDER_BROW
@@ -390,6 +384,10 @@ def build(fid, entry, closeup, out):
         soft = blur(lum(side_rgb) * side_on, SIDES['flat']) / np.maximum(blur(side_on, SIDES['flat']), 1e-3)
         level = float(np.median(lum(side_rgb)[side_on > 0.5])) if (side_on > 0.5).any() else 1.0
         side_rgb = side_rgb * (level / np.maximum(soft, 0.25 * level))[..., None]
+        # (And little of its own colouring, SIDES.tint: a profile's flushed cheek, laid at the head's side, is a pink patch on the jaw.)
+        if (side_on > 0.5).any():
+            light = np.maximum(lum(side_rgb), 1e-3)[..., None]; hue = side_rgb / light; middle_hue = np.median(hue[side_on > 0.5], axis=0)
+            side_rgb = light * (middle_hue + (hue - middle_hue) * SIDES['tint'])
         both = (oval > 0.5) & (side_on > 0.5) & (np.abs(XX - CX) > 1.2 * E)
         if both.sum() > 200:
             bright = lambda image: image[both][lum(image)[both] >= np.median(lum(image)[both])]
@@ -449,6 +447,12 @@ def build(fid, entry, closeup, out):
     # crease) are finer than the blur and stay too.
     lo = blur(lum(flat) * cover + ref * (1 - cover), ASYM_SIGMA)
     flat = flat * np.clip(np.sqrt(lo[:, ::-1] / np.maximum(lo, 1e-3)), *ASYM_RANGE)[..., None]
+    # The bags under the eyes (UNDER_EYE).
+    eye_open = sample(polygon_mask(img.shape, [P[EYES[0]], P[EYES[1]]]), sx, sy)
+    spec = UNDER_EYE
+    below = np.maximum.reduce([gauss(CX + side_ * E, ER + spec['drop'] * H, spec['reach'][0] * W, spec['reach'][1] * H) for side_ in (-1, 1)]) * oval * (1 - np.clip(blur(eye_open, 1.0) * 2, 0, 1))
+    light = np.maximum(lum(flat), 1e-3)
+    flat = flat * ((blur(light, spec['band'][1]) / np.maximum(blur(light, spec['band'][0]), 1e-3)) ** (spec['share'] * below))[..., None]
     # Nothing of the mouth's inside: where a photo's lips are parted, the dark between them and the teeth's edge are painted
     # over with the lips' own colour from either side (the head model's mouth is shut, and its lips meet on that line).
     inside_mouth = np.clip(blur(sample(polygon_mask(img.shape, [P[MOUTH]]), sx, sy), 1.0) * 2.0, 0, 1)
@@ -461,7 +465,6 @@ def build(fid, entry, closeup, out):
     shadowed = np.clip(blur(shadowed, 3.0) * 1.5, 0, 1)[..., None]
     flat = flat * (1 - shadowed) + flat[:, ::-1] * shadowed
     # The strip between the brow and the eye, where the photographed shade under the brow lies (UNDER_BROW).
-    eye_open = sample(polygon_mask(img.shape, [P[EYES[0]], P[EYES[1]]]), sx, sy)
     flat = under_brow(flat, ref, eye_open)
     # The eye sockets' and the nose's sides' shading (the head model's sockets and nose shade themselves: a painted shadow
     # beside the lit nose is a second nose), lifted over a narrow blur (SHADE_LIFT), the eyes' openings, brows and nostrils
@@ -538,15 +541,9 @@ def build(fid, entry, closeup, out):
     # Further from the face, eased to the skin itself (the back, the scalp, under the jaw), exactly skin at the neck.
     reach = blur(keep, EASE_SIGMA)
     near = np.clip(reach / 0.3, 0, 1)
-    neck = smoothstep(CR + 0.02 * H, H - 0.02 * H, YY)
+    neck = smoothstep(CR - NECK_FADE * H, CR - 0.002 * H, YY)
     toward = near * (1 - neck)
     albedo = albedo * toward[..., None] + skin * (1 - toward[..., None])
-    # A beard goes on under the chin, thinning (BEARD_UNDER), where no photograph shows what is there.
-    if bearded:
-        chin, reach = int((R_CHIN + 0.01) * H), int(BEARD_UNDER * H)
-        under = np.arange(chin, min(H, chin + reach))
-        thin = ((1 - (under - chin) / reach) ** 2)[:, None] * (1 - past_face[under]) * (1 - keep[under])
-        albedo[under] = albedo[under] * (1 - thin[..., None]) + albedo[2 * chin - under - 1] * thin[..., None]
     # The skin carried on has the face's own grain (GRAIN), fading out down the neck (the body's skin has its own).
     fine = lum(flat) / ref - blur(lum(flat) / ref, GRAIN['sigma'])
     size = GRAIN['patch']
@@ -612,7 +609,8 @@ def build(fid, entry, closeup, out):
     # channel, by the two photos' cheeks.
     if entry.get('grid'):
         skin = skin * cheeks_of(entry['grid']) / np.maximum(cheeks_of(entry), 1e-3)
-    skin = skin_in_range(skin)
+    # (The skin is the photo's own, whatever its hue: it was once held to a range of hues and saturations to undo a photo's
+    # grading, which moved a pale, little-saturated skin off its photograph's by a visible step.)
     hexed = lambda c: '#%02x%02x%02x' % tuple(int(round(min(1, max(0, v)) * 255)) for v in c)
     ipd = mark['eyes'][1][0] - mark['eyes'][0][0]
     return {'sex': entry['sex'], 'set': entry['set'], 'slot': entry.get('slot'), 'closeup': closeup, 'skin': hexed(skin), 'hair': hexed(hair),

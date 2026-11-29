@@ -45,7 +45,7 @@ import { buildAirPack, buildBackBox, buildBackPrint, buildBanner, buildSigns, si
 import { buildHead, hairCurtain, hairCurtainSoft } from './face.js';
 import { EXPRESSION_CHANNELS } from './faceexpr.js';
 import { HELM_HEAD_BREADTH, HELM_SPAN } from './helmforms.js';
-import { photoFaceFor, skinScatter } from './photoface.js';
+import { fighterSkin, photoFaceFor, skinScatter } from './photoface.js';
 import { capsules, capsuleEnds, halfPoints, point, WORLD } from './physics.js';
 import { BONE, BONES, bindPoints, boneFrames, coherentFrames, frameMatrix, fromFrame, toFrame } from './rig.js';
 import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKey, crowdShapeKey, frameAt, HEAD_VARIANT, keptOf, onlyVariant, simplifyTemplate, stretchedInverses, topologyOf, withoutVariant } from './crowdview.js';
@@ -2491,9 +2491,10 @@ function leaderDress(dress, fighter) {
 function lookOf(inputs) {
   const face = outfitOf(inputs).look.face;
   const look = face ? { ...(inputs.look ?? {}), ...face } : inputs.look ?? {};
-  // A photographed face (photoface.js) gives the body its skin, so the neck meets the face.
-  const photo = look.skinColor || look.faceColor ? null : photoFaceFor(inputs, outfitOf(inputs).faceRegion);
-  return photo ? { ...look, skinColor: photo.skin } : look;
+  // A photographed face (photoface.js) gives the body its skin, so the neck meets the face: one colour a fighter, which
+  // the head's material, the body's paint, the hands and a crowd's batch all read (fighterSkin).
+  const skin = look.skinColor || look.faceColor ? null : fighterSkin(inputs, outfitOf(inputs).faceRegion);
+  return skin ? { ...look, skinColor: skin } : look;
 }
 
 function detailedView(view, fighter, simple) {
