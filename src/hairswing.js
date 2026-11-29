@@ -70,9 +70,12 @@ export const HAIR_SWING = {
   drawBack: 0.9,
   // A hang's chain stands for a sheet of hair this thick (m, its half-depth and the sag of the drawn surface between two
   // nodes lying on a shoulder: the sheet lies on the skin, not in its plane).
-  sheet: 0.008,
+  sheet: 0.012,
   // A piece's chain (a plait, a rope, a ringlet) is as thick as it is drawn, between these (m).
   piece: [0.004, 0.03],
+  // (Its radius is this many times the mean distance of its vertices from it: a ringlet's coil and a plait's lobes stand
+  // out past their mean, and at the mean their outer halves lay in the neck.)
+  pieceFull: 1.5,
   // The fold a bundle of hair allows: the distance from a node to the node two above it is no less than this share of
   // the two links between them (`link`: 0.5, a bend of 120 degrees at a node: it cannot lie back along itself, and it can
   // still hang over a raised arm; at 0.82, 70 degrees, a chain over an arm was pushed into it by its fold and out by the arm
@@ -95,9 +98,9 @@ export const HAIR_SWING = {
   // together, and what is drawn between them goes with the nearer of the two, eased over by `parting` a frame (the hair
   // divides over the shoulder; held as one sheet, it was drawn through it).
   parting: 0.3,
-  // What is drawn goes over to its chain by no more than this share of how far down the hang it is (0.3: a strand slanted
-  // that far from its root is some 4% longer than it was cut, within what a waved lock gains pulled straight).
-  partingReach: 0.3,
+  // What is drawn goes over to its chain by no more than this share of how far down the hang it is (and then held to its
+  // strand's length, `slack`).
+  partingReach: 0.6,
   // A parted vertex is drawn no further from its root than the hair between them is long, but for this slack (3%).
   slack: 1.03,
   alike: 0.75,
@@ -441,7 +444,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       }
     }
     chains.forEach((chain, n) => {
-      chain.radius = chain.ring || chain.shell ? 0 : Math.max(config.piece[0], Math.min(config.piece[1], sums[n][1] ? sums[n][0] / sums[n][1] : config.piece[0]));
+      chain.radius = chain.ring || chain.shell ? 0 : Math.max(config.piece[0], Math.min(config.piece[1], sums[n][1] ? (config.pieceFull * sums[n][0]) / sums[n][1] : config.piece[0]));
     });
   }
 
@@ -1059,6 +1062,8 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         pz = (a[i + 2] + b[i + 2]) / 2;
         let inside = false;
         for (let c = 0; c < chain.nearCount && !inside; c += 1) inside = probe(chain.near[c], 0) && probeReach > probeDistance;
+        // (Or the two already stand twice as far apart as they were cut: something has been between them.)
+        if (!inside) inside = Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]) > 2 * scale * Math.hypot(chain.rest[i] - right.rest[i], chain.rest[i + 1] - right.rest[i + 1], chain.rest[i + 2] - right.rest[i + 2]);
         parted[k] = inside ? 1 : 0;
       }
     }
@@ -1385,8 +1390,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             const first = chains[binding[vertex * 4]];
             const second = chains[binding[vertex * 4 + 1]];
             const pair = first.right === second ? first : second.right === first ? second : null;
-            // (Only two cut alike: a short lock beside a long one is bound by its own depth, not its neighbour's.)
-            if (pair && pair.spacing) {
+            if (pair) {
               const last = pair.count - 1;
               const along = Math.min(last, (down / (pair.length || 1)) * last);
               const k = Math.min(last - 1, Math.floor(along));
