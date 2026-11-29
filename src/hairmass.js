@@ -154,6 +154,10 @@ export const HAIR_MASS = {
   // A blunt cut's fringe turns down into its sides over this much of the head's round (rad either side of where the
   // sides begin, 0.62 from the face): cut on the head, the line rounds the temple. (A hime cut's is a step, `hang.stepped`.)
   fringeTurn: 0.22,
+  // A blunt cut's sides run into the back's length over this much of the head's round (rad either side of `sidesTo`): a bob
+  // cut level all round, a little longer to the front, is one line round the head, not a step behind the ear. (A hime cut's
+  // side locks are a step: `hang.stepped`.)
+  sidesTurn: 0.5,
   // The mass begins behind the head's painted hairline (hairProfile `painted`): each column backed up by `step` rad to where
   // the paint is `full`, at most `most` (further, the paint is not this style's: a shaved pate, an ear), and `behind` more
   // (half a centimetre: the painted hairs thin out over about a centimetre before the mass's edge).
@@ -580,8 +584,15 @@ function hairInCurtain(hang, azimuth) {
   if (hang.fringe !== null && hang.fringe !== undefined) return false;
   if (hang.curtain === undefined) return false;
   const a = Math.abs(azimuth);
-  const sides = (a < (hang.sidesTo ?? 1.45) || !hang.blunt ? hang.sides : hang.back) ?? 0.8;
+  const sides = (hang.blunt ? hairBluntSides(hang, a) : hang.sides) ?? 0.8;
   return 0.7 - HAIR_MASS.curtainFall * (a - hang.curtain) > sides + (hang.slope ?? 0) * Math.max(0, Math.cos(a));
+}
+
+/** A blunt cut's length at the sides and back (`a`, rad from the face): the sides' to `sidesTo`, the back's beyond, a step where stepped. */
+function hairBluntSides(hang, a) {
+  const sidesTo = hang.sidesTo ?? 1.45;
+  if (hang.stepped || hang.sides === null || hang.sides === undefined || hang.back === null || hang.back === undefined) return a < sidesTo ? hang.sides : hang.back;
+  return hang.sides + (hang.back - hang.sides) * hairSmoothstep(sidesTo - HAIR_MASS.sidesTurn, sidesTo + HAIR_MASS.sidesTurn, a);
 }
 
 function hairHangEnd(hang, azimuth) {
@@ -593,7 +604,7 @@ function hairHangEnd(hang, azimuth) {
   const curtain = open && hang.curtain !== undefined ? above - 0.1 - HAIR_MASS.curtainFall * (a - hang.curtain) : -Infinity;
   if (open && a < (hang.curtain ?? 0.62)) return null;
   if (hang.blunt) {
-    const sides = a < (hang.sidesTo ?? 1.45) ? hang.sides : hang.back;
+    const sides = hairBluntSides(hang, a);
     if (sides === null || sides === undefined) return a < 0.62 ? hang.fringe : null;
     if (hairInCurtain(hang, azimuth)) return curtain;
     if (open) return sides + slope;

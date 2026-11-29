@@ -94,6 +94,9 @@ export const HAIR_LOCKS = {
   flattest: 0.55,
   // A lock's section is bowed (its middle this share of its width above its edges), so it is not a flat card seen edge on.
   bow: 0.14,
+  // Above a hang a lock is lit as the hang over this last share of the scalp (lit by the scalp's own round to the hairline and
+  // by the hang's upright face below it, the light turned 40 degrees at the join: a lighter band round a bob's back).
+  fallBlend: 0.4,
   // A lock's points: one each `step` over the scalp and each `hangStep` down the hang (of r: the mass's own rows there are
   // 2.5 cm), at least `least` segments and at most `most` (a lock to the shoulder blades).
   step: 0.14,
@@ -423,10 +426,16 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
   const count = curl
     ? Math.min(config.mostCurls, Math.round((config.curlLayers * area) / (width * mean)))
     : Math.min(tufts ? config.mostTufts : config.most, Math.round((config.layers[texture] * area) / (width * mean * config.cover)));
-  const normalAt = (point, hanging) => {
-    if (!hanging) return point.clone().sub(centre).normalize();
+  // (`row`: where over the scalp a place of a column that hangs lies, scalp rows from the crown; null elsewhere.)
+  const normalAt = (point, hanging, row = null) => {
     // (Down the hang the mass faces out sideways from the head's axis, a little up.)
-    return new THREE.Vector3(point.x, 0.15 * Math.hypot(point.x, point.z), point.z).normalize();
+    const fall = new THREE.Vector3(point.x, 0.15 * Math.hypot(point.x, point.z), point.z).normalize();
+    if (hanging) return fall;
+    const radial = point.clone().sub(centre).normalize();
+    if (row === null) return radial;
+    // Over the last of the scalp above a hang the hair is already falling: lit as the hang it runs on into, so the light
+    // does not turn at the hairline (HAIR_LOCKS.fallBlend).
+    return radial.lerp(fall, lockSmooth(scalpRows * (1 - config.fallBlend), scalpRows, row)).normalize();
   };
   const heading = (direction, normal, own) => hairHeading(flow, direction, normal, own);
   // A lock's path from a place on the mass: points with their normals and the place each is bound at.
@@ -457,7 +466,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
           } else mode = 'over';
         }
         if (mode === 'scalp') {
-          const normal = normalAt(place.point, false);
+          const normal = normalAt(place.point, false, place.hangs ? place.row : null);
           path.push({ point: place.point, normal, column: place.column, row: place.row });
           const way = heading(direction, normal, own);
           const side = fromPart(direction);
@@ -473,12 +482,14 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       if (mode === 'hang') {
         const column = columns[c];
         const end = column.points.length - 1;
-        if (row >= end) mode = 'over';
+        if (row > end) mode = 'over';
         else {
           const point = surface.hung(c, row);
           path.push({ point, normal: normalAt(point, true), column: c, row });
           const k0 = Math.min(end - 1, Math.floor(row));
-          row += step / Math.max(1e-6, column.points[k0].distanceTo(column.points[k0 + 1]));
+          // (The hang's last row is a point of the path: a step overrunning it went on 'over' from up to a step short of it,
+          // and a cut's locks, which run on past it only a little, ended a centimetre or two above the mass's own cut.)
+          row = row >= end ? end + 1 : Math.min(end, row + step / Math.max(1e-6, column.points[k0].distanceTo(column.points[k0 + 1])));
           gone += step;
           // (The lock's last point: its length is run.)
           if (step <= 1e-5) break;
