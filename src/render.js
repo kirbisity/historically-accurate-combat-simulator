@@ -3837,8 +3837,9 @@ function helmetBackFoot(helmet, headGroup) {
 // the hair in). `dome`: how high their upper ends stand over the axis's end, of the radius. A capsule's round end stands as far
 // above its axis as behind it: the back's, 15 cm deep on a full trunk, stood up behind the nape to the chin's height and
 // threw long hair out behind the head; a trunk's top is the flat of the shoulders, not a ball, so the end is an ellipsoid
-// flattened to a third (5 cm: the rise of the upper back to the neck's root), the trapezius' and the neck's capsules above it.
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.88, dome: 0.33 };
+// flattened to half (7 cm: the rise of the upper back to the neck's root; at a third the hair went in under the skin at the
+// neck's root, at 0.7 it was thrown out again), the trapezius' and the neck's capsules above it.
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.88, dome: 0.5 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {

@@ -6,4 +6,4 @@ list=$(python3 -c "
 import json,sys
 want=sys.argv[2:]
 print(json.dumps([e for e in json.load(open(sys.argv[1])) if not want or e['style'] in want]))" $here/styles.json "$@")
-node $here/cdp.mjs ${PORT:-9357} $out "window.__hair.views($list)" ${URL:-http://127.0.0.1:8997/index.html?shoot\&look=probe-lite}
+node $here/cdp.mjs ${PORT:-9357} $out "window.__hair.views($list)" ${URL:-http://127.0.0.1:8987/index.html?shoot\&look=probe-lite}

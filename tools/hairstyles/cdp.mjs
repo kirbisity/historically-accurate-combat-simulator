@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const [port, outDir, expression, url = 'http://127.0.0.1:8996/wt-hair/index.html?shoot&look=probe-lite'] = process.argv.slice(2);
+const [port, outDir, expression, url = 'http://127.0.0.1:8987/index.html?shoot&look=probe-lite'] = process.argv.slice(2);
 const here = dirname(fileURLToPath(import.meta.url));
 mkdirSync(outDir, { recursive: true });
 const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
