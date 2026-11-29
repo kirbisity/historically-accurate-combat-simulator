@@ -230,7 +230,9 @@ export const HAIR_SHAPES = {
   // The Victorian side part: longer than a short back and sides on top, oiled flat and combed over from a deep parting on
   // the left, a soft wave at the front; the sides short over the ears.
   // (Its locks the longer hair's, laid over from the parting: as short hair's they stood.)
-  sidePart: { cap: { crown: 0.12, edge: 0.03, front: 0.26, part: 0.5 }, length: 'medium', drawn: 'cleanShort', sex: 'male' },
+  // (Its front lifted 0.13, a soft wave: oiled flat, it is not a pompadour; at 0.26 the parting's groove cut a crest either
+  // side of it and the locks at the lifted front edge stood off it in a tuft.)
+  sidePart: { cap: { crown: 0.12, edge: 0.03, front: 0.13, part: 0.5 }, length: 'medium', drawn: 'cleanShort', sex: 'male' },
   // Short, cut close at the sides, the top in stiff spikes standing up and back.
   spiky: { cap: { crown: 0.05, edge: 0.02 }, parts: [{ kind: 'spikes', count: 26, length: 0.34 }], length: 'short', drawn: 'spiky', sex: 'male' },
   // A fade: a raised flat top over sides shaved to stubble (the cap ends 60° down from the crown; the stubble is painted).

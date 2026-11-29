@@ -126,6 +126,9 @@ export const HAIR_LOCKS = {
   // A lock runs on past a free edge by up to this (of r), each by its own share of it: a centimetre or so of tips over the
   // hairline, the cut or the hem, no two ending level.
   over: 0.14,
+  // How far a lock's tips past a cap's edge that does not hang turn in towards the scalp (of its run; their way's part off the
+  // scalp is taken out first).
+  overDroop: 0.35,
   // At a blunt cut the locks that run to it end at the cut: past it by `over` of that only (a millimetre or two), and
   // drawn with the first `tile` of the lock's texture alone, above where its first strands end (0.33), so each ends cut
   // square and full (a lock thinned to a wisp above a straight cut left the cut to the mass alone, and gaps in it).
@@ -567,6 +570,9 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       const a = path[path.length - 2];
       const b = path[path.length - 1];
       drift.subVectors(b.point, a.point).normalize();
+      // (Past a cap's edge that does not hang the tips lie down onto the scalp below it, HAIR_LOCKS.overDroop: run straight on
+      // from a lifted front's last slope they stood out over the brow in a tuft.)
+      if (!columns[b.column].hangs) drift.addScaledVector(b.normal, -Math.max(0, drift.dot(b.normal)) - config.overDroop).normalize();
       const reach = Math.min(step, past - over);
       if (reach <= 1e-5) break;
       over += reach;
