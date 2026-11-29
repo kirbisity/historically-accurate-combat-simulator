@@ -35,7 +35,7 @@ import { arenaColosseum, arenaForgetPainted, arenaPaintSteps } from './props/are
 import { harbourPort } from './props/harbour.js';
 import { subwayPuddleFilm, subwayStation } from './props/subway.js';
 import { PLACE_ARENAS } from './props/arenasize.js';
-import { swayGrass } from './clothwind.js';
+import { AIR_NOW, CLOTH_WIND, swayGrass } from './clothwind.js';
 import { coastFarPlaneGuard, coastFort, coastGabions, coastHouses, coastNetRacks, coastPalms, coastPier, coastSampans, coastShip, coastShipMaterials } from './props/coast.js';
 import { buildHarness, buildLionPelt, buildRomanKit, buildScaleShirt, netCord } from './arenaview.js';
 import { ankleFit, footFit } from './footwear.js';
@@ -3833,7 +3833,10 @@ function helmetBackFoot(helmet, headGroup) {
 //     over all of them;
 //   - about an axis from the neck out to each shoulder joint (the shoulder's top and what lies level with it before and
 //     behind: `shoulderReach`, m, and `shoulderFacing`, the least cosine between a point's way from the axis and the
-//     trunk's way up for the axis to see it);
+//     trunk's way up for the axis to see it; only what lies on its own side of the neck's root, and no round end there:
+//     with one, each shoulder's table held at its neck end the neck's column and the other shoulder as a ball some 10 to
+//     19 cm about the neck's root, and long hair on the far shoulder lay on that ball, centimetres above the skin, and
+//     slid down it outwards to the upper arm);
 //   - about a point (the thorax: a point in the chest below the neck's root): rows from below to above, columns round,
 //     as a globe's parallels and meridians. From inside the chest the shoulders' tops, the slope up into the neck, the
 //     upper back and the chest all face the point squarely, so one table holds them as one surface with no seam along
@@ -3869,12 +3872,13 @@ function helmetBackFoot(helmet, headGroup) {
 // ends an open collider's side runs on, drawn in to nothing (hairswing.js: no edge for hair to catch on). `least`: the
 // least share of a point an entry must have been given to count as reached. `proud`: how many of its points' standard
 // deviations an entry stands above their mean (the bumps within a step, a shoulder blade's edge, are under it).
-// `loose`: the share of a loose cloth's swing (clothsway.js: its looseness, at least the soft swing's floor, of the most a
-// swing reaches: 2.4 to 6.5 cm on a line infantryman's coat) its points are entered further out by. At 1 hair stands off
-// such a coat's shoulders like wings (its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
-// sheet's own half-depth) and none of it is in the coat; at 0.5, 36 mm and 2 vertices in; at 0, 27 mm and 20 in, most of
-// them at the root of the stand collar, which the tables round off (measured 2026-11-29, long hair at rest). Left at 1
-// until the collar's crease is held some other way.
+// `loose`: the share of a loose cloth's swing its points are entered further out by: of the swing as it is (hairClothStir:
+// how far his cloth hangs off his bones now, the most since the last fit, with the wind's bow and the soft swing's
+// flutter), by each point's looseness (clothsway.js: at least the soft swing's floor where the garment takes the wind).
+// A coat hanging still is where it is drawn, and hair lies on it; a coat swinging stands out by its swing. (Entered by
+// the most a swing can ever reach, 2.4 to 6.5 cm on a line infantryman's coat whether it moved or not, hair stood off
+// such a coat's shoulders like wings: its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
+// sheet's own half-depth; measured 2026-11-29, long hair at rest.)
 export const HAIR_FIT = {
   region: [0.12, 0.9], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, thoraxAt: 0.2, thoraxReach: 0.34, thoraxBelow: 0.16, neckMost: 0.78,
   open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1,
@@ -3903,7 +3907,8 @@ function hairFieldsNew() {
       part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around,
       table: new Float32Array(size), sum: new Float32Array(size), squares: new Float32Array(size), weight: new Float32Array(size), radius: 0,
       // (About a point, `ball`; with no round ends, `open`.)
-      ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
+      // (The shoulder's is open at the neck alone, `openEnd` at its far end: the upper arm begins round its joint.)
+      ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' || kind === 'shoulder' ? HAIR_FIT.open : 0, openEnd: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
     };
   });
 }
@@ -4107,7 +4112,7 @@ function hairFit(fighterView) {
     owners.push(Int8Array.from(owner));
     return Uint32Array.from(list);
   });
-  fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields, fitted: false, age: Infinity };
+  fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields, fitted: false, age: Infinity, stir: 0, stirSeen: 0 };
   return fit;
 }
 
@@ -4135,7 +4140,7 @@ function hairFitTables(fighterView, fit, points) {
       const { along } = hairFieldAt;
       const seen = only >= 0
         || (field.kind === 'thorax' ? distance < HAIR_FIT.thoraxReach && along * hairFieldW.length() > -HAIR_FIT.thoraxBelow
-          : field.kind === 'shoulder' ? distance < HAIR_FIT.shoulderReach && hairFieldD.dot(up) > HAIR_FIT.shoulderFacing * distance
+          : field.kind === 'shoulder' ? along >= 0 && distance < HAIR_FIT.shoulderReach && hairFieldD.dot(up) > HAIR_FIT.shoulderFacing * distance
             : along >= 0 && along <= 1 && (field.kind !== 'neck' || distance < neckMost));
       if (seen) {
         if (rigid) hairFieldRaise(field, distance + loose);
@@ -4148,7 +4153,7 @@ function hairFitTables(fighterView, fit, points) {
     mesh.updateWorldMatrix(true, false);
     hairSkinPose(mesh);
     // (Loose cloth is drawn moved off where it was cut by its swing and the wind, clothsway.js: as far as its looseness, at
-    // least the soft swing's floor for a garment that takes the wind, of the most a swing reaches.)
+    // least the soft swing's floor for a garment that takes the wind, of how far the swing stands now.)
     const sway = mesh.geometry.attributes.clothSway?.array ?? null;
     const air = mesh.geometry.attributes.clothAir?.array ?? null;
     const band = fit.bands[m];
@@ -4157,7 +4162,7 @@ function hairFitTables(fighterView, fit, points) {
       const i = band[n];
       hairSkinnedAt(mesh, i, point);
       const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
-      take(owner[n], loose * CLOTH_SWAY.reach * HAIR_FIT.loose, false);
+      take(owner[n], loose * fit.stir * HAIR_FIT.loose, false);
     }
     for (const field of fields) hairFieldLayer(field);
   });
@@ -4187,6 +4192,21 @@ function hairFitTables(fighterView, fit, points) {
 }
 
 /**
+ * How far (m) his wholly loose cloth hangs off where it was cut, now: the furthest any bone's swing stands (clothsway.js
+ * ClothSwing), the wind's bow and flap at its strength now, and the soft swing's flutter where he has it; never more than
+ * a swing reaches.
+ */
+function hairClothStir(fighterView) {
+  const swing = fighterView.bones?.swing;
+  if (!swing) return 0;
+  const hung = swing.uniform.value;
+  let far = 0;
+  for (let i = 0; i < hung.length; i += 3) far = Math.max(far, Math.hypot(hung[i], hung[i + 1], hung[i + 2]));
+  const wind = Math.min(1, AIR_NOW.speed / CLOTH_WIND.fullAt);
+  return Math.min(CLOTH_SWAY.reach, far + wind * (CLOTH_SWAY.bow + CLOTH_SWAY.flap) + swing.soft.value * CLOTH_SWAY.soft.flutter.amp);
+}
+
+/**
  * What his hair lies on this frame (hairswing.js `update`): the head's sphere first (the cloth's, for what still asks for
  * it), then his colliders, placed for his pose and his bones' frames as they are now, their tables as last fitted.
  */
@@ -4195,9 +4215,12 @@ function hairBodyColliders(fighterView, points, colliders) {
   const fit = hairFit(fighterView);
   hairFieldsPlace(fit.fields, points, fighterView.frames);
   fit.age += 1;
+  fit.stirSeen = Math.max(fit.stirSeen, hairClothStir(fighterView));
   if (!fit.fitted || fit.age >= HAIR_FIT.refit) {
     fit.age = 0;
     fit.fitted = true;
+    fit.stir = fit.stirSeen;
+    fit.stirSeen = 0;
     hairFitTables(fighterView, fit, points);
   }
   return [colliders[0], ...fit.fields];

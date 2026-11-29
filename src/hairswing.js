@@ -134,6 +134,15 @@ export const HAIR_SWING = {
   // `reach` (m) of the head or the body is drawn onto it by `cling` a substep and loses its speed there, so wet hair lies
   // to the skull and the neck instead of standing off them.
   wet: { stiffness: 0.25, damping: 5, cling: 0.3, reach: 0.09 },
+  // Hair that begins (a man made, set down anew, a helmet come off) begins as it was cut, and the cut knows nothing of his
+  // body: a long hang's strands run down through his shoulders. Each node that begins inside the body is drawn out of it
+  // the way its own strand runs from the head as cut (level: backwards for hair cut to fall down the back, forwards for a
+  // lock cut to lie on the chest), `step` (m) at a time for at most `reach`: the hair begins lying on the side of the
+  // shoulder it was cut to fall on, as hair combed there lies. (Put out of the body by the shortest way, as a node that
+  // meets it later is, they came out of the shoulder's top, upwards and outwards, and friction held them there: long hair
+  // at rest lay along the tops of the shoulders out to the upper arms, drawn out sideways like wings, and its columns by
+  // the temples were drawn back off the face after it.)
+  comb: { step: 0.01, reach: 0.25 },
   // A head moved more than this in one frame (m; a sprint's head moves 0.15 m a frame at 30 fps) was placed, not moved.
   jump: 0.4,
   // The rule each chain's swing comes from (hairSwingOf), from what its hair is: `bound` how it is held (loose; gathered
@@ -714,14 +723,16 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       probeReach = (table[r0 * columns + c0] * (1 - fc) + table[r0 * columns + c1] * fc) * (1 - fr) + (table[(r0 + 1) * columns + c0] * (1 - fc) + table[(r0 + 1) * columns + c1] * fc) * fr;
       return true;
     }
-    // One with no round ends (the trunk, the neck; `open`, m): past an end its side runs on, drawn in to nothing over that far. (Cut
+    // One with no round ends (the trunk, the neck; `open`, m; `openEnd` where its far end differs, a shoulder's being round):
+    // past an end its side runs on, drawn in to nothing over that far. (Cut
     // off square there, a node at that height was in it one substep and out of it the next, and never lay still.)
     let fade = 1;
     let across = t;
-    if (profile && profile.open && (t < 0 || t > 1)) {
+    const open = profile ? (t < 0 ? profile.open : t > 1 ? profile.openEnd ?? profile.open : 0) : 0;
+    if (open) {
       const past = (t < 0 ? -t : t - 1) * Math.sqrt(span);
-      if (past >= profile.open) return false;
-      fade = 1 - past / profile.open;
+      if (past >= open) return false;
+      fade = 1 - past / open;
     } else across = t < 0 ? 0 : t > 1 ? 1 : t;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const dx = rx - wx * across;
@@ -891,6 +902,46 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   const air = { x: 0, z: 0, speed: 0, rate: 0 };
   let clock = 0;
 
+  /** Whether the node, `radius` thick, is in any of the body's colliders its chain can reach (not the head). */
+  function inBody(chain, radius) {
+    for (let c = 0; c < chain.nearCount; c += 1) if (probe(chain.near[c], radius) && probeReach > 0 && probeReach + radius > probeDistance) return true;
+    return false;
+  }
+
+  /** A chain that begins: each node the cut has put inside the body drawn out of it the way its strand runs from the head (HAIR_SWING.comb). */
+  function combOut(chain) {
+    const { count, rest, world, previous } = chain;
+    const radius = chain.ring ? config.sheet : chain.radius * scale;
+    const last = (count - 1) * 3;
+    const lx = rest[last] - rest[0];
+    const ly = rest[last + 1] - rest[1];
+    const lz = rest[last + 2] - rest[2];
+    // (Level in the world; a strand cut to hang straight down runs no way: it is left to the contacts.)
+    let dx = M[0] * lx + M[4] * ly + M[8] * lz;
+    let dz = M[2] * lx + M[6] * ly + M[10] * lz;
+    const run = Math.hypot(dx, dz);
+    if (run < config.comb.step * scale) return;
+    dx /= run;
+    dz /= run;
+    for (let k = 1; k < count; k += 1) {
+      const i = k * 3;
+      px = world[i];
+      py = world[i + 1];
+      pz = world[i + 2];
+      if (!inBody(chain, radius)) continue;
+      for (let far = config.comb.step; far <= config.comb.reach; far += config.comb.step) {
+        px = world[i] + dx * far;
+        pz = world[i + 2] + dz * far;
+        if (inBody(chain, radius)) continue;
+        world[i] = px;
+        world[i + 2] = pz;
+        previous[i] = px;
+        previous[i + 2] = pz;
+        break;
+      }
+    }
+  }
+
   /** A chain's nodes moved on a substep `h` long: its root with the head, the rest by their speed, gravity, the wind and their bend back to the cut. */
   function carryOn(chain, h) {
     const { count, rest, world, previous } = chain;
@@ -904,6 +955,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         }
       }
       chain.started = true;
+      if (!chain.shell) combOut(chain);
     }
     // The root rides the head.
     for (let axis = 0; axis < 3; axis += 1) world[axis] = M[axis] * rest[0] + M[4 + axis] * rest[1] + M[8 + axis] * rest[2] + M[12 + axis];
@@ -1347,14 +1399,14 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     /**
      * For the tools that measure the hair (tools/hairstyles/limbwatch.js): how deep a world point lies in each of the body's
      * colliders as they stood at the last substep, [its place in the solving order (the limbs first), its part, depth in m]
-     * for each it is inside.
+     * for each it is inside (or within `margin` of: its depth then less than nothing).
      */
-    depthsAt(x, y, z) {
+    depthsAt(x, y, z, margin = 0) {
       const found = [];
       px = x;
       py = y;
       pz = z;
-      for (let n = 0; n < colliderCount; n += 1) if (probe(n, 0) && probeReach > probeDistance) found.push([n, colliderParts[n], probeReach - probeDistance]);
+      for (let n = 0; n < colliderCount; n += 1) if (probe(n, margin) && probeReach > 0 && probeReach + margin > probeDistance) found.push([n, colliderParts[n], probeReach - probeDistance]);
       return found;
     },
     /** How wet the hair is, 0..1 (HAIR_SWING.wet). */
