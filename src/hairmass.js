@@ -537,7 +537,8 @@ export const HAIR_SHAPES = {
     // (And then the cap's round volume, which read as a bowl: now the cap's roll, full at the sides (the bin), less before
     // the brow (the maegami), and standing clear at the nape (the tabo); the knot a folded mage tied with a red cord, a comb
     // before it and lacquered pins through it.)
-    cap: { crown: 0.07, edge: 0.06, roll: { out: 0.3, at: 0.74, atBack: 0.62, sweep: 0.7, width: 0.4, sag: 0.15, front: 0.6, side: 1.45, back: 1.25, pinch: 0.55 } },
+    // (`overEars`: the wings come down over the tops of the ears, as the reference's do.)
+    cap: { crown: 0.07, edge: 0.06, overEars: 0.22, roll: { out: 0.3, at: 0.74, atBack: 0.62, sweep: 0.7, width: 0.4, sag: 0.15, front: 0.6, side: 1.45, back: 1.25, pinch: 0.55 } },
     parts: [
       { kind: 'chonmage', from: -0.85, to: -0.02, lift: 0.26, radius: 0.17, tie: '#a8241e' },
       { kind: 'comb', at: [0.28, 0], width: 0.62, height: 0.2, colour: '#c9a24a' },
