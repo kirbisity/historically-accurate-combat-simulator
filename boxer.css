@@ -776,6 +776,14 @@ body[data-game="tutorial"] .hud, body[data-game="tutorial"] .log { display: none
 .tutorial-card.finished { border-color: var(--green); }
 .tutorial-card.finished .title { color: var(--green); }
 .tutorial-card.finished .skip { background: var(--gold); color: var(--on-gold); border-color: transparent; }
+/* The battle tutorial: the next part offered on the yard's last card; a mistake's card (the fight stopped, its guide drawn), its Try again the one button. */
+.tutorial-card.finished .next, .tutorial-card.mistake .retry { background: var(--gold); color: var(--on-gold); border-color: transparent; }
+.tutorial-card.mistake { border-color: var(--red, #d0503a); }
+.tutorial-card.mistake .title { color: var(--red, #e06a50); }
+body[data-tutorial-step="line"] .fu-formation, body[data-tutorial-step="line"] .fu-shapes [data-order="line"],
+body[data-tutorial-step="toggle"] .fu-formation, body[data-tutorial-step="toggle"] .fu-shapes button,
+body[data-tutorial-step="march"] [data-order="advance"], body[data-tutorial-step="march"] [data-order="fallback"], body[data-tutorial-step="march"] [data-order="hold"],
+body[data-tutorial-step="fire"] .fu-fire { animation: teach-pulse 1.1s ease-in-out infinite; }
 @media (max-width: 560px) {
   .tutorial-card { padding: 10px 12px; gap: 4px; }
   .tutorial-card .title { font-size: 17px; }

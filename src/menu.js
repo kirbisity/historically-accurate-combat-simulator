@@ -252,7 +252,9 @@ export function installMenus(game) {
       el('div', { className: 'more-links' },
         el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: stories }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
-        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
+        // The tutorial's two parts, either one picked: the yard, or the battle (battletutorial.js).
+        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('tutorial.pickYard'), onclick: () => { close(); game.tutorial(); } }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('tutorial.pickBattle'), onclick: () => { close(); game.battleTutorial(); } }),
         // The intro (intro.js) again: the legends, then back to the menu.
         el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }))));
     body.append(panel);
@@ -363,7 +365,9 @@ export function installMenus(game) {
       if (!level.cast) return told;
       return el('div', { className: 'level-card' }, told, el('button', { className: 'level-setup', type: 'button', icon: 'cog', textContent: t('menu.levels.setup'), title: t('menu.levels.setupTitle', { title: tname(level.title) }), onclick: () => muster(key) }));
     };
-    body.append(el('div', { className: 'choices levels' }, custom, yard, ...Object.entries(SCENARIOS).map(card)));
+    // The tutorial's second part: a company to lead (battletutorial.js).
+    const company = choice({ glyph: 'banner', kicker: t('menu.levels.battleTutorial.kicker'), title: t('menu.levels.battleTutorial.title'), text: t('menu.levels.battleTutorial.text'), onClick: () => { close(); game.battleTutorial(); }, tone: 'gold' });
+    body.append(el('div', { className: 'choices levels' }, custom, yard, company, ...Object.entries(SCENARIOS).map(card)));
     show('levels-screen');
   }
 

@@ -251,7 +251,7 @@ export function judgeStrike({ byGeneral, rear, standing, breakShare = BATTLE_TUT
 
 // ---- The run ------------------------------------------------------------------------------------------------------
 
-const freshProgress = () => ({ lineFormed: false, otherShape: false, advanced: 0, fellBack: false, halted: false, fire: null, generalRear: 0, guardRear: 0, won: false, lastSerial: null });
+const battleProgress = () => ({ lineFormed: false, otherShape: false, advanced: 0, fellBack: false, halted: false, fire: null, generalRear: 0, guardRear: 0, won: false, lastSerial: null });
 
 /**
  * One run through the battle's steps. `observe(seen, dt)` takes the world each frame (createBattleWatch's `see`):
@@ -263,7 +263,7 @@ const freshProgress = () => ({ lineFormed: false, otherShape: false, advanced: 0
  * progress, observe, clearMistake, next, restartAt }.
  */
 export function createBattleRun(steps = BATTLE_STEPS) {
-  const run = { index: 0, progress: freshProgress(), done: false, finished: false, mistake: null, graceUntil: -Infinity, time: 0 };
+  const run = { index: 0, progress: battleProgress(), done: false, finished: false, mistake: null, graceUntil: -Infinity, time: 0 };
   const step = () => steps[run.index] ?? null;
   const fault = (kind) => {
     if (run.time < run.graceUntil) return;
@@ -321,14 +321,14 @@ export function createBattleRun(steps = BATTLE_STEPS) {
     next() {
       if (run.finished) return null;
       run.index += 1;
-      Object.assign(run, { progress: freshProgress(), done: false, mistake: null });
+      Object.assign(run, { progress: battleProgress(), done: false, mistake: null });
       if (run.index >= steps.length) run.finished = true;
       return step();
     },
     restartAt(key) {
       const at = steps.findIndex((each) => each.key === key);
       if (at < 0) return null;
-      Object.assign(run, { index: at, progress: freshProgress(), done: false, finished: false, mistake: null });
+      Object.assign(run, { index: at, progress: battleProgress(), done: false, finished: false, mistake: null });
       return step();
     },
   };
@@ -342,7 +342,7 @@ export function restartStepFor(key, steps = BATTLE_STEPS) {
 
 // ---- Reading the world --------------------------------------------------------------------------------------------
 
-const floorAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
+const tutorialSpot = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 // Up and fighting: on his feet (or his horse), not fled, not broken and running.
 const standingUp = (fighter) => fighter.state === 'up' && !fighter.fled && !fighter.panicked && !fighter.crawling;
 
@@ -355,7 +355,7 @@ export function newestOrder(world, corner) {
 /** The middle ([x, z]) of some men, or null. */
 function middleOf(men) {
   if (!men.length) return null;
-  const spots = men.map(floorAt);
+  const spots = men.map(tutorialSpot);
   return [spots.reduce((sum, at) => sum + at[0], 0) / spots.length, spots.reduce((sum, at) => sum + at[1], 0) / spots.length];
 }
 
@@ -378,7 +378,7 @@ export function createBattleWatch(world, { generalId, corner = 'red', enemy = 'b
   // The way the spearmen's line faces: from their middle toward his gunners' (or toward him, with none left).
   const enemyFacing = () => {
     const from = middleOf(foes());
-    const to = middleOf(shot()) ?? floorAt(general);
+    const to = middleOf(shot()) ?? tutorialSpot(general);
     if (!from) return [-1, 0];
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
     return [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
@@ -396,7 +396,7 @@ export function createBattleWatch(world, { generalId, corner = 'red', enemy = 'b
     },
     see() {
       const order = newestOrder(world, corner);
-      const at = (id) => (world.fighters[id] && world.fighters[id].state !== 'out' ? floorAt(world.fighters[id]) : null);
+      const at = (id) => (world.fighters[id] && world.fighters[id].state !== 'out' ? tutorialSpot(world.fighters[id]) : null);
       const standing = foes();
       const gunners = shot();
       const facing = enemyFacing();
@@ -412,7 +412,7 @@ export function createBattleWatch(world, { generalId, corner = 'red', enemy = 'b
         const byGeneral = striker.id === generalId;
         const byGuard = striker.guardOf === generalId;
         if (!byGeneral && !byGuard) continue;
-        strikes.push({ byGeneral, byGuard, rear: fromRear(floorAt(victim), floorAt(striker), facing) });
+        strikes.push({ byGeneral, byGuard, rear: fromRear(tutorialSpot(victim), tutorialSpot(striker), facing) });
       }
       const holding = Boolean(world.holdFire?.[corner]);
       const seen = {
@@ -421,7 +421,7 @@ export function createBattleWatch(world, { generalId, corner = 'red', enemy = 'b
         advanced: order?.kind === 'advance' && order.offset ? Math.hypot(order.offset[0], order.offset[1]) : 0,
         holding,
         wasHolding,
-        nearest: nearestApart(gunners.map(floorAt), standing.map(floorAt)),
+        nearest: nearestApart(gunners.map(tutorialSpot), standing.map(tutorialSpot)),
         range,
         standing: standing.length / enemyStart,
         enemyLeft: standing.length,
