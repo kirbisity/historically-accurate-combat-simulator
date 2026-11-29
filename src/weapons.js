@@ -448,9 +448,13 @@ export const WEAPONS = {
     // side and the low guard rested on the knee: the same lines for the point, so one low guard stands for them here.
     halfSword: { along: 0.5, guard: { hand: [0.04, 1.02, -0.08], dir: [0.72, -0.69, 0.02] }, move: 'halfSword', low: { guard: { hand: [0.02, 0.52, -0.15], dir: [0.8, 0.58, 0.14] }, move: 'halfSwordLow' } },
   },
-  // Two hands always: the sharper, shorter blade cuts deeper, stabs less. Its sori a shallow 2 cm (`curve`: BLADES.slice),
-  // the ōdachi's 3, the wakizashi's a little over 1.
+  // Two hands on foot: the sharper, shorter blade cuts deeper, stabs less. Its sori a shallow 2 cm (`curve`: BLADES.slice),
+  // the ōdachi's 3, the wakizashi's a little over 1. `oneHand`: one hand can wield it by its hilt (the tachi it came from
+  // was the mounted bushi's sword, cut with in one hand from the saddle, the other on the reins or the bow; Nitō ryū
+  // fights with it in one on foot), and from the saddle it is held so (physics.js fitToSaddle). Not the ōdachi, nor the
+  // zweihänder.
   katana: {
+    oneHand: true,
     label: 'Katana', hands: 'two', length: 0.8, strikeFrom: 0.12, handle: 0.27, spacing: 0.17, mass: 1.15, balance: 0.12, radius: 0.012, curve: 0.02,
     harm: { swing: { cut: 1.3, blunt: 0.4 }, thrust: { pierce: 0.7, cut: 0.15, blunt: 0.15 } },
     contactSeconds: 0.004, rotation: 0.8, wrist: { omega: 20, zeta: 0.8 }, threat: 4.5, art: 'artIai',
@@ -2462,6 +2466,8 @@ export function createWeapon(kind) {
     // What a weapon gains in the fight, named here (unset) so that every weapon has one shape.
     handling: undefined, charges: undefined, colour: undefined, edge: undefined, dulled: undefined, spent: undefined,
     draw: undefined, facing: undefined, rope: undefined, wear: undefined,
+    // Held in one hand from the saddle (physics.js fitToSaddle): its own spec and handling, to be held in both again on foot.
+    saddled: undefined,
     // Whose make it is (a key of its spec's `makes`), or null: the weapon as listed.
     make: null,
   };

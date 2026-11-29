@@ -12,7 +12,7 @@ import { armHold, fitStance, freshShare, kickCeiling, stanceAbility } from './st
 import { blowSide, DEFENCES, MOVES, STYLES, strikeTargets } from './moves.js';
 import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions, helmetNameOf, outfitOf } from './outfits.js';
 import { ARMOUR_COVER, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
-import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
+import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
 import { WORLD } from './physics/config.js';
 import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt } from './physics/gaps.js';
@@ -535,6 +535,49 @@ function regrip(fighter, styleKey) {
   weapon.twoHanded = spec.hands !== 'one';
   weapon.handling = handling(fighter.body, spec);
   fighter.style = styleKey;
+}
+
+/**
+ * A sword whose hilt one hand can wield (a weapon's `oneHand`, or a hand-and-a-half grip, `hands` hybrid) is held in the
+ * one hand from the saddle, the other on the reins, and in both again once he is off the horse: the mounted samurai's
+ * tachi, then his katana, was a one-handed horseman's sword (the Heiji and Mōko scrolls' riders cut with the bow or the
+ * reins in the other hand), and the knight's long sword was ridden with in one (Liechtenauer's Roßfechten, Ringeck's
+ * gloss: the left hand at the reins, the sword in the right). A two-hander made for both hands (the ōdachi, the
+ * zweihänder) stays in both. Held so it is a one-handed weapon of its weight (handling.js): its pace and its blows
+ * have one arm behind them. Once a step, as cheap as a look when nothing changes.
+ */
+export function fitToSaddle(world, fighter) {
+  const weapon = fighter.weapon;
+  if (!weapon?.held || weapon.spec.mounted) return;
+  if (fighter.mount && !weapon.saddled) {
+    const spec = weapon.spec;
+    if (spec.hands === 'one' || !(spec.oneHand || spec.hands === 'hybrid')) return;
+    const one = { ...spec, hands: 'one' };
+    const handled = handling(fighter.body, one);
+    if (!handled.canHold) return;
+    weapon.saddled = { spec, handling: weapon.handling };
+    shareAgain(fighter, weapon, spec, one);
+    weapon.spec = one;
+    weapon.twoHanded = false;
+    weapon.handling = handled;
+  } else if (!fighter.mount && weapon.saddled) {
+    const { spec, handling: handled } = weapon.saddled;
+    weapon.saddled = undefined;
+    shareAgain(fighter, weapon, weapon.spec, spec);
+    weapon.spec = spec;
+    weapon.twoHanded = spec.hands !== 'one';
+    weapon.handling = handled;
+    // (A hand lost while he rode: in the one he has, if he can.)
+    fitToHands(world, fighter);
+  }
+}
+
+/** A weapon's weight shared again between the hands, from one grip of it (`from`, a spec) to another (`to`). */
+function shareAgain(fighter, weapon, from, to) {
+  const before = handShares(from);
+  const after = handShares(to);
+  addParticleMass(fighter, P[`${weapon.main}Hand`], weapon.spec.mass * (after.main - before.main));
+  addParticleMass(fighter, P[`${weapon.off}Hand`], weapon.spec.mass * (after.off - before.off));
 }
 
 /**
@@ -1665,7 +1708,9 @@ function strokeTargets(fighter, weapon, stroke) {
  * A swing at a mark further below the shoulder than a man on foot meets
  * one (a rider's cut down at a man on foot, or at a horse): the stroke made
  * as at a mark at the usual angle below the shoulder (WORLD.mount.swingPitch),
- * and the whole swing turned down about the shoulder to the real mark.
+ * and the whole swing turned down about the shoulder to the real mark. From
+ * the saddle at a man nearer than the cut is made at (closeCut), its path
+ * drawn in toward him.
  */
 function pitchedSwing(fighter, weapon, stroke, t, shift = null) {
   // (Leaning out, `shift`: the swing made from his shoulder sitting up, then carried out with it.)
@@ -1676,14 +1721,39 @@ function pitchedSwing(fighter, weapon, stroke, t, shift = null) {
   const level = Math.hypot(toAim[0], toAim[2]);
   const delta = Math.atan2(-toAim[1], level) - WORLD.mount.swingPitch;
   if (delta <= 0 || level < 1e-6) {
-    const flat = bladeTargets(stroke.spec, t, aim, fighter.body, weapon.spec);
+    const flat = bladeTargets(closeCut(fighter, weapon, stroke.spec, aim, vec.length(toAim)), t, aim, fighter.body, weapon.spec);
     return { ...flat, hand: vec.add(flat.hand, moved) };
   }
   const axis = vec.cross([0, 1, 0], [toAim[0] / level, 0, toAim[2] / level]);
   const turn = (v, angle) => vec.scale(rotateAbout(v, axis, angle), vec.length(v));
   const virtualAim = vec.add(shoulder, turn(toAim, -delta));
-  const target = bladeTargets(stroke.spec, t, virtualAim, fighter.body, weapon.spec);
+  const target = bladeTargets(closeCut(fighter, weapon, stroke.spec, virtualAim, vec.length(toAim)), t, virtualAim, fighter.body, weapon.spec);
   return { ...target, hand: vec.add(vec.add(shoulder, turn(vec.sub(target.hand, shoulder), delta)), moved), dir: turn(target.dir, delta) };
+}
+
+/**
+ * A cut from the saddle at a man nearer his shoulder (`distance` m to the mark) than a cut from the saddle is made at
+ * (physics/mounted.js strokeDistance: the arm `easy` out and the blade's contact share), a man pressed against the
+ * horse's flank: the swing's whole path, its windup and its follow-through, drawn in toward the place it meets him
+ * (`aim`, his frame) by as much as he is nearer, no tighter than WORLD.mount.closeCut `least` of it. The arm makes a
+ * short cut it can follow at a man beside the knee, where the wide one, laid for a man a blade's length out, comes round
+ * late and over him (the hand cannot follow so tight a curve in the time the stroke has, and cuts across inside it). The
+ * move as it is otherwise, and on foot.
+ */
+function closeCut(fighter, weapon, move, aim, distance) {
+  if (!fighter.mount) return move;
+  const spec = weapon.spec;
+  const L = fighter.body.lengths;
+  const share = contactShare(move, spec);
+  const made = WORLD.mount.reach.easy * (L.upperArm + L.forearmToFist) + spec.length * share;
+  const near = Math.max(WORLD.mount.closeCut.least, distance / made);
+  if (near >= 1) return move;
+  const H = fighter.body.heightM;
+  const middleDir = move.mid ? vec.normalize(move.mid) : slerpDir(vec.normalize(move.from.dir), vec.normalize(move.to.dir), 0.5);
+  // (Where the hand is as the blade meets him, in heights, as bladeTargets lays it.)
+  const middle = vec.scale(vec.sub(aim, vec.scale(middleDir, spec.length * share)), 1 / H);
+  const pull = (hand) => vec.add(middle, vec.scale(vec.sub(hand, middle), near));
+  return { ...move, from: { ...move.from, hand: pull(move.from.hand) }, to: { ...move.to, hand: pull(move.to.hand) } };
 }
 
 /**
@@ -3149,6 +3219,8 @@ function updateIntent(world, fighter, dt) {
   }
   // An old back stoops (aging.js).
   intent.lean += fighter.body.stoop ?? 0;
+  // A sword one hand can wield in one from the saddle, the other on the reins; in both again on foot (fitToSaddle).
+  fitToSaddle(world, fighter);
   // On horseback his trunk rides the horse's gait: leaned with its speed, rocked and swayed with its stride (physics/mounted.js).
   if (fighter.mount) {
     const sit = ridingLean(fighter, dt);

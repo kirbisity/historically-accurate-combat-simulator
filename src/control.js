@@ -20,7 +20,7 @@ import { jogSpeed, preferredWalk, runSpeed } from './physics/gait.js';
 import { soundEvent } from './audio/log.js';
 import { executable, executionOffered, FINISHER, finishTarget, startExecution, startFinisher, updateFinisher } from './finisher.js';
 import { lowTarget, startLowStrike, updateLowStrike } from './lowstrike.js';
-import { chargeAt, ringHeading, saddleBlowAt } from './riding.js';
+import { chargeAt, closeIn, ringHeading, saddleBlowAt } from './riding.js';
 import { ARTS, artBlocked, feelAdrenaline, startArt } from './weaponarts.js';
 
 export const CONTROL = {
@@ -922,7 +922,9 @@ export function swingAt(world, fighter, orders, name, zone) {
  * to him: physics/mounted.js saddleReach), rides on through, wheels round to face him, and hands the reins back. A
  * new attack asked for takes another man (or the same again); any movement of the stick or the keys ends it at once
  * (directFighter). Asked for while he steers himself (the stick or keys held), the reins stay his and only the blow
- * is readied, made as he passes the man. A bow or a gun is not charged with (it shoots as on foot). True if ordered.
+ * is readied, made as he passes the man. A man near and the horse slow (riding.js closeIn: no run to him in which a
+ * charge would come up to pace) is not charged: the horse is brought round and stepped in to put him on the sword side,
+ * and the blow made there (chargeAt's 'close'). A bow or a gun is not charged with (it shoots as on foot). True if ordered.
  */
 export function chargeOrder(world, fighter, orders, man, move, zone) {
   const spec = MOVES[move];
@@ -936,7 +938,9 @@ export function chargeOrder(world, fighter, orders, man, move, zone) {
   // (Steering him himself, the stick or the keys held, he keeps the reins: only the blow is readied for the pass.)
   const held = orders.stick ?? orders.keyStick;
   const reins = !(held && held.amount >= CONTROL.stick.deadZone);
-  orders.charge = { target: man.id, move, zone, reins, phase: 'charge', struck: false, struckAt: null, at: world.time, end: null };
+  // A man near and the horse slow, out of reach (riding.js closeIn): the horse brought round and stepped in to him, not charged.
+  const phase = reins && closeIn(fighter, man, move) ? 'close' : 'charge';
+  orders.charge = { target: man.id, move, zone, reins, phase, struck: false, struckAt: null, at: world.time, end: null };
   return true;
 }
 

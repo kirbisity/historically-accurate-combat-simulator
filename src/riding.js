@@ -80,6 +80,10 @@ import { vec, yawRotate } from './pose.js';
  * - assist: the player's charge (chargeAt): after the pass he rides on `through` m past his man before he wheels,
  *   and it is over once he faces him again within `face` rad (reined in there); with his man down or gone, once his
  *   horse is slower than `halted` m/s. Tapped while he steers himself, the blow alone is readied, for `ready` s.
+ *   A man near and the horse slow (closeIn: no run to him in which it would come up past RIDING.passing, and not
+ *   inside the circle it turns on at its pace), he is come at as in a mêlée instead: the horse brought round and walked
+ *   in to put him on the sword side, `side` rad off its head when it stands to him, and the blow made once he is in
+ *   reach; given up after `ready` s without one.
  * - lane: friends' horses are steered clear of: a friend that will pass within
  *   `gap` m of him inside `look` s (at the speeds they have now) is ridden away
  *   from (`push` of the turn), and one ahead in his lane is not ridden up
@@ -129,7 +133,7 @@ export const RIDING = {
   patience: { passes: 3, seconds: 25 },
   lane: { gap: 5, look: 2, push: 1.8, footGap: 2.5 },
   flank: { corridor: 2.5, from: 2, hole: 6, margin: 4, keep: 2, switch: 2 },
-  assist: { through: 8, face: 0.45, halted: 0.5, ready: 4 },
+  assist: { through: 8, face: 0.45, halted: 0.5, ready: 4, side: 1.2 },
   robot: { turretStand: 3, dodge: 0.35, dodgeReach: 0.6, leap: [0.9, 1.4] },
 };
 
@@ -394,6 +398,84 @@ export function saddleBlowAt(world, fighter, man, move, zone) {
   const { mark } = blowReach(fighter, man, spec, (who) => aimPoint(who, fighter.punch.zone), t);
   fighter.punch.aim = toLocal(fighter, vec.add(vec.sub(mark, vec.scale(groundVelocity(fighter), t)), fighter.punch.miss ?? [0, 0, 0]));
   fighter.punch.rideOffset = fighter.yaw - fighter.mount.yaw;
+  return true;
+}
+
+/** +1 if his blade is in his right hand (the sword side, his right), −1 in his left. */
+function swordSide(fighter) {
+  return (fighter.weapon?.held ? fighter.weapon.main : 'r') === 'l' ? -1 : 1;
+}
+
+/**
+ * Whether a man out of the blow's reach (`move`) is come at as in a mêlée (chargeAt's 'close') rather than charged: one
+ * rule from the distance, the closing speed and the horse's turning. A charge is a run in which the horse comes up to a
+ * pace: from the speed it closes on him at now, at its acceleration, over the ground between them less the blow's reach,
+ * it would meet him no faster than RIDING.passing (the line between a mêlée and a pass: saddleBlowAt, strikeInPassing),
+ * so there is no charge to be had; and he is outside the circle the horse turns on at the pace it goes (a fast horse
+ * cannot be turned onto a man inside its turn: it rides on and wheels, the charge). A couched point is the charge's.
+ * Already stepping in to him (`stepping`), the pace he is walked in at is the mêlée's own, not a run begun: only the man's
+ * own coming on counts, and the horse is his to turn.
+ */
+export function closeIn(fighter, man, move, stepping = false) {
+  const horse = fighter.mount;
+  const spec = MOVES[move];
+  if (!horse || !man || spec?.kind !== 'strike' || spec.couched || spec.path === 'aim') return false;
+  const style = STYLES[fighter.style];
+  if (style?.couchedCharge && fighter.weapon?.held && fighter.weapon.kind === style.weapon) return false;
+  const at = man.mount ? [man.mount.at[0], 0, man.mount.at[1]] : point(man.x, P.pelvis);
+  const to = [at[0] - horse.at[0], at[2] - horse.at[1]];
+  const distance = Math.hypot(to[0], to[1]);
+  if (distance < 1e-6) return true;
+  const way = [to[0] / distance, to[1] / distance];
+  const relative = vec.sub(stepping ? [0, 0, 0] : groundVelocity(fighter), groundVelocity(man));
+  const closing = Math.max(0, relative[0] * way[0] + relative[2] * way[1]);
+  const run = Math.max(0, distance - reachFromShoulder(fighter, spec));
+  if (Math.sqrt(closing * closing + 2 * horse.accel * run) > RIDING.passing) return false;
+  if (stepping) return true;
+  // Inside the turning circle on his side (centre a radius off square to the horse's line): d < 2 R |sin θ|.
+  const forward = aheadOf(horse.yaw);
+  const across = forward[0] * way[1] - forward[2] * way[0];
+  return distance > 2 * turnRadius(horse, Math.abs(horse.speed)) * Math.abs(across);
+}
+
+/**
+ * The player's mêlée approach (chargeAt's 'close', closeIn): the blow made as soon as he is within its reach, standing or
+ * at a walk (saddleBlowAt); till then the horse walked in on the line that brings his man up on the sword side
+ * (passWidth off him), at a pace that eases as it gets there, and once there turned on the spot to put him `side` off its
+ * head. Over once the blow is made and done ('beside'); given up after `ready` s without one ('lapsed'), or charged if he
+ * gets away out of a mêlée's distance. True while it goes on.
+ */
+function closeOnHim(world, fighter, charge, opponent, setGoal, me, target, along, distance) {
+  const horse = fighter.mount;
+  const spec = RIDING.assist;
+  if (!charge.struck && saddleBlowAt(world, fighter, opponent, charge.move, charge.zone)) {
+    charge.struck = true;
+    charge.struckAt = world.time;
+  }
+  if (charge.struck) {
+    horse.goal = { heading: horse.yaw, speed: 0 };
+    if (fighter.punch) return true;
+    charge.end = 'beside';
+    return false;
+  }
+  if (world.time - charge.at > spec.ready) {
+    horse.goal = { heading: horse.yaw, speed: 0 };
+    charge.end = 'lapsed';
+    return false;
+  }
+  if (!closeIn(fighter, opponent, charge.move, true)) {
+    charge.phase = 'charge';
+    return true;
+  }
+  const sign = swordSide(fighter);
+  const style = STYLES[fighter.style] ?? STYLES.mix;
+  const beside = vec.add(target, vec.scale([-along[2], 0, along[0]], sign * passWidth(fighter, opponent, style, null)));
+  const aim = [beside[0] - me[0], beside[2] - me[2]];
+  const gap = Math.hypot(aim[0], aim[1]);
+  // (There, or as near as the blow needs: stood, and turned on the spot to bring him round to the sword side.)
+  const turned = headingOf(along[0], along[2]) - sign * spec.side;
+  if (gap < 0.4 || distance < passWidth(fighter, opponent, style, null)) setGoal(turned, 0);
+  else setGoal(headingOf(aim[0], aim[1]), Math.min(RIDING.passing * 0.8, Math.max(RIDING.melee.slowest, RIDING.melee.closeIn * gap)), gap);
   return true;
 }
 
@@ -917,6 +999,7 @@ function couchLance(world, fighter, opponent, lance) {
  * - 'past': on through, easing to a canter, until he is `assist.through` m behind;
  * - 'wheel': round to face him again, slowed to a pace whose turning circle fits (wheelPace). Facing him within
  *   `assist.face` rad, he is reined in and the charge is over.
+ * - 'close': a man near, the horse slow (closeIn): come at as in a mêlée, not charged (closeOnHim).
  * A man down, out or gone: reined in where he is, and over once the horse stands (`assist.halted` m/s).
  * Tapped while the player is steering (`charge.reins` false), the horse stays his: only the blow is readied, made
  * when its moment comes as he rides past the man (asked for too late for it, with the man abreast or past, it is made
@@ -977,6 +1060,7 @@ export function chargeAt(world, fighter, charge) {
     const clear = keepLane(world, fighter, heading, speed);
     horse.goal = { heading: steerInside(world, horse, clear.heading, undefined, { at: [target[0], target[2]], corner: opponent.corner }), speed: clear.speed };
   };
+  if (charge.phase === 'close') return closeOnHim(world, fighter, charge, opponent, setGoal, me, target, along, distance);
   if (charge.phase === 'charge') {
     // His near side, on his weapon side, at the room the riding AI gives a pass (ride()); the player's horse is ridden
     // straight at his man, into him if he stands (a couched point still carried its own width off the horse's line).
