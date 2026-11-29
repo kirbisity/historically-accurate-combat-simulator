@@ -871,8 +871,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   let breadth = 0;
   const skullPosition = skullGeometry.attributes.position;
   for (let index = 0; index < skullPosition.count; index += 1) if (skullPosition.getY(index) > 0.15 * r) breadth = Math.max(breadth, Math.abs(skullPosition.getZ(index)) / r);
-  // (`face`: the rig's state, `mouthOpen`: how far the lips are parted at the middle, mm: for tools and tests.)
-  return { group, shell: skull, update, dangles, hideHair, showHair, curtains, hairMaterial, breadth, setExpression, faceCustom: custom, moulded, face, mouthOpen: () => (expressions?.parted() ?? 0) * 1000, grid: photoHead?.grid ?? null, get hairSwing() { return hairSwing; } };
+  // (`face`: the rig's state, `mouthOpen`: how far the lips are parted at the middle, mm: for tools and tests. `atlasHead`: the
+  // head is the photo head model, its texture coordinates the photo atlas's: headfit.js finds its eyes there.)
+  return { group, shell: skull, update, dangles, hideHair, showHair, curtains, hairMaterial, breadth, atlasHead: Boolean(photoHead), setExpression, faceCustom: custom, moulded, face, mouthOpen: () => (expressions?.parted() ?? 0) * 1000, grid: photoHead?.grid ?? null, get hairSwing() { return hairSwing; } };
 }
 
 function hairLock(group, material, points, width, thickness, taper = 1) {
