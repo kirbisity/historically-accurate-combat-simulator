@@ -11,6 +11,7 @@ window.__hairClip = (() => {
   const VISIBLE = 0.004;
   const CELL = 0.03;
   let P = null;
+  let BONE = null;
 
   const inside = (object, root) => {
     for (let node = object; node; node = node.parent) if (node === root) return true;
@@ -86,6 +87,12 @@ window.__hairClip = (() => {
     const headAt = [x[P.head * 3], x[P.head * 3 + 1], x[P.head * 3 + 2]];
     const hair = [];
     const tris = [];
+    // What is worn on the forearms and hands (gloves, gauntlets): hair found in these beside the head is hair held under a
+    // glove pressed to the head (hairswing.js keeps it there on purpose), counted apart as `pressed`, not as inside.
+    BONE ??= (await import('./src/rig.js')).BONE;
+    const handWorn = new Set();
+    for (const { object, bone } of view.attachments ?? []) if (bone === BONE.lForearm || bone === BONE.rForearm) object.traverse((child) => handWorn.add(child));
+    const headRadius = view.fighter.body.lengths.headRadius;
     for (const source of capture.sources) {
       const isHair = source.meshes.some((mesh) => mesh.userData.photoHair || mesh.userData.photoHairRim);
       // (The locks laid over the mass, hairlocks.js, follow it: the mass is the measure, like for like with hair that has
@@ -107,6 +114,7 @@ window.__hairClip = (() => {
           const pts = ids.map((id) => [source.pos[id * 3], source.pos[id * 3 + 1], source.pos[id * 3 + 2]]);
           // Only what is near the head (to the waist): where hair can reach.
           if (pts.every((q) => (q[0] - headAt[0]) ** 2 + (q[1] - headAt[1]) ** 2 + (q[2] - headAt[2]) ** 2 > 0.8 * 0.8)) continue;
+          pts.hand = handWorn.has(mesh);
           pts.owner = mesh.isSkinnedMesh && mesh === view.skinMesh ? 'skin' : mesh.name || mesh.material?.type || 'worn';
           tris.push(pts);
         }
@@ -124,6 +132,7 @@ window.__hairClip = (() => {
     });
     const closest = [0, 0, 0];
     let touching = 0;
+    let pressed = 0;
     let visible = 0;
     let deepest = 0;
     const deep = [];
@@ -156,6 +165,10 @@ window.__hairClip = (() => {
       const side = (p[0] - best[0]) * normal[0] + (p[1] - best[1]) * normal[1] + (p[2] - best[2]) * normal[2];
       if (side >= -TOL) continue;
       const depth = -side;
+      if (tris[bestTri].hand && Math.hypot(p[0] - headAt[0], p[1] - headAt[1], p[2] - headAt[2]) < 1.6 * headRadius) {
+        pressed += 1;
+        continue;
+      }
       if (depth > VISIBLE) {
         visible += 1;
         const where = `${bone.segment}:${tris[bestTri].owner}`;
@@ -177,7 +190,7 @@ window.__hairClip = (() => {
         if (local.x > 0.55 * r && Math.abs(local.z) < 0.5 * r && local.y < 0.12 * r && local.y > -0.25 * r) overEyes += 1;
       }
     }
-    return { hair: hair.length, triangles: tris.length, touching, visible, deepest: Number((deepest * 1000).toFixed(1)), overEyes, deep, regions };
+    return { hair: hair.length, triangles: tris.length, touching, pressed, visible, deepest: Number((deepest * 1000).toFixed(1)), overEyes, deep, regions };
   }
 
   return { measure };
