@@ -3821,85 +3821,130 @@ function helmetBackFoot(helmet, headGroup) {
   return Number.isFinite(lowest) ? lowest : null;
 }
 
-// The body hair lies on (hairBodyColliders): capsules fitted to the man's own drawn body, not set from his lengths (the
-// cloth's capsules, dangleColliders, size one round trunk to its depth and stand its top up into the neck, which held a plait
-// 12 cm off the nape and let long hair through the shoulders). Each capsule's axis runs between points of his skeleton
-// (HAIR_FIT: the neck; each trapezius, from the neck out to the shoulder; the upper back and the chest, each side, behind
-// and before the spine by `depth` of the trunk's skin radius and out to `across` of the half shoulder span; the upper arms),
-// and its radius is the furthest of his drawn body's points (his skin and what he wears over it, as posed now: hairFit) that
-// lie nearer that axis than any other, so it holds all of them; the hips only take their own points. Armour on the chest (render armourReach) grows the back,
-// the chest and the trapezius to what it reaches. `region`: the band of the body fitted, from this share of the way up the
-// trunk to this share of the way from the neck to the head (the head is the head's own ellipsoid).
-// `refit`: frames between fits; `margin`: m either side of the band its vertices are taken from in the bind pose.
-// `skinShare`: the share of an axis's skinned points its capsule holds (hairFit).
-// `facing`: the cosine within which a point must lie of the way the back, the chest or the trapezius faces to fit it.
-// `backTop`: how far up the trunk the back's and the chest's capsules run. They end flat there, and from each end a taper
-// runs up to the neck's root (`top` on the collider; hairswing.js), `neckRoot` times as wide there as the neck's own
-// capsule: a trunk narrows from the shoulders to the neck. (A capsule's round end stands as far above its axis as behind it:
-// run to 0.88 of the way to the neck, the back's, 15 cm deep on a full trunk, stood up behind the nape to the chin's
-// height and threw long hair out behind the head in a rope; ended at 0.66 the upper back let the hair in. Set by eye on a
-// woman's hair to the shoulder blades and a man's to the collar, tools/hairstyles/hang.sh: at 0.78 and 1.6 it hangs down
-// the back with no skin showing at the nape; at 0.82 it lay out along the shoulders, at 1.3 the nape showed through.)
-// `limb`: an arm's or a forearm's skinned points count no further out than this share of the limb's own skin radius (half
-// again: a sleeve over it; what is rigid on it, a vambrace or a pauldron, counts wholly).
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.78, neckRoot: 1.6, limb: 1.5 };
+// The body hair lies on (hairBodyColliders): not capsules set from his lengths (the cloth's, dangleColliders, size one round
+// trunk to its depth and stand its top up into the neck) but his own drawn body, sampled about his bones. Each collider is
+// a bone's axis (HAIR_FIELDS: the neck; each shoulder girdle, from the neck out to the shoulder joint; the trunk; the upper
+// arms; the forearms, run on past the wrist over the fist and what is worn on it) with a small table of how far his drawn
+// surface stands from that axis, along it and round it (`tables`: rows along, columns round; a capsule whose radius is
+// read from the table, so an oval trunk, the slope from the shoulder up into the neck, the deep nape, a coat's collar,
+// shoulder boards and a glove at the end of a forearm are each what the table holds, not one radius stretched over all
+// of them). The table turns with its bone (`u`, the bone's own frame from the rig, every frame), so between two fits the
+// surface moves with the limb; only its shape waits for the next fit.
+//
+// The fit (hairFit): every `refit` frames, each point of his skinned meshes in the band hair can reach (`region`: from this
+// share of the way up the trunk to this share of the way from the neck to the head, the head being the head's own table,
+// hairswing.js; his skin and what he wears over it, skinned to his pose on the CPU, so the shoulders of a coat stand out
+// when the arms come down) and of the rigid pieces worn on his bones (a cuirass, a collar, shoulder boards, gloves: his
+// attachments, not a banner or field sign) raises the entry nearest where it lies in the table of the axis it belongs to.
+// So an entry is the furthest drawn point within half a step of it along and round the axis, the table is read smoothly
+// between its entries, and it holds nothing where his body has no surface facing that axis (an entry no point reached,
+// between two that were, is filled from them: the skin's points lie further apart than the table's steps in places). (Each
+// point raised the four entries round it at first, and the tables at 30 degrees a step: an oval trunk's side was spread
+// round onto its back, and the hair stood a hand off the shoulder blades.)
+// Which axis a point belongs to: one skinned to an arm, that arm's own; a piece worn on a forearm, that forearm's (a glove
+// raised by the chin is not the neck's); the rest the nearest of the neck, the shoulders and the trunk (and a rigid piece
+// an upper arm if that is nearest: a pauldron), where the trunk takes only what lies between its axis's ends (it is `open`:
+// it has no round ends, the shoulders close it above) and a shoulder only what lies above its axis or level with it
+// (`shoulderFacing`, the least cosine between the point's way from the axis and the trunk's way up: what lies below is
+// the trunk's side, back and chest, seen from the trunk's own axis and not at a slant from the shoulder's).
+// `margin`: m either side of the band its vertices are taken from in the bind pose. `hand`: how far past the hand the
+// forearm's axis runs, of its length (the fist, a glove). `trunkFrom`: the share of the way up the trunk its axis begins.
+export const HAIR_FIT = {
+  region: [0.12, 0.45], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, shoulderFacing: -0.5,
+  tables: { neck: [6, 12], shoulder: [5, 16], trunk: [10, 24], arm: [5, 8], forearm: [7, 6] },
+};
 
-/** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
-function hairFitAxes(points) {
-  const v = (at) => new THREE.Vector3(...at);
-  const { depth, across } = HAIR_FIT;
-  const neck = v(points[P.neck]);
-  const pelvis = v(points[P.pelvis]);
-  const head = v(points[P.head]);
-  const left = v(points[P.lShoulder]);
-  const right = v(points[P.rShoulder]);
-  const up = neck.clone().sub(pelvis).normalize();
-  const side = left.clone().sub(right).multiplyScalar(0.5);
-  const forward = new THREE.Vector3().crossVectors(up, side).normalize();
-  return { neck, pelvis, head, left, right, up, side, forward, axes: (trunkRadius) => {
-    const ahead = forward.clone().multiplyScalar(depth * trunkRadius);
-    const low = pelvis.clone().lerp(neck, 0.35);
-    const high = pelvis.clone().lerp(neck, HAIR_FIT.backTop);
-    const quarter = (sign, way) => [low.clone().addScaledVector(side, sign * across * 0.8).addScaledVector(ahead, way), high.clone().addScaledVector(side, sign * across).addScaledVector(ahead, way), way > 0 ? 'chest' : 'back', true];
-    return [
-      // (The neck takes its points but is not fitted: the body's skin runs on from it up under the jaw and out into the
-      // trapezius, and a round capsule fitted to that stood the back hair a hand off the nape; hairswing.js keeps the hair off
-      // the neck by a capsule of its own, HAIR_SWING.neck.)
-      [neck, neck.clone().lerp(head, 0.4), 'neck', false],
-      [neck, left, 'trapezius', true],
-      [neck, right, 'trapezius', true],
-      quarter(1, -1), quarter(-1, -1), quarter(1, 1), quarter(-1, 1),
-      [left, v(points[P.lElbow]), 'arm', true],
-      [right, v(points[P.rElbow]), 'arm', true],
-      [v(points[P.lElbow]), v(points[P.lHand]), 'forearm', true],
-      [v(points[P.rElbow]), v(points[P.rHand]), 'forearm', true],
-      // (The hand apart, on past the wrist by a quarter of the forearm: the fist, and a glove or a gauntlet round it. As one
-      // capsule with the forearm, a boxing glove made the whole forearm as thick as itself, 11 to 15 cm, and a guard held
-      // by the chin pushed the hair beside the face up over the crown.)
-      [v(points[P.lHand]), v(points[P.lHand]).lerp(v(points[P.lElbow]), -0.25), 'hand', true],
-      [v(points[P.rHand]), v(points[P.rHand]).lerp(v(points[P.rElbow]), -0.25), 'hand', true],
-      [pelvis, pelvis.clone().lerp(neck, 0.35), 'hips', false],
-    ];
-  } };
+// The colliders: the part each is (hairswing.js gives way to the limbs first), its table's kind, the bone whose frame it
+// turns with, and which skinned points feed it (`own`: those skinned mostly to this bone, and no others; else the core's).
+const HAIR_FIELDS = [
+  { part: 'neck', kind: 'neck', bone: 'neck' },
+  { part: 'trapezius', kind: 'shoulder', bone: 'lClavicle' },
+  { part: 'trapezius', kind: 'shoulder', bone: 'rClavicle' },
+  { part: 'trunk', kind: 'trunk', bone: 'chest' },
+  { part: 'arm', kind: 'arm', bone: 'lUpperArm', own: true },
+  { part: 'arm', kind: 'arm', bone: 'rUpperArm', own: true },
+  { part: 'forearm', kind: 'forearm', bone: 'lForearm', own: true },
+  { part: 'forearm', kind: 'forearm', bone: 'rForearm', own: true },
+];
+const HAIR_CORE = [0, 1, 2, 3];
+const HAIR_CORE_AND_ARMS = [0, 1, 2, 3, 4, 5];
+
+function hairFieldsNew() {
+  return HAIR_FIELDS.map(({ part, kind, bone, own }) => {
+    const [along, around] = HAIR_FIT.tables[kind];
+    return { part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around, table: new Float32Array(along * around), radius: 0, open: kind === 'trunk' };
+  });
 }
 
-/** The nearest of `axes` to `point` (index) and its distance, into `out` [index, distance]. */
-function hairNearestAxis(axes, point, out, w = new THREE.Vector3(), q = new THREE.Vector3()) {
-  out[0] = -1;
-  out[1] = Infinity;
-  for (let n = 0; n < axes.length; n += 1) {
-    const [a, b] = axes[n];
-    w.subVectors(b, a);
-    const span = w.lengthSq();
-    const t = span > 1e-12 ? Math.max(0, Math.min(1, q.subVectors(point, a).dot(w) / span)) : 0;
-    const distance = point.distanceTo(q.copy(a).addScaledVector(w, t));
-    if (distance < out[1]) {
-      out[0] = n;
-      out[1] = distance;
+/** Each collider's axis and the direction its table turns from, for a pose (`points`) and its bones' frames. */
+function hairFieldsPlace(fields, points, frames) {
+  const at = (index, target) => target.set(points[index][0], points[index][1], points[index][2]);
+  for (const field of fields) {
+    const name = BONES[field.bone];
+    const side = name[0];
+    if (field.kind === 'neck') at(P.head, field.b) && at(P.neck, field.a);
+    else if (field.kind === 'shoulder') at(P[`${side}Shoulder`], field.b) && at(P.neck, field.a);
+    else if (field.kind === 'trunk') at(P.neck, field.b) && at(P.pelvis, field.a).lerp(field.b, HAIR_FIT.trunkFrom);
+    else if (field.kind === 'arm') at(P[`${side}Elbow`], field.b) && at(P[`${side}Shoulder`], field.a);
+    else {
+      at(P[`${side}Elbow`], field.a);
+      at(P[`${side}Hand`], field.b);
+      field.b.lerp(field.a, -HAIR_FIT.hand);
+    }
+    const frame = frames?.[field.bone];
+    if (frame) field.u.set(frame.x[0], frame.x[1], frame.x[2]);
+  }
+}
+
+const hairFieldW = new THREE.Vector3();
+const hairFieldD = new THREE.Vector3();
+const hairFieldV = new THREE.Vector3();
+
+/** How far `point` lies from a collider's axis (its ends rounded), the offset left in hairFieldD, how far along in `out[0]` (and, not held between its ends, in `out[1]`). */
+function hairFieldDistance(field, point, out) {
+  hairFieldW.subVectors(field.b, field.a);
+  const span = hairFieldW.lengthSq();
+  out[1] = span > 1e-12 ? hairFieldD.subVectors(point, field.a).dot(hairFieldW) / span : 0;
+  const t = Math.max(0, Math.min(1, out[1]));
+  out[0] = t;
+  return hairFieldD.subVectors(point, field.a).addScaledVector(hairFieldW, -t).length();
+}
+
+/** A point `distance` from a collider's axis (hairFieldDistance's, just called for it) raises the entry of its table nearest it. */
+function hairFieldRaise(field, t, distance) {
+  const { along, around, table } = field;
+  const row = Math.round(t * (along - 1));
+  let column = 0;
+  if (around > 1) {
+    // (Round the axis from `u`, as hairswing.js reads it: u squared to the axis, the third direction the axis across u.)
+    const u = hairFieldV.copy(field.u).addScaledVector(hairFieldW, -field.u.dot(hairFieldW) / Math.max(1e-12, hairFieldW.lengthSq())).normalize();
+    const du = hairFieldD.dot(u);
+    const dv = hairFieldD.dot(u.crossVectors(hairFieldW, u).normalize());
+    column = Math.round((Math.atan2(dv, du) / (2 * Math.PI) + 1) * around) % around;
+  }
+  if (distance > table[row * around + column]) table[row * around + column] = distance;
+}
+
+/** A table's entries that no point reached, between two that were (round the axis, else along it), filled from those two. */
+function hairFieldFill(field) {
+  const { along, around, table } = field;
+  const filled = hairFieldFilled.length >= table.length ? hairFieldFilled : (hairFieldFilled = new Float32Array(table.length));
+  filled.set(table);
+  for (let row = 0; row < along; row += 1) {
+    for (let column = 0; column < around; column += 1) {
+      const i = row * around + column;
+      if (table[i] > 0) continue;
+      const left = around > 2 ? table[row * around + ((column + around - 1) % around)] : 0;
+      const right = around > 2 ? table[row * around + ((column + 1) % around)] : 0;
+      const above = row > 0 ? table[i - around] : 0;
+      const below = row < along - 1 ? table[i + around] : 0;
+      if (left > 0 && right > 0) filled[i] = (left + right) / 2;
+      else if (above > 0 && below > 0) filled[i] = (above + below) / 2;
     }
   }
-  return out;
+  table.set(filled.subarray(0, table.length));
 }
+let hairFieldFilled = new Float32Array(256);
 
 const hairSkinBase = new THREE.Vector3();
 const hairSkinPart = new THREE.Vector3();
@@ -3922,12 +3967,10 @@ function hairSkinnedAt(mesh, vertex, target) {
 }
 
 /**
- * Each capsule's radius fitted to his body as it is drawn now (HAIR_FIT): the points of his skinned meshes in the band where
- * hair can reach (his skin and what he wears over it, skinned to his pose on the CPU: the shoulders of a coat stand out when
- * the arms come down) and of the rigid pieces worn on his bones (a coat's collar, a cuirass, shoulder boards: his
- * attachments, not a banner or field sign), about his axes now (`points`). The band's vertices are found once (in the bind
- * pose); the fit is made again every HAIR_FIT.refit frames (a pose's change is slow beside the hair's swing), and at once
- * when his drawn body is swapped for another.
+ * His colliders' tables fitted to his body as it is drawn now (HAIR_FIT; `fields` placed for the pose already). The band's
+ * vertices are found once (in the bind pose), each with the collider its own bone gives it to, if any; the fit is made again
+ * every HAIR_FIT.refit frames (a pose's change of shape is slow beside the hair's swing), and at once when his drawn body is
+ * swapped for another.
  */
 function hairFit(fighterView, points) {
   const meshes = [];
@@ -3940,59 +3983,74 @@ function hairFit(fighterView, points) {
   let fit = fighterView.hairFit;
   const same = fit && fit.meshes.length === meshes.length && fit.meshes.every((mesh, i) => mesh === meshes[i] && mesh.geometry.attributes.position === fit.attributes[i]);
   if (!same) {
-    // The band's vertices, from the bind pose (a margin either way for the pose to move them in or out of it).
-    const bind = hairFitAxes(fighterView.built?.bindPoints ?? bindPoints(body));
-    const low = bind.pelvis.clone().lerp(bind.neck, lowShare).y - HAIR_FIT.margin;
-    const high = bind.neck.clone().lerp(bind.head, highShare).y + HAIR_FIT.margin;
+    // The band's vertices, from the bind pose (a margin either way for the pose to move them in or out of it), and the
+    // collider of the bone each is skinned to most (-1: the core's, whichever is nearest).
+    const bind = fighterView.built?.bindPoints ?? bindPoints(body);
+    const low = bind[P.pelvis][1] + (bind[P.neck][1] - bind[P.pelvis][1]) * lowShare - HAIR_FIT.margin;
+    const high = bind[P.neck][1] + (bind[P.head][1] - bind[P.neck][1]) * highShare + HAIR_FIT.margin;
+    const ownField = new Map(HAIR_FIELDS.map((field, n) => [BONE[field.bone], field.own ? n : -1]));
+    const owners = [];
     const bands = meshes.map((mesh) => {
       const position = mesh.geometry.attributes.position;
+      const { skinIndex, skinWeight } = mesh.geometry.attributes;
       const list = [];
+      const owner = [];
       for (let i = 0; i < position.count; i += 1) {
         const y = position.getY(i);
-        if (y > low && y < high) list.push(i);
+        if (y <= low || y >= high) continue;
+        let most = 0;
+        let bone = -1;
+        for (let k = 0; k < 4; k += 1) {
+          const weight = unpackedComponent(skinWeight, i, k);
+          if (weight > most) {
+            most = weight;
+            bone = unpackedComponent(skinIndex, i, k);
+          }
+        }
+        list.push(i);
+        owner.push(ownField.get(bone) ?? -1);
       }
+      owners.push(Int8Array.from(owner));
       return Uint32Array.from(list);
     });
-    fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, radii: null, age: Infinity };
+    fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields: fit?.fields ?? hairFieldsNew(), fitted: false, age: Infinity };
   }
-  fit.age += 1;
-  if (fit.radii && fit.age < HAIR_FIT.refit) return fit.radii;
-  fit.age = 0;
-  const now = hairFitAxes(points);
-  const axes = now.axes(body.segments.trunk.skinRadius);
-  const radii = axes.map(() => 0);
-  const spread = axes.map(() => []);
-  const nowLow = now.pelvis.clone().lerp(now.neck, lowShare);
-  const nowHigh = now.neck.clone().lerp(now.head, highShare);
+  return fit;
+}
+
+/** The tables filled for the pose the colliders are placed in (hairFit's). */
+function hairFitTables(fighterView, fit, points) {
+  const fields = fit.fields;
+  for (const field of fields) field.table.fill(0);
+  const at = (index, target) => target.set(points[index][0], points[index][1], points[index][2]);
+  const [lowShare, highShare] = HAIR_FIT.region;
+  const neck = at(P.neck, new THREE.Vector3());
+  const up = neck.clone().sub(at(P.pelvis, new THREE.Vector3())).normalize();
+  const nowLow = at(P.pelvis, new THREE.Vector3()).lerp(neck, lowShare);
+  const nowHigh = neck.clone().lerp(at(P.head, new THREE.Vector3()), highShare);
   const point = new THREE.Vector3();
-  const nearest = [0, 0];
-  const offset = new THREE.Vector3();
-  const along = new THREE.Vector3();
-  const facings = { back: now.forward.clone().negate(), chest: now.forward, trapezius: now.up };
-  const forearmIndex = axes.map((axis, n) => n).filter((n) => axes[n][2] === 'forearm' || axes[n][2] === 'hand');
-  const forearmAxes = forearmIndex.map((n) => axes[n]);
-  // (A skinned point counts towards its axis's share, `skinShare`, of the furthest: a point of the armpit or the side of an
-  // arm hanging by the trunk lies nearer the back's axis than its own, and the furthest alone stood the back's capsule off the
-  // back. A rigid piece counts wholly: armour is where it is.)
-  const take = (loose, rigid, onlyForearm = false) => {
-    if (point.clone().sub(nowLow).dot(now.up) < 0 || point.clone().sub(nowHigh).dot(now.up) > 0) return;
-    hairNearestAxis(onlyForearm ? forearmAxes : axes, point, nearest);
-    if (onlyForearm && nearest[0] >= 0) nearest[0] = forearmIndex[nearest[0]];
-    if (nearest[0] < 0 || !axes[nearest[0]][3]) return;
-    // (The back's and the chest's capsules are fitted to what lies behind and before them, the trapezius's to what lies over
-    // it: a round capsule fitted to the side of an oval trunk stood out a hand's breadth behind the back.)
-    const part = axes[nearest[0]][2];
-    const facing = facings[part];
-    if (facing) {
-      const [a, b] = axes[nearest[0]];
-      offset.subVectors(b, a);
-      const t = Math.max(0, Math.min(1, along.subVectors(point, a).dot(offset) / Math.max(1e-12, offset.lengthSq())));
-      offset.multiplyScalar(t).add(a);
-      along.subVectors(point, offset).normalize();
-      if (along.dot(facing) < HAIR_FIT.facing) return;
+  const span = new THREE.Vector3();
+  const where = [0, 0];
+  // A point given to the nearest of `candidates` that takes it (or to `only`), `loose` further out than it is drawn.
+  const take = (candidates, only, loose) => {
+    if (span.subVectors(point, nowLow).dot(up) < 0 || span.subVectors(point, nowHigh).dot(up) > 0) return;
+    let best = only;
+    if (best < 0) {
+      let nearest = Infinity;
+      for (const n of candidates) {
+        const field = fields[n];
+        const distance = hairFieldDistance(field, point, where);
+        if (field.open && (where[1] < 0 || where[1] > 1)) continue;
+        if (field.kind === 'shoulder' && hairFieldD.dot(up) < HAIR_FIT.shoulderFacing * distance) continue;
+        if (distance < nearest) {
+          nearest = distance;
+          best = n;
+        }
+      }
+      if (best < 0) return;
     }
-    if (rigid) radii[nearest[0]] = Math.max(radii[nearest[0]], nearest[1]);
-    else spread[nearest[0]].push(nearest[1] + loose);
+    const distance = hairFieldDistance(fields[best], point, where);
+    hairFieldRaise(fields[best], where[0], distance + loose);
   };
   fit.meshes.forEach((mesh, m) => {
     mesh.updateWorldMatrix(true, false);
@@ -4000,28 +4058,21 @@ function hairFit(fighterView, points) {
     // least the soft swing's floor for a garment that takes the wind, of the most a swing reaches.)
     const sway = mesh.geometry.attributes.clothSway?.array ?? null;
     const air = mesh.geometry.attributes.clothAir?.array ?? null;
-    for (const i of fit.bands[m]) {
+    const band = fit.bands[m];
+    const owner = fit.owners[m];
+    for (let n = 0; n < band.length; n += 1) {
+      const i = band[n];
       hairSkinnedAt(mesh, i, point);
       const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
-      take(loose * CLOTH_SWAY.reach, false);
+      take(HAIR_CORE, owner[n], loose * CLOTH_SWAY.reach);
     }
   });
-  // (An arm's skinned points no further out than HAIR_FIT.limb of its own flesh: with the arms raised in a guard the
-  // points of the shoulder, the armpit and the chest lie nearest the upper arm's axis, and fitted to them it was 12 to 18 cm
-  // thick beside the head and held the hair out level behind it.)
-  const limbs = { arm: Math.max(body.segments.lUpperArm.skinRadius, body.segments.rUpperArm.skinRadius), forearm: Math.max(body.segments.lForearm.skinRadius, body.segments.rForearm.skinRadius) };
-  spread.forEach((list, n) => {
-    if (!list.length) return;
-    list.sort((a, b) => a - b);
-    const most = limbs[axes[n][2]] ? limbs[axes[n][2]] * HAIR_FIT.limb : Infinity;
-    radii[n] = Math.max(radii[n], Math.min(most, list[Math.min(list.length - 1, Math.floor(list.length * HAIR_FIT.skinShare))]));
-  });
-  // The rigid pieces, where they are drawn now.
-  // (A piece on the forearm or the hand, a glove or a gauntlet, is fitted to the forearm only: raised in guard by the chin,
-  // it is not the neck's or the trapezius's.)
-  const forearms = new Set([BONE.lForearm, BONE.rForearm]);
+  // The rigid pieces, where they are drawn now: what is worn on a forearm to that forearm's collider alone, what is worn
+  // below the waist to none, the rest to the nearest of the core's and the upper arms'.
   for (const { object, bone } of fighterView.attachments ?? []) {
-    const onlyForearm = forearms.has(bone);
+    const name = BONES[bone] ?? '';
+    if (/Thigh|Shin|Foot/.test(name)) continue;
+    const only = name.endsWith('Forearm') ? fields.findIndex((field) => field.bone === bone) : -1;
     object.updateWorldMatrix(true, true);
     object.traverse((mesh) => {
       if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.userData.outline || mesh.userData.banner || !mesh.geometry?.attributes.position) return;
@@ -4029,28 +4080,33 @@ function hairFit(fighterView, points) {
       const position = mesh.geometry.attributes.position;
       for (let i = 0; i < position.count; i += 1) {
         point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-        take(0, true, onlyForearm);
+        take(HAIR_CORE_AND_ARMS, only, 0);
       }
     });
   }
-  fit.radii = radii;
-  return radii;
+  for (const field of fields) {
+    hairFieldFill(field);
+    let most = 0;
+    for (const value of field.table) if (value > most) most = value;
+    field.radius = most;
+  }
 }
 
+/**
+ * What his hair lies on this frame (hairswing.js `update`): the head's sphere first (the cloth's, for what still asks for
+ * it), then his colliders, placed for his pose and his bones' frames as they are now, their tables as last fitted.
+ */
 function hairBodyColliders(fighterView, points, colliders) {
-  const body = fighterView.fighter.body;
   if (!fighterView.layers?.skin) return colliders;
-  const radii = hairFit(fighterView, points);
-  const frame = hairFitAxes(points);
-  const trunkRadius = body.segments.trunk.skinRadius;
-  const axes = frame.axes(trunkRadius);
-  const shell = fighterView.armourShell;
-  const offset = HAIR_FIT.depth * trunkRadius;
-  const armour = { back: shell ? shell.back - offset : 0, chest: shell ? shell.front - offset : 0, trapezius: shell && Number.isFinite(shell.shoulder) ? shell.shoulder + 0.03 : 0 };
-  // (The back's and the chest's end flat, a taper from there to the neck's root: HAIR_FIT `backTop`.)
-  const fitted = axes.map(([a, b, part, kept], n) => kept && { a, b, part, radius: Math.max(radii[n], armour[part] ?? 0), ...(part === 'back' || part === 'chest' ? { top: frame.neck, topShare: HAIR_FIT.neckRoot } : {}) }).filter(Boolean);
-  // (The head first, as hairswing.js finds it; the shoulder line for the neck's root.)
-  return [colliders[0], { a: frame.left, b: frame.right, radius: 0, part: 'shoulders' }, ...fitted];
+  const fit = hairFit(fighterView, points);
+  hairFieldsPlace(fit.fields, points, fighterView.frames);
+  fit.age += 1;
+  if (!fit.fitted || fit.age >= HAIR_FIT.refit) {
+    fit.age = 0;
+    fit.fitted = true;
+    hairFitTables(fighterView, fit, points);
+  }
+  return [colliders[0], ...fit.fields];
 }
 
 /**
@@ -4277,7 +4333,8 @@ export function updateFighterView(fighterView, dt, time) {
   // whatever is worn over it.
   const colliders = dangleColliders(fighterView, points);
   // Hair rests on a closer fit of the neck, shoulders and trunk, and on the armour worn over them (hairColliders).
-  const hairColliders = hairBodyColliders(fighterView, points, colliders);
+  // (Only for hair that swings on it now, hairswing.js: a drawn head's locks hang on the cloth's capsules.)
+  const hairColliders = fighterView.head.hairSwing?.enabled && !fighterView.headDetached ? hairBodyColliders(fighterView, points, colliders) : colliders;
   // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A stock head
   // takes it as offsets to its rig; a custom head, facecustom/solver.js, as weights to its own bones and shapes, once more as
   // neutral when he goes out of range so no far face is left holding a snarl.)

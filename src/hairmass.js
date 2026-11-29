@@ -51,8 +51,14 @@ export const HAIR_MASS = {
   columns: 56,
   scalpRows: 12,
   hangRows: 16,
-  // Chains for the hang: one each 7 columns (8 round the head, 45° apart: the swing is a few broad waves, not strand by strand).
-  chainEvery: 7,
+  // Chains for the hang: one each 4 columns (14 round the head, 26° apart, some 5 cm over the shoulders: the drawn sheet is
+  // what lies between them and nothing else keeps it out of the body, hairswing.js, so two neighbours lying on a shoulder
+  // must leave no more than a few millimetres of it sagging in between).
+  chainEvery: 4,
+  // A hang's chain has a node each `link` (of r, some 4.5 cm: a link lying over a shoulder's round sags under half a
+  // centimetre into it), between `ringNodes` in all.
+  link: 0.45,
+  ringNodes: [4, 11],
   // A hang needs this much below the hairline to swing (of r): a fringe's 3 cm does not.
   shortest: 0.3,
   // Nodes in a chain (the hang's, a plait's, a rope's, a ringlet's): five links bend in a curve, not a hinge.
@@ -950,15 +956,19 @@ function hairCapAndHang(profile, chains, r) {
   // The ring of chains (null where the hair does not hang far enough to swing): loose hair, as thick as the cap's edge.
   const matter = { bound: 'loose', thickness: Math.max(shape.cap.edge, 0.03) * r, texture };
   const ring = [];
+  // (All of a hang's chains have as many nodes, by its longest: neighbours are held together node by node.)
+  const hangs = (column) => column.hangs && column.total - column.scalpLength >= HAIR_MASS.shortest * r;
+  const longest = Math.max(0, ...columns.filter((column, c) => c % every === 0 && hangs(column)).map((column) => hairLengthsOf(column.points.slice(HAIR_MASS.scalpRows)).at(-1)));
+  const nodes = Math.max(HAIR_MASS.ringNodes[0], Math.min(HAIR_MASS.ringNodes[1], Math.ceil(longest / (HAIR_MASS.link * r)) + 1));
   for (let sector = 0; sector < sectors; sector += 1) {
     const column = columns[sector * every];
     const hanging = column.points.slice(HAIR_MASS.scalpRows);
-    if (!column.hangs || column.total - column.scalpLength < HAIR_MASS.shortest * r) {
+    if (!hangs(column)) {
       ring.push(-1);
       continue;
     }
     ring.push(chains.length);
-    chains.push({ rest: hairResamplePath(hanging, HAIR_MASS.nodes), ring: true, matter });
+    chains.push({ rest: hairResamplePath(hanging, nodes), ring: true, sector, sectors, matter });
   }
   // The volume's shell chains: from the head's centre out through the cap at its fullest, round the head.
   const most = Math.max(...columns.flatMap((column) => column.stand));
@@ -1734,6 +1744,8 @@ export function headEllipsoid(head, r) {
   const centre = new THREE.Vector3((front + back) / 2, (up + down) / 2, 0);
   return {
     centre,
+    // (The head's own mesh, where it has one: hairswing.js reads the surface from it, and the ellipsoid only without it.)
+    positions: head.positions ?? null,
     radii: [(front - centre.x) * 1.12, (centre.x - back) * 0.95, ((up - down) / 2) * 0.95, side * 1.05],
     face: { x: 0.5 * r, side: 0.85 * r, top: 0.7 * r, bottom: -1.15 * r },
   };
