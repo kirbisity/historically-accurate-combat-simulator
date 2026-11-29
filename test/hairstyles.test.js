@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { HAIR_ALIASES, HAIR_SHAPES, HAIR_STYLE_KEYS, hairBundleRadius, hairShapeOf, hairStylesFor } from '../src/hairmass.js';
 import { FACTION_HAIR, HAIR_CUSTOMS, KIT_HAIR, hairStyleFor } from '../src/haircustoms.js';
 import { hairSwingOf } from '../src/hairswing.js';
+import { HAIR_LOCKS, hairFlowOf } from '../src/hairlocks.js';
 import { UI_BUILDER } from '../src/i18n/ui-builder.js';
 import { OUTFITS } from '../src/outfits.js';
 
@@ -86,4 +87,23 @@ test('a dealt fighter is dealt by his people and his own seed; a named one keeps
   assert.equal(hairStyleFor({ name: 'Old', sex: 'male', look: { hairStyle: 'midLong' } }), 'pageboy', 'an old key resolves');
   assert.equal(hairStyleFor({ name: 'Kit', sex: 'male', outfit: { kind: 'samurai', design: 0 }, look: { hairStyle: 'long' } }), 'sakayaki', 'a kit that dresses every man in it');
   assert.equal(hairStyleFor({ name: 'Monk', sex: 'male', look: { hairStyle: 'long' } }, 'bald'), 'bald', 'the design sets it');
+});
+
+test('the locks follow the way each style is combed, from the table alone', () => {
+  const flow = (style) => hairFlowOf(HAIR_SHAPES[style]).kind;
+  for (const style of ['caesar', 'pageboy', 'mopTop', 'hime', 'twoBlock']) assert.equal(flow(style), 'down', `${style}: a fringe is cut, the hair falls from the crown`);
+  for (const style of ['long', 'longWaves', 'sidePart', 'precisionBob', 'fingerWave']) assert.equal(flow(style), 'part', `${style}: away from its parting`);
+  for (const style of ['bun', 'topknot', 'ponytail', 'queue', 'sakayaki', 'gibson']) assert.equal(flow(style), 'tie', `${style}: drawn in to its tie`);
+  assert.equal(flow('sweptBack'), 'back', 'swept back off the brow');
+  assert.equal(flow('afro'), 'out', 'coiled hair is not combed any way');
+  const tie = hairFlowOf(HAIR_SHAPES.topknot).towards;
+  assert.ok(tie[1] > 0.9, 'a topknot ties on the crown');
+  const styled = HAIR_STYLE_KEYS.filter((style) => HAIR_SHAPES[style].cap);
+  for (const style of styled) {
+    const shape = HAIR_SHAPES[style];
+    assert.ok(HAIR_LOCKS.length[shape.length ?? 'short'] > 0, `${style}: its length class has a lock length`);
+    assert.ok(HAIR_LOCKS.width[shape.texture ?? 'straight'] > 0, `${style}: its texture has a lock width`);
+  }
+  assert.ok(HAIR_LOCKS.length.crop < HAIR_LOCKS.length.short && HAIR_LOCKS.length.short < HAIR_LOCKS.length.medium && HAIR_LOCKS.length.medium < HAIR_LOCKS.length.long, 'longer hair, longer locks');
+  assert.ok(HAIR_LOCKS.detail.full < HAIR_LOCKS.detail.none && HAIR_LOCKS.detail.least > 0 && HAIR_LOCKS.detail.least < 1, 'the locks thin out with distance');
 });

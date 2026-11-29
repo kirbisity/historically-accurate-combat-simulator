@@ -656,7 +656,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     const coarse = Boolean(look.photoPainted);
     photo.hairTriangles = buildPhotoBeard({ group, head: photoHead, r, facialHair: look.facialHair, colour, random, coarse });
     if (!coarse) {
-      const hair = buildHairMass({ group, head: photoHead, r, style: look.hairStyle, colour, random });
+      // (`painted`: the scalp's paint with no thinning or shaving, as the hairline alone: the mass begins behind it, hairmass.js.)
+      const hairline = { ...scalp, density: 1, crown: 0 };
+      const hair = buildHairMass({ group, head: photoHead, r, style: look.hairStyle, colour, random, painted: (u, v) => scalpCover(u, v, hairline) });
       photo.hairTriangles += hair.triangles;
       // What hangs free swings on its chains (hairswing.js), kept out of the head.
       hairSwing = buildHairSwing(hair.meshes, hair.chains, headEllipsoid(photoHead, r));

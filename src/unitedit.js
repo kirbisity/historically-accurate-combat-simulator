@@ -11,6 +11,7 @@ import { DEFAULT_INPUTS, FRAMES, normaliseInputs } from './body.js';
 import { redress } from './cast.js';
 import { boltedOn, canRide, isMounted } from './horses.js';
 import { manCost } from './armycost.js';
+import { fighterCode } from './savedsetups.js';
 import { STYLES } from './moves.js';
 import { defaultHeadgear, firstDesignOf, OUTFITS, pickableSets, setOfDesign } from './outfits.js';
 import { caloriesForWeight } from './physiology.js';
@@ -101,6 +102,14 @@ export function applyUnitEdit(men, unitKey, { fed, armour, women } = {}, keyOf =
 /** One fighter edited (the Deadliest Warrior screen's, spec goal 14): applyUnitEdit on a unit of him alone, so a women share is a switch, 0 a man, 1 a woman. */
 export function editFighter(inputs, edit = {}) {
   return applyUnitEdit([inputs], 'fighter', edit, () => 'fighter')[0];
+}
+
+/**
+ * The code the Deadliest Warrior editor's Copy gives: the fighter as the editor now shows him (`draft`, Apply or not), so
+ * what is copied is what the player is looking at, not the card as it was before he moved a slider.
+ */
+export function draftCode(inputs, draft, { title = null, faction = null, mounted = false } = {}) {
+  return fighterCode({ inputs: editFighter(inputs, draft), title, faction, mounted });
 }
 
 /**

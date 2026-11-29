@@ -396,14 +396,16 @@ test('Original: after a wedge, the men head back to the places they began in, ha
   assert.ok(off() < before * 0.5, `back toward their starting places: ${before.toFixed(2)} → ${off().toFixed(2)} m`);
 });
 
-test('Original: given to an arm, only that arm goes; the rally gesture comes with it', async () => {
+test('Original: given to an arm, only that arm goes; the rally gesture comes with it in Battle Mode only', async () => {
   const { world, player, men } = orderBattle('wokou', 2);
   const { ordersFor } = await import('../src/command.js');
   assert.ok(ordersFor(world, 'red').some((entry) => entry.kind === 'original'));
   // Every other man of the shot (kept: groupOf reads it back), the rest of the foot.
   men.forEach((fighter, index) => { fighter.commandArm = index % 2 ? 'shot' : 'foot'; });
   const command = giveOrder(world, player, 'original', { group: 'shot' });
-  assert.ok(command && player.rally, 'given, the general raised his weapon');
+  // (A set battle's world here, not Battle Mode: the order goes, the gesture is Battle Mode's alone, rally.test.js.)
+  assert.ok(command, 'given');
+  assert.equal(Boolean(player.rally), Boolean(world.battleMode), 'the weapon raised only in Battle Mode');
   for (const fighter of men) assert.equal(Boolean(command.places[fighter.id]), fighter.commandArm === 'shot' && !fighter.mount, `fighter ${fighter.id} (${fighter.commandArm})`);
   assert.equal(standingOrder(world, 'red', 'foot'), 'free', 'the foot not told');
 });

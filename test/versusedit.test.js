@@ -5,7 +5,7 @@ import { manCost } from '../src/armycost.js';
 import { customUnitsOf } from '../src/custombattle.js';
 import { WARRIORS } from '../src/roster.js';
 import { fighterCode, fighterFromCode, setupCode } from '../src/savedsetups.js';
-import { armourChoices, boutFighter, editFighter, fedOf, kitArmourOf, soundInputs } from '../src/unitedit.js';
+import { armourChoices, boutFighter, draftCode, editFighter, fedOf, kitArmourOf, soundInputs } from '../src/unitedit.js';
 
 const knight = WARRIORS.find((warrior) => warrior.faction === 'knights');
 
@@ -46,6 +46,17 @@ test('copy then paste gives back the same fighter, his name and whether he rides
   assert.equal(back.mounted, true);
   // (A pasted code with spaces or a line break in it still reads.)
   assert.deepEqual(fighterFromCode(` ${code.slice(0, 9)}\n${code.slice(9)} `).inputs, edited);
+});
+
+test('Copy gives the fighter as the editor shows him, Apply or not: the draft, not the card as it was', () => {
+  const draft = { fed: 0.1, women: 1 };
+  const shown = editFighter(knight.inputs, draft);
+  const back = fighterFromCode(draftCode(knight.inputs, draft, { title: knight.title, faction: 'knights', mounted: false }));
+  assert.deepEqual(back.inputs, shown, 'the man as set in the editor');
+  assert.notDeepEqual(back.inputs, editFighter(knight.inputs, {}), 'not the unedited card');
+  assert.equal(back.title, knight.title);
+  // Nothing moved: the card's own man.
+  assert.deepEqual(fighterFromCode(draftCode(knight.inputs, {}, { title: knight.title })).inputs, editFighter(knight.inputs, {}));
 });
 
 test('a bad code is refused without a throw', () => {

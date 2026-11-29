@@ -43,6 +43,8 @@
 
 /* global THREE */
 
+import { HAIR_LOCKS, buildHairLocks, hairFlowOf, hairHeading, lockDetail, lockTexture } from './hairlocks.js';
+
 export const HAIR_MASS = {
   // Columns round the head (a column a 6.4° slice: enough for a smooth silhouette at a portrait's size) and rows over the
   // scalp and down the hang (a hang to the shoulder blades in 16 rows, 2.5 cm each: it bends smoothly as it swings).
@@ -65,6 +67,7 @@ export const HAIR_MASS = {
   clump: 0.05,
   // Uncut (not blunt) hair ends unevenly: each column's length varies by this share of how far it hangs.
   ragged: 0.08,
+  bluntShare: 0.3,
   // The sheen along the strands (Kajiya-Kay, two lobes): a white primary, a tinted secondary, their widths (higher: tighter).
   sheen: { primary: 0.18, secondary: 0.12, width: [90, 24] },
   // Pieces hung beside the face (ropes, ringlets) start no nearer the face than this (rad from it: behind the cheekbone, in
@@ -83,11 +86,13 @@ export const HAIR_MASS = {
   // small bumps.
   // `lock`: how deep (of r) the hang's locks stand out from the gaps between them: hair falls in locks of a few
   // centimetres, more parted the more it curls.
+  // `gloss`: how much of the sheen it shows (strands lying side by side shine as one band; a curl's turn every way and
+  // scatter it; coiled hair is matt: with the straight hair's sheen an afro's lit side went pale grey).
   textures: {
-    straight: { wave: 0, length: 1, bump: 0, lock: 0.035 },
-    wavy: { wave: 0.08, length: 0.8, bump: 0.01, lock: 0.05 },
-    curly: { wave: 0.12, length: 0.45, bump: 0.03, lock: 0.07 },
-    coily: { wave: 0.07, length: 0.25, bump: 0.1, lock: 0.05 },
+    straight: { wave: 0, length: 1, bump: 0, lock: 0.035, gloss: 1 },
+    wavy: { wave: 0.08, length: 0.8, bump: 0.01, lock: 0.05, gloss: 0.85 },
+    curly: { wave: 0.12, length: 0.45, bump: 0.03, lock: 0.07, gloss: 0.5 },
+    coily: { wave: 0.07, length: 0.25, bump: 0.1, lock: 0.05, gloss: 0.12 },
   },
   // Columns to a lock round the head (three: a lock some 2.5 cm wide at the head, wider as it falls), and how much shorter a
   // ragged lock's sides are than its middle (of how far it hangs: an uncut lock tapers to a point).
@@ -105,9 +110,17 @@ export const HAIR_MASS = {
   // Where a cap ends without hanging, it thins to this share of its thickness over the last fifth of the way to the
   // hairline (the hairs there are fewer and lie flat: it meets the painted scalp softly, not as a ledge).
   edgeThin: 0.15,
-  // A cap with nothing hanging ends at its hairline this far up its texture (v): at the ragged tips' start (below 0.18 of it), so a
-  // drawn-back cap's edge is strands lying flat, not a fringe of tips.
-  capEdgeV: 0.2,
+  // A cap with nothing hanging ends at its hairline this far up its texture (v): in among the ragged tips (which begin below
+  // 0.18 of it), so the mass's own edge is broken strand by strand under the locks that lie over it (hairlocks.js), not a line.
+  capEdgeV: 0.13,
+  // The mass begins behind the head's painted hairline (hairProfile `painted`): each column backed up by `step` rad to where
+  // the paint is `full`, at most `most` (further, the paint is not this style's: a shaved pate, an ear), and `behind` more
+  // (half a centimetre: the painted hairs thin out over about a centimetre before the mass's edge).
+  // `away`: only where the hair's way at the hairline is less than this along the way down over it (its cosine).
+  // `ease`: columns either way each column's draw-back is averaged over (three: 20 degrees, a temple's turn).
+  hairlineIn: { step: 0.02, most: 0.5, full: 0.85, behind: 0.04, away: 0.35, ease: 3 },
+  // The inner side of the mass and of a lock keeps this much of its light (sheenMaterial `inner`).
+  inner: 0.4,
   // A cap standing off the scalp by more than this (of r) has a volume that springs: a few short chains rooted in the head
   // (`shellChains` round it, hairswing.js `shell`), the cap's points following them by how far out they stand.
   volumeFrom: 0.2,
@@ -118,6 +131,10 @@ export const HAIR_MASS = {
   // to the scalp, a loc a coiled felt that swells). So a queue of the hair behind the crown (six tenths of it) is some 3 cm
   // across, a single braid of a moran's thirty under 1 cm.
   bundle: { strands: 100000, strand: 0.00007, packing: { plait: 0.3, tail: 0.25, row: 0.35, loc: 0.2 } },
+  // A ringlet (addHairRinglet): a turn each `pitch` (of r: 2.6 cm, a curl set on a finger-thick iron), `perTurn` points a
+  // turn, the spiral's radius at the root and at the end (of r: it opens as it falls), the lock's band `band` of the pitch
+  // wide (the turns all but touch) and bowed by `bow` of its width.
+  ringlet: { pitch: 0.26, perTurn: 8, radius: [0.09, 0.13], band: 0.92, bow: 0.16 },
   // A plait: a crossing of its strands every `pitch` of its width (a three-strand plait crosses about once per width), each
   // crossing swelling it by `lobe` and shifting it by `zig` of its radius side to side.
   braid: { pitch: 1.1, lobe: 0.22, zig: 0.18 },
@@ -222,7 +239,7 @@ export const HAIR_SHAPES = {
   },
   // The 1920s finger-wave bob: set flat to the head in deep S-waves from a side parting, the ends in pin curls at the jaw.
   fingerWave: {
-    cap: { crown: 0.06, edge: 0.04, part: 0.45, ripple: [0.05, 8] },
+    cap: { crown: 0.06, edge: 0.04, part: 0.45, ripple: [0.06, 9] },
     hang: { fringe: null, sides: -0.62, back: -0.55, curl: 0.14 },
     // (Pin curls set flat in a row at the nape.)
     parts: [
@@ -230,7 +247,8 @@ export const HAIR_SHAPES = {
       { kind: 'knot', at: [1.9, 2.55], size: [0.1, 0.13, 0.13], coil: true, mirror: true },
       { kind: 'knot', at: [1.75, 2.0], size: [0.1, 0.13, 0.13], coil: true, mirror: true },
     ],
-    texture: 'curly', length: 'medium', drawn: 'midLong', sex: 'female',
+    // (Straight hair, set: the waves are the set's, the cap's `ripple`, not the hair's own curl.)
+    texture: 'wavy', length: 'medium', drawn: 'midLong', sex: 'female',
   },
   // Long, parted, falling straight past the face and over the shoulders to the shoulder blades (the long straight curtain).
   long: {
@@ -251,8 +269,9 @@ export const HAIR_SHAPES = {
     length: 'long', drawn: 'hime', sex: 'female',
   },
   // The afro: tightly coiled hair grown out evenly into a round mass well clear of the head all round.
+  // (As the reference's: about a head's depth of hair behind and above, a little less before the brow.)
   afro: {
-    cap: { crown: 0.5, edge: 0.25, round: [1.28, 1.6, 1.55, 1.6, 0.34] },
+    cap: { crown: 0.6, edge: 0.3, round: [1.5, 1.95, 1.85, 1.95, 0.42] },
     texture: 'coily', length: 'short', drawn: 'cleanShort', sex: 'any',
   },
 
@@ -372,10 +391,12 @@ export const HAIR_SHAPES = {
   powderedWig: {
     cap: { crown: 0.14, edge: 0.07, front: 0.1, round: [1.14, 1.2, 1.26, 1.04, 0.08], hairline: 0.1 },
     parts: [
-      { kind: 'roll', polar: 1.42, from: 1.25, to: 2.2, radius: 0.16, stack: 2, step: 0.34, mirror: true, blunt: true, lift: -0.1 },
+      // (Each as thick as the two are apart, so they lie one on the other, and sunk a third into the wig's side.)
+      { kind: 'roll', polar: 1.36, from: 1.2, to: 2.25, radius: 0.19, stack: 2, step: 0.36, mirror: true, blunt: true, lift: -0.16 },
       { kind: 'plait', at: [1.85, Math.PI], length: 1.2, share: 0.4, braid: false, arc: 0.05, bow: '#0e0e10' },
     ],
-    colour: '#e9e6df', length: 'short', drawn: 'cleanShort', sex: 'male',
+    // (Dressed back to its queue: its length class the tied hair's, so its locks lie as a tied head's do and do not stand.)
+    colour: '#e9e6df', length: 'tied', drawn: 'cleanShort', sex: 'male',
   },
   // The Roman matron's updo (Flavian to Antonine): the front waved back off the brow, a braid laid round the side, the rest
   // plaited and coiled into a round bun on the back of the crown.
@@ -416,25 +437,20 @@ export const HAIR_SHAPES = {
   // The Gibson girl (1890s-1900s): the hair puffed up and out all round the face over a pad in a soft roll, the rest twisted
   // into a knot on the top of the head.
   gibson: {
-    cap: { crown: 0.1, edge: 0.06, front: 0.06 },
-    parts: [
-      // (The swell round the face: puffs over a pad, overlapping from brow to temples, standing up and out as the hair rolls back.)
-      { kind: 'knot', at: [0.62, 0], size: [0.2, 0.3, 0.5], lift: -0.04 },
-      { kind: 'knot', at: [0.72, 0.7], size: [0.2, 0.3, 0.46], lift: -0.04, mirror: true },
-      { kind: 'knot', at: [0.88, 1.4], size: [0.2, 0.32, 0.44], lift: -0.04, mirror: true },
-      { kind: 'knot', at: [1.0, 2.1], size: [0.2, 0.32, 0.42], lift: -0.04, mirror: true },
-      { kind: 'knot', at: [0.42, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.12, coil: true },
-    ],
+    // (The swell round the face is the hair itself, rolled back over a pad: one full rounded volume, widest over the
+    // temples, its locks drawn up to the knot. It was a ring of separate puffs, which read as balls.)
+    cap: { crown: 0.16, edge: 0.07, front: 0.16, round: [1.26, 1.18, 1.3, 1.24, 0.18] },
+    parts: [{ kind: 'knot', at: [0.42, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.12, coil: true }],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
   },
   // An Edo woman's dressed hair (the shimada family of nihongami): the sides puffed out in wings, the front lifted, a looped
   // knot on top, the back swept up from the nape in a rounded tail, pins and a comb thrust through it with hanging strands.
   edoPinned: {
-    cap: { crown: 0.12, edge: 0.06, front: 0.1, round: [1.16, 1.24, 1.24, 1.4, 0.05] },
+    // (The wings are the hair's own volume at the sides, the cap's `round`: they were a knot each side, which read as balls.)
+    cap: { crown: 0.12, edge: 0.06, front: 0.12, round: [1.16, 1.22, 1.26, 1.36, 0.1] },
     parts: [
       { kind: 'knot', at: [0.38, Math.PI], size: [0.26, 0.28, 0.4], lift: 0.12, band: true },
       { kind: 'knot', at: [1.55, Math.PI], size: [0.3, 0.34, 0.5], lift: 0.06 },
-      { kind: 'knot', at: [1.3, 1.75], size: [0.22, 0.42, 0.4], lift: 0.06, mirror: true },
       { kind: 'pins', at: [0.45, Math.PI], count: 4, length: 0.55, colour: '#3a2216', tip: '#a8241e', dangles: { colour: '#c9a24a', length: 0.9 } },
     ],
     length: 'tied', drawn: 'bun', sex: 'female',
@@ -560,9 +576,12 @@ function roundReach(round, direction, r) {
  * The style's columns: for each azimuth, points from the crown over the scalp to the hairline and (hanging) down to the cut,
  * in the head's local space, with the length along them (`along`, 0..1), their directions (`tangents`), the length over
  * the scalp (`scalpLength`: what lies below it hangs) and each scalp point's stand off the skin (`stand`, of r). `surface(direction)`:
- * the head's surface. Null for a style with no cap.
+ * the head's surface. `painted(direction)`: how much hair the scalp is painted with there (0..1, photohair.js: the head's own
+ * hairline, its temples and its nape), where known: the mass begins behind that line (HAIR_MASS.hairlineIn), so the hairline
+ * seen is the painted one's thinning hairs with the mass's ragged edge and the locks' roots over it, not the mass's own
+ * curve across the brow. Null for a style with no cap.
  */
-export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, random = Math.random }) {
+export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, random = Math.random, painted = null }) {
   const shape = hairShapeOf(style);
   if (!shape?.cap) return null;
   const { cap, hang } = shape;
@@ -572,6 +591,7 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
   const fine = texture.bump ? hairNoise(random, 34) : null;
   const bumps = texture.bump ? { height: texture.bump, noise: (direction) => 0.7 * coarse(direction) + 0.45 * fine(direction) } : null;
   const centre = new THREE.Vector3(0, 0.05 * r, 0);
+  const flow = hairFlowOf(shape);
   const out = [];
   // Each lock (HAIR_MASS.lockColumns columns) waves in its own phase, stands out or in by its own amount and is cut to its own
   // length (strands in a lock move and end together).
@@ -579,11 +599,35 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
   const phases = Array.from({ length: lockCount }, () => random() * Math.PI * 2);
   const lockOut = Array.from({ length: lockCount }, () => random() - 0.5);
   const lockCut = Array.from({ length: lockCount }, () => random());
+  // How far each column's hairline is drawn back to the painted one (HAIR_MASS.hairlineIn): only where the hair is combed
+  // away from its hairline, so that its roots are what is seen there (off the brow, up from the nape to a knot; hair that
+  // falls over its hairline ends there in its own tips, over the paint), and eased round the head over `ease` columns
+  // either way, so the line turns the temple in a curve and not in a step.
+  const insets = new Array(columns).fill(0);
+  if (painted && !cap.hairline && flow.kind !== 'out') {
+    const { step, most, full, behind, away, ease } = HAIR_MASS.hairlineIn;
+    const raw = insets.map((_, column) => {
+      const azimuth = -Math.PI + ((column + 0.5) / columns) * Math.PI * 2;
+      const leave = Math.min(hairLeavePolar(azimuth), cap.top ?? Infinity);
+      const at = (polar) => new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth));
+      const downRim = new THREE.Vector3(Math.cos(leave) * Math.cos(azimuth), -Math.sin(leave), Math.cos(leave) * Math.sin(azimuth));
+      if (hairHeading(flow, at(leave), at(leave)).dot(downRim) >= away) return 0;
+      let back = 0;
+      while (back < most && painted(at(leave - back)) < full) back += step;
+      return back > 0 && back < most ? back + behind : 0;
+    });
+    for (let column = 0; column < columns; column += 1) {
+      let sum = 0;
+      for (let k = -ease; k <= ease; k += 1) sum += raw[(column + k + columns) % columns];
+      insets[column] = sum / (2 * ease + 1);
+    }
+  }
   for (let column = 0; column < columns; column += 1) {
     const azimuth = -Math.PI + ((column + 0.5) / columns) * Math.PI * 2;
     // (A wig's hairline sits forward of the head's own: `hairline` rad further down in front, fading to nothing behind.)
     const forward = (cap.hairline ?? 0) * Math.max(0, Math.cos(azimuth));
-    const leave = Math.min(hairLeavePolar(azimuth) + forward, cap.top ?? Infinity);
+    let leave = Math.min(hairLeavePolar(azimuth) + forward, cap.top ?? Infinity);
+    leave -= insets[column];
     // (A shaved crown, `shaved`: the hair begins lower, and in front not at all: a bare column lies on the skin, sunk under it.)
     const start = cap.shaved ? hairShavedFrom(cap.shaved, azimuth) : 0.03;
     const bare = start >= leave - 0.04;
@@ -619,7 +663,8 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     const ridge = Math.sin(Math.PI * ((column % HAIR_MASS.lockColumns) + 0.5) / HAIR_MASS.lockColumns);
     let end = cut;
     const from = points[points.length - 1];
-    if (end !== null && end !== undefined) end = (end - (hang.blunt ? 0 : (HAIR_MASS.ragged * lockCut[lock] + HAIR_MASS.lockPoint * (1 - ridge)) * Math.abs(end))) * r;
+    // (A blunt cut is not ruled either: its locks end within `bluntShare` of what an uncut hang's do.)
+    if (end !== null && end !== undefined) end = (end - (hang.blunt ? HAIR_MASS.bluntShare : 1) * (HAIR_MASS.ragged * lockCut[lock] + HAIR_MASS.lockPoint * (1 - ridge)) * Math.abs(end)) * r;
     if (end !== null && end !== undefined && end < from.y - 0.05 * r) {
       // The clump this column falls in: pushed out or in, more towards the tips.
       const clump = (lockOut[lock] * 2 * HAIR_MASS.clump + texture.lock * (ridge - 0.5)) * r * (hang.blunt ? 0.4 : 1);
@@ -661,8 +706,11 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
         fallen += Math.abs(y - (row === 1 ? from.y : last.y));
         // Its texture's waves, growing from the root (a lock waves out and back, and a little across).
         if (texture.wave) {
-          const wave = Math.sin((fallen / (texture.length * r)) * Math.PI * 2 + phase) * texture.wave * r * Math.min(1, t * 3);
-          point.addScaledVector(side, Math.max(-0.4 * texture.wave * r, wave)).addScaledVector(across, 0.5 * Math.cos((fallen / (texture.length * r)) * Math.PI * 2 + phase) * texture.wave * r * Math.min(1, t * 3));
+          // (No higher than the hang's length can carry: none under half a wave long, all from two waves: a curly fringe's
+          // few centimetres do not swing out a wave's full height, which stood it off the brow as a cap's peak.)
+          const room = Math.max(0, Math.min(1, (Math.abs(end - from.y) / (texture.length * r) - 0.5) / 1.5));
+          const wave = Math.sin((fallen / (texture.length * r)) * Math.PI * 2 + phase) * texture.wave * r * Math.min(1, t * 3) * room;
+          point.addScaledVector(side, Math.max(-0.4 * texture.wave * r, wave)).addScaledVector(across, 0.5 * Math.cos((fallen / (texture.length * r)) * Math.PI * 2 + phase) * texture.wave * r * Math.min(1, t * 3) * room);
         }
         // A bob's tips turned under, towards the neck.
         if (hang.curl && t > 0.75) point.addScaledVector(side, -hang.curl * r * ((t - 0.75) / 0.25) ** 2);
@@ -672,7 +720,7 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     }
     const lengths = hairLengthsOf(points);
     const total = lengths.at(-1) || 1;
-    out.push({ azimuth, points, stand, along: lengths.map((l) => l / total), total, scalpLength, tangents: hairTangentsOf(points), hangs: points.length > HAIR_MASS.scalpRows + 1 });
+    out.push({ azimuth, start, leave, bare, points, stand, along: lengths.map((l) => l / total), total, scalpLength, tangents: hairTangentsOf(points), hangs: points.length > HAIR_MASS.scalpRows + 1 });
   }
   return { shape, columns: out, centre };
 }
@@ -704,7 +752,7 @@ function hairCanvas(name, draw) {
  */
 function massSheet(blunt, texture = 'straight') {
   return hairCanvas(`mass-${blunt ? 'blunt' : 'ragged'}-${texture}`, (paint, random) => {
-    const tip = blunt ? 0.985 : 0.82;
+    const tip = blunt ? 0.95 : 0.82;
     for (let x = 0; x < 256; x += 1) {
       const end = 256 * (tip + (1 - tip) * random());
       const tone = Math.round(170 + 60 * random());
@@ -766,9 +814,19 @@ function hairStrandSheet() {
 
 // ---- The material: a lit hair surface with a sheen along its strands (Kajiya-Kay, two lobes) --------------------------------
 
-export function sheenMaterial(colour, map, { alphaTest = 0 } = {}) {
-  const material = new THREE.MeshStandardMaterial({ color: colour, map, alphaTest, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 });
-  const { primary, secondary, width } = HAIR_MASS.sheen;
+// (`gloss`: the hair texture's share of the sheen, HAIR_MASS.textures.)
+// (With `inner` the surface's own highlight is left out and the strands' sheen is all its shine: a smooth surface's
+// highlight goes white at a glancing light whatever its colour, and the locks standing at the back of a dark crown came out
+// pale grey against a light behind.)
+// (`inner`: how much of its light a surface's inner side keeps, where that side is seen: under a fringe, inside a hang
+// beside the face, the underside of a lifted lock. The hair over it shades it; lit as the outside is, a fringe's underside
+// showed as a pale band over the brow. For the sheets wound outer side front: the mass and its locks.)
+export function sheenMaterial(colour, map, { alphaTest = 0, vertexColors = false, inner = 1, gloss = 1 } = {}) {
+  // (Matt hair is rough all through: the surface's own highlight goes with the strands' sheen.)
+  const material = new THREE.MeshStandardMaterial({ color: colour, map, alphaTest, vertexColors, side: THREE.DoubleSide, roughness: 1 - 0.25 * gloss, metalness: 0 });
+  const { width } = HAIR_MASS.sheen;
+  const primary = HAIR_MASS.sheen.primary * gloss;
+  const secondary = HAIR_MASS.sheen.secondary * gloss;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 hairTangent;\nvarying vec3 vHairTangent;')
@@ -776,6 +834,8 @@ export function sheenMaterial(colour, map, { alphaTest = 0 } = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHairTangent;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+${inner < 1 ? `reflectedLight.directSpecular = vec3( 0.0 );
+if ( ! gl_FrontFacing ) { reflectedLight.directDiffuse *= ${inner.toFixed(3)}; reflectedLight.indirectDiffuse *= ${inner.toFixed(3)}; }` : ''}
 #if NUM_DIR_LIGHTS > 0
 {
 	vec3 strandT = normalize( vHairTangent );
@@ -783,11 +843,11 @@ export function sheenMaterial(colour, map, { alphaTest = 0 } = {}) {
 	float c1 = dot( strandT, halfway );
 	float c2 = dot( normalize( strandT + geometry.normal * 0.2 ), halfway );
 	float lit = clamp( dot( geometry.normal, directionalLights[ 0 ].direction ) * 0.5 + 0.5, 0.0, 1.0 );
-	reflectedLight.directSpecular += directionalLights[ 0 ].color * lit * ( ${primary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c1 * c1 ) ), ${width[0].toFixed(1)} ) + ${secondary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c2 * c2 ) ), ${width[1].toFixed(1)} ) * diffuseColor.rgb );
+	reflectedLight.directSpecular += ${inner < 1 ? `( gl_FrontFacing ? 1.0 : ${inner.toFixed(3)} ) * ` : ''}directionalLights[ 0 ].color * lit * ( ${primary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c1 * c1 ) ), ${width[0].toFixed(1)} ) + ${secondary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c2 * c2 ) ), ${width[1].toFixed(1)} ) * diffuseColor.rgb );
 }
 #endif`);
   };
-  material.customProgramCacheKey = () => 'photohair-sheen';
+  material.customProgramCacheKey = () => `photohair-sheen-${inner}-${gloss}`;
   // (Hair: it takes water as cloth does, wetview.js.)
   material.userData.wetKind = 'hair';
   return material;
@@ -806,10 +866,13 @@ function ornamentMaterial() {
  * A mesh being built: positions, uvs, strand tangents, indices, and for each vertex its swing (chain a, chain b, b's share,
  * how far down the chain: below 0, it does not move); an ornament sheet also a colour per vertex (`paint`: the colour now).
  */
-function hairSheet({ coloured = false } = {}) {
-  const sheet = { positions: [], uvs: [], tangents: [], swing: [], indices: [], colours: coloured ? [] : null, paint: new THREE.Color(1, 1, 1) };
+function hairSheet({ coloured = false, lit = false } = {}) {
+  // (`lit`: the sheet gives each vertex its normal, `normal` now, where the surface's own would light it wrongly: a lock's
+  // card is lit as the mass under it.)
+  const sheet = { positions: [], uvs: [], tangents: [], swing: [], indices: [], colours: coloured ? [] : null, paint: new THREE.Color(1, 1, 1), normals: lit ? [] : null, normal: new THREE.Vector3(0, 1, 0) };
   sheet.vertex = (point, u, v, tangent, bind = HAIR_STILL) => {
     sheet.positions.push(point.x, point.y, point.z);
+    if (sheet.normals) sheet.normals.push(sheet.normal.x, sheet.normal.y, sheet.normal.z);
     sheet.uvs.push(u, v);
     sheet.tangents.push(tangent.x, tangent.y, tangent.z);
     sheet.swing.push(...bind);
@@ -823,8 +886,10 @@ function hairSheet({ coloured = false } = {}) {
     geometry.setAttribute('hairTangent', new THREE.Float32BufferAttribute(sheet.tangents, 3));
     if (sheet.colours) geometry.setAttribute('color', new THREE.Float32BufferAttribute(sheet.colours, 3));
     geometry.setIndex(sheet.indices);
-    geometry.computeVertexNormals();
+    if (sheet.normals) geometry.setAttribute('normal', new THREE.Float32BufferAttribute(sheet.normals, 3));
+    else geometry.computeVertexNormals();
     geometry.userData.swing = Float32Array.from(sheet.swing);
+    if (sheet.lockEnds) geometry.userData.lockEnds = Uint32Array.from(sheet.lockEnds);
     return geometry;
   };
   return sheet;
@@ -909,6 +974,8 @@ function hairCapAndHang(profile, chains, r) {
     }
   }
   const repeat = 6;
+  // Each place's swing binding (column, row), for what is laid on the mass (hairlocks.js).
+  const binds = [];
   columns.forEach((column, c) => {
     const { points, tangents, below } = columnRows(column, rows);
     // The two chains either side of this column and the far one's share (a missing one: the near one alone).
@@ -928,33 +995,55 @@ function hairCapAndHang(profile, chains, r) {
       const length = chains[sa].rest[0].distanceTo(chains[sa].rest[2]);
       shellBind = (stand) => [sa, sb, place - first, Math.max(1e-4, (stand / most) * length)];
     }
+    binds.push([]);
     points.forEach((point, k) => {
       let bind = HAIR_STILL;
       if (a >= 0 && below[k] > 0) bind = [a, b, share, below[k]];
       else if (shellBind && k <= HAIR_MASS.scalpRows && column.stand[k] > 0.02) bind = shellBind(column.stand[k]);
+      binds[c].push(bind);
       // (Coiled hair's strands do not run down the lock: its sheen is not a band along it but at its rim, the strands standing
       // out from the head.)
       const tangent = texture === 'coily' ? point.clone().sub(profile.centre).normalize() : tangents[k];
-      sheet.vertex(point, (c / columns.length) * repeat, rows === HAIR_MASS.scalpRows + 1 ? 1 - (1 - HAIR_MASS.capEdgeV) * (k / (rows - 1)) : 1 - k / (rows - 1), tangent, bind);
+      // (A column that ends at its hairline ends in the texture's ragged tips, HAIR_MASS.capEdgeV; one that hangs runs the
+      // texture's whole length to its cut.)
+      const v = column.hangs ? 1 - k / (rows - 1) : 1 - (1 - HAIR_MASS.capEdgeV) * Math.min(1, k / HAIR_MASS.scalpRows);
+      sheet.vertex(point, (c / columns.length) * repeat, v, tangent, bind);
     });
   });
   for (let c = 0; c < columns.length; c += 1) {
     const next = (c + 1) % columns.length;
     for (let k = 0; k < rows - 1; k += 1) {
+      // (Below the hairline only between two columns that hang: beside one that does not, the strip is a fan from its
+      // hairline point, the whole texture's length drawn across a finger's width, its tips as blocks beside the face.)
+      if (k >= HAIR_MASS.scalpRows && !(columns[c].hangs && columns[next].hangs)) continue;
       const a = c * rows + k;
       const b = next * rows + k;
+      // (Wound so that the mass's front is its outer side: its inner side is shaded, sheenMaterial.)
       sheet.indices.push(a, b, a + 1, b, b + 1, a + 1);
     }
   }
+  // The binding of a place between two rows of a column: the rows' own chains, as far down as the place lies between them
+  // (still where both rows are).
+  sheet.bindAt = (c, row) => {
+    const column = binds[c];
+    const k = Math.max(0, Math.min(column.length - 2, Math.floor(row)));
+    const f = Math.max(0, Math.min(1, row - k));
+    const [upper, lower] = [column[k], column[k + 1]];
+    const moving = lower[3] > 0 ? lower : upper;
+    if (moving[3] <= 0) return HAIR_STILL;
+    const down = Math.max(0, upper[3]) * (1 - f) + Math.max(0, lower[3]) * f;
+    return down > 0 ? [moving[0], moving[1], moving[2], down] : HAIR_STILL;
+  };
   return sheet;
 }
 
 /**
  * A tube along `path` (local points), its radius `radius(t)` (t 0..1 along), `sides` round; flattened to `flat` of its
  * width across `up` (a braid lying on the scalp); `lobes(t, angle)`: a multiplier on the radius round it (a plait's
- * crossings). `bind(t, k)`: each ring's swing binding. Frames carried along (no twist).
+ * crossings). `bind(t, k)`: each ring's swing binding. Frames carried along (no twist). `wound`: its strands run round it,
+ * that many times the texture round (a curl rolled on a tong), not along it.
  */
-function addHairTube(sheet, path, { radius, sides = 6, bind = () => HAIR_STILL, up = null, flat = 1, v = 1, lobes = null }) {
+function addHairTube(sheet, path, { radius, sides = 6, bind = () => HAIR_STILL, up = null, flat = 1, v = 1, lobes = null, wound = 0 }) {
   const tangents = hairTangentsOf(path);
   const lengths = hairLengthsOf(path);
   const total = lengths.at(-1) || 1;
@@ -972,7 +1061,8 @@ function addHairTube(sheet, path, { radius, sides = 6, bind = () => HAIR_STILL, 
       const angle = (side / sides) * Math.PI * 2;
       const shaped = size * (lobes ? lobes(t, angle) : 1);
       const p = point.clone().addScaledVector(across, Math.cos(angle) * shaped).addScaledVector(normal, Math.sin(angle) * shaped * flat);
-      sheet.vertex(p, side / sides, t * v, along, binding);
+      if (wound) sheet.vertex(p, t * v, (side / sides) * wound, across.clone().multiplyScalar(-Math.sin(angle)).addScaledVector(normal, Math.cos(angle)), binding);
+      else sheet.vertex(p, side / sides, t * v, along, binding);
     }
   });
   const ring = sides + 1;
@@ -1080,36 +1170,51 @@ function hairPartChain(chains, path, matter, r) {
   return (down) => [index, index, 0, down];
 }
 
-/** A ringlet: a tight spiral round an axis hung from `root` (local), `length` long, `turns` a head radius; its own chain. */
-function addHairRinglet(sheet, chains, root, { length, r, random, outward = null }) {
+/**
+ * A ringlet: a lock wound flat round an axis hung from `root` (local), `length` long; its own chain. The lock is a band (as
+ * hair set round a finger lies), its width along the axis and nearly a turn's pitch, so that the turns lie one on the next
+ * and the ringlet has a body, its section bowed out; the spiral opens a little as it falls and draws in to a point at its
+ * end (HAIR_MASS.ringlet). `size`: its width beside the usual (1).
+ */
+function addHairRinglet(sheet, chains, root, { length, r, random, outward = null, size = 1 }) {
+  const config = HAIR_MASS.ringlet;
   const axis = [];
   const steps = 6;
   const drift = outward ? outward.clone().setY(0).normalize() : new THREE.Vector3();
-  for (let k = 0; k <= steps; k += 1) {
-    const t = k / steps;
-    // Hangs straight down, drifting a little out from the head as it falls (the curls stand off one another).
-    axis.push(root.clone().add(new THREE.Vector3(0, -length * t, 0)).addScaledVector(drift, 0.15 * r * Math.sin(t * Math.PI * 0.5)));
-  }
+  // Hangs straight down, drifting a little out from the head as it falls (the curls stand off one another).
+  const axisAt = (t) => root.clone().add(new THREE.Vector3(0, -length * t, 0)).addScaledVector(drift, 0.15 * r * Math.sin(t * Math.PI * 0.5));
+  for (let k = 0; k <= steps; k += 1) axis.push(axisAt(k / steps));
   // A ringlet is loose hair set in a curl: a thin lock, springing as a coil does.
   const bind = hairPartChain(chains, axis, { bound: 'loose', thickness: 0.12 * r, texture: 'curly' }, r);
-  // The spiral: 0.34 r a turn (tight Victorian curls, 3.5 cm), 5 points a turn, round the axis at 0.08 r opening to 0.13 r,
-  // the lock 0.085 r thick tapering to 0.05 r (a ringlet is a lock of many hairs, a finger thick).
-  const pitch = 0.34 * r;
-  const perTurn = 5;
-  const count = Math.max(8, Math.round((length / pitch) * perTurn));
+  const pitch = config.pitch * r * size;
+  const turns = length / pitch;
+  const count = Math.max(8, Math.round(turns * config.perTurn));
   const phase = random() * Math.PI * 2;
-  const spiral = [];
-  const downs = [];
+  const hand = random() < 0.5 ? 1 : -1;
+  const base = sheet.positions.length / 3;
+  const down = new THREE.Vector3(0, -1, 0);
   for (let k = 0; k <= count; k += 1) {
     const t = k / count;
-    const centre = axis[0].clone().lerp(axis.at(-1), t).addScaledVector(drift, 0.15 * r * Math.sin(t * Math.PI * 0.5));
-    const angle = phase + (t * length / pitch) * Math.PI * 2;
-    // The spiral widens towards the end (a ringlet opens as it falls).
-    const wide = (0.08 + 0.05 * t) * r * Math.min(1, t * 6);
-    spiral.push(centre.add(new THREE.Vector3(Math.cos(angle) * wide, 0, Math.sin(angle) * wide)));
-    downs.push(t * length);
+    const angle = phase + hand * t * turns * Math.PI * 2;
+    // (It begins at the root as a lock not yet wound, and ends in a point.)
+    const grown = Math.min(1, t * 5);
+    const ending = 1 - hairSmoothstep(0.82, 1, t);
+    const wide = (config.radius[0] + (config.radius[1] - config.radius[0]) * t) * r * size * grown * (0.35 + 0.65 * ending);
+    const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const centre = axisAt(t).addScaledVector(out, wide);
+    const along = new THREE.Vector3(-Math.sin(angle) * hand, 0, Math.cos(angle) * hand).multiplyScalar(wide * Math.PI * 2).addScaledVector(down, pitch).normalize();
+    const half = 0.5 * pitch * config.band * (0.25 + 0.75 * grown) * ending;
+    const binding = bind(t * length);
+    for (const edge of [-1, 0, 1]) {
+      // (Bowed: its middle stands out of the spiral by `bow` of its width, its edges tucked in.)
+      const point = centre.clone().addScaledVector(down, edge * half).addScaledVector(out, (edge === 0 ? 1 : -0.5) * config.bow * 2 * half);
+      sheet.vertex(point, 0.5 + edge * 0.5, t * (length / r), along, binding);
+    }
   }
-  addHairTube(sheet, spiral, { radius: (t) => (0.085 - 0.035 * t) * r, sides: 6, bind: (t, k) => bind(downs[k]), v: length / r });
+  for (let k = 0; k < count; k += 1) {
+    const a = base + k * 3;
+    sheet.indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
+  }
 }
 
 /** A point on the head's surface by polar angle and azimuth, lifted `lift` (of r) off it, and the outward direction there. */
@@ -1362,7 +1467,9 @@ function buildHairParts(shape, parts, worn, chains, { surface, centre, r, random
           }
           // (A curl rolled on a tong ends flat and full, `blunt`; a pad's roll tapers into the hair either end.)
           const ends = part.blunt ? (t) => Math.min(1, Math.sqrt(Math.max(0.02, Math.sin(Math.PI * t))) * 2.2) : (t) => Math.sqrt(Math.max(0.05, Math.sin(Math.PI * Math.min(1, Math.max(0, t * 1.06 - 0.03)))));
-          addHairTube(parts, path, { radius: (t) => radius * ends(t), sides: 10, v: 3 });
+          addHairTube(parts, path, { radius: (t) => radius * ends(t), sides: 12, v: 3, wound: part.blunt ? 2 : 0 });
+          // (A rolled curl's ends are closed: the hair wound in to its middle.)
+          if (part.blunt) for (const [end, next] of [[path[0], path[1]], [path.at(-1), path.at(-2)]]) addHairKnot(parts, end, [radius * 0.3, radius * 0.5, radius * 0.5], { segments: 10, rings: 5, facing: end.clone().sub(next) });
         }
       } else if (part.kind === 'pins') {
         // Pins thrust through a knot (kanzashi): `count` sticks fanned out from `at`, `length` long, tipped; `dangles`: strands
@@ -1487,11 +1594,52 @@ function addHairCoil(sheet, centre, normal, { radius, height, r }) {
 }
 
 /**
+ * How much hair the head's scalp is painted with in a direction from `centre` (0..1): `painted(u, v)` read at the head's
+ * own vertices (`head.positions`, `head.uvs`: its mesh, the radius applied) and kept by direction, a cell each 4 degrees
+ * (the mean of the vertices in it; an empty cell takes its nearest filled neighbour's, and counts as painted where there
+ * is none within two cells).
+ */
+function hairPaintOver(head, centre, painted) {
+  const [around, down] = [90, 45];
+  const sum = new Float32Array(around * down);
+  const count = new Uint16Array(around * down);
+  const cell = (x, y, z) => {
+    const length = Math.hypot(x, y, z) || 1;
+    const a = Math.min(around - 1, Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * around));
+    const b = Math.min(down - 1, Math.floor((Math.acos(Math.max(-1, Math.min(1, y / length))) / Math.PI) * down));
+    return [a, b];
+  };
+  for (let i = 0; i < head.positions.length / 3; i += 1) {
+    const [a, b] = cell(head.positions[i * 3] - centre.x, head.positions[i * 3 + 1] - centre.y, head.positions[i * 3 + 2] - centre.z);
+    sum[b * around + a] += painted(head.uvs[i * 2], head.uvs[i * 2 + 1]);
+    count[b * around + a] += 1;
+  }
+  return (direction) => {
+    const [a, b] = cell(direction.x, direction.y, direction.z);
+    for (let reach = 0; reach <= 2; reach += 1) {
+      let total = 0;
+      let found = 0;
+      for (let db = -reach; db <= reach; db += 1) {
+        for (let da = -reach; da <= reach; da += 1) {
+          if (Math.max(Math.abs(da), Math.abs(db)) !== reach) continue;
+          const at = Math.max(0, Math.min(down - 1, b + db)) * around + ((a + da + around) % around);
+          total += sum[at];
+          found += count[at];
+        }
+      }
+      if (found) return total / found;
+    }
+    return 1;
+  };
+}
+
+/**
  * Build a style's hair into `group` (meshes tagged userData.photoHair). `head` gives the surface (photohead.js `point`); `r` the
  * head's radius. Returns the triangles drawn, the meshes, and the chains their hanging parts swing on (hairswing.js). The
- * hair's colour is the fighter's, or the style's own (a powdered wig's white).
+ * hair's colour is the fighter's, or the style's own (a powdered wig's white). `painted(u, v)`: how much hair the head's
+ * scalp is painted with at a place of its atlas (photohair.js scalpCover with the head's own scalp), where it is painted.
  */
-export function buildHairMass({ group, head, r, style, colour, random }) {
+export function buildHairMass({ group, head, r, style, colour, random, painted = null }) {
   const surface = (direction) => new THREE.Vector3(...head.point(direction.x, direction.y, direction.z)).multiplyScalar(r);
   const shape = hairShapeOf(style);
   const result = { triangles: 0, meshes: [], chains: [] };
@@ -1510,8 +1658,23 @@ export function buildHairMass({ group, head, r, style, colour, random }) {
     result.meshes.push(mesh);
     result.triangles += sheet.indices.length / 3;
   };
-  const profile = hairProfile({ style, surface, r, random });
-  if (profile) add(hairCapAndHang(profile, result.chains, r), sheenMaterial(tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5 }));
+  const paintedAt = painted && head.positions && head.uvs ? hairPaintOver(head, centre, painted) : null;
+  const profile = hairProfile({ style, surface, r, random, painted: paintedAt });
+  if (profile) {
+    // The mass, and the locks over it (hairlocks.js): the mass drawn darker under them, as the hair between the locks is.
+    const mass = hairCapAndHang(profile, result.chains, r);
+    const locks = hairSheet({ coloured: true, lit: true });
+    const laid = buildHairLocks(locks, { profile, shape, r, random, bindAt: mass.bindAt, textures: HAIR_MASS.textures, scalpRows: HAIR_MASS.scalpRows });
+    const gloss = (HAIR_MASS.textures[shape.texture] ?? HAIR_MASS.textures.straight).gloss;
+    add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(HAIR_LOCKS.under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
+    add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: 0.5, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
+    // (The locks thin out and go with distance, hairlocks.js lockDetail.)
+    if (laid) {
+      lockDetail(result.meshes.at(-1), laid);
+      // (Told from the mass by the tools that measure hair in the body, tools/clipcheck/hairclip.js.)
+      result.meshes.at(-1).userData.hairLocks = true;
+    }
+  }
   const parts = hairSheet();
   const worn = hairSheet({ coloured: true });
   buildHairParts(shape, parts, worn, result.chains, { surface, centre, r, random });
@@ -1548,6 +1711,7 @@ export function buildHairRim(mesh, r, foot = null) {
     shared.userData.headTuckOwn = true;
     rim = new THREE.Mesh(shared, mesh.material);
     rim.userData.photoHairRim = true;
+    rim.userData.hairLocks = mesh.userData.hairLocks;
     rim.castShadow = true;
   }
   mesh.userData.rim = rim;

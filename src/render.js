@@ -3841,7 +3841,9 @@ function helmetBackFoot(helmet, headGroup) {
 // height and threw long hair out behind the head in a rope; ended at 0.66 the upper back let the hair in. Set by eye on a
 // woman's hair to the shoulder blades and a man's to the collar, tools/hairstyles/hang.sh: at 0.78 and 1.6 it hangs down
 // the back with no skin showing at the nape; at 0.82 it lay out along the shoulders, at 1.3 the nape showed through.)
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.78, neckRoot: 1.6 };
+// `limb`: an arm's or a forearm's skinned points count no further out than this share of the limb's own skin radius (half
+// again: a sleeve over it; what is rigid on it, a vambrace or a pauldron, counts wholly).
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.78, neckRoot: 1.6, limb: 1.5 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {
@@ -3870,9 +3872,13 @@ function hairFitAxes(points) {
       quarter(1, -1), quarter(-1, -1), quarter(1, 1), quarter(-1, 1),
       [left, v(points[P.lElbow]), 'arm', true],
       [right, v(points[P.rElbow]), 'arm', true],
-      // (On past the hand by a quarter of the forearm: the fist, and a glove round it.)
-      [v(points[P.lElbow]), v(points[P.lHand]).lerp(v(points[P.lElbow]), -0.25), 'forearm', true],
-      [v(points[P.rElbow]), v(points[P.rHand]).lerp(v(points[P.rElbow]), -0.25), 'forearm', true],
+      [v(points[P.lElbow]), v(points[P.lHand]), 'forearm', true],
+      [v(points[P.rElbow]), v(points[P.rHand]), 'forearm', true],
+      // (The hand apart, on past the wrist by a quarter of the forearm: the fist, and a glove or a gauntlet round it. As one
+      // capsule with the forearm, a boxing glove made the whole forearm as thick as itself, 11 to 15 cm, and a guard held
+      // by the chin pushed the hair beside the face up over the crown.)
+      [v(points[P.lHand]), v(points[P.lHand]).lerp(v(points[P.lElbow]), -0.25), 'hand', true],
+      [v(points[P.rHand]), v(points[P.rHand]).lerp(v(points[P.rElbow]), -0.25), 'hand', true],
       [pelvis, pelvis.clone().lerp(neck, 0.35), 'hips', false],
     ];
   } };
@@ -3964,7 +3970,7 @@ function hairFit(fighterView, points) {
   const offset = new THREE.Vector3();
   const along = new THREE.Vector3();
   const facings = { back: now.forward.clone().negate(), chest: now.forward, trapezius: now.up };
-  const forearmIndex = axes.map((axis, n) => n).filter((n) => axes[n][2] === 'forearm');
+  const forearmIndex = axes.map((axis, n) => n).filter((n) => axes[n][2] === 'forearm' || axes[n][2] === 'hand');
   const forearmAxes = forearmIndex.map((n) => axes[n]);
   // (A skinned point counts towards its axis's share, `skinShare`, of the furthest: a point of the armpit or the side of an
   // arm hanging by the trunk lies nearer the back's axis than its own, and the furthest alone stood the back's capsule off the
@@ -4001,10 +4007,15 @@ function hairFit(fighterView, points) {
       take(loose * CLOTH_SWAY.reach, false);
     }
   });
+  // (An arm's skinned points no further out than HAIR_FIT.limb of its own flesh: with the arms raised in a guard the
+  // points of the shoulder, the armpit and the chest lie nearest the upper arm's axis, and fitted to them it was 12 to 18 cm
+  // thick beside the head and held the hair out level behind it.)
+  const limbs = { arm: Math.max(body.segments.lUpperArm.skinRadius, body.segments.rUpperArm.skinRadius), forearm: Math.max(body.segments.lForearm.skinRadius, body.segments.rForearm.skinRadius) };
   spread.forEach((list, n) => {
     if (!list.length) return;
     list.sort((a, b) => a - b);
-    radii[n] = Math.max(radii[n], list[Math.min(list.length - 1, Math.floor(list.length * HAIR_FIT.skinShare))]);
+    const most = limbs[axes[n][2]] ? limbs[axes[n][2]] * HAIR_FIT.limb : Infinity;
+    radii[n] = Math.max(radii[n], Math.min(most, list[Math.min(list.length - 1, Math.floor(list.length * HAIR_FIT.skinShare))]));
   });
   // The rigid pieces, where they are drawn now.
   // (A piece on the forearm or the hand, a glove or a gauntlet, is fitted to the forearm only: raised in guard by the chin,

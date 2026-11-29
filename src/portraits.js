@@ -56,6 +56,9 @@ export function portraitPrint(inputs) {
   return hash.toString(36);
 }
 
+/** Whether the sheet's picture of `key` is still of this man (`inputs`): his print the one he was drawn with. */
+export const printMatches = (key, inputs) => PORTRAIT_INDEX.prints[key] === portraitPrint(inputs);
+
 /** A rank's sample man (scenarios.js ARMIES ranks): the one its picture shows, in its first style. */
 export function rankModel(rank) {
   return rank.make(seededRandom(RANK_SEED), rank.styles[0]);
@@ -80,7 +83,7 @@ function sheetImage(size) {
  * one; null when he is in neither, or has changed since he was drawn (his print). It fails if the sheet will not load.
  */
 export function sheetPortrait(key, inputs) {
-  if (typeof Image === 'undefined' || PORTRAIT_INDEX.prints[key] !== portraitPrint(inputs)) return null;
+  if (typeof Image === 'undefined' || !printMatches(key, inputs)) return null;
   const size = cellsOf.card.has(key) ? 'card' : 'small';
   // (A bundled page without this sheet, a custom page's: nothing to fetch, drawn live.)
   if (PORTRAIT_SHEET_EMBED && !PORTRAIT_SHEET_EMBED[size]) return null;

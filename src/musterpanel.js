@@ -15,7 +15,9 @@ import { manCost } from './armycost.js';
 import { formationsOf } from './muster.js';
 import { FACTIONS } from './outfits.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
-import { portraitFor } from './portraits.js';
+import { portraitFor, printMatches, rankModel } from './portraits.js';
+import { WARRIORS } from './roster.js';
+import { ARMIES } from './scenarios.js';
 import { getLang, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
 import { applyUnitEdit, armOf, armourChoices, editFighter, kitArmourOf, fedOf, womenOf } from './unitedit.js';
@@ -71,15 +73,30 @@ function unitCounts(ctx, corner) {
 /** A unit's pre-drawn portrait key (portraits.js): a named fighter's roster key, a rank's "rank:army/rank". */
 const portraitKeyOf = (unit) => unit.warrior ?? (unit.army && unit.rank ? `rank:${unit.army}/${unit.rank}` : null);
 
+// Whether each key's picture in the sheet is still of the man it stands for, reckoned once a key.
+const sheetCurrent = new Map();
+/**
+ * Whether the small sheet's picture of a unit is still its man: the roster's fighter or the rank's sample man (rankModel)
+ * with the print he was drawn with, as sheetPortrait checks. A kit, weapon or hair change since the tool last ran leaves
+ * the old picture in the sheet, so the strip draws him live instead of showing a man he no longer is.
+ */
+function sheetStillCurrent(unit, key) {
+  if (!sheetCurrent.has(key)) {
+    const model = unit.warrior ? WARRIORS.find((each) => each.key === unit.warrior)?.inputs : ARMIES[unit.army]?.ranks?.[unit.rank] && rankModel(ARMIES[unit.army].ranks[unit.rank]);
+    sheetCurrent.set(key, Boolean(model) && printMatches(key, model));
+  }
+  return sheetCurrent.get(key);
+}
+
 /**
  * A unit's picture painted into `pic`: cut from the small sheet (a CSS sprite, sized by percentages so any card size shows
- * the whole cell); a unit not in the sheet, or put in another kit by the editor, drawn live where the screen can (main.js
+ * the whole cell); a unit not in the sheet, changed since it was drawn there, or put in another kit by the editor, drawn live where the screen can (main.js
  * portrait), else left plain.
  */
 function paintPortrait(ctx, pic, unit, sample, corner) {
   const armour = ctx.sides[corner].edits?.[unit.id]?.armour;
   const key = portraitKeyOf(unit);
-  const cell = key && !armour ? portraitFor(key, 'small') : null;
+  const cell = key && !armour && sheetStillCurrent(unit, key) ? portraitFor(key, 'small') : null;
   if (cell) {
     const sheet = PORTRAIT_INDEX.small;
     pic.style.backgroundImage = `url("${cell.url}")`;
@@ -249,7 +266,8 @@ function openSheet(ctx, className, ...children) {
  * faction's, cheapest to best, each with what it adds to a man's cost) and sex: for a unit the share of women (a slider,
  * none by default), for one man (`single`) the same slider with two stops, a man or a woman. `sample` is one man as he
  * stands, `edit` the edit he was given before (the draft starts from it); `paint(pic)` draws his picture; `noteOf(draft)`
- * the line by the buttons; `extra(current)` more rows above them (`current()`: the man as the draft would make him).
+ * the line by the buttons; `extra(current, draft)` more rows above them (`current()`: the man as the draft would make him;
+ * `draft`: the edit as it now stands).
  * Nothing changes until Apply hands `onApply` the draft. Returns the sheet's children.
  */
 export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, single = false, edit = {}, noteOf = null, extra = null, onApply, onCancel }) {
@@ -311,7 +329,7 @@ export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, singl
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.fed') }), fedWords), fed),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.armour') })), chips),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: sexLabel }), womenWords), women),
-    ...(extra?.(current) ?? []),
+    ...(extra?.(current, draft) ?? []),
     panelEl('div', { className: 'foot' }, note,
       panelEl('button', { type: 'button', textContent: t('muster.ed.cancel'), onclick: () => onCancel?.() }),
       panelEl('button', { type: 'button', className: 'primary', textContent: t('muster.ed.apply'), onclick: () => onApply({ ...draft }) })),

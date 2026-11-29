@@ -54,17 +54,19 @@ test('jump and run: a few metres at the run and a jump landed', () => {
   assert.equal(run.done, true);
 });
 
-test('the bow: taken up; shot (one in him, or three loosed); the sidearm drawn', () => {
+test('the bow: taken up; shot (one in him, or six loosed); the sidearm drawn', () => {
   const bow = at('bow');
   bow.observe({ bow: false, armed: true }, tick);
   assert.equal(bow.done, false, 'the sword is not the bow');
   bow.observe({ bow: true, armed: true }, tick);
   assert.equal(bow.done, true);
   assert.equal(bow.next().key, 'shoot');
+  bow.observe({ bow: true, loosed: 3 }, tick);
+  assert.equal(bow.done, false, 'three loosed, none in him: not yet');
   bow.observe({ bow: true, loosed: 2 }, tick);
-  assert.equal(bow.done, false, 'two loosed, none in him');
+  assert.equal(bow.done, false, 'five loosed, none in him');
   bow.observe({ bow: true, loosed: 1 }, tick);
-  assert.equal(bow.done, true, 'three loosed');
+  assert.equal(bow.done, true, 'six loosed: on, no dead end');
   const hit = at('shoot');
   hit.observe({ bow: true, loosed: 1, arrowHits: 1 }, tick);
   assert.equal(hit.done, true, 'one into him');

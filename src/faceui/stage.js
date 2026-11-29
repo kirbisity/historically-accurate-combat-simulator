@@ -238,6 +238,9 @@ export function faceStage(canvas, face, { insets = () => ({ right: 0, bottom: 0 
   // The hair on the head (hairmass.js, the game's own builder, fitted to this head's surface), standing still: chosen in the
   // sidebar and built again when the head's shape changes.
   const hair = { style: null, colour: '#3a2a1c', meshes: [] };
+  // (This stage's picture is written out as sRGB, where the game's is not: a hair colour given as the game's is read here as
+  // linear light and would be drawn pale, so it is taken back to linear first.)
+  const hairColourHere = (colour) => new THREE.Color(colour).convertSRGBToLinear();
   function buildHair() {
     for (const mesh of hair.meshes) {
       mesh.parent?.remove(mesh);
@@ -251,7 +254,7 @@ export function faceStage(canvas, face, { insets = () => ({ right: 0, bottom: 0 
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    hair.meshes = buildHairMass({ group: head.group, head: head.head, r: FACE_HEAD.radius, style: hair.style, colour: new THREE.Color(hair.colour), random }).meshes;
+    hair.meshes = buildHairMass({ group: head.group, head: head.head, r: FACE_HEAD.radius, style: hair.style, colour: hairColourHere(hair.colour), random }).meshes;
   }
 
   return {
