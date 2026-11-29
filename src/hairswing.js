@@ -68,8 +68,9 @@ export const HAIR_SWING = {
   // one sheet: it stretches a little, not to twice its width).
   spread: 1.2,
   // The neck (not one of the body's colliders): a capsule from between the shoulders to the head, this share of the head
-  // collider's radius.
-  neck: 0.5,
+  // collider's radius (0.7: a neck is some 12 cm across but deeper at the nape, where the muscles rise into the skull; at
+  // 0.5 the nape's hair sank into the neck, measured by tools/clipcheck/hairrun.mjs).
+  neck: 0.7,
   // Wet hair (`wet` 0..1 on the swing, set by wetview.js): the water's weight is several times the hair's own, so the cut
   // no longer holds it up (`stiffness` × this at wet through: it hangs straight down); the strands stick to each other and
   // move as one damp mass that does not swing on (`damping` × this); and they stick to what they touch: a node within
