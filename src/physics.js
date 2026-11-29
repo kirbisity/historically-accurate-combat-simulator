@@ -7477,8 +7477,39 @@ export function capsules(fighter) {
   const cut = fighter.severedCapsules?.size ?? 0;
   if (fighter.capsuleCache?.body === fighter.body && fighter.capsuleCache.cut === cut) return fighter.capsuleCache.list;
   const list = buildCapsules(fighter).filter((capsule) => !fighter.severedCapsules?.has(capsule.key));
-  fighter.capsuleCache = { body: fighter.body, cut, list, byKey: Object.fromEntries(list.map((capsule) => [capsule.key, capsule])), shoulders: undefined };
+  fighter.capsuleCache = { body: fighter.body, cut, list, byKey: Object.fromEntries(list.map((capsule) => [capsule.key, capsule])), shoulders: undefined, bladeList: undefined };
   return list;
+}
+
+/**
+ * The parts a weapon can meet: his capsules and his neck. The neck stands between the trunk's capsule (which stops at the
+ * collarbones, so it does not cover the chin) and the head's ball (centred at the head, ~9 cm round it): on a man of 1.70 m
+ * some 10 cm of it lie in neither, and a blade swept level through it, or coming down across it into the shoulder (the
+ * line of the kesa cut, over the side of the neck), met nothing. So he was beheaded only by a blow on the underside of the
+ * ball (jointAt), and his head came off once in hundreds of cuts. A real neck is a column ~11-12 cm across (a man's neck
+ * girth ~38 cm, ANSUR II; its section here, BLADES.neckCut, neckSection) from the root of the neck to under the skull, and
+ * the blows of the swordsmen who took heads fell on it (the kaishakunin's cut at the nape, the headsman's between the
+ * vertebrae; the kesa cut down the side of the neck). It is the head's part (struck there, he is struck on the head: its
+ * health, its bleeding, what his kit has at the throat), and a cut across it is at the neck (jointAt). A weapon only: a
+ * fist, an arrow or a ball goes on finding the head and the trunk as before.
+ */
+function bladeCapsules(fighter) {
+  const list = capsules(fighter);
+  const cache = fighter.capsuleCache;
+  if (cache.bladeList) return cache.bladeList;
+  const head = cache.byKey.head;
+  cache.bladeList = head ? [...list, { key: 'head', contact: 'neck', neck: true, a: P.neck, b: P.head, radius: neckRadius(fighter.body) }] : list;
+  return cache.bladeList;
+}
+
+/** The radius of his neck as a round column (m): its section's area (neckSection's muscle, fat, viscera and vertebra) as a circle. */
+function neckRadius(body) {
+  const neck = BLADES.neckCut;
+  const head = body.segments.head;
+  const heightM = body.inputs.heightCm / 100;
+  const length = neck.length * heightM;
+  const area = (head.tissue.muscle * neck.muscle) / 1060 / length + (head.tissue.fat * neck.fat) / 900 / length + (neck.viscera + neck.bone) * (heightM / 1.75) ** 2;
+  return Math.min(body.lengths.headRadius * 0.8, Math.sqrt(area / Math.PI));
 }
 
 function buildCapsules(fighter) {
@@ -8022,7 +8053,7 @@ function collideStriker(world, attacker, defender, striker, time) {
   const middleY = (sa[1] + sb[1]) / 2;
   const middleZ = (sa[2] + sb[2]) / 2;
   const strikerHalf = vec.length(vec.sub(sb, sa)) / 2;
-  for (const capsule of capsules(defender)) {
+  for (const capsule of striker.weapon ? bladeCapsules(defender) : capsules(defender)) {
     // Kicks and weapons hit legs and bodies; gloves only collide above the waist.
     if (!striker.shin && capsule.leg && !striking) continue;
     const reach = capsule.radius + striker.radius;
@@ -8045,7 +8076,7 @@ function collideStriker(world, attacker, defender, striker, time) {
     const out = apart - strikerHalf - Math.sqrt(lengthX * lengthX + lengthY * lengthY + lengthZ * lengthZ) / 2 >= reach;
     if ((out ? Infinity : segmentsGap()) >= reach) {
       if (touching) {
-        const contactKey = `${prefix}${capsule.key}`;
+        const contactKey = `${prefix}${capsule.contact ?? capsule.key}`;
         attacker.contacts.delete(contactKey);
         attacker.contacts.delete(`${contactKey}:through`);
       }
@@ -8061,7 +8092,7 @@ function collideStriker(world, attacker, defender, striker, time) {
     // A blade come onto the hand that holds a sword meets the sword's guard first where the guard reaches it (physics/hilt.js
     // guardShelters): the clash finds it there (clashWeapons), not the fingers.
     if (striker.weapon && hiltShelters(defender, capsule, closest.t, sa, sb, striker.radius)) continue;
-    const contactKey = `${prefix}${capsule.key}`;
+    const contactKey = `${prefix}${capsule.contact ?? capsule.key}`;
     const normal = distance > 1e-9 ? vec.scale(offset, 1 / distance) : [0, 1, 0];
     if (!attacker.contacts.has(contactKey)) {
       attacker.contacts.add(contactKey);
@@ -8710,8 +8741,24 @@ export function glanceShare(curve, dir, normal) {
 }
 
 /** The mass a struck part brings to a collision: the part, and what is braced behind it. */
-function struckMassOf(defender, capsule) {
+/**
+ * The head's speed change for each unit of impulse on the neck `t` of the way up it (struckMassOf's rod: the trunk's mass at
+ * its root, the head's at its top): what the rod's push and turn about their common centre give its top end.
+ */
+function neckHeadShare(body, t) {
+  const trunk = body.massKg * 0.35;
+  const head = body.headEffectiveMass;
+  const whole = trunk + head;
+  const centre = head / whole;
+  const inertia = trunk * centre * centre + head * (1 - centre) * (1 - centre);
+  return Math.max(0, 1 / whole + ((t - centre) * (1 - centre)) / inertia);
+}
+
+function struckMassOf(defender, capsule, t = 1) {
   const body = defender.body;
+  // (His neck, bladeCapsules: a column between the head and the trunk, met `t` of the way up it. Struck there it moves both,
+  // each by how near it is, as a light rod joining two masses: the head's effective mass at its top, the trunk's at its root.)
+  if (capsule.neck) return 1 / ((1 - t) ** 2 / (body.massKg * 0.35) + t ** 2 / body.headEffectiveMass);
   if (capsule.key === 'head') return body.headEffectiveMass;
   if (capsule.key === 'trunk') return body.massKg * 0.35;
   if (/Thigh|Shank/.test(capsule.key)) return body.segments[capsule.key].mass + body.massKg * (capsule.key.includes('Thigh') ? 0.12 : 0.06);
@@ -8910,7 +8957,8 @@ function bluntConsequences(world, attacker, defender, capsule, event, { impulse,
   if (capsule.key === 'head') {
     // Rotational strikes turn the head as well as pushing it, and rotation
     // is what knocks people out (Ommaya; Viano 2005).
-    event.headDeltaV = (impulse / body.headEffectiveMass) * rotation;
+    // (A blow on his neck, bladeCapsules, moves his head only by the head's share of it: neckHeadShare.)
+    event.headDeltaV = impulse * (capsule.neck ? neckHeadShare(body, event.struckAt ?? 0.5) : 1 / body.headEffectiveMass) * rotation;
     // Unseen, unbraced: a blow from well off where he faces finds the neck
     // slack, and the head snaps further — the blindside shot of a brawl.
     if (attacker && blindside(defender, attacker)) {
@@ -9205,6 +9253,8 @@ const JOINT_AT_END = { UpperArm: 'elbow', Forearm: 'wrist', Thigh: 'knee', Shank
 
 /** The joint a cut lands at, if it is near one: { joint, side } or null. */
 function jointAt(defender, capsule, t, contactPoint) {
+  // (The neck's own column, bladeCapsules: a cut on it is at the neck wherever it lands.)
+  if (capsule.neck) return { joint: 'neck', side: '' };
   if (capsule.key === 'head') {
     const head = point(defender.x, P.head);
     return contactPoint[1] < head[1] - 0.25 * defender.body.lengths.headRadius ? { joint: 'neck', side: '' } : null;
@@ -9269,7 +9319,9 @@ function neckSection(body) {
   const muscle = (head.tissue.muscle * neck.muscle) / 1060 / length;
   const fat = (head.tissue.fat * neck.fat) / 900 / length;
   const material = body.bone ? Math.max(spec.materialFloor, body.bone.toughness) : 1;
-  return { flesh: spec.fleshJ * (muscle + spec.soft * (fat + neck.viscera * scale)), bone: spec.boneJ * neck.bone * material * (body.bone ? 1 : scale), boneArea: neck.bone, material };
+  // (A vertebra cuts as the trunk's spine does, by its cortical bone: a cancellous body in a thin shell, its arch and processes,
+  // BLADES.trunkCut `cortical`. It was a limb's figure, area for area, as if the cervical vertebra were a long bone's cortex.)
+  return { flesh: spec.fleshJ * (muscle + spec.soft * (fat + neck.viscera * scale)), bone: spec.boneJ * neck.bone * BLADES.trunkCut.cortical * material * (body.bone ? 1 : scale), boneArea: neck.bone, material };
 }
 
 /** Joules of cut it takes to go through this joint of this body now (limbResistance: the flesh and the bone left). */
@@ -9682,16 +9734,20 @@ function sever(world, defender, where, event, bladeVelocity) {
   world.debris.push(debris);
   const attacker = world.fighters[event.attacker] ?? defender;
   event.severed = where.joint;
-  const severed = { time: world.time, kind: 'severed', fighter: defender.id, attacker: event.attacker, joint: where.joint, side: where.side, debris: debris.id, point: base, effects: [part.label] };
+  const severed = { time: world.time, kind: 'severed', fighter: defender.id, attacker: event.attacker, joint: where.joint, side: where.side, debris: debris.id, point: base, travel: vec.normalize(bladeVelocity), effects: [part.label] };
   world.events.push(severed);
   // (Heard: the worst cut there is, through the bone.)
   if (world.ear) soundWound(world, defender, 'cut', 1, base);
   if (where.joint === 'neck') {
+    // Dead on the instant, as a man cut in two is (severTrunk): the brain cut off from its blood and the spinal cord severed,
+    // he falls where he stands; logged as a kill (it was 'out', a man who "cannot go on", which the fight's words passed over).
     defender.diedAt ??= world.time;
+    defender.damage.head = 1;
+    defender.damageVersion += 1;
     // (Both carotids and the jugulars cut across: he empties as fast as a trunk cut through does, BLADES.trunkCut.bleedSeconds.
     // It was the limb artery's 90 s: a dead man's blood only, nothing in the fight reads it.)
     openVessel(defender, BLADES.trunkCut.bleedSeconds, attacker);
-    knockOut(world, defender, event, `${part.label}: cannot go on`, 'out');
+    knockOut(world, defender, event, `${part.label}: dead`, 'killed');
     return;
   }
   fitToHands(world, defender);
@@ -9841,6 +9897,47 @@ export function strikeLiveUntil(spec) {
 }
 
 /**
+ * How much more an edge brings to its cut than its closing speed alone tells, struck into a part that has a length (a limb,
+ * the neck, the trunk), × the energy of the collision. The collision's energy is the blade's closing on the surface it met
+ * (its motion along the surface's normal), which is what a blow spends on a part. But an edge, once in, goes on along its own
+ * motion across its line, and the part resists it in every direction of that motion, the part along its own length too (a
+ * limb or a neck is held at its root, a trunk on its legs): a cut slanting down across a neck or a forearm goes through it
+ * by the slanting section its plane takes (the longer, by 1/cos of the slant), with all of the motion square to the edge
+ * behind it, as a tameshigiri cutter's kesa stroke through a tatami roll on its stand or the Edo testers' o-kesa (shoulder
+ * to hip) through a body (BLADES.trunkCut). The section is already reckoned so: the trunk's by its own slant (trunkSection,
+ * over cos(tilt)), a limb's and the neck's bone by how squarely it came (`across`, grazeShare + (1 - grazeShare) x into x
+ * crossing, within a tenth of 1/cos(tilt) for every slant from square to near the limb's length). Only the closing was
+ * short: a slant of 45 degrees cut with half its energy into half again the section, a third of what it brings in truth;
+ * so a diagonal cut, the one that meets the neck and the shoulder, all but never went through. Counted here: the part of
+ * the motion square to the edge along the part's length, which the closing left out. The motion round the part (a blade
+ * that skims its side) is not: that is the chord a graze takes (`into`). A ball (the head) has no length; a point driven
+ * along its line, a haft, none of it.
+ */
+function edgeAlongPart(defender, capsule, relative, dir, normal) {
+  const gain = edgeSlant(defender, capsule, relative, dir, normal);
+  // (Steeper than the steepest slant that still parts a trunk, BLADES.trunkCut `steepest`, the blade runs down along the part
+  // and out of it, a long shallow gash: its slide along the part is not cut but carried on past it, and only the closing cuts.)
+  return gain <= 1 / BLADES.trunkCut.steepest ** 2 ? gain : 1;
+}
+
+/** 1 / cos² of the slant an edge comes in at along a part's length (edgeAlongPart): 1 square across it, more the more it runs along it. */
+function edgeSlant(defender, capsule, relative, dir, normal) {
+  if (capsule.a === capsule.b) return 1;
+  const [from, to] = capsuleEnds(defender, capsule);
+  const span = vec.sub(to, from);
+  if (vec.length(span) < 1e-6) return 1;
+  // (Along the part's length as it runs past the surface met: at an end's cap the length goes into the surface, and is the closing.)
+  const lengthwise = vec.sub(span, vec.scale(normal, vec.dot(span, normal)));
+  if (vec.length(lengthwise) < 1e-6) return 1;
+  const along = vec.normalize(lengthwise);
+  const square = vec.sub(relative, vec.scale(dir, vec.dot(relative, dir)));
+  const closing = -vec.dot(square, normal);
+  if (closing <= 1e-6) return Infinity;
+  const slide = vec.dot(square, along);
+  return 1 + (slide * slide) / (closing * closing);
+}
+
+/**
  * A weapon lands. The physics is any strike's: an impulse between the
  * effective mass of weapon and arm at the point of contact and the part
  * struck, the push and recoil from it. The harm splits by what the contact
@@ -9873,10 +9970,14 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   const relative = vec.sub(bladeVelocity, struckVelocity);
   const closing = -vec.dot(relative, normal);
   if (closing < WORLD.minImpactSpeed) return null;
+  // A blade running down along his neck, steeper than a cut that parts it (edgeAlongPart), slides down it onto his shoulder,
+  // which it meets the next moment: the blow is the shoulder's (the trunk's), not a graze of the neck's side that spends it.
+  if (capsule.neck && !haft && edgeSlant(defender, capsule, relative, weapon.dir, normal) > 1 / BLADES.trunkCut.steepest ** 2) return null;
   struck.add(defender.id);
   // On a curved helmet a blow not square to it skids: less of it goes in, edge and point and weight alike.
   // (An execution's point put to the sights, finisher.js `zone`: put into the slit, not met on the curve of the helm.)
-  const glance = punch.finisher?.zone && capsule.key === 'head' ? { share: 1, twist: 1 } : helmetGlance(defender, capsule, relative, closing);
+  // (His neck, bladeCapsules, is under the helmet's rim, not its curve.)
+  const glance = (punch.finisher?.zone && capsule.key === 'head') || capsule.neck ? { share: 1, twist: 1 } : helmetGlance(defender, capsule, relative, closing);
   // (A finisher's point is driven down with his weight: never slower than `finisher.drive` m/s, however the arm slowed at the floor.)
   const goingIn = Math.max(closing, punch.finisher?.drive ?? 0) * glance.share;
 
@@ -9885,7 +9986,7 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   // Met across, the weapon is stopped there, head and all, as by any blow; a haft running along its length (a thrust) slides on.
   if (!haft || along < WORLD.haft.slides) punch.landed = true;
   // (A man lying on the floor: it is behind the part, backedMass.)
-  const partMass = struckMassOf(defender, capsule);
+  const partMass = struckMassOf(defender, capsule, closest.t);
   const struckMass = backedMass(defender, capsule, normal, partMass);
   const reducedMass = (strikeMass * struckMass) / (strikeMass + struckMass);
   const impulse = reducedMass * goingIn * (1 + WORLD.restitution);
@@ -9940,7 +10041,10 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   const rigid = rigidAt(covered, body.gear) && mix.cut + mix.pierce > 0.2;
   // (An execution's point, placed through the sights of the helm of a man standing broken open before him: finisher.js `zone`,
   // the sights wherever on the helm it is first met, as the hand puts it there.)
-  const gapZone = rigid ? (punch.finisher?.zone && capsule.key === 'head' ? punch.finisher.zone : gapZoneAt(defender, capsule.key, contactPoint, normal)) : null;
+  // (His neck, bladeCapsules, is the neck's gap wherever on it the blow lands, found as any gap is; missing it, the blow meets
+  // what rides with the helmet over the neck, the shikoro, the aventail, the bevor and gorget, as the helmet's own.)
+  const neckGap = capsule.neck && !gapsOf(body.gear).closed?.includes('neck') ? 'neck' : null;
+  const gapZone = rigid ? (capsule.neck ? neckGap : punch.finisher?.zone && capsule.key === 'head' ? punch.finisher.zone : gapZoneAt(defender, capsule.key, contactPoint, normal)) : null;
   // A heavy point that wanders (punch.wander, m) is put into a gap the less often: a gap is a hand's breadth (`size`).
   const placed = BLADES.gaps.size / (BLADES.gaps.size + (punch.wander ?? 0));
   // (A finisher's point is placed, not thrown in a fight: put where the plates part, the visor, the armpit, the throat, it finds
@@ -9998,7 +10102,8 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   const slice = mix.cut > 0 && !haft ? sliceGain(wspec, relative, weapon.dir, distance, protection) : 1;
   // An edge cuts only with what it brings past the armour's proof against it (weapons.js EDGE_PROOF), and of that its share; the
   // rest the armour stopped (below: a blow).
-  const edgeJoules = goes * mix.cut;
+  // (Into a part with a length, a limb, the neck or the trunk, an edge once in cuts along its own motion: edgeAlongPart.)
+  const edgeJoules = goes * mix.cut * (driven || haft ? 1 : edgeAlongPart(defender, capsule, relative, weapon.dir, normal));
   const edgeProof = edgeJoules > 0 ? edgeProofOf(protection.cut, edgeDraw) : 0;
   const edgePast = Math.max(0, edgeJoules - edgeProof);
   const cut = edgePast * (1 - (protection.cut ?? 0)) * sharp * slice;
@@ -10049,10 +10154,14 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
     const bowed = skids && !broke ? strikeShaft(weapon, attacker, world.time, energy) : null;
     if (bowed) broke = { part: 'shaft', reason: bowed };
   }
+  // Whether he was already out when it came (a man lying dead is not cut apart): before this blow's own consequences, so the
+  // blow that knocks him cold or breaks his skull with its weight (bluntConsequences, below) still cuts with its edge. (It was
+  // asked after them: a cut on the neck heavy enough to stun took the head off only if it did not also knock him out.)
+  const wasOut = defender.state === 'out';
   const event = {
     time: world.time, kind: blocked ? 'blocked' : 'landed', attacker: attacker.id, defender: defender.id, weapon: weapon.kind, mode: spec.mode,
     off: weapon === attacker.offWeapon || undefined, riposte: attacker.punch?.riposte || undefined,
-    punch: punch.type, target: capsule.key, speed: closing, impulse, force: peakForce, headDeltaV: 0, effects: [],
+    punch: punch.type, target: capsule.key, neck: capsule.neck || undefined, speed: closing, impulse, force: peakForce, headDeltaV: 0, effects: [],
     point: contactPoint, normal, edge: [weapon.dir[0], weapon.dir[1], weapon.dir[2]], travel: relative, harm: bluntShare, cut, pierce, pointJoules, pointGoes, energy, along, at: closest.s, strikeMass, bluntMix: mix.blunt, slice: slice === 1 ? undefined : slice,
     edgeShare: (mix.cut + mix.pierce) / Math.max(1e-6, mix.blunt + mix.cut + mix.pierce), haft: haft || undefined,
     gapZone: gapZone ?? undefined,
@@ -10135,7 +10244,6 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
     event.effects.push(pierce > 25 ? 'run through' : 'stabbed');
   }
   let through = false;
-  const wasOut = defender.state === 'out';
   // (The trunk: the section the blade's sweep takes through it, trunkSection; a limb or the neck: the joint it is at.)
   const joint = !wasOut && cut > 0 ? (capsule.key === 'trunk' ? trunkSection(defender, contactPoint, weapon.dir, relative, wspec.length) : jointAt(defender, capsule, closest.t, contactPoint)) : null;
   // (Through a limb's or the neck's bone only as much of the edge's energy as came square across it: `squarely`, above.

@@ -172,10 +172,13 @@ test('a skilled point put to the middle of a knight\'s breastplate never goes in
 });
 
 test('in a fight the katana seldom finds the knight\'s gaps and does not run him through the breastplate; a hammer still fells him', () => {
-  // (8 bouts, under 0.2: a sword's point stops on plate outside a gap, short of its puncture (weapons.js PUNCTURE).)
+  // (8 bouts, under 0.3: a sword's point stops on plate outside a gap, short of its puncture (weapons.js PUNCTURE). It was
+  // under 0.2 while the throat was a hole between the trunk and the head no point could land in; now the neck is a part a
+  // blade meets (physics.js bladeCapsules), and a point put at the throat finds its gap as often as any gap is found: 11% to
+  // ~26% of the thrusts on plate, none of them through.)
   const katana = pairing('tosei', 'plate', 8);
   assert.ok(katana.thrust.rigid >= 8, `thrusts landed on plate: ${katana.thrust.rigid}`);
-  assert.ok(katana.thrust.gaps / katana.thrust.rigid < 0.2, `into a gap ${katana.thrust.gaps} of ${katana.thrust.rigid} (was ~0.35 when a gap was anywhere)`);
+  assert.ok(katana.thrust.gaps / katana.thrust.rigid < 0.3, `into a gap ${katana.thrust.gaps} of ${katana.thrust.rigid} (was ~0.35 when a gap was anywhere)`);
   const chest = katana.deaths.filter((end) => end.loser === 'b' && end.target === 'trunk' && end.oneShot);
   assert.equal(chest.length, 0, 'never one blow through the chest');
   // (8 bouts, most of them: a knight at the half-sword holds out longer, so three bouts were too few to tell.)

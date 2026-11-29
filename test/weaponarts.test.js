@@ -170,7 +170,9 @@ const FAMILIES = [
   { style: 'dao', art: 'artDrawCut', measure: 'cut', distances: [1.2, 1.5, 1.8] },
   { style: 'naginata', art: 'artWheel', measure: 'cut', distances: [1.5, 2.1, 2.4], margin: 0.7 },
   // (1.4, was 1.45: a plain blow may now break the arm's bone in one (body.js fractureN), and the edge has less to go through.)
-  { style: 'guandao', art: 'artWheel', measure: 'cut', distances: [1.8, 2.1, 2.4], margin: 0.7, lands: 0.5 },
+  // (0.6, was 0.7: a plain diagonal cut now brings its motion along the part it slants across, physics.js edgeAlongPart,
+  // where the wheel's level sweep has none to add; the wheel's best 89 J against the plain blows' 145.)
+  { style: 'guandao', art: 'artWheel', measure: 'cut', distances: [1.8, 2.1, 2.4], margin: 0.6, lands: 0.5 },
   { style: 'warhammer', art: 'artCrush', measure: 'blunt', distances: [1.2, 1.5, 1.8], margin: 1.1, lands: 0.6 },
   { style: 'kanabo', art: 'artCrushClub', measure: 'blunt', distances: [1.2, 1.5, 1.8], margin: 0.7 },
   { style: 'maceShield', art: 'artCrushOne', measure: 'blunt', distances: [0.9, 1.1, 1.2, 1.3, 1.5], margin: 1.55 },

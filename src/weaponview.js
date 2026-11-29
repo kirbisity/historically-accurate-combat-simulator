@@ -33,6 +33,14 @@ export const GORE = {
   stumpSeconds: 1.8, // a severed stump pumps blood this long, in beats
   stumpBeatsPerSecond: 2.2,
   pieceSeconds: 1.1,
+  // A head off (or a man cut in two): what the cut throws at once, then the jets from the stump as the heart beats on. The
+  // carotids carry ~120 mmHg: a cut one throws its blood at up to √(2P/ρ) ≈ 5 m/s, a jet a metre and more high, in beats that
+  // weaken as the pressure goes (the heart's last beats, `jetSeconds`, about as long as the vessels take to empty him,
+  // physics BLADES.trunkCut.bleedSeconds, and a little more for what runs out after); the head's own blood out of its cut
+  // face (`headSeconds`). `jet`: per stump, drops a second at the beat's peak (on the high tier; fewer on the lower, and
+  // shared out when several jet at once); `jetMost`: no more jets than this at once (the oldest gives way).
+  jetSeconds: 4.5, jetSpeed: 5, jetDrops: 300, jetMl: 0.9, jetMost: 6, headSeconds: 2.6,
+  burst: { neck: { count: 110, ml: 160 }, trunk: { count: 60, ml: 90 } },
   colour: 0x8a0d12,
   stainColour: 0x5a0a0d,
   // A machine's severed stump (gear.machine): dark metal round the bright end of an actuator.
@@ -2658,8 +2666,77 @@ export function severView(view, fighterView, event, debris) {
   // The stump's blood on what is left of the limb (markview.js): all round its end.
   const stays = BONE[`${event.side}${STUMP_BONE[event.joint]}`] ?? (event.joint === 'hip' ? BONE.pelvis : BONE.chest);
   if (fighterView.frames?.[stays]) markAdd(fighterView.fighter, stays, fighterView.frames[stays], event.point, null, null, { kind: MARK_KIND.wound, width: 0, reach: Math.min(0.07, debris.radius * 0.7 + 0.015), strength: 0 }, event.time);
-  blood.emitters.push({ kind: 'piece', debris, start: view.clock ?? 0, seconds: GORE.pieceSeconds });
+  const head = event.joint === 'neck';
+  blood.emitters.push({ kind: 'piece', debris, start: view.clock ?? 0, seconds: head ? GORE.headSeconds : GORE.pieceSeconds, strength: head ? 1.6 : 1 });
   spawnBlood(view, event.point, [0, 1, 0], 40, 3.2);
+  // The head off: a burst of it thrown along the blade's way as it goes through, then the neck jets in beats.
+  if (head) {
+    cutBurst(view, event, GORE.burst.neck, fighterView.fighter.body.segments.head.skinRadius);
+    startJet(blood, { kind: 'jet', fighter: fighterView.fighter, start: view.clock ?? 0, seconds: GORE.jetSeconds, strength: 1 });
+  }
+}
+
+/** What a cut clean through throws at once: a sheet of drops along the blade's way (`event.travel`), from across the cut. */
+function cutBurst(view, event, burst, half) {
+  const travel = event.travel ?? [0, -1, 0];
+  const across = new THREE.Vector3(...(event.normal ?? [0, 1, 0])).cross(new THREE.Vector3(...travel));
+  if (across.lengthSq() < 1e-6) across.set(1, 0, 0);
+  across.normalize();
+  const speed = BLOOD_VIEW.cutSpeed;
+  const budget = bloodOf(view).budget;
+  const share = budget ? budget.drips / BLOOD_VIEW.budgets.high.drips : 1;
+  bloodSpray(bloodOf(view), event.point, travel.map((value) => value * speed), [0, 0.6, 0], across.toArray(), half, Math.max(12, Math.round(burst.count * share)), burst.ml);
+}
+
+/** A stump that jets (GORE.jet...): one more emitter, the oldest giving way past `jetMost`. */
+function startJet(blood, emitter) {
+  const jets = blood.emitters.filter((each) => each.kind === 'jet');
+  if (jets.length >= GORE.jetMost) blood.emitters.splice(blood.emitters.indexOf(jets[0]), 1);
+  blood.emitters.push(emitter);
+}
+
+/**
+ * A jet's frame: where its stump is and the way it points (the neck's stump: up the neck, past where the head was; the
+ * upper part of a man cut in two: out of its cut end), or null when there is none to jet from.
+ */
+function jetFrom(emitter) {
+  const fighter = emitter.fighter;
+  if (emitter.half !== undefined) {
+    const half = fighter.halves?.[emitter.half];
+    if (!half) return null;
+    const end = half.rebuild.stub * 3;
+    const from = half.rebuild.anchor * 3;
+    return { x: half.x, v: half.v, at: end, from, share: 1 };
+  }
+  return { x: fighter.x, v: fighter.v, at: P.head * 3, from: P.neck * 3, share: 0.55 };
+}
+
+/** One frame of a stump's jet: in the heart's beats, each weaker than the last, drops thrown out along the stump at up to GORE.jetSpeed. */
+function jetFrame(view, blood, emitter, age, dt, jets) {
+  const frame = jetFrom(emitter);
+  if (!frame) return;
+  const { x, v, at, from, share } = frame;
+  const base = [x[from] + (x[at] - x[from]) * share, x[from + 1] + (x[at + 1] - x[from + 1]) * share, x[from + 2] + (x[at + 2] - x[from + 2]) * share];
+  const camera = view.camera?.position;
+  const far = blood.budget?.far ?? Infinity;
+  if (camera && (base[0] - camera.x) ** 2 + (base[2] - camera.z) ** 2 > far * far) return;
+  let [dx, dy, dz] = [x[at] - x[from], x[at + 1] - x[from + 1], x[at + 2] - x[from + 2]];
+  const length = Math.hypot(dx, dy, dz) || 1;
+  [dx, dy, dz] = [dx / length, dy / length, dz / length];
+  // (The pressure falls as he empties; each beat a sharp rise and a long fall.)
+  const left = Math.max(0, 1 - age / emitter.seconds) ** 1.3;
+  const pulse = Math.max(0, Math.sin(age * BLOOD_VIEW.beat * Math.PI * 2)) ** 3;
+  const tier = blood.budget ? blood.budget.drips / BLOOD_VIEW.budgets.high.drips : 1;
+  const rate = GORE.jetDrops * emitter.strength * left * (0.15 + pulse) * tier / Math.sqrt(Math.max(1, jets));
+  emitter.owed = (emitter.owed ?? 0) + rate * dt;
+  const speed = GORE.jetSpeed * emitter.strength * left * (0.3 + 0.7 * pulse);
+  while (emitter.owed >= 1) {
+    emitter.owed -= 1;
+    const push = speed * (0.75 + 0.35 * Math.random());
+    const spread = 0.1 + 0.35 * (1 - pulse);
+    const [ox, oy, oz] = [(Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread];
+    if (!bloodDrop(blood, base[0], base[1], base[2], v[from] + (dx + ox) * push, v[from + 1] + (dy + oy) * push, v[from + 2] + (dz + oz) * push, GORE.jetMl * (0.4 + 1.2 * Math.random()))) return;
+  }
 }
 
 /**
@@ -2686,6 +2763,10 @@ function severTrunkView(view, fighterView, event) {
   across.normalize();
   const speed = BLOOD_VIEW.cutSpeed;
   bloodSpray(bloodOf(view), event.point, event.travel.map((value) => value * speed), [0, 0.4, 0], across.toArray(), fighter.body.segments.trunk.skinRadius, 170, 220);
+  // And a burst with it, then the jets of the aorta out of the upper part's cut end, the heart still beating in it: as a head
+  // off does, a little less high (the pressure spread over the whole cut, not two carotids).
+  cutBurst(view, event, GORE.burst.trunk, fighter.body.segments.trunk.skinRadius);
+  startJet(bloodOf(view), { kind: 'jet', fighter, half: 1, start: view.clock ?? 0, seconds: GORE.jetSeconds, strength: 0.7 });
 }
 
 // The bone a stump is the end of, by the joint the part came off at (the shoulder's and the hip's are the trunk's).
@@ -3312,12 +3393,17 @@ export function updateBlood(view, world, dt) {
   // (Made with the scene's first frame: a bleeding body's blood is laid down from here, bloodview.js.)
   const blood = bloodOf(view);
   const now = view.clock;
+  const jets = blood.emitters.reduce((sum, emitter) => sum + (emitter.kind === 'jet' ? 1 : 0), 0);
   blood.emitters = blood.emitters.filter((emitter) => {
     const age = now - emitter.start;
     if (age > emitter.seconds) return false;
+    if (emitter.kind === 'jet') {
+      if (dt > 0) jetFrame(view, blood, emitter, age, dt, jets);
+      return true;
+    }
     // In beats: strong at first, weaker each.
     const beat = Math.max(0, Math.sin(age * GORE.stumpBeatsPerSecond * Math.PI * 2)) * (1 - age / emitter.seconds);
-    const count = Math.round(beat * 60 * dt * 1.5);
+    const count = Math.round(beat * 60 * dt * 1.5 * (emitter.strength ?? 1));
     if (count < 1) return true;
     const debris = emitter.debris;
     const cut = quatRotate(debris.q, debris.cut);
