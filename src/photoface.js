@@ -404,6 +404,9 @@ function makeupGLSL() {
   return `
 {
   vec2 mkP = vec2(abs(vUv.x - 0.5) * 2.0, 1.0 - vUv.y);
+  // (The face's own parts, the eye's and the lips', are painted on the atlas and go by it: mkP. What is laid over the face
+  // by its proportions, blush, highlight, contour and the pale base's front, goes by the head's level rows: mkF.)
+  vec2 mkF = vec2(mkP.x, vFaceRow > 0.0005 ? vFaceRow : mkP.y);
   vec2 mkE = ${eye};
   vec2 mkH = ${half};
   vec2 mkQ = (mkP - mkE) / mkH;
@@ -421,32 +424,35 @@ function makeupGLSL() {
   float mkLipD = mkEllipse(mkP, ${v2(0, a.mouthRow + 0.004)}, ${v2(m.lipHalf[0] * 2, m.lipHalf[1])} * vec2(1.0 + ${f(m.overWide)} * mkOver, 1.0 + ${f(m.overTall)} * mkOver));
   float mkLips = mkFall(0.7, 1.0, mkLipD) * mix(${f(m.lipCore)} + 0.4 * mkOver, 1.0, smoothstep(${f(m.lipRedness[0])}, ${f(m.lipRedness[1])}, mkRedness));
   // A pale base over the face's front.
-  float mkFront = mkFall(${f(m.paleHalfWidth * 2 * (1 - m.paleFade))}, ${f(m.paleHalfWidth * 2)}, mkP.x) * smoothstep(${f(m.paleRows[0])}, ${f(m.paleRows[0] + m.paleRowFade)}, mkP.y) * mkFall(${f(m.paleRows[1] - m.paleRowFade)}, ${f(m.paleRows[1])}, mkP.y);
+  float mkFront = mkFall(${f(m.paleHalfWidth * 2 * (1 - m.paleFade))}, ${f(m.paleHalfWidth * 2)}, mkF.x) * smoothstep(${f(m.paleRows[0])}, ${f(m.paleRows[0] + m.paleRowFade)}, mkF.y) * mkFall(${f(m.paleRows[1] - m.paleRowFade)}, ${f(m.paleRows[1])}, mkF.y);
   mkBase = mix(mkBase, mkBase * faceMkPaleC / MK_NEUTRAL, faceMkBase.z * mkFront * mkBare * (1.0 - mkLips));
   // Concealer under the eyes.
   float mkUnder = mkBlob(mkP, mkE + mkH * vec2(-0.1, 2.3), mkH * vec2(1.2, 1.3)) * mkBare * faceMkBase.w;
   mkBase = mix(mkBase, mix(mkBase, vec3(mkLum(mkBase)), ${f(m.underEven)}) * ${f(1 + m.underLift)}, mkUnder);
   // Highlight and contour.
-  float mkHigh = mkBlob(mkP, ${v2(0.22, 0.52)}, ${v2(0.05, 0.012)});
-  mkHigh = max(mkHigh, mkBlob(mkP, ${v2(0, 0.53)}, ${v2(0.012, 0.055)}));
+  float mkHigh = mkBlob(mkF, ${v2(0.22, 0.52)}, ${v2(0.05, 0.012)});
+  mkHigh = max(mkHigh, mkBlob(mkF, ${v2(0, 0.53)}, ${v2(0.012, 0.055)}));
   mkHigh = max(mkHigh, mkBlob(mkP, mkE + ${v2(0.04, -0.03)}, ${v2(0.035, 0.006)}));
   mkHigh = max(mkHigh, mkBlob(mkP, ${v2(0, a.mouthRow - 0.026)}, ${v2(0.018, 0.004)}));
-  mkHigh = max(mkHigh, mkBlob(mkP, ${v2(0, a.chinRow - 0.045)}, ${v2(0.03, 0.012)}));
-  mkHigh = max(mkHigh, 0.7 * mkBlob(mkP, ${v2(0, 0.33)}, ${v2(0.05, 0.04)}));
+  mkHigh = max(mkHigh, mkBlob(mkF, ${v2(0, a.chinRow - 0.045)}, ${v2(0.03, 0.012)}));
+  // (The forehead's is a broad lightening and no gloss: its skin faces the light and the camera squarely, and glossed with
+  // the rest it carried a white hot spot the size of a thumb under any light from the front.)
+  float mkGloss = mkHigh * faceMkFace.x * mkBare;
+  mkHigh = max(mkHigh, 0.7 * mkBlob(mkF, ${v2(0, 0.33)}, ${v2(0.05, 0.04)}));
   mkHigh *= faceMkFace.x * mkBare;
   mkBase = mix(mkBase, mkBase * faceMkHighC / MK_NEUTRAL, ${f(m.highlightShare)} * mkHigh);
-  faceMkRough *= 1.0 - ${f(m.highlightGloss)} * mkHigh;
-  vec2 mkS = mkSegment(mkP, ${v2(0.3, 0.52)}, ${v2(0.17, 0.6)});
+  faceMkRough *= 1.0 - ${f(m.highlightGloss)} * mkGloss;
+  vec2 mkS = mkSegment(mkF, ${v2(0.3, 0.52)}, ${v2(0.17, 0.6)});
   float mkShade = exp(-pow(mkS.x / 0.022, 2.0)) * (1.0 - 0.5 * mkS.y);
-  mkS = mkSegment(mkP, ${v2(0.022, 0.47)}, ${v2(0.03, 0.585)});
+  mkS = mkSegment(mkF, ${v2(0.022, 0.47)}, ${v2(0.03, 0.585)});
   mkShade = max(mkShade, 0.7 * exp(-pow(mkS.x / 0.006, 2.0)));
-  mkS = mkSegment(mkP, ${v2(0.3, 0.7)}, ${v2(0.14, 0.86)});
+  mkS = mkSegment(mkF, ${v2(0.3, 0.7)}, ${v2(0.14, 0.86)});
   mkShade = max(mkShade, 0.8 * exp(-pow(mkS.x / 0.025, 2.0)));
-  mkShade = max(mkShade, 0.6 * mkBlob(mkP, ${v2(0.3, 0.3)}, ${v2(0.07, 0.05)}));
+  mkShade = max(mkShade, 0.6 * mkBlob(mkF, ${v2(0.3, 0.3)}, ${v2(0.07, 0.05)}));
   mkBase = mix(mkBase, mkBase * faceMkContourC / MK_NEUTRAL, ${f(m.contourShare)} * mkShade * faceMkFace.y * mkBare);
   // Blush: an ellipse at its place, swept up towards the temple by its lift, laid sheer over the skin.
   float mkTilt = 0.5 * faceMkBlushLift;
-  vec2 mkD = mkP - vec2(faceMkBlush.z * 2.0, faceMkBlush.y);
+  vec2 mkD = mkF - vec2(faceMkBlush.z * 2.0, faceMkBlush.y);
   mkD = vec2(dot(mkD, vec2(cos(mkTilt), -sin(mkTilt))), dot(mkD, vec2(sin(mkTilt), cos(mkTilt))));
   vec2 mkR = vec2(faceMkBlush.w * ${f(m.blushAspect)} * (1.0 + 0.5 * faceMkBlushLift), faceMkBlush.w);
   float mkBlush = exp(-dot(mkD / mkR, mkD / mkR)) * faceMkBlush.x * mkBare;
@@ -516,6 +522,7 @@ function makeupLidGLSL() {
 }
 
 const PHOTO_SHADER_HEAD = `
+varying float vFaceRow;
 uniform sampler2D faceFine;
 uniform float faceFineGain;
 uniform float faceFineOn;
@@ -632,6 +639,8 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const lights = scatteredLights();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    // (The point's level row, headlattice.js `faceRows`: nothing on a head that has none, and the makeup then goes by the atlas's.)
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float faceRow;\nvarying float vFaceRow;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFaceRow = faceRow;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>${PHOTO_SHADER_HEAD}`)
       .replace('#include <map_fragment>', `vec4 texelColor = texture2D(map, vUv);
@@ -690,7 +699,7 @@ roughnessFactor = clamp(roughnessFactor * faceMkRough, 0.05, 1.0);
   // (The scalp's hairs are filtered by their size on screen: fwidth, core in WebGL 2, an extension in WebGL 1.)
   material.extensions = { derivatives: true };
   // (The made-up variant keyed apart: FACE_MAKEUP in its defines.)
-  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface5|makeup1' : 'photoface5');
+  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface6|makeup2' : 'photoface6');
   material.userData.photoFace = cast.id;
   material.userData.lid = uniforms.faceLid;
   material.userData.fill = uniforms.faceFill;

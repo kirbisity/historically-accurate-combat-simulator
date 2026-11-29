@@ -459,6 +459,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     if (photoHead.tangents) skullGeometry.setAttribute('tangent', new THREE.BufferAttribute(photoHead.tangents, 4));
     skullGeometry.setAttribute('color', new THREE.Float32BufferAttribute(photoHead.colors, 3));
     if (photoHead.ink) skullGeometry.setAttribute('ink', new THREE.Float32BufferAttribute(photoHead.ink, 1));
+    if (photoHead.faceRows) skullGeometry.setAttribute('faceRow', new THREE.Float32BufferAttribute(photoHead.faceRows, 1));
     // (A made face's skin stretch, for its relief: facecustom/skin.js.)
     if (photoHead.sculpted?.stretch) skullGeometry.setAttribute('faceStretch', new THREE.BufferAttribute(photoHead.sculpted.stretch, 2));
     skullGeometry.setIndex(photoHead.indices);

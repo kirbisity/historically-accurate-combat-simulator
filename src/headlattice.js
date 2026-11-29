@@ -301,6 +301,7 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
   // (HEAD_LATTICE.skirt): its wall kept outside the neck's top; each column's rows past the line on a curve that leaves
   // the head's own line in the wall's direction and lands on the neck's course in the neck's, the last ring a little
   // inside the neck; the very last row closes the ring inside the neck (an open jaw or a turned head shows no hole).
+  const nearestColumnOf = (du) => dus.reduce((best, value, index) => (Math.abs(value - du) < Math.abs(dus[best] - du) ? index : best), 0) - middle;
   const lidRow = nearestRow(HEAD_LATTICE.lid);
   const skirted = lid && lidRow > 0 && lidRow < rows.length - 2;
   const landing = new Array(stride).fill(null);
@@ -404,6 +405,19 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
       }
     }
   }
+  // Each point's level row (`faceRows`): where its height puts it on a face whose rows are level and evenly spaced from
+  // hairline to eye to lip line to chin (the atlas's rows for those). The atlas's own rows are neither: under the eye a
+  // hundredth of the atlas's height is a millimetre of cheek and beside the nose's foot seven, so a shape drawn by the
+  // atlas's rows (a blush's soft round, photoface.js makeupGLSL) came out a band with a hard upper edge high under the eye.
+  const levelKnots = [[atlas.hairlineRow ?? 0.22, 0], [marks.eyeRow, nearestColumnOf(marks.eyeU ?? atlas.eyeU)], [marks.mouthRow, 0], [atlas.chinRow, 0]]
+    .map(([row, column]) => [finalUnit[nearestRow(row) * stride + middle + column][1], rows[nearestRow(row)]]);
+  const levelRow = (y) => {
+    let k = 0;
+    while (k < levelKnots.length - 2 && y < levelKnots[k + 1][0]) k += 1;
+    const [[y0, r0], [y1, r1]] = [levelKnots[k], levelKnots[k + 1]];
+    return Math.abs(y1 - y0) < 1e-9 ? r0 : r0 + ((y - y0) * (r1 - r0)) / (y1 - y0);
+  };
+  const faceRows = finalUnit.map((p) => Math.min(1, Math.max(0.001, levelRow(p[1]))));
   const ink = rows.flatMap((row) => new Array(stride).fill(lid ? 1 - headSmooth(HEAD_LATTICE.ink, HEAD_LATTICE.lid, row) : 1));
   return {
     positions: final.flat(),
@@ -416,6 +430,8 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
     farIndices: coarse ? null : thinnedIndices(rows.length, stride, HEAD_LATTICE.far),
     /** The ink outline's share of its width per point (toon.js outlineFor): none along the lid, where the neck meets the head. */
     ink,
+    /** Each point's level row, for what is drawn on the face by its proportions (the makeup: photoface.js). */
+    faceRows,
     /** Texture coordinates for a point near the head (an ear), in the head's local space: the nearest point's of its sides. */
     uvAt: (x, y, z) => {
       let nearest = sides[0];

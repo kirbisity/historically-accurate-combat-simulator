@@ -142,12 +142,12 @@ export const BASE_BODY = {
   // The neck's top run up into the head over its jaw line (neckUnderHead): the points from `from` head radii under the jaw
   // line's lowest point read; its top `rise` above the line all round, its points from `band` under the line up spread over
   // that height; out or in to the head's wall run on below the line (to the scan's neck's ring at row `throat` where the skin
-  // between them is a floor, under the jaw) less `margin`, and above the line drawn in, `inward` times `rise` at its top; what
+  // between them is a floor, under the jaw) less `margin` (from `clear` under the line up), and above the line drawn in, `inward` times `rise` at its top; what
   // stands past `reach` of the line's outline (the trapezius' slope) left where it is. (`margin` is 3 mm: the head's own skin
   // runs down from its jaw line onto the neck and into it, headlattice.js HEAD_LATTICE.skirt, and the neck's top is kept clear
   // inside the head's wall for it; at half a millimetre the two lay in one another's surface and came through in patches.) Its normals from `shade` head radii under the
   // line up blended into the head's wall's (loftbody.js): lit as the head is where it meets it.
-  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3 },
+  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, clear: 0.08, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3 },
   // The head as it is drawn on its joint (render.js HEAD_SCALE, HEAD_SEAT), in head radii (body.js headRadius, 0.055 of
   // stature: 96 mm on a man of 1.75 m). `size` and `seat`: 1.12 of the radius and 0.18 of a radius under the joint, as the
   // helmets and the neck's top were fitted. `lift`: how far above that seat it is drawn, and `smaller`: the share taken off
@@ -1456,7 +1456,7 @@ export function headJawLine(female, morph) {
  * bone's frame at rest ({ origin, x, y, z }, x forward) and the body's morph (facemorph.js faceMorphWeights).
  */
 function neckUnderHead(rig, placed, { frame, morph }, height) {
-  const { from: below, rise, margin, band, inward, reach, shade } = BASE_BODY.neckUnder;
+  const { from: below, rise, margin, clear, band, inward, reach, shade } = BASE_BODY.neckUnder;
   const normals = new Map();
   const { size, seat, lift, smaller } = BASE_BODY.head;
   const radius = 0.055 * height;
@@ -1532,7 +1532,10 @@ function neckUnderHead(rig, placed, { frame, morph }, height) {
     // under the jaw), less `margin`, by a curve flat at both ends: the neck leaves its own course smoothly, and meets the head's
     // wall along it, so the two are lit alike across the join. Above the line drawn in, inside the head, more as it rises.)
     const over = lifted - line.y;
-    const edge = line.fill + line.slope * over - margin - (inward * Math.max(0, over) ** 2) / rise;
+    // (The margin from just under the line up, where the head covers the neck; `clear` under the line the neck is on the head's
+    // course itself: kept in all the way down its band, a thick neck stood pinched in a waist under the skull and rolled out
+    // below it.)
+    const edge = line.fill + line.slope * over - margin * ease(-clear, 0, over) - (inward * Math.max(0, over) ** 2) / rise;
     const toward = ease(base, line.y, lifted) * (edge / Math.max(1e-6, rho) - 1);
     const scale = 1 + (rho > edge ? Math.max(weight, ease(line.y - band / 2, line.y, lifted)) : weight) * toward;
     placed.set(vec.add(origin, vec.add(vec.scale(frame.y, lifted * unit), vec.add(vec.scale(frame.x, x * scale * unit), vec.scale(frame.z, z * scale * unit)))), vertex * 3);

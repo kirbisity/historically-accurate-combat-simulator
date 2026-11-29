@@ -368,7 +368,14 @@ export function makeupValues(input, skin, neutral = 0.45) {
   return {
     worn: makeupWorn(input),
     colours: {
-      blush: fit(parts.blush.colour, 'blush'),
+      // (A blush is a sheer pigment over the skin, and the shader lays it as its colour's ratio to the skin's. A deep skin has
+      // very little blue, and a pink's ratio to it is then mostly blue: the flush came out lilac. A sheer pigment cannot put
+      // more blue against green on a skin than it has itself, so the ratio's blue is held to the pigment's own share of its green.)
+      blush: (() => {
+        const pigment = makeupColour(parts.blush.colour, C.adapt.blush ?? 0, skin);
+        const over = relative(pigment);
+        return [over[0], over[1], Math.min(over[2], (over[1] * pigment[2]) / Math.max(pigment[1], 1e-3))];
+      })(),
       // (A metal keeps its colour on every skin: gold is gold.)
       shadow: relative(makeupColour(parts.shadow.colour, C.adapt.shadow * (1 - parts.shadow.metal), skin)),
       crease: relative(makeupColour(parts.shadow.crease, C.adapt.crease * (1 - parts.shadow.metal), skin)),
