@@ -2,7 +2,7 @@
 # Where one style's hair is in the body at rest (not part of the game): the hair-in-body measure (tools/clipcheck/hairclip.js)
 # on a fighter with his arms down, its points more than 4 mm inside marked red over the picture from behind, the side and
 # above, and for each which of the hang's chains it is drawn between and how far down them.
-# tools/hairstyles/clipshot.sh OUT.jpg STYLE f|m [PRESET]
+# tools/hairstyles/clipshot.sh OUT.jpg STYLE f|m [PRESET]   (RIM=true: with the vertices beside an open rim, as counted before 2026-11-29)
 here=$(dirname "$0"); dir=$(dirname "$1")
 female=$([ "$3" = f ] && echo true || echo false)
 preset=$([ -n "$4" ] && echo "'$4'" || echo undefined)
@@ -14,6 +14,7 @@ await (async () => { $(cat $here/../clipcheck/hairclip.js)
 const h = window.__hair; const e = { style: '$2', female: $female, preset: $preset, colour: '#8a6a3a' };
 await h.stage('clipshot-$2', h.scene(e.style, [h.fighter(e)], [h.fighter({ ...e, name: 'other', female: !e.female, preset: undefined, style: 'buzz' })]));
 const v = boxer.state.views[0]; boxer.state.paused = true; h.sinkOthers(0); if (!${GUARD:-0}) h.armsDown(0); h.playHair(150);
+window.__hairClipRim = ${RIM:-false};
 const m = await window.__hairClip.measure(0);
 const sw = v.head.hairSwing;
 // Each deep point's vertex: the moving hair vertex nearest it, and its binding.

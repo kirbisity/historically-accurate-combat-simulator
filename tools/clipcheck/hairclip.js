@@ -9,6 +9,11 @@ window.__hairClip = (() => {
   const REACH = 0.08;
   const TOL = 0.001;
   const VISIBLE = 0.004;
+  // A vertex is behind a surface only where its nearest point of it lies along the surface's own normal (its depth behind
+  // the face no less than this share of its distance from it): beyond an open rim (a stand collar's top, a coat's hem) it
+  // is beside the surface, not in it. (0.7: under a crease of a right angle the nearest point is the crease's edge, 45 degrees off either face. Hair standing 4 to 6 cm clear above a line infantryman's collar was counted in his
+  // coat, 40 to 80 vertices, by the side of the rim's face it was on.) `window.__hairClipRim = true`: the count without.
+  const BEHIND = 0.7;
   const CELL = 0.03;
   let P = null;
   let BONE = null;
@@ -57,10 +62,15 @@ window.__hairClip = (() => {
     return set([a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w]);
   }
 
-  // The nearest point of his skeleton's upper segments to `p` (for which way is out).
-  function skeletonNearest(x, p) {
+  // The nearest point of his skeleton's upper segments to `p` (for which way is out). The forearms are among them: a glove
+  // or a forearm held up in the guard has its own inside, about its own bone. Without them (`trunkOnly`, the count as it
+  // was before 2026-11-29) hair hanging between a raised glove and the neck, within REACH of the glove's near face, was
+  // on the skeleton's side of that face and so counted as inside the glove, up to REACH deep.
+  const TRUNK = [['pelvis', 'neck'], ['neck', 'head'], ['lShoulder', 'rShoulder'], ['lShoulder', 'lElbow'], ['rShoulder', 'rElbow'], ['neck', 'lShoulder'], ['neck', 'rShoulder']];
+  const FOREARMS = [['lElbow', 'lHand'], ['rElbow', 'rHand']];
+  function skeletonNearest(x, p, trunkOnly = false) {
     const at = (name) => [x[P[name] * 3], x[P[name] * 3 + 1], x[P[name] * 3 + 2]];
-    const segments = [['pelvis', 'neck'], ['neck', 'head'], ['lShoulder', 'rShoulder'], ['lShoulder', 'lElbow'], ['rShoulder', 'rElbow'], ['neck', 'lShoulder'], ['neck', 'rShoulder']];
+    const segments = trunkOnly ? TRUNK : [...TRUNK, ...FOREARMS];
     let best = null;
     let bestD = Infinity;
     let bestName = '';
@@ -86,6 +96,7 @@ window.__hairClip = (() => {
     const x = view.fighter.x;
     const headAt = [x[P.head * 3], x[P.head * 3 + 1], x[P.head * 3 + 2]];
     const hair = [];
+    const places = new Set();
     const tris = [];
     // What is worn on the forearms and hands (gloves, gauntlets): hair found in these beside the head is hair held under a
     // glove pressed to the head (hairswing.js keeps it there on purpose), counted apart as `pressed`, not as inside.
@@ -101,7 +112,15 @@ window.__hairClip = (() => {
       const which = window.__hairClipWhich ?? 'mass';
       if (isHair && which !== 'all' && cards !== (which === 'cards')) continue;
       if (isHair) {
-        for (let i = 0; i < source.attr.count; i += 1) if (source.written[i]) hair.push([source.pos[i * 3], source.pos[i * 3 + 1], source.pos[i * 3 + 2]]);
+        // (A place drawn twice, the two sheets of a column between two chains or a seam, is one place of hair: `again`
+        // marks every vertex after the first there, so builds that draw a column once and twice compare like for like.)
+        for (let i = 0; i < source.attr.count; i += 1) if (source.written[i]) {
+          const q = [source.pos[i * 3], source.pos[i * 3 + 1], source.pos[i * 3 + 2]];
+          const at = q.map((value) => Math.round(value * 1e4)).join('|');
+          q.again = places.has(at);
+          places.add(at);
+          hair.push(q);
+        }
         continue;
       }
       if (source.meshes.some((mesh) => inside(mesh, headGroup))) continue;
@@ -133,9 +152,14 @@ window.__hairClip = (() => {
     const closest = [0, 0, 0];
     let touching = 0;
     let pressed = 0;
+    let beside = 0;
     let visible = 0;
+    let visiblePlaces = 0;
+    let visibleHand = 0;
+    let visibleTrunkOnly = 0;
     let deepest = 0;
     const deep = [];
+    const onlyTrunk = [];
     const regions = {};
     for (const p of hair) {
       const c0 = p.map((value) => Math.floor(value / CELL));
@@ -161,16 +185,28 @@ window.__hairClip = (() => {
       normal = normal.map((value) => value / length);
       const bone = skeletonNearest(x, best);
       const out = [best[0] - bone[0], best[1] - bone[1], best[2] - bone[2]];
-      if (normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] < 0) normal = normal.map((value) => -value);
-      const side = (p[0] - best[0]) * normal[0] + (p[1] - best[1]) * normal[1] + (p[2] - best[2]) * normal[2];
+      const facing = normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] < 0 ? -1 : 1;
+      const raw = (p[0] - best[0]) * normal[0] + (p[1] - best[1]) * normal[1] + (p[2] - best[2]) * normal[2];
+      const side = raw * facing;
+      const nearHead = tris[bestTri].hand && Math.hypot(p[0] - headAt[0], p[1] - headAt[1], p[2] - headAt[2]) < 1.6 * headRadius;
+      // (The count as it was, the forearms' own inside unknown, kept beside the new one to compare old tables with.)
+      const trunk = skeletonNearest(x, best, true);
+      const trunkFacing = normal[0] * (best[0] - trunk[0]) + normal[1] * (best[1] - trunk[1]) + normal[2] * (best[2] - trunk[2]) < 0 ? -1 : 1;
+      if (-raw * trunkFacing > VISIBLE && !nearHead) {
+        visibleTrunkOnly += 1;
+        if (side >= -VISIBLE && onlyTrunk.length < 400) onlyTrunk.push([...p, -raw * trunkFacing]);
+      }
       if (side >= -TOL) continue;
       const depth = -side;
-      if (tris[bestTri].hand && Math.hypot(p[0] - headAt[0], p[1] - headAt[1], p[2] - headAt[2]) < 1.6 * headRadius) {
+      if (!window.__hairClipRim && depth < BEHIND * Math.sqrt(bestD)) { beside += 1; continue; }
+      if (nearHead) {
         pressed += 1;
         continue;
       }
       if (depth > VISIBLE) {
         visible += 1;
+        if (!p.again) visiblePlaces += 1;
+        if (tris[bestTri].hand) visibleHand += 1;
         const where = `${bone.segment}:${tris[bestTri].owner}`;
         regions[where] = (regions[where] ?? 0) + 1;
         if (deep.length < 400) deep.push([...p, depth]);
@@ -190,7 +226,7 @@ window.__hairClip = (() => {
         if (local.x > 0.55 * r && Math.abs(local.z) < 0.5 * r && local.y < 0.12 * r && local.y > -0.25 * r) overEyes += 1;
       }
     }
-    return { hair: hair.length, triangles: tris.length, touching, pressed, visible, deepest: Number((deepest * 1000).toFixed(1)), overEyes, deep, regions };
+    return { hair: hair.length, hairPlaces: places.size, triangles: tris.length, touching, pressed, beside, visible, visiblePlaces, visibleHand, visibleTrunkOnly, deepest: Number((deepest * 1000).toFixed(1)), overEyes, deep, onlyTrunk, regions };
   }
 
   return { measure };

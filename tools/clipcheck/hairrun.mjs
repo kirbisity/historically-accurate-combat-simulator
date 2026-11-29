@@ -39,6 +39,16 @@ for (const file of ['clipdetect.js', 'cliprun.js', 'hairclip.js']) {
 const PAGE = `
 window.__hairRun = async (entry, duel) => {
   const P = (await import('./src/body.js')).P;
+  // (The page's random numbers begun again from one seed for each case, as tools/hairstyles/harness.js stages: a blow
+  // throws the hair a random way, face.js, and two runs of one bout otherwise differ by where each blow threw it.)
+  let random = 12345;
+  Math.random = () => {
+    random = (random + 0x6d2b79f5) >>> 0;
+    let t = random;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   window.__clipRun.man(entry, { preset: 'amateur', look: { hairStyle: 'buzz' } });
   const views = window.boxer.state.views;
   const view = views[0];
@@ -82,11 +92,12 @@ window.__hairRun = async (entry, duel) => {
   const worst = (list) => list.reduce((a, b) => (b.visible > a.visible ? b : a), list[0]);
   const all = Object.values(rows);
   const w = worst([...all, ...duelRows]);
-  const strip = (row) => ({ visible: row.visible, touching: row.touching, deepest: row.deepest, overEyes: row.overEyes, hair: row.hair, regions: row.regions });
+  const strip = (row) => ({ visible: row.visible, places: row.visiblePlaces, hand: row.visibleHand, trunkOnly: row.visibleTrunkOnly, pressed: row.pressed, touching: row.touching, deepest: row.deepest, overEyes: row.overEyes, hair: row.hair, hairPlaces: row.hairPlaces, regions: row.regions });
   return {
     poses: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, strip(v)])),
     duel: { worstVisible: worst(duelRows).visible, meanVisible: duelRows.reduce((t, r) => t + r.visible, 0) / duelRows.length, deepest: Math.max(...duelRows.map((r) => r.deepest)), overEyes: Math.max(...duelRows.map((r) => r.overEyes)) },
     worst: strip(w),
+    frames: duelRows.map(strip),
   };
 };`;
 await evaluate(PAGE);

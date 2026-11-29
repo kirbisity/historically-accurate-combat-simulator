@@ -3831,6 +3831,9 @@ function helmetBackFoot(helmet, headGroup) {
 //     worn on it): rows along the axis, columns round it, a capsule whose radius is read from the table, so an oval
 //     trunk, the deep nape and a glove at the end of a forearm are each what the table holds, not one radius stretched
 //     over all of them;
+//   - about an axis from the neck out to each shoulder joint (the shoulder's top and what lies level with it before and
+//     behind: `shoulderReach`, m, and `shoulderFacing`, the least cosine between a point's way from the axis and the
+//     trunk's way up for the axis to see it);
 //   - about a point (the thorax: a point in the chest below the neck's root): rows from below to above, columns round,
 //     as a globe's parallels and meridians. From inside the chest the shoulders' tops, the slope up into the neck, the
 //     upper back and the chest all face the point squarely, so one table holds them as one surface with no seam along
@@ -3866,9 +3869,15 @@ function helmetBackFoot(helmet, headGroup) {
 // ends an open collider's side runs on, drawn in to nothing (hairswing.js: no edge for hair to catch on). `least`: the
 // least share of a point an entry must have been given to count as reached. `proud`: how many of its points' standard
 // deviations an entry stands above their mean (the bumps within a step, a shoulder blade's edge, are under it).
+// `loose`: the share of a loose cloth's swing (clothsway.js: its looseness, at least the soft swing's floor, of the most a
+// swing reaches: 2.4 to 6.5 cm on a line infantryman's coat) its points are entered further out by. At 1 hair stands off
+// such a coat's shoulders like wings (its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
+// sheet's own half-depth) and none of it is in the coat; at 0.5, 36 mm and 2 vertices in; at 0, 27 mm and 20 in, most of
+// them at the root of the stand collar, which the tables round off (measured 2026-11-29, long hair at rest). Left at 1
+// until the collar's crease is held some other way.
 export const HAIR_FIT = {
   region: [0.12, 0.9], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, thoraxAt: 0.2, thoraxReach: 0.34, thoraxBelow: 0.16, neckMost: 0.78,
-  open: 0.03, least: 0.15, proud: 0.75, use: ['neck', 'thorax', 'shoulder', 'trunk', 'arm', 'forearm'], shoulderReach: 0.2, shoulderFacing: -0.5,
+  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1,
   tables: { neck: [8, 16], thorax: [19, 36], shoulder: [9, 24], trunk: [16, 36], arm: [6, 12], forearm: [7, 8] },
 };
 
@@ -3887,7 +3896,7 @@ const HAIR_FIELDS = [
 ];
 
 function hairFieldsNew() {
-  return HAIR_FIELDS.filter((field) => HAIR_FIT.use.includes(field.kind)).map(({ part, kind, bone, own }) => {
+  return HAIR_FIELDS.map(({ part, kind, bone, own }) => {
     const [along, around] = HAIR_FIT.tables[kind];
     const size = along * around;
     return {
@@ -4148,7 +4157,7 @@ function hairFitTables(fighterView, fit, points) {
       const i = band[n];
       hairSkinnedAt(mesh, i, point);
       const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
-      take(owner[n], loose * CLOTH_SWAY.reach, false);
+      take(owner[n], loose * CLOTH_SWAY.reach * HAIR_FIT.loose, false);
     }
     for (const field of fields) hairFieldLayer(field);
   });

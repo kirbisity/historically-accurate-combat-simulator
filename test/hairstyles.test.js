@@ -29,7 +29,9 @@ test('the silhouettes: crops on the scalp, a fade bare at the sides, lengths whe
   assert.deepEqual(parts('cornrows'), ['rows']);
   assert.deepEqual(parts('ponytail'), ['plait']);
   assert.deepEqual(parts('dreads'), ['ropes']);
-  assert.ok(parts('ringlets').includes('ringlets') && parts('ringletPigtails').includes('pigtails'));
+  // (Cavalier curls are the hang's own locks, wound: the style's `curl`; the pigtails' ringlets hang from their ties.)
+  assert.ok(HAIR_SHAPES.ringlets.curl.radius > 0 && HAIR_SHAPES.ringlets.texture === 'curly' && parts('ringletPigtails').includes('pigtails'));
+  assert.ok(HAIR_SHAPES.hime.hang.blunt && HAIR_SHAPES.hime.hang.stepped && HAIR_SHAPES.long.hang.curtain < 0.62, 'a hime cut steps; a long curtain begins before the temple');
   const { pageboy, long, hime } = HAIR_SHAPES;
   assert.ok(pageboy.hang.sides < -0.6 && pageboy.hang.back > -1.2, 'a pageboy ends at the jaw');
   assert.ok(long.hang.back < -3.2, 'long hair reaches the shoulder blades');
