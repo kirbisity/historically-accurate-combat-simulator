@@ -48,15 +48,18 @@ const spotOf = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2
 /**
  * The man the player wakes as when `fallen` dies: the nearest of his side still on his feet (not fled, not crawling), or null.
  * An ordinary soldier: never the side's living general (a man played who began as an ordinary fighter does not wake into
- * the command by dying beside him).
+ * the command by dying beside him), nor the AI successor leading the side after its commander fell.
  */
 export function handOffTarget(world, fallen) {
   const at = spotOf(fallen);
   const general = world.commanders?.[fallen.corner] ?? null;
+  // Nor the AI's general (ai.js keepGenerals): once the commander falls nobody commands, but a successor leads the side,
+  // and waking as him would make the "ordinary soldier" the man the loose guards close round, whose death falls twice.
+  const leader = world.generals?.[fallen.corner]?.id ?? null;
   let best = null;
   let least = Infinity;
   for (const fighter of world.fighters) {
-    if (fighter === fallen || fighter.id === general || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
+    if (fighter === fallen || fighter.id === general || fighter.id === leader || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
     const apart = Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
     if (apart < least) {
       least = apart;
