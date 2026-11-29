@@ -3614,9 +3614,9 @@ function crowdView(view, fighter, template) {
  * a full man's is. Chosen over building the whole man in full by measurement (tools/headbench/promote.js, a 200-man battle,
  * 2026-11-29): a man built in full stalled the frame 160 to 830 ms as he was built, cost 1.3 ms of every frame after and some
  * 20 MB; see NEAR_FACES for the head's own figures. False (and nothing done) for a man with no photo face, a closed helm, or
- * no head.
+ * no head. `time`: the world's, for the face he is given to be the one he has now.
  */
-export function faceCrowdMan(view, fighterView) {
+export function faceCrowdMan(view, fighterView, time = 0) {
   if (!fighterView.baked || fighterView.faced || fighterView.headDetached || fighterView.faceless) return false;
   const { fighter, template } = fighterView;
   const body = fighter.body;
@@ -3662,6 +3662,8 @@ export function faceCrowdMan(view, fighterView) {
   fighterView.shells.push(fighterView.faced.shell);
   // (What reads a man's head reads this one; what hangs things on its group still finds the crowd's own.)
   fighterView.head = { ...head, group: holder, get hairSwing() { return null; } };
+  // (As he is now, at once: a man lying still is not posed again, updateFighterView, and would keep the face he was built with.)
+  for (let settle = 0; settle < 3; settle += 1) head.update(0.5, fighter, time, [], null);
   return true;
 }
 
@@ -4438,6 +4440,15 @@ export function setLayer(fighterView, layer) {
 /** A face at rest: every expression channel at 0 (faceexpr.js), for a photo head whose man has gone out of range. */
 const NEUTRAL_EXPRESSION = Object.freeze(Object.fromEntries(EXPRESSION_CHANNELS.map((channel) => [channel, 0])));
 
+/** His face this frame: the rig's own life (blinks, a wince, panting), and the battle's expression where his head takes it. */
+function updateFace(fighterView, fighter, step, time, hairColliders) {
+  fighterView.head.update?.(step, fighter, time, hairColliders, fighterView.expression ?? null);
+  if (fighterView.head.setExpression && (fighterView.expression || fighterView.expressionShown)) {
+    fighterView.head.setExpression(fighterView.expression ?? NEUTRAL_EXPRESSION);
+    fighterView.expressionShown = Boolean(fighterView.expression);
+  }
+}
+
 export function updateFighterView(fighterView, dt, time) {
   // (What a robot dog carries, bolted on its back, is drawn with the robot, not as a man: robotdogview.js.)
   if (fighterView.fighter.body.gear.bolted) {
@@ -4525,8 +4536,13 @@ export function updateFighterView(fighterView, dt, time) {
   // Each hand in what it is doing (a crowd man's are baked as he stood: none among his attachments).
   updateHands(fighterView, frames);
   if (fighter.damageVersion !== fighterView.damageVersion) paintDamage(fighterView);
-  // A baked crowd fighter has no flesh, face or cloth of his own to move.
+  // A baked crowd fighter has no flesh, face or cloth of his own to move (but the face a near one is given: faceCrowdMan).
   if (fighterView.baked) {
+    if (fighterView.faced && !fighterView.headDetached && fighterView.faced.head.group.visible) {
+      const pace = Math.min(dt, 1 / 30);
+      fighterView.faced.shell.shell.update(pace);
+      updateFace(fighterView, fighter, pace, time, []);
+    }
     addBanner(fighterView);
     if (fighterView.layer === 'physics') updatePhysicsLayer(fighterView);
     return;
@@ -4544,13 +4560,7 @@ export function updateFighterView(fighterView, dt, time) {
   // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A drawn head
   // takes it as offsets to its rig; a photo head on the head model (a made face's or a dealt one's, facecustom/solver.js) as
   // weights to its own bones and shapes, once more as neutral when he goes out of range so no far face is left holding a snarl.)
-  if (!fighterView.headDetached) {
-    fighterView.head.update?.(step, fighter, time, hairColliders, fighterView.expression ?? null);
-    if (fighterView.head.setExpression && (fighterView.expression || fighterView.expressionShown)) {
-      fighterView.head.setExpression(fighterView.expression ?? NEUTRAL_EXPRESSION);
-      fighterView.expressionShown = Boolean(fighterView.expression);
-    }
-  }
+  if (!fighterView.headDetached) updateFace(fighterView, fighter, step, time, hairColliders);
   // (His armour's wear first: a blow near a hung piece knocks it, a cut cord loosens it, a piece cut loose falls.)
   updateArmourWear(fighterView, fighter);
   for (const dangle of fighterView.dangles) dangle.update(step, colliders.slice(1));

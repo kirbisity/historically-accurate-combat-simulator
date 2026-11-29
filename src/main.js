@@ -1492,7 +1492,7 @@ function keepNearFaces() {
   const change = nearFaceStep(state.nearFaces, men, realSeconds());
   if (change.demote !== null && byId.get(change.demote)) unfaceCrowdMan(scene, byId.get(change.demote));
   // (A man who turns out to have no face to give, a closed helm, is marked so and not asked again.)
-  if (change.promote !== null && !faceCrowdMan(scene, byId.get(change.promote))) near.delete(change.promote);
+  if (change.promote !== null && !faceCrowdMan(scene, byId.get(change.promote), state.world.time)) near.delete(change.promote);
 }
 
 function rebuildFighterView(id) {
