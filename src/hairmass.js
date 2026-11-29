@@ -1913,7 +1913,7 @@ export function buildHairMass({ group, head, r, style, colour, random, painted =
     const shade = shape.texture === 'coily' ? HAIR_LOCKS.underFelt : HAIR_LOCKS.under;
     const under = shade + (HAIR_LOCKS.underPale - shade) * light;
     add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
-    add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: 0.5, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
+    add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: HAIR_LOCKS.alphaTest, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
     // (The locks thin out and go with distance, hairlocks.js lockDetail.)
     if (laid) {
       lockDetail(result.meshes.at(-1), laid);
