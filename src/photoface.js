@@ -564,7 +564,37 @@ function makeupLidGLSL() {
 #endif`;
 }
 
+/**
+ * An open mouth and a moved eye, drawn in the head's shader on the face's own photo (the head's mesh does the moving:
+ * facecustom/solver.js headExpressions; face.js hands the numbers over each frame they change).
+ *
+ * The mouth's inside: the lattice's strip along the lip line (headlattice.js latticeLipRows) is what an open jaw pulls
+ * open, so on the mesh the opening is that strip, a lens between the corners, and in the photo it is the lip line's own
+ * few rows. Drawn as the lip line stretched it was a band of smeared lip; it is drawn as the inside of a mouth instead:
+ *   `colour`  dark and warm (linear: no light gets in; the tongue and the throat are not told apart at these sizes);
+ *   `from`, `full`  how far open (in the strip's own heights at rest, about 2 mm) it begins to show and is all inside:
+ *             a closed mouth and the face's small idle moves keep the photo's own lip line;
+ *   `edge`    the lips' edges' softness (the strip's heights at rest: a millimetre);
+ *   `rough`   wet: a low roughness, and no relief (the lips' creases are not the inside's).
+ *   `teeth`   the upper teeth, hanging from the upper lip: how far below it they show (`show`, the strip's heights at
+ *             rest: about 4 mm, what a raised lip bares), over what share of the way to the corners (`span`), their
+ *             colour (linear: a dull ivory in the mouth's own shade, never white), and how far open the mouth is before
+ *             they show at all (`from`, `full`: a shout and a snarl bare them, a parted mouth does not).
+ *
+ * The gaze: the photo's eye is looked up a little to one side inside the eye's opening (`gaze`: the most, as a share of
+ * the eye's half-width and half-height on the atlas, at the opening's middle, none at its rim: the iris slides, the lids
+ * stay), so a face's eyes wander as the drawn head's do (face.js `face.gaze`).
+ */
+export const PHOTO_MOUTH = {
+  colour: [0.035, 0.008, 0.008], from: 0.25, full: 1.6, edge: 0.5, rough: 0.35,
+  teeth: { show: 2.2, span: 0.72, colour: [0.42, 0.38, 0.3], from: 2.5, full: 5 },
+  gaze: 1,
+};
+
 const PHOTO_SHADER_HEAD = `
+uniform float faceMouth;
+uniform vec4 faceMouthBand;
+uniform vec2 faceGaze;
 varying float vFaceRow;
 uniform sampler2D faceFine;
 uniform float faceFineGain;
@@ -658,6 +688,8 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const d = cast.detail;
   const uniforms = {
     faceFine: { value: photoTexture(`${cast.faceId}-normal.jpg`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceFineOn: { value: PHOTO_HEAD.model.on ? 1 : 0 }, faceLid: { value: 0 },
+    // (An open mouth and the gaze: PHOTO_MOUTH; face.js sets them. The band: the lip line's strip's rows, the corner's place round, the lens.)
+    faceMouth: { value: 0 }, faceMouthBand: { value: new THREE.Vector4(0.69, 0.7, 0.05, 1) }, faceGaze: { value: new THREE.Vector2() },
     faceDetail: { value: photoTexture('detail.png') }, faceWrinkleMap: { value: photoTexture('wrinkles.png') }, facePores: { value: pores },
     faceSeed: { value: d.seed }, faceStubble: { value: d.stubble }, faceFreckles: { value: d.freckles }, faceMoles: { value: d.moles },
     faceRedness: { value: d.redness }, faceWrinkles: { value: d.wrinkles }, faceFill: { value: PHOTO_FACES.fill }, faceHairTint: { value: tint },
@@ -669,6 +701,8 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   Object.assign(uniforms, makeupUniforms());
   const [eyeHalfU, eyeHalfV] = PHOTO_ATLAS.eyeHalf;
   const lidTone = (photoManifest.neutral * 0.92).toFixed(3);
+  const mo = PHOTO_MOUTH;
+  const f = (value) => Number(value).toFixed(4);
   const normals = THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;${PHOTO_HEAD.model.on ? '' : `
 	// (On the drawn head the face's own map is the normal map, and its blue is where the eye is open: the third part from the other two.)
 	mapN.z = sqrt( max( 0.0, 1.0 - dot( mapN.xy, mapN.xy ) ) );`}
@@ -676,7 +710,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
 	mapN.xy += ( texture2D( faceFine, vUv ).xy * 2.0 - 1.0 ) * faceFineGain;
 	mapN.xy += ( texture2D( faceWrinkleMap, vUv ).xy * 2.0 - 1.0 ) * faceWrinkles * 0.2;
 	mapN.xy += ( texture2D( facePores, vUv * vec2( 40.0, 20.0 ) ).xy * 2.0 - 1.0 ) * 0.5 * faceMask.a;
-	mapN = mix( mapN, vec3( 0.0, 0.0, 1.0 ), faceEyeOpen );
+	mapN = mix( mapN, vec3( 0.0, 0.0, 1.0 ), max( faceEyeOpen, faceMouthIn ) );
 	float scalpN = faceScalp( vUv );
 	mapN.x += ( faceNoise( vec2( vUv.x * 900.0, ( 1.0 - vUv.y ) * 45.0 + faceHairSeed ) ) - 0.5 ) * 1.2 * scalpN;`);
   const lights = scatteredLights();
@@ -686,9 +720,12 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float faceRow;\nvarying float vFaceRow;').replace('#include <uv_vertex>', '#include <uv_vertex>\n\tvFaceRow = faceRow;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>${PHOTO_SHADER_HEAD}`)
-      .replace('#include <map_fragment>', `vec4 texelColor = texture2D(map, vUv);
-// Where the eye is open (PHOTO_FACES.eye): the face's own map says, and the upper lid's shade lies along its top.
+      .replace('#include <map_fragment>', `// Where the eye is open (PHOTO_FACES.eye): the face's own map says, and the upper lid's shade lies along its top.
 float faceEyeOpen = (1.0 - texture2D(faceFine, vUv).b) * faceFineOn;
+// The gaze (PHOTO_MOUTH.gaze): inside the opening the photo is read a little to one side, most at the eye's middle.
+vec2 faceEyeAt = (vec2(abs(vUv.x - 0.5), vUv.y) - vec2(${PHOTO_ATLAS.eyeU.toFixed(4)}, ${(1 - PHOTO_ATLAS.eyeRow).toFixed(4)})) / vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)});
+float faceEyeIn = max(0.0, 1.0 - dot(faceEyeAt, faceEyeAt));
+vec4 texelColor = texture2D(map, vUv - faceGaze * vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)}) * faceEyeIn * faceEyeIn * faceEyeOpen);
 texelColor.rgb *= 1.0 - ${PHOTO_FACES.eye.lidShade.toFixed(3)} * faceEyeOpen * texture2D(faceFine, vUv + vec2(0.0, ${PHOTO_FACES.eye.lidReach.toFixed(4)})).b;
 #ifdef FACE_MAKEUP
 float faceMkRough = 1.0;
@@ -726,9 +763,18 @@ for (int side = -1; side <= 1; side += 2) {
   // (Under a lid that has come down there is no eye to light.)
   faceEyeOpen *= 1.0 - shut * step(0.02, faceLid);
 }
-diffuseColor *= texelColor;`)
+diffuseColor *= texelColor;
+// The mouth's inside (PHOTO_MOUTH): the lip line's strip, as far as the jaw has pulled it open here.
+float faceMouthT = ((1.0 - vUv.y) - faceMouthBand.x) / (faceMouthBand.y - faceMouthBand.x);
+float faceMouthOut = abs(vUv.x - 0.5) / faceMouthBand.z;
+float faceMouthOpen = faceMouth * pow(max(0.0, 1.0 - faceMouthOut * faceMouthOut), faceMouthBand.w);
+float faceMouthEdge = min(0.5, ${f(mo.edge)} / (1.0 + faceMouthOpen));
+float faceMouthIn = step(0.0, faceMouthT) * step(faceMouthT, 1.0) * smoothstep(0.0, faceMouthEdge, faceMouthT) * smoothstep(0.0, faceMouthEdge, 1.0 - faceMouthT) * smoothstep(${f(mo.from)}, ${f(mo.full)}, faceMouthOpen);
+float faceTeeth = (1.0 - smoothstep(${f(mo.teeth.show * 0.7)}, ${f(mo.teeth.show)}, faceMouthT * (1.0 + faceMouthOpen))) * (1.0 - smoothstep(${f(mo.teeth.span * 0.75)}, ${f(mo.teeth.span)}, faceMouthOut)) * smoothstep(${f(mo.teeth.from)}, ${f(mo.teeth.full)}, faceMouth);
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${mo.colour.map(f).join(', ')}), vec3(${mo.teeth.colour.map(f).join(', ')}), faceTeeth), faceMouthIn);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, ${PHOTO_FACES.eye.rough.toFixed(3)}, faceEyeOpen);
+roughnessFactor = mix(roughnessFactor, ${f(mo.rough)}, faceMouthIn);
 #ifdef FACE_MAKEUP
 roughnessFactor = clamp(roughnessFactor * faceMkRough, 0.05, 1.0);
 #endif`)
@@ -742,9 +788,10 @@ roughnessFactor = clamp(roughnessFactor * faceMkRough, 0.05, 1.0);
   // (The scalp's hairs are filtered by their size on screen: fwidth, core in WebGL 2, an extension in WebGL 1.)
   material.extensions = { derivatives: true };
   // (The made-up variant keyed apart: FACE_MAKEUP in its defines.)
-  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface6|makeup2' : 'photoface6');
+  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface7|makeup2' : 'photoface7');
   material.userData.photoFace = cast.id;
   material.userData.lid = uniforms.faceLid;
+  material.userData.mouth = { open: uniforms.faceMouth, band: uniforms.faceMouthBand, gaze: uniforms.faceGaze };
   material.userData.fill = uniforms.faceFill;
   material.userData.scalp = uniforms;
   material.userData.faceTextures = [uniforms.faceFine.value, uniforms.faceDetail.value, uniforms.faceWrinkleMap.value, pores];
