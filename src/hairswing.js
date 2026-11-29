@@ -254,10 +254,26 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     }
     if (moved) position.copy(v.applyMatrix4(matrix));
   }
-  function pushOutOfCapsule(position, a, b, radius) {
+  // (`dome` under 1: the capsule's end at `b` is not a ball but an ellipsoid that high, of its radius (render.js HAIR_FIT.dome:
+  // the flat of the shoulders); a point over that end is pushed out sideways from the axis to the ellipsoid.)
+  function pushOutOfCapsule(position, a, b, radius, dome = 1) {
     w.subVectors(b, a);
     const span = w.lengthSq();
-    const t = span > 1e-12 ? Math.max(0, Math.min(1, q.subVectors(position, a).dot(w) / span)) : 0;
+    const along = span > 1e-12 ? q.subVectors(position, a).dot(w) / span : 0;
+    if (dome < 1 && along > 1) {
+      const wanted = radius * config.clearance;
+      const length = Math.sqrt(span);
+      const over = ((along - 1) * length) / (dome * wanted);
+      if (over >= 1) return;
+      // Its place over the end, along the axis, and its offset from the axis.
+      q.copy(a).addScaledVector(w, along);
+      v.subVectors(position, q);
+      const distance = v.length();
+      const reach = wanted * Math.sqrt(1 - over * over);
+      if (distance < reach && distance > 1e-6) position.copy(q).addScaledVector(v, reach / distance);
+      return;
+    }
+    const t = Math.max(0, Math.min(1, along));
     q.copy(a).addScaledVector(w, t);
     v.subVectors(position, q);
     const distance = v.length();
@@ -373,7 +389,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           if (!chain.shell) {
             keepOffHead(x, chain.behind[k], chain.ahead === undefined ? Infinity : chain.rest[i] + chain.ahead);
             if (neck.radius) pushOutOfCapsule(x, neck.a, neck.b, neck.radius);
-            for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') pushOutOfCapsule(x, collider.a, collider.b, collider.radius);
+            for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') pushOutOfCapsule(x, collider.a, collider.b, collider.radius, collider.dome);
           }
           if (wet > 0.05 && pass === config.passes - 1) clingTo(x, previous, i, colliders, config.wet.cling * wet);
           x.toArray(world, i);
@@ -462,15 +478,16 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       for (let s = 0; s < steps; s += 1) step(h, colliders);
       // The colliders in the head's space, for the vertices (the neck's and the body's capsules but the legs).
       localColliders.length = 0;
-      const local = (a, b, radius) => {
-        const entry = localPool[localColliders.length] ?? (localPool[localColliders.length] = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0 });
+      const local = (a, b, radius, dome = 1) => {
+        const entry = localPool[localColliders.length] ?? (localPool[localColliders.length] = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0, dome: 1 });
+        entry.dome = dome;
         entry.a.copy(a).applyMatrix4(inverse);
         entry.b.copy(b).applyMatrix4(inverse);
         entry.radius = (radius * config.clearance + config.skin) / scale;
         localColliders.push(entry);
       };
       if (neck.radius) local(neck.a, neck.b, neck.radius);
-      for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') local(collider.a, collider.b, collider.radius);
+      for (const collider of colliders) if (collider.a !== collider.b && collider.part !== 'leg') local(collider.a, collider.b, collider.radius, collider.dome);
       // Each node's swing, in the head's space (its world place brought back, less its rest), eased towards its neighbours'
       // on a hang; a piece's link turns.
       for (const chain of chains) {
@@ -533,18 +550,27 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           // Kept out of the neck and the body (each vertex itself: the surface between two chains' nodes would cut a
           // shoulder they lie either side of).
           for (let c = 0; c < localColliders.length; c += 1) {
-            const { a, b, radius } = localColliders[c];
+            const { a, b, radius, dome } = localColliders[c];
             const wx = b.x - a.x;
             const wy = b.y - a.y;
             const wz = b.z - a.z;
             const span = wx * wx + wy * wy + wz * wz;
-            const t = span > 1e-12 ? Math.max(0, Math.min(1, ((px - a.x) * wx + (py - a.y) * wy + (pz - a.z) * wz) / span)) : 0;
+            const along = span > 1e-12 ? ((px - a.x) * wx + (py - a.y) * wy + (pz - a.z) * wz) / span : 0;
+            // (Over a flattened end, pushOutOfCapsule's `dome`: out sideways from the axis to the ellipsoid there.)
+            const domed = dome < 1 && along > 1;
+            const t = domed ? along : Math.max(0, Math.min(1, along));
+            let reach = radius;
+            if (domed) {
+              const over = ((along - 1) * Math.sqrt(span)) / (dome * radius);
+              if (over >= 1) continue;
+              reach = radius * Math.sqrt(1 - over * over);
+            }
             const dx = px - (a.x + wx * t);
             const dy = py - (a.y + wy * t);
             const dz = pz - (a.z + wz * t);
             const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance >= radius || distance < 1e-6) continue;
-            const out = radius / distance;
+            if (distance >= reach || distance < 1e-6) continue;
+            const out = reach / distance;
             px = a.x + wx * t + dx * out;
             py = a.y + wy * t + dy * out;
             pz = a.z + wz * t + dz * out;

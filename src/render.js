@@ -3833,9 +3833,12 @@ function helmetBackFoot(helmet, headGroup) {
 // `refit`: frames between fits; `margin`: m either side of the band its vertices are taken from in the bind pose.
 // `skinShare`: the share of an axis's skinned points its capsule holds (hairFit).
 // `facing`: the cosine within which a point must lie of the way the back, the chest or the trapezius faces to fit it.
-// `backTop`: how far up the trunk the back's and the chest's capsules run (a capsule's round end stands as far above its axis
-// as behind it: run to 0.88 of the way to the neck, the back's stood a hand behind the nape and long hair lay out on it).
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.88 };
+// `backTop`: how far up the trunk the back's and the chest's capsules run (to the shoulders: ended lower, the upper back let
+// the hair in). `dome`: how high their upper ends stand over the axis's end, of the radius. A capsule's round end stands as far
+// above its axis as behind it: the back's, 15 cm deep on a full trunk, stood up behind the nape to the chin's height and
+// threw long hair out behind the head; a trunk's top is the flat of the shoulders, not a ball, so the end is an ellipsoid
+// flattened to a third (5 cm: the rise of the upper back to the neck's root), the trapezius' and the neck's capsules above it.
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.88, dome: 0.33 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {
@@ -4031,7 +4034,8 @@ function hairBodyColliders(fighterView, points, colliders) {
   const shell = fighterView.armourShell;
   const offset = HAIR_FIT.depth * trunkRadius;
   const armour = { back: shell ? shell.back - offset : 0, chest: shell ? shell.front - offset : 0, trapezius: shell && Number.isFinite(shell.shoulder) ? shell.shoulder + 0.03 : 0 };
-  const fitted = axes.map(([a, b, part, kept], n) => kept && { a, b, part, radius: Math.max(radii[n], armour[part] ?? 0) }).filter(Boolean);
+  // (The back's and the chest's upper ends flattened, HAIR_FIT.dome; hairswing.js reads `dome`.)
+  const fitted = axes.map(([a, b, part, kept], n) => kept && { a, b, part, radius: Math.max(radii[n], armour[part] ?? 0), ...(part === 'back' || part === 'chest' ? { dome: HAIR_FIT.dome } : {}) }).filter(Boolean);
   // (The head first, as hairswing.js finds it; the shoulder line for the neck's root.)
   return [colliders[0], { a: frame.left, b: frame.right, radius: 0, part: 'shoulders' }, ...fitted];
 }
