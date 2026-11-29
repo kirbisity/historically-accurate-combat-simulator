@@ -106,6 +106,10 @@ FIELD = dict(
     ears=(0.18, 0.36, 0.38, 0.78),
     soft=2.5,             # the field (never the head) is smoothed over this many of its points (5 mm): at 1.5 two broad-nosed men of the 232 faces had a nostril's wall turned over
 )
+# The landmarks' last step (Atlas.closed): `share` of what each still lacks after the field is added (not all: the
+# detector's own jitter is a part of it), by a warp of this `smoothing`, with every `still`-th point outside the face
+# held, and the addition itself smoothed over `soft` of the field's points (2 mm: a third of the field's own).
+CLOSE = dict(share=0.8, smoothing=1e-3, still=37, soft=1.0)
 SOCKET = dict(
     # How deep the eyes are set, which no landmark says and FaceBuilder's fits carry a third of: read from the socket's
     # light on the front (measure.py socket_light: under the soft light from above that the photographs share, the skin
@@ -328,6 +332,9 @@ class Atlas:
         # Not the face's outline (OUTLINE): those landmarks are where a view's silhouette falls, not points of the skin, and
         # on a head seen a little differently they are another place (they drew the ear two fingers forward).
         inner = np.setdiff1d(np.arange(len(marks)), OUTLINE); marks = marks[inner]; theirs_marks = topology.landmarks(mean)[inner]
+        # (kept for `closed`: the template's landmarks, which of the detector's they are, and where they lie on the atlas)
+        self.topology, self.inner, self.marks = topology, inner, marks
+        _, nearest = cKDTree(head.fine.reshape(-1, 3)).query(marks); self.mark_rows = head.rows[nearest // W]; self.mark_dus = head.dus[nearest % W]
         self.scale, self.turn, self.shift = similarity(theirs_marks, marks, mirror=True)
         laid = self.to_head(mean); facing = topology.normals(mean) @ self.turn
         # the template's points taken towards the mean head's: by the landmarks over the face, and behind them by the
@@ -383,6 +390,23 @@ class Atlas:
             flat = field[..., axis].ravel().copy(); flat[self.free.ravel()] = self.solve.solve(-(self.known @ flat[~self.free.ravel()])); field[..., axis] = flat.reshape(field.shape[:2])
         field = np.stack([soft(field[..., axis]) for axis in range(3)], -1)
         return (field + field[:, ::-1] * [1, 1, -1]) / 2
+    def closed(self, field, move):
+        """A field made to carry the landmarks all the way (CLOSE): `field` is `move`'s (FaceBuilder's points' move from the
+        template's own head), smoothed, and smoothing takes the top off what is small and sharp: a mouth's corner a
+        millimetre or two short of where the photograph has it, the lids a third short of their opening. What each landmark
+        still lacks (its move on FaceBuilder's head, less the field's at its place on the atlas) is added as the smoothest
+        move of space through them, held at nothing at the back of the head, over the face alone."""
+        wanted = self.scale * (self.topology.landmarks(move)[self.inner] @ self.turn)
+        lacking = wanted - self.at(field, self.mark_dus, self.mark_rows)
+        # (both sides alike, as the field is: a landmark's lack with its mirror image's, by the nearest mark across the middle)
+        across = cKDTree(self.marks * [1, 1, -1]).query(self.marks)[1]; lacking = (lacking + lacking[across] * [1, 1, -1]) / 2
+        ground = self.head.ground[np.ix_(self.rows_at, self.columns_at)]
+        still = ground[~self.trusted][::CLOSE['still']]
+        warp = warp_of(np.concatenate([self.marks, still]), np.concatenate([lacking * CLOSE['share'], np.zeros_like(still)]), CLOSE['smoothing'])
+        more = warp(ground.reshape(-1, 3)).reshape(ground.shape) * self.trusted[..., None]
+        soft = lambda image: gaussian_filter(image, CLOSE['soft'], mode=('nearest', 'wrap'))
+        more = np.stack([soft(more[..., axis]) for axis in range(3)], -1)
+        return field + (more + more[:, ::-1] * [1, 1, -1]) / 2
     def socket(self, flatter):
         """The field that sets a face's eyes deeper or flatter: `flatter` its place between the two ends against the mean face's (-1..1: half the way between the ends each way)."""
         return np.stack([self.sockets * flatter / 2, np.zeros_like(self.sockets), np.zeros_like(self.sockets)], -1)
@@ -630,7 +654,7 @@ def main(work, repo):
     log('how flat the sockets are (0 as the man\'s sculpt, 1 as the woman\'s):', {base: round(float(flat_both[base]), 2) for base in base_ids}, '; a man', round(float(flat_sex['m']), 2), ', a woman', round(float(flat_sex['w']), 2))
     # (The two sculpts are the sockets' two ends themselves: SOCKET.)
     sculpt_flat = dict(male=0.5 - TEMPLATE['own']['male'] / 2, female=0.5 + TEMPLATE['own']['female'] / 2); sex_of = {code: sex for sex, code in SEXES.items()}
-    field_of = lambda points, flatness, sex: atlases[sex].field(points - own[sex]) + atlases[sex].socket(2 * (flatness - sculpt_flat[sex]))
+    field_of = lambda points, flatness, sex: atlases[sex].closed(atlases[sex].field(points - own[sex]), points - own[sex]) + atlases[sex].socket(2 * (flatness - sculpt_flat[sex]))
     def lattice_moved(field, sex):
         nodes = plain_nodes[sex] + atlases[sex].at(field, node_du, node_row); nodes[:, 0, 2] = 0; nodes[:, -1, 2] = 0; nodes[0] = nodes[0].mean(axis=0) * [0, 1, 0]; nodes[-1] = [0, plane_y[sex], 0]
         return nodes

@@ -189,7 +189,7 @@ RELIEF_SET = 0.2
 # a centimetre and a half, so the join is some four centimetres wide) of the front's edge where the side takes over. `flat`:
 # the blur (texels: three or four millimetres) over which the side's own light is taken out; `tint`: the share kept of the
 # side's own colouring about its middle colour.
-SIDES = {'ear': (0.272, 0.575, 0.035, 0.11), 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6, 'tint': 0.3}
+SIDES = {'ear': (0.272, 0.575, 0.035, 0.11), 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6, 'tint': 0.3, 'floor': 0.6}
 # Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
 # given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
 # `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
@@ -377,6 +377,15 @@ def build(fid, entry, closeup, out):
         # skin, and its shape is the base's relief map's.
         u0, r0, du, dr = SIDES['ear']
         side_on = side_on * (1 - np.clip(2 * np.maximum.reduce([gauss(CX + side * u0 * W, r0 * H, du * W, dr * H) for side in (-1, 1)]), 0, 1))
+        # What of the side is skin is read now, off the profile as it is (by its own lit skin's colour and SIDES.floor of
+        # its brightness): once its light is flattened and its colouring drawn in, below, hair is as light and as
+        # skin-coloured as skin and would be laid as skin (a woman's hair came out as pale waves down her temple).
+        shown = side_on > 0.5
+        if shown.any():
+            lit = side_rgb[shown][lum(side_rgb)[shown] >= np.median(lum(side_rgb)[shown])]; own = np.median(lit, axis=0)
+            apart = np.linalg.norm(chroma(np.clip(side_rgb, 1e-3, 1)) - chroma(own[None, None])[0, 0], axis=-1)
+            is_skin = smoothstep(SKIN_CHROMA * 1.3, SKIN_CHROMA * 0.8, apart) * smoothstep(SIDES['floor'] - 0.08, SIDES['floor'] + 0.05, lum(side_rgb) / max(float(lum(own[None])[0]), 1e-3))
+            side_on = side_on * np.minimum(is_skin, blur(is_skin, 2.0) * 1.2)
         # Only the side's skin, not its light (SIDES.flat): a profile is lit from its own front, and its shade behind the
         # cheekbone, under the sideburn and in the ear's hollows was painted on a head that shades those places itself,
         # a hand's breadth of folds and a dark patch from the cheek to the ear. Its lightness over a blur is divided out

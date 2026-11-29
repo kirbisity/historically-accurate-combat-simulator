@@ -60,12 +60,24 @@ const result = await page.evaluate(`(async () => {
         renderer.setViewport(leftEdge, bottom, size, size); renderer.setScissor(leftEdge, bottom, size, size);
         renderer.render(scene, wide);
         if (how !== 'front') return;
-        for (const [name, across, down] of [['cheek', 0.035, 0.03], ['chin', 0, 0.092], ['neck', 0, 0.15], ['chest', 0, 0.25]]) {
-          const point = at.clone().addScaledVector(left, across).addScaledVector(forward, 0.06); point.y -= down; point.project(wide);
-          const px = Math.round(leftEdge + (point.x * 0.5 + 0.5) * size); const py = Math.round(bottom + (point.y * 0.5 + 0.5) * size);
-          const bytes = new Uint8Array(9 * 9 * 4); gl.readPixels(px - 4, py - 4, 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-          patches[name] = [0, 1, 2].map((c) => Math.round(bytes.filter((_, i) => i % 4 === c).reduce((sum, v) => sum + v, 0) / 81));
-        }
+        const read = (into) => {
+          for (const [name, across, down] of [['cheek', 0.035, 0.03], ['jaw', 0.03, 0.075], ['chin', 0, 0.092], ['underJaw', 0.045, 0.098], ['upperNeck', 0.045, 0.122], ['neck', 0, 0.15], ['chest', 0, 0.25]]) {
+            const point = at.clone().addScaledVector(left, across).addScaledVector(forward, 0.06); point.y -= down; point.project(wide);
+            const px = Math.round(leftEdge + (point.x * 0.5 + 0.5) * size); const py = Math.round(bottom + (point.y * 0.5 + 0.5) * size);
+            const bytes = new Uint8Array(9 * 9 * 4); gl.readPixels(px - 4, py - 4, 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+            into[name] = [0, 1, 2].map((c) => Math.round(bytes.filter((_, i) => i % 4 === c).reduce((sum, v) => sum + v, 0) / 81));
+          }
+        };
+        read(patches);
+        // (And the same with the face's map a flat neutral and no relief: the head in the body's plain skin, shaded as it
+        // is. What differs between the two is the map's doing; what differs between patches in this one is the light's.)
+        const skinMaterial = head.shell.mesh.material; const uniformsNow = skinMaterial.userData.scalp;
+        const kept = [skinMaterial.map, uniformsNow.faceFineGain.value, skinMaterial.normalScale.x];
+        const neutral = new THREE.DataTexture(new Uint8Array(4).fill(Math.round(0.45 * 255)), 1, 1, THREE.RGBAFormat); neutral.needsUpdate = true;
+        skinMaterial.map = neutral; uniformsNow.faceFineGain.value = 0; skinMaterial.normalScale.set(0, 0);
+        renderer.render(scene, wide); patches.flat = {}; read(patches.flat);
+        skinMaterial.map = kept[0]; uniformsNow.faceFineGain.value = kept[1]; skinMaterial.normalScale.set(kept[2], kept[2]);
+        renderer.render(scene, wide);
       });
       (home ?? scene).add(fighterView.group); if (!home) scene.remove(fighterView.group);
       sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
