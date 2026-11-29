@@ -1,5 +1,5 @@
 // Reference faces in the game itself (the bundled page), for likeness and for finding faults: each named face (a
-// catalogue id) worn by a contender, its head drawn by a second renderer from the head the fight built, at a portrait
+// catalogue id) worn by a contender of that face's origin (so the body is in the face's skin), its head drawn by a second renderer from the head the fight built, at a portrait
 // lens (24 cm of head from 1.5 m; the photographs are portraits; the game's own close-up, the customiser's stage, is
 // 30 degrees from about a metre) under a soft light from the camera's side, the lids as the photograph has them.
 //
@@ -8,7 +8,8 @@
 // KINDS, comma separated, a tile each: front, quarter, profile (as the game draws the head, hair and all);
 // plain (the bare shape from the front); quarter-fine0 (three quarters without the face's own normal map),
 // quarter-relief0 (without the base's relief map either), quarter-plain (the bare shape); gain0, gain1, gain2
-// (the front with the face's own normal map at that strength). The answer printed: each head's lid at rest, and the
+// (the front with the face's own normal map at that strength); body-front, body-quarter, body-profile (the head on its
+// body in the game's own scene and light, 42 cm of it: the neck's join is judged there). The answer printed: each head's lid at rest, and the
 // page's errors.
 import { writeFileSync } from 'node:fs';
 import { openPage } from './cdp.mjs';
@@ -29,9 +30,28 @@ const result = await page.evaluate(`(async () => {
   const info = [];
   for (let row = 0; row < faces.length; row += 1) {
     const sex = /-w[1-4]$/.test(faces[row]) ? 'female' : 'male';
-    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: 'none', faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3, paused: true });
-    boxer.finishBuilding?.();
+    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: 'none', faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3, paused: true });
+    boxer.finishBuilding?.(); boxer.finishSkins?.();
     await new Promise((resolve) => setTimeout(resolve, 2600));
+    // (On the body first, while the head is still the fight's: the game's scene through this camera.)
+    {
+      const head = boxer.state.views[0].head; head.group.updateWorldMatrix(true, false);
+      const lid = head.shell.mesh.material.userData.lid; if (lid) lid.value = 0;
+      const at = new THREE.Vector3().setFromMatrixPosition(head.group.matrixWorld);
+      const forward = new THREE.Vector3(1, 0, 0).transformDirection(head.group.matrixWorld); const left = new THREE.Vector3(0, 0, 1).transformDirection(head.group.matrixWorld);
+      const wide = new THREE.PerspectiveCamera(16, 1, 0.05, 200);
+      kinds.forEach((kind, tile) => {
+        const [view, how] = kind.split('-');
+        if (view !== 'body') return;
+        const [x, z] = how === 'quarter' ? [0.8, 0.6] : how === 'profile' ? [0.02, 1] : [1, 0];
+        wide.position.copy(at).addScaledVector(forward, x * 1.5).addScaledVector(left, z * 1.5); wide.position.y -= 0.05;
+        wide.lookAt(at.x, at.y - 0.06, at.z);
+        const leftEdge = tile * size; const bottom = (faces.length - 1 - row) * size;
+        renderer.setViewport(leftEdge, bottom, size, size); renderer.setScissor(leftEdge, bottom, size, size);
+        let world = head.group; while (world.parent) world = world.parent;
+        renderer.render(world, wide);
+      });
+    }
     const head = boxer.state.views[0].head; const mesh = head.shell.mesh; const painted = mesh.material; const uniforms = painted.userData.scalp;
     info.push({ face: faces[row], worn: painted.userData.photoFace ?? null, lid: painted.userData.lid?.value ?? null });
     if (painted.userData.lid) painted.userData.lid.value = 0;
@@ -41,6 +61,7 @@ const result = await page.evaluate(`(async () => {
     const fine = uniforms.faceFineGain.value; const relief = painted.normalScale.x;
     kinds.forEach((kind, tile) => {
       const [view, how = ''] = kind.split('-');
+      if (view === 'body') return;
       const [x, z] = view === 'quarter' ? [0.8, 0.6] : view === 'profile' ? [0.02, 1] : [1, 0];
       const bare = view === 'plain' || how === 'plain';
       head.group.traverse((node) => { if (node.isMesh && node !== mesh) { if (!('shown' in node.userData)) node.userData.shown = node.visible; node.visible = !bare && node.userData.shown; } });
