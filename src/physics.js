@@ -12,7 +12,7 @@ import { armHold, fitStance, freshShare, kickCeiling, stanceAbility } from './st
 import { blowSide, DEFENCES, MOVES, STYLES, strikeTargets } from './moves.js';
 import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions, helmetNameOf, outfitOf } from './outfits.js';
 import { ARMOUR_COVER, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
-import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
+import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
 import { WORLD } from './physics/config.js';
 import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt } from './physics/gaps.js';
@@ -2722,8 +2722,11 @@ export function aimPoint(target, zone, spec = null) {
   }
   if (zone === 'shield') return target.shield ? shieldDisc(target).centre : aimPoint(target, 'legs');
   if (zone === 'shins') return vec.lerp(point(target.x, P.lKnee), point(target.x, P.lFoot), 0.45);
-  // (The body: the chest, `bodyAt` of the way from his hips to his neck, unless the move cuts lower: a wheel's flat arc at his waist.)
-  return vec.lerp(point(target.x, P.pelvis), point(target.x, P.neck), spec?.bodyAt ?? 0.6);
+  // (The body: the chest, `bodyAt` of the way from his hips to his neck, unless the move cuts lower: a wheel's flat arc at his waist;
+  // a level cut (levelCut) across his belly, between his hips and his ribs, where the trunk cut's waist is softest
+  // (BLADES.trunkCut waistLow..waistHigh): the do of kenjutsu, the Fechtbücher's Mittelhau to the flank, the naginata's sweep.)
+  const waist = BLADES.trunkCut;
+  return vec.lerp(point(target.x, P.pelvis), point(target.x, P.neck), spec?.bodyAt ?? (levelCut(spec) ? (waist.waistLow + waist.waistHigh) / 2 : 0.6));
 }
 
 /** How far (m) a couched point is from its man's front, along the lance (Infinity with no man or no lance). */
@@ -2848,7 +2851,7 @@ export function throwPunch(world, fighter, type, zone = null, { heavy = false, a
     edgeTilt: edgeTilt(world, fighter, spec),
     wander,
     // What the stroke gains as it goes, named here (unset) so that every stroke has one shape.
-    riposte: undefined, finisher: undefined, with: undefined, burst: undefined, drove: undefined, stopped: undefined, driven: undefined,
+    riposte: undefined, finisher: undefined, with: undefined, burst: undefined, drove: undefined, stopped: undefined, through: undefined, driven: undefined,
     fired: undefined, drawn: undefined, hits: undefined, line: undefined, quick: undefined, rideOffset: undefined, low: undefined, rangeOff: undefined,
     // From his knees (the player's crawl: WORLD.crawl.strike): the blow's mass behind it is this share.
     weak: undefined,
@@ -9327,6 +9330,9 @@ export const SEVER_PARTS = {
 };
 const JOINT_AT_START = { UpperArm: 'shoulder', Forearm: 'elbow', Thigh: 'hip', Shank: 'knee' };
 const JOINT_AT_END = { UpperArm: 'elbow', Forearm: 'wrist', Thigh: 'knee', Shank: 'ankle' };
+// The segment left on him that ends at a joint cut through (its stump): the upper arm under a forearm cut off at the elbow.
+// (Through the shoulder or the hip, the trunk is what is behind it, met as itself.)
+const STUMP_OF = Object.fromEntries(Object.entries(JOINT_AT_END).map(([segment, joint]) => [joint, segment]));
 
 /** The joint a cut lands at, if it is near one: { joint, side } or null. */
 function jointAt(defender, capsule, t, contactPoint) {
@@ -10038,7 +10044,12 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   const haft = striker.haft;
   const struck = haft ? (punch.haftHits ??= new Set()) : punch.hits;
   // A sweep carries on through what it cuts, but not through a shield or a blade that stopped it.
-  if (punch.stopped || struck.has(defender.id) || (punch.landed && !spec.sweep)) return false;
+  // (Any edge that has just cut through a part of him, a hand or an arm at a joint, goes on into what of him is behind it, his
+  // trunk under the arm, with what the parting left it: `punch.through`, below. It went on through him as through air.)
+  const onThrough = !haft && punch.through?.id === defender.id;
+  if (punch.stopped || (!onThrough && (struck.has(defender.id) || (punch.landed && !spec.sweep)))) return false;
+  // (The stump of the limb it parted, its cut end on the blade's own plane, is passed, not met again: STUMP_OF.)
+  if (onThrough && capsule.key === punch.through.past) return true;
   const wspec = weapon.spec;
   const main = P[`${weapon.main}Hand`];
   const distance = strikerDistance(striker, closest.s);
@@ -10056,7 +10067,7 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   // (His neck, bladeCapsules, is under the helmet's rim, not its curve.)
   const glance = (punch.finisher?.zone && capsule.key === 'head') || capsule.neck ? { share: 1, twist: 1 } : helmetGlance(defender, capsule, relative, closing);
   // (A finisher's point is driven down with his weight: never slower than `finisher.drive` m/s, however the arm slowed at the floor.)
-  const goingIn = Math.max(closing, punch.finisher?.drive ?? 0) * glance.share;
+  const goingIn = Math.max(closing, punch.finisher?.drive ?? 0) * glance.share * (onThrough ? punch.through.keep : 1);
 
   const body = defender.body;
   const { strikeMass, rigidMass, along } = bladeStrike(attacker, weapon, punch, relative, distance, haft ? null : closest.s);
@@ -10405,6 +10416,14 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   if (sectionLeft && !broke && lodgeBlade(world, attacker, defender, weapon, capsule, closest.t, contactPoint, { left: sectionLeft, cleaving, pierce, distance, travel: relative, event })) punch.stopped = true;
   // (Broken on its point, it went where it bowed: breakWeapon's `at` null.)
   if (broke) breakWeapon(world, attacker, weapon, broke.part, broke.reason, broke.driven ? null : contactPoint);
+  // Cut through, the blade goes on into him (above) at the speed its energy less the work of the parting (`needs`) leaves it:
+  // ½·m·v² of the blade's effective mass at the contact, so much less, the speed by its root.
+  if (!haft) {
+    punch.through = through ? {
+      id: defender.id, keep: Math.sqrt(Math.max(0, 1 - needs / Math.max(1e-6, 0.5 * strikeMass * goingIn * goingIn))) * (onThrough ? punch.through.keep : 1),
+      past: STUMP_OF[joint.joint] ? `${joint.side}${STUMP_OF[joint.joint]}` : undefined,
+    } : undefined;
+  }
   if (world.ear) {
     soundHit(world, defender, attacker, capsule.key, contactPoint, { energy, impulse, striker: weaponStriker(mix), deltaV: blocked ? 0 : impulse / partMass });
     // (A cut through at a joint is logged by sever; a point's severity is how near it came to running him through.)
