@@ -412,7 +412,8 @@ function lockSurface(profile, scalpRows) {
   const wrap = (c) => ((c % count) + count) % count;
   const onColumn = (column, polar) => {
     const share = Math.max(0, Math.min(1, (polar - column.start) / Math.max(1e-6, column.leave - column.start)));
-    const row = share * scalpRows;
+    // (A roll's rows are bunched towards the hairline, hairmass.js HAIR_MASS.rollWarp: the row a share of the way lies at.)
+    const row = (1 - (1 - share) ** (1 / (column.warp ?? 1))) * scalpRows;
     const k = Math.min(scalpRows - 1, Math.floor(row));
     return { point: column.points[k].clone().lerp(column.points[k + 1], row - k), row };
   };

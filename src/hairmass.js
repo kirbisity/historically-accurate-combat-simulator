@@ -67,6 +67,10 @@ export const HAIR_MASS = {
   ear: [1.6, 0.32, 0.17],
   // A roll's pinches (capRollSwell): at the temple and behind the ear (rad from the face), each this wide.
   rollPinch: [0.8, 2.15, 0.28],
+  // A cap with a roll has its scalp rows bunched towards the hairline by this power (a row's share of the way is
+  // 1 - (1 - k/rows)^rollWarp): the roll turns under over the last fifth of the way, which even rows drew in two or three
+  // straight cuts, a point in profile.
+  rollWarp: 1.7,
   // (A column is not bound to a chain shorter than this share of its own hang: hairCapAndHang.)
   stepShare: 0.6,
   // A hang's chain has a node each `link` (of r, some 4.5 cm: a link lying over a shoulder's round sags under half a
@@ -519,7 +523,10 @@ export const HAIR_SHAPES = {
     // (The swell round the face is the hair itself, rolled back over a pad: a roll standing off the head all round, widest
     // over the temples, its locks drawn up over it to the knot. It was a ring of separate puffs, which read as balls, then
     // one rounded volume, which read as a bowl.)
-    cap: { crown: 0.1, edge: 0.07, roll: { out: 0.3, at: 0.7, atBack: 0.5, sweep: 1, width: 0.5, sag: 0.1, front: 1.1, side: 1.05, back: 0.95 } },
+    // (Its crest low and its rise long, `at` 0.8 and `width` 0.75, the belly sagging over the brow: a round pouf in profile.
+    // With the crest at 0.7 of the way from the crown, risen over half the way, its top ran straight out from the knot to a
+    // point over the forehead, a visor.)
+    cap: { crown: 0.1, edge: 0.07, roll: { out: 0.3, at: 0.8, atBack: 0.6, sweep: 1, width: 0.75, sag: 0.3, front: 1.0, side: 1.05, back: 0.95 } },
     parts: [{ kind: 'knot', at: [0.3, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.1, coil: true }],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
   },
@@ -787,8 +794,10 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     // in to the scalp.
     const cut = hang ? hairHangEnd(hang, azimuth) : null;
     const hangsHere = cut !== null && cut !== undefined && cut < 0.3;
+    // (A roll's rows bunched towards the hairline, HAIR_MASS.rollWarp, where it turns under.)
+    const warp = cap.roll ? HAIR_MASS.rollWarp : 1;
     for (let row = 0; row <= HAIR_MASS.scalpRows; row += 1) {
-      const polar = bare ? leave : start + ((leave - start) * row) / HAIR_MASS.scalpRows;
+      const polar = bare ? leave : start + (leave - start) * (1 - (1 - row / HAIR_MASS.scalpRows) ** warp);
       const direction = new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth));
       const skin = surface(direction);
       const radial = skin.clone().sub(centre);
@@ -891,7 +900,7 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     }
     const lengths = hairLengthsOf(points);
     const total = lengths.at(-1) || 1;
-    out.push({ azimuth, start, leave, bare, points, stand, along: lengths.map((l) => l / total), total, scalpLength, tangents: hairTangentsOf(points), hangs: points.length > HAIR_MASS.scalpRows + 1, curtain: Boolean(hang) && hairInCurtain(hang, azimuth) });
+    out.push({ azimuth, start, leave, bare, warp, points, stand, along: lengths.map((l) => l / total), total, scalpLength, tangents: hairTangentsOf(points), hangs: points.length > HAIR_MASS.scalpRows + 1, curtain: Boolean(hang) && hairInCurtain(hang, azimuth) });
   }
   return { shape, columns: out, centre };
 }
