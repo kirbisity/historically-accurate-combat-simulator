@@ -44,13 +44,13 @@ for (const name of wanted) {
       const of = (bone) => { const values = analysed.map((r) => r.byBone[bone] ?? 0); const motion = values.slice(1); return { rest: values[0], mean: +(motion.reduce((a, b) => a + b, 0) / motion.length).toFixed(2), max: Math.max(...motion) }; };
       const pairs = {}; for (const r of analysed) for (const [label, count] of r.top) if (/@head$/.test(label)) pairs[label] = Math.max(pairs[label] ?? 0, count);
       boxer.capture(false);
-      const look = __gearLook.measure(view);
+      const fit = view.helmetWorn?.userData.headFit ?? (view.headProps ?? []).map((prop) => prop.worn.userData.headFit).find(Boolean) ?? null; const t0 = performance.now(); const look = __gearLook.measure(view); look.ms = Math.round(performance.now() - t0); look.fit = fit;
       return JSON.stringify({ head: of('head'), neck: of('neck'), look, pairs, photoHead: Boolean(view.head?.shell?.mesh?.material?.userData?.photoFace), faceHidden: Boolean(view.faceHidden), outfit: worn[0] });
     })()`).catch((error) => JSON.stringify({ error: String(error).slice(0, 300) })));
     const row = { key: `${name}/${face}`, ...result };
     appendFileSync(out, JSON.stringify(row) + '\n');
     const look = result.look ?? {};
-    console.log(row.key, result.error ?? `head rest ${result.head.rest} mean ${result.head.mean} max ${result.head.max} | cut ${look.cut} (${look.cutMax} mm) eye ${look.eye} brow ${look.brow}${look.closed ? " closed" : ""}`);
+    console.log(row.key, result.error ?? `head rest ${result.head.rest} mean ${result.head.mean} max ${result.head.max} | cut ${look.cut} (${look.cutMax} mm) eye ${look.eye} brow ${look.brow}${look.closed ? " closed" : ""}${look.fit ? ' fit ' + JSON.stringify(look.fit) : ''}`);
   }
 }
 console.log('errors:', JSON.stringify(page.errors.slice(0, 8)).slice(0, 800));

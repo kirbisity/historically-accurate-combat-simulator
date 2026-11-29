@@ -1013,7 +1013,9 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       band.position.y = 0.26 * r;
       // (The half-disc's arc from the left side round the front to the right: a cylinder's angle runs from +z through +x.)
       const peak = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * r, 1.2 * r, 0.04 * r, 20, 1, false, 0, Math.PI), leather);
-      peak.position.set(0.12 * r, 0.2 * r, 0);
+      // (Its root at the band's foot, the tube's front: tilted down about its middle, the half-disc's own middle is raised
+      // by the tilt over the band's reach, so the peak runs out and down from the band and its tip shades the eyes.)
+      peak.position.set(0.12 * r, (0.2 + Math.tan(0.22) * 0.88) * r, 0);
       peak.rotation.z = -0.22;
       const plate = new THREE.Mesh(new THREE.CircleGeometry(0.34 * r, 6), brass);
       plate.position.set(1.07 * r, 0.9 * r, 0);
@@ -1063,7 +1065,8 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       top.position.set(-0.3 * r, 1.48 * r, 0);
       // (The half-disc round the front, as the shako's.)
       const peak = new THREE.Mesh(new THREE.CylinderGeometry(1.18 * r, 1.18 * r, 0.04 * r, 20, 1, false, 0, Math.PI), iron);
-      peak.position.set(0.12 * r, 0.18 * r, 0);
+      // (Its root at the skull's foot in front, as the shako's.)
+      peak.position.set(0.12 * r, (0.18 + Math.tan(0.18) * 0.98) * r, 0);
       peak.rotation.z = -0.18;
       const plume = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * r, 0.04 * r, 1.1 * r, 8), surface(head.plume ?? 0xa8161a, { roughness: 0.95 }));
       plume.position.set(0, 1.0 * r, 1.12 * r);

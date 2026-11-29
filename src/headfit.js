@@ -59,6 +59,9 @@ export const HEAD_FIT = {
   // A piece met by a look ahead from over the eye within this of the forehead (head radii) lies on the head (its band);
   // farther off, it stands off it (a brim, a peak).
   near: 0.3,
+  // A piece met by the look from the eye itself within this of the eye (head radii) is made to cover it (a visor, a mask
+  // with eye holes, an eye slit's bar): it is left at its height. Farther off, it is a brim or a peak come down too low.
+  visor: 0.15,
   // The most a piece is lowered to its seat, and raised (head radii): a piece drawn high is brought down a centimetre at most
   // (its own look kept), and a piece is never raised off the head by more than half a head's radius.
   drop: 0.1,
@@ -126,9 +129,9 @@ export function headFitMarks(head, r, points) {
 
 /**
  * Where a piece meets a look straight ahead from over the eye (the column of the head at the eye's distance from the
- * face's middle, both sides), from under the eye up: { band, brim, covers }, the lowest height (m) at which it is met
- * near the forehead (its band), the lowest at which it is met at all (a brim's or a peak's edge), and whether it is met
- * at the eye itself (it covers the eyes). Nulls where it is never met.
+ * face's middle, both sides), from the eye up: { band, brim, covers }, the lowest height (m) at which it is met near
+ * the forehead (its band), the lowest at which it is met at all (a brim's or a peak's edge), and whether it is met at the
+ * eye itself close before it (HEAD_FIT.visor: it is made to cover the eyes). Nulls where it is never met.
  */
 function headFitColumn(grid, points, marks, r) {
   const spec = HEAD_FIT;
@@ -138,6 +141,7 @@ function headFitColumn(grid, points, marks, r) {
   const to = marks.eye[1] + 1.4 * r;
   let band = null;
   let brim = null;
+  let covers = false;
   for (const side of [1, -1]) {
     const z = side * marks.eye[2];
     // The forehead's front at each height along this column, and the triangles that span it.
@@ -163,6 +167,7 @@ function headFitColumn(grid, points, marks, r) {
         if (along >= ahead - HEAD_TUCK.reach) hit = Math.min(hit, along);
       }
       if (hit === Infinity || hit > ahead + 2.5 * r) continue;
+      if (y < from + step / 2 && hit <= ahead + spec.visor * r) covers = true;
       if (brim === null || y < brim) brim = y;
       if (hit <= ahead + spec.near * r && (band === null || y < band)) band = y;
       break;
@@ -182,7 +187,7 @@ function headFitColumn(grid, points, marks, r) {
       }
     }
   }
-  return { band, brim, covers: brim !== null && brim < from + step / 2 };
+  return { band, brim, covers };
 }
 
 /** Where a ray from (0, y, z) straight ahead (+x) meets the triangle at `t`: its x, or Infinity. */
@@ -244,7 +249,10 @@ function headFitGrid(head, piece) {
 export function fitHeadgear(head, piece, kind, r) {
   const started = performance.now();
   const done = headFitPiece(head, piece, kind, r);
-  if (done) done.ms = Math.round(performance.now() - started);
+  if (done) {
+    done.ms = Math.round(performance.now() - started);
+    delete done.undo;
+  }
   return done;
 }
 
@@ -278,9 +286,20 @@ function headFitPiece(head, piece, kind, r) {
     done.laid = layHeadgear(head, piece, points, r);
     return done;
   }
-  for (let pass = 0; pass < spec.passes && grid; pass += 1) {
+  // (Each pass made larger by what the points seen ask; a pass that leaves as many seen as before is undone and the
+  // fitting stops: what is left does not go by widening, a part of the piece that lies across the face.)
+  let before = Infinity;
+  for (let pass = 0; pass <= spec.passes && grid; pass += 1) {
     const seen = headFitSeen(grid, points);
-    if (!seen.length) break;
+    if (seen.length >= before && pass > 0) {
+      piece.scale.x *= done.undo[0];
+      piece.scale.z *= done.undo[1];
+      done.widen = [done.widen[0] * done.undo[0], done.widen[1] * done.undo[1]];
+      break;
+    }
+    before = seen.length;
+    done.seen = seen.length;
+    if (!seen.length || pass === spec.passes) break;
     let wantX = 1;
     let wantZ = 1;
     for (const { p, surface } of seen) {
@@ -296,6 +315,7 @@ function headFitPiece(head, piece, kind, r) {
     if (nextX === done.widen[0] && nextZ === done.widen[1]) break;
     piece.scale.x *= nextX / done.widen[0];
     piece.scale.z *= nextZ / done.widen[1];
+    done.undo = [done.widen[0] / nextX, done.widen[1] / nextZ];
     done.widen = [nextX, nextZ];
     grid = headFitGrid(head, piece);
   }

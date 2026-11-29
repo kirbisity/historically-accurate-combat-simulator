@@ -86,14 +86,21 @@ export function headTuckGrid(roots, frame) {
   return { tris, cells, key };
 }
 
-/** How far along `d` from `o` the nearest of the grid's triangles in the cells round `o` lies (Infinity if none): a short look. */
-export function headTuckNearest(grid, o, d, seen = new Set()) {
+/**
+ * How far along `d` (a unit vector) from `o` the nearest of the grid's triangles lies within `far` (HEAD_TUCK.reach), or
+ * Infinity: the cells the ray crosses in that reach, looked through.
+ */
+export function headTuckNearest(grid, o, d, seen = new Set(), far = HEAD_TUCK.reach) {
   const { tris, cells, key } = grid;
+  const step = HEAD_TUCK.cell * 0.25;
   let nearest = Infinity;
   seen.clear();
-  const [cx, cy, cz] = o.map((value) => Math.floor(value / HEAD_TUCK.cell));
-  for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
-    for (const t of cells.get(key(cx + dx, cy + dy, cz + dz)) ?? []) {
+  let last = '';
+  for (let along = 0; along <= far + step; along += step) {
+    const here = key(...[0, 1, 2].map((k) => Math.floor((o[k] + d[k] * Math.min(along, far)) / HEAD_TUCK.cell)));
+    if (here === last) continue;
+    last = here;
+    for (const t of cells.get(here) ?? []) {
       if (seen.has(t)) continue;
       seen.add(t);
       nearest = Math.min(nearest, headTuckRay(o, d, tris, t));
@@ -102,23 +109,24 @@ export function headTuckNearest(grid, o, d, seen = new Set()) {
   return nearest;
 }
 
-/** Whether a ray from `o` along `d` (a unit vector) meets any of the grid's triangles within `far`: the cells it crosses, looked through. */
+/**
+ * Whether a ray from `o` along `d` (a unit vector) meets any of the grid's triangles within `far`: the cells it crosses,
+ * looked through (a triangle is in every cell its box touches, so the cells the ray passes through are enough; it steps a
+ * quarter of a cell).
+ */
 export function headTuckBlocked(grid, o, d, far, seen = new Set()) {
   const { tris, cells, key } = grid;
-  const step = HEAD_TUCK.cell * 0.5;
+  const step = HEAD_TUCK.cell * 0.25;
   seen.clear();
   let last = '';
   for (let along = 0; along <= far + step; along += step) {
-    const at = [0, 1, 2].map((k) => Math.floor((o[k] + d[k] * Math.min(along, far)) / HEAD_TUCK.cell));
-    const here = key(...at);
+    const here = key(...[0, 1, 2].map((k) => Math.floor((o[k] + d[k] * Math.min(along, far)) / HEAD_TUCK.cell)));
     if (here === last) continue;
     last = here;
-    for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
-      for (const t of cells.get(key(at[0] + dx, at[1] + dy, at[2] + dz)) ?? []) {
-        if (seen.has(t)) continue;
-        seen.add(t);
-        if (headTuckRay(o, d, tris, t) <= far) return true;
-      }
+    for (const t of cells.get(here) ?? []) {
+      if (seen.has(t)) continue;
+      seen.add(t);
+      if (headTuckRay(o, d, tris, t) <= far) return true;
     }
   }
   return false;
