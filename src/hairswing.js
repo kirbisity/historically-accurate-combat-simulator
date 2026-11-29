@@ -95,6 +95,11 @@ export const HAIR_SWING = {
   // together, and what is drawn between them goes with the nearer of the two, eased over by `parting` a frame (the hair
   // divides over the shoulder; held as one sheet, it was drawn through it).
   parting: 0.3,
+  // What is drawn goes over to its chain by no more than this share of how far down the hang it is (0.3: a strand slanted
+  // that far from its root is some 4% longer than it was cut, within what a waved lock gains pulled straight).
+  partingReach: 0.3,
+  // A parted vertex is drawn no further from its root than the hair between them is long, but for this slack (3%).
+  slack: 1.03,
   alike: 0.75,
   // Hair's friction on what it lies on (skin and smooth cloth): it holds until what would slide it is more than `static`
   // of what presses it (0.6: it lies on a slope of up to 30 degrees, a trapezius's; at 0.35 hair that had come to rest on a
@@ -398,22 +403,31 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     const rest = Float32Array.from(mesh.geometry.attributes.position.array);
     const binding = mesh.geometry.userData.swing;
     // Each moving vertex's offset from its chains' blended axis at its depth, as it was cut.
+    // And its root (its chains' roots, by its share of each) with the hair between them (as far down as it is bound and
+    // as far off the axis as it was cut, or its straight distance where that is more): what a parted vertex is held to.
     const offsets = new Float32Array(rest.length);
+    const roots = new Float32Array(rest.length);
+    const reach = new Float32Array(rest.length / 3);
     for (let vertex = 0; vertex < rest.length / 3; vertex += 1) {
       const down = binding[vertex * 4 + 3];
       if (down <= 0) continue;
       const share = binding[vertex * 4 + 2];
       for (let axis = 0; axis < 3; axis += 1) {
         let onChain = 0;
+        let root = 0;
         for (let pick = 0; pick < 2; pick += 1) {
           const chain = chains[binding[vertex * 4 + pick]];
           const [k, f] = placeOn(chain, down);
           onChain += (pick ? share : 1 - share) * (chain.rest[k * 3 + axis] + (chain.rest[k * 3 + 3 + axis] - chain.rest[k * 3 + axis]) * f);
+          root += (pick ? share : 1 - share) * chain.rest[axis];
         }
         offsets[vertex * 3 + axis] = rest[vertex * 3 + axis] - onChain;
+        roots[vertex * 3 + axis] = root;
       }
+      const i = vertex * 3;
+      reach[vertex] = Math.max(down + Math.hypot(offsets[i], offsets[i + 1], offsets[i + 2]), Math.hypot(rest[i] - roots[i], rest[i + 1] - roots[i + 1], rest[i + 2] - roots[i + 2]));
     }
-    return { mesh, rest, binding, offsets };
+    return { mesh, rest, binding, offsets, roots, reach };
   });
   // A piece's chain is as thick as what is drawn on it stands from it (the mean of its own vertices' offsets across it).
   {
@@ -1031,7 +1045,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     }
   }
 
-  /** Where the body stands between each chain of a hang and its right-hand neighbour (HAIR_SWING.parting): the point midway between their nodes, in a collider or in the head. */
+  /** Where the body stands between each chain of a hang and its right-hand neighbour (HAIR_SWING.parting): the point midway between their nodes, in one of the body's colliders (not the head: hair lying round the skull is one sheet). */
   function findParted() {
     for (const chain of ring) {
       const { right, parted } = chain;
@@ -1045,13 +1059,6 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         pz = (a[i + 2] + b[i + 2]) / 2;
         let inside = false;
         for (let c = 0; c < chain.nearCount && !inside; c += 1) inside = probe(chain.near[c], 0) && probeReach > probeDistance;
-        if (!inside) {
-          const lx = I[0] * px + I[4] * py + I[8] * pz + I[12] - centre.x;
-          const ly = I[1] * px + I[5] * py + I[9] * pz + I[13] - centre.y;
-          const lz = I[2] * px + I[6] * py + I[10] * pz + I[14] - centre.z;
-          const distance = Math.sqrt(lx * lx + ly * ly + lz * lz);
-          inside = distance > 1e-7 && distance < skull.most && distance < skull.reach(lx, ly, lz, distance) + Math.min(0, chain.gap[k], right.gap[k]);
-        }
         parted[k] = inside ? 1 : 0;
       }
     }
@@ -1362,7 +1369,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       for (const chain of chains) if (chain.turns) chainTurns(chain);
       for (const chain of ring) for (let k = 0; k < chain.count; k += 1) chain.part[k] += (chain.parted[k] - chain.part[k]) * config.parting;
       // What is drawn: each moving vertex at its two chains' blend at its depth, its offset from them turned as they have.
-      for (const { mesh, rest, binding, offsets } of entries) {
+      for (const { mesh, rest, binding, offsets, roots, reach } of entries) {
         const position = mesh.geometry.attributes.position;
         const array = position.array;
         for (let vertex = 0, i = 0; i < rest.length; vertex += 1, i += 3) {
@@ -1372,17 +1379,34 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           const oy = offsets[i + 1];
           const oz = offsets[i + 2];
           let share = binding[vertex * 4 + 2];
+          let over = false;
           if (share > 0 && share < 1) {
             // Between two chains the body has parted (HAIR_SWING.parting): with the nearer of the two.
             const first = chains[binding[vertex * 4]];
             const second = chains[binding[vertex * 4 + 1]];
             const pair = first.right === second ? first : second.right === first ? second : null;
-            if (pair) {
+            // (Only two cut alike: a short lock beside a long one is bound by its own depth, not its neighbour's.)
+            if (pair && pair.spacing) {
               const last = pair.count - 1;
               const along = Math.min(last, (down / (pair.length || 1)) * last);
               const k = Math.min(last - 1, Math.floor(along));
-              const gone = pair.part[k] + (pair.part[k + 1] - pair.part[k]) * (along - k);
-              if (gone > 0.001) share += ((share < 0.5 ? 0 : 1) - share) * gone;
+              let gone = pair.part[k] + (pair.part[k + 1] - pair.part[k]) * (along - k);
+              if (gone > 0.001) {
+                // (No further over than the hair above it is long enough to reach without stretching: `reach` of its depth.)
+                const other = pair.right.local;
+                const at = pair.local;
+                const g = 1 - (along - k);
+                const apart = Math.hypot(
+                  (at[k * 3] - other[k * 3]) * g + (at[k * 3 + 3] - other[k * 3 + 3]) * (1 - g),
+                  (at[k * 3 + 1] - other[k * 3 + 1]) * g + (at[k * 3 + 4] - other[k * 3 + 4]) * (1 - g),
+                  (at[k * 3 + 2] - other[k * 3 + 2]) * g + (at[k * 3 + 5] - other[k * 3 + 5]) * (1 - g),
+                );
+                const snap = share < 0.5 ? 0 : 1;
+                const across = Math.abs(snap - share) * apart;
+                if (across > 1e-6) gone = Math.min(gone, (config.partingReach * down) / across);
+                share += (snap - share) * gone;
+                over = true;
+              }
             }
           }
           let x = 0;
@@ -1410,6 +1434,19 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             x += weight * (at[a] * g + at[a + 3] * f + (m[n] * g + m[n + 9] * f) * ox + (m[n + 3] * g + m[n + 12] * f) * oy + (m[n + 6] * g + m[n + 15] * f) * oz);
             y += weight * (at[a + 1] * g + at[a + 4] * f + (m[n + 1] * g + m[n + 10] * f) * ox + (m[n + 4] * g + m[n + 13] * f) * oy + (m[n + 7] * g + m[n + 16] * f) * oz);
             z += weight * (at[a + 2] * g + at[a + 5] * f + (m[n + 2] * g + m[n + 11] * f) * ox + (m[n + 5] * g + m[n + 14] * f) * oy + (m[n + 8] * g + m[n + 17] * f) * oz);
+          }
+          if (over) {
+            // (Gone over to one chain, it is no further from its own root than its hair is long: HAIR_SWING.slack.)
+            const rx = x - roots[i];
+            const ry = y - roots[i + 1];
+            const rz = z - roots[i + 2];
+            const far = Math.sqrt(rx * rx + ry * ry + rz * rz);
+            const most = reach[vertex] * config.slack;
+            if (far > most) {
+              x = roots[i] + (rx * most) / far;
+              y = roots[i + 1] + (ry * most) / far;
+              z = roots[i + 2] + (rz * most) / far;
+            }
           }
           array[i] = x;
           array[i + 1] = y;

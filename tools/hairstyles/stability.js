@@ -37,7 +37,7 @@
     }
     return { mesh, out };
   });
-  const result = { stretch: 0, stretchAt: -1, above: 0, aboveAt: -1, over105: 0, over2cm: 0, over2cmStill: 0, frames: 0 };
+  const result = { stretch: 0, stretchAt: -1, above: 0, aboveAt: -1, over105: 0, over2cm: 0, over2cmStill: 0, over2cmStillHalf: 0, frames: 0 };
   const shots = [];
   // Over the crown, in the world: how far the highest moving vertex stands over the highest point of the hair as it was
   // cut, carried by the head. A frame counts as the head's doing (hair left behind by a head that drops) when the head
@@ -74,6 +74,8 @@
     if (!(stretch <= 1.05)) result.over105 += 1;
     if (above > 0.02) result.over2cm += 1;
     if (above > 0.02 && frame - droppedAt > 15) result.over2cmStill += 1;
+    // (And by the gate's own half second.)
+    if (above > 0.02 && frame - droppedAt > 30) result.over2cmStillHalf += 1;
     result.frames += 1;
     return { stretch, above };
   };
