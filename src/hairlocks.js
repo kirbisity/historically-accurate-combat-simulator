@@ -48,7 +48,7 @@ export const HAIR_LOCKS = {
   through: { crop: 0, short: 0, medium: 0.45, long: 0.7, tied: 0 },
   // A lock's width (of r) by texture: straight and wavy hair gathers in locks a finger or two wide; curls in narrower
   // ones that each turn about themselves; coiled hair in small tufts.
-  width: { straight: 0.2, wavy: 0.2, curly: 0.17, coily: 0.26 },
+  width: { straight: 0.2, wavy: 0.2, curly: 0.22, coily: 0.26 },
   // How many locks deep the mass is covered (each place lies under about this many: enough that the mass shows only as the
   // dark between them).
   layers: { straight: 3, wavy: 3, curly: 3, coily: 3 },
@@ -63,8 +63,9 @@ export const HAIR_LOCKS = {
   root: 0.012,
   tip: { straight: 0.035, wavy: 0.055, curly: 0.08, coily: 0.09 },
   // Short hair stands: a lock's tip is further off the mass by this share of the lock's own length, by length class (a
-  // crop's 3 cm of hair stands at an angle off the scalp; long hair lies under its own weight).
-  stand: { crop: 0.22, short: 0.18, medium: 0.05, long: 0.02, tied: 0 },
+  // crop's 3 cm of hair stands at an angle off the scalp; long hair lies under its own weight; at 0.18 for short hair a
+  // combed side parting stood in spikes).
+  stand: { crop: 0.16, short: 0.09, medium: 0.05, long: 0.02, tied: 0 },
   fullAt: 0.1,
   fullest: 1.8,
   flattest: 0.55,
@@ -74,10 +75,12 @@ export const HAIR_LOCKS = {
   // 2.5 cm), at least `least` segments and at most `most` (a lock to the shoulder blades).
   step: 0.14,
   hangStep: 0.26,
-  segments: [2, 18],
+  // (A wave or a curl needs this many points to its wavelength to turn in a curve.)
+  perWave: 5,
+  segments: [2, 22],
   // A wavy lock bends side to side and a curl turns about its own length (a share of a full turn each wave: a curl is a
   // ribbon wound round, a wave a ribbon swaying); the wavelength and height are the texture's own (hairmass.js HAIR_MASS.textures).
-  turn: { straight: 0, wavy: 0.08, curly: 0.22, coily: 0 },
+  turn: { straight: 0, wavy: 0.06, curly: 0.1, coily: 0 },
   // A lock runs on past a free edge by up to this (of r), each by its own share of it: a centimetre or so of tips over the
   // hairline, the cut or the hem, no two ending level.
   over: 0.14,
@@ -361,7 +364,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
   const heading = (direction, normal, own) => hairHeading(flow, direction, normal, own);
   // A lock's path from a place on the mass: points with their normals and the place each is bound at.
   const trace = (seed, want, own = null) => {
-    const stepOf = (hanging) => (own ? want : Math.min(want / config.segments[0], (hanging ? config.hangStep : config.step) * r));
+    const stepOf = (hanging) => (own ? want : Math.min(want / config.segments[0], (hanging ? config.hangStep : config.step) * r, wave.wave ? (wave.length * r) / config.perWave : Infinity));
     const path = [];
     let mode = seed.row !== undefined ? 'hang' : 'scalp';
     const direction = seed.direction?.clone();
@@ -446,9 +449,12 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       tangent.subVectors(path[Math.min(path.length - 1, k + 1)].point, path[Math.max(0, k - 1)].point).normalize();
       across.crossVectors(tangent, node.normal).normalize();
       // The texture's own shape along the lock: a wave sways it across and turns it a little, a curl turns it round.
-      const turns = wave.wave ? (lengths[k] / (wave.length * r)) * Math.PI * 2 + phase : 0;
+      // (Hair set in finger waves, a cap's `ripple`: every lock sways with the set's own ridges where it lies, so the waves
+      // run unbroken round the head; else each lock in its own phase.)
+      const set = cap.ripple ? cap.ripple[1] * ((node.point.y - centre.y) + 0.45 * node.point.x) / Math.max(1e-6, node.point.distanceTo(centre)) : null;
+      const turns = set !== null ? set : wave.wave ? (lengths[k] / (wave.length * r)) * Math.PI * 2 + phase : 0;
       const grown = Math.min(1, t * 4);
-      const swayed = wave.wave ? Math.sin(turns) * wave.wave * r * 0.6 * grown : 0;
+      const swayed = set !== null ? Math.cos(turns) * cap.ripple[0] * r * 2.2 * grown : wave.wave ? Math.sin(turns) * wave.wave * r * grown : 0;
       const roll = config.turn[texture] * Math.PI * 2 * Math.sin(turns) * grown;
       const side = across.clone().multiplyScalar(Math.cos(roll)).addScaledVector(node.normal, Math.sin(roll));
       const out = node.normal.clone().multiplyScalar(Math.cos(roll)).addScaledVector(across, -Math.sin(roll));
