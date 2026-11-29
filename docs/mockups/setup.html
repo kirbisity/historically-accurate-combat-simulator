@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup screen mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+  :root { --pit: 12, 11, 9; --ink: 236, 229, 211; --gilt: 216, 178, 94; --fg: #ece5d3; --muted: #b8b09b; --red: #d6442f; --blue: #4c82d8; --gold: #d8b25e; --line: rgba(236,229,211,0.14); --panel: rgba(19,17,13,0.9);
+    --display: 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; --body: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #0c0b09; color: var(--fg); font-family: var(--body); overflow: hidden; }
+  svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.14em; }
+  .screen { position: absolute; inset: 0; display: grid; }
+  #root .label { position: absolute; }
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+  .seg b { font: 600 12px var(--display); letter-spacing: 0.06em; text-transform: uppercase; padding: 6px 10px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .seg b.on { background: var(--fg); color: #0c0b09; }
+  .seg b .sw { width: 8px; height: 8px; display: inline-block; }
+  .back { font: 600 18px var(--display); color: var(--muted); padding: 0 4px; }
+  .cost { margin-left: auto; text-align: right; font: 500 10.5px var(--mono); color: var(--muted); line-height: 1.35; }
+  .cost b { color: var(--fg); font-weight: 600; } .cost .g { color: var(--gold); }
+  .map { position: relative; overflow: hidden; background: #2d3324 url(map-field.webp) center / cover; }
+  .map::before { content: ""; position: absolute; inset: 0; background: rgba(12,11,9,0.38); }
+  .zone { position: absolute; border: 1px dashed rgba(var(--gilt), 0.75); background: rgba(var(--gilt), 0.07); }
+  .zone .tag { position: absolute; left: 8px; top: 6px; font: 600 10px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+  .foezone { position: absolute; background: rgba(0,0,0,0.42); border-bottom: 1px solid rgba(76,130,216,0.5); display: grid; place-items: center; font: 600 10px var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(236,229,211,0.55); }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(236,229,211,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(236,229,211,0.05) 1px, transparent 1px); background-size: 22px 22px; }
+  .man { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 1px rgba(0,0,0,0.6); transform: translate(-50%, -50%); }
+  .man.horse { width: 9px; height: 6px; border-radius: 2px; }
+  .man.light { background: #f08a6e; } .man.shot { background: #c97a3a; }
+  .man.gen { width: 12px; height: 12px; background: var(--gold); border-radius: 2px; transform: translate(-50%,-50%) rotate(45deg); }
+  .man.guard { background: #e8c27a; }
+  .foeman { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: rgba(76,130,216,0.6); transform: translate(-50%, -50%); }
+  .drag { position: absolute; border: 1.5px dashed var(--gold); background: rgba(var(--gilt), 0.12); }
+  .drag em { position: absolute; right: -2px; bottom: -22px; font: 600 11px var(--mono); font-style: normal; color: #0c0b09; background: var(--gold); padding: 2px 6px; }
+  .hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; font: 400 11px var(--body); color: var(--fg); background: rgba(12,11,9,0.72); padding: 5px 10px; border: 1px solid var(--line); white-space: nowrap; }
+  .tools { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+  .btn { font: 600 11px var(--display); letter-spacing: 0.05em; text-transform: uppercase; padding: 7px 10px; border: 1px solid var(--line); background: rgba(236,229,211,0.05); border-radius: 2px; color: var(--fg); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .btn.primary { background: var(--gold); color: #1b1508; border-color: transparent; }
+  .slider { flex: 1; min-width: 70px; display: grid; gap: 3px; }
+  .slider .lab { display: flex; justify-content: space-between; font: 500 9.5px var(--mono); color: var(--muted); }
+  .slider .rail { height: 3px; background: rgba(236,229,211,0.2); position: relative; border-radius: 2px; }
+  .slider .rail i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--gold); border-radius: 2px; }
+  .slider .rail s { position: absolute; top: 50%; width: 13px; height: 13px; border-radius: 50%; background: var(--fg); transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+  .strip { display: flex; gap: 8px; padding: 8px 12px 12px; background: var(--panel); overflow: hidden; }
+  .unit { position: relative; flex: none; width: 56px; display: grid; gap: 3px; }
+  .unit .pic { width: 56px; height: 70px; border-radius: 3px; background: #26221c center / cover; border: 2px solid transparent; position: relative; }
+  .unit.on .pic { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(0,0,0,0.6), 0 0 10px rgba(var(--gilt), 0.45); }
+  .unit .n { position: absolute; left: 3px; top: 3px; font: 600 10px var(--mono); background: rgba(12,11,9,0.8); padding: 0 4px; border-radius: 2px; }
+  .unit .hz { position: absolute; right: 3px; top: 3px; width: 15px; height: 15px; background: rgba(12,11,9,0.8); border-radius: 2px; display: grid; place-items: center; font-size: 11px; color: var(--gold); }
+  .unit .crown { position: absolute; right: 3px; bottom: 3px; width: 15px; height: 15px; background: var(--gold); color: #1b1508; border-radius: 2px; display: grid; place-items: center; font-size: 11px; }
+  .unit .c { font: 500 9.5px var(--mono); color: var(--muted); text-align: center; }
+  .unit .c b { color: var(--fg); font-weight: 600; }
+  .label { position: fixed; right: 10px; top: 54px; z-index: 5; font: 600 11px var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); background: rgba(12,11,9,0.8); padding: 3px 7px; border: 1px solid rgba(var(--gilt), 0.5); }
+  /* landscape rail */
+  .rail-panel { background: var(--panel); border-left: 1px solid var(--line); padding: 10px; display: grid; gap: 10px; align-content: start; overflow: hidden; }
+  .units2 { display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; }
+  .units2 .unit, .units2 .unit .pic { width: 44px; } .units2 .unit .pic { height: 55px; }
+  /* editor sheet */
+  .sheet { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; background: #16130e; border-top: 1px solid rgba(var(--gilt), 0.5); padding: 14px 14px 18px; display: grid; gap: 12px; box-shadow: 0 -10px 30px rgba(0,0,0,0.6); }
+  .sheet .head { display: flex; gap: 12px; align-items: center; }
+  .sheet .head .pic { width: 64px; height: 80px; border-radius: 3px; background: center / cover; border: 2px solid var(--gold); }
+  .sheet h3 { font: 700 17px var(--display); text-transform: uppercase; letter-spacing: 0.03em; }
+  .sheet .sub { font: 400 12px var(--body); color: var(--muted); margin-top: 2px; }
+  .sheet .per { margin-left: auto; text-align: right; font: 500 11px var(--mono); color: var(--muted); }
+  .sheet .per b { display: block; font: 600 18px var(--mono); color: var(--gold); }
+  .row { display: grid; gap: 6px; }
+  .row > span { font: 600 10.5px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: 500 11.5px var(--body); padding: 7px 10px; border: 1px solid var(--line); border-radius: 2px; color: var(--soft, #cfc7b3); background: rgba(236,229,211,0.04); display: grid; gap: 1px; }
+  .chip small { font: 500 9.5px var(--mono); color: var(--muted); }
+  .chip.on { background: rgba(var(--gilt), 0.16); border-color: var(--gold); color: var(--fg); }
+  .sheet .foot { display: flex; gap: 8px; align-items: center; }
+  .sheet .foot .note { font: 400 11.5px var(--body); color: var(--muted); margin-right: auto; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const icon = {
+  crown: '<path d="M4.5 17.5L3 7.5l5 4.5 4-6.5 4 6.5 5-4.5-1.5 10z"/><path d="M4.5 20.5h15"/>',
+  horse: '<path d="M5 19l2-6 3-2 1-4 3-2 2 2-1 2 3 3v3l-2-1-3 1-2 6"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>',
+  clear: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+};
+const I = (n) => `<svg class="i" viewBox="0 0 24 24">${icon[n]}</svg>`;
+const v = new URLSearchParams(location.search).get('v') ?? 'A';
+const units = [
+  { pic: 'u2', n: 1, c: 412, crown: true }, { pic: 'u1', n: 3, c: 168, horse: true }, { pic: 'u3', n: 24, c: 21 },
+  { pic: 'u7', n: 18, c: 14 }, { pic: 'u5', n: 16, c: 9 }, { pic: 'u8', n: 12, c: 26 }, { pic: 'u4', n: 8, c: 62, horse: true }, { pic: 'u6', n: 0, c: 11 },
+];
+const unitHtml = (u, i, on) => `<div class="unit ${on ? 'on' : ''}"><div class="pic" style="background-image:url(${u.pic}.webp)">${u.n ? `<span class="n">${u.n}</span>` : ''}${u.horse ? `<span class="hz">${I('horse')}</span>` : ''}${u.crown ? `<span class="crown">${I('crown')}</span>` : ''}</div><div class="c"><b>${u.c}</b> oz</div></div>`;
+const topBar = (label) => `<div class="top"><span class="back">‹</span><div class="seg"><b class="on"><span class="sw" style="background:var(--red)"></span>Your side</b><b><span class="sw" style="background:var(--blue)"></span>Enemy</b></div>
+  <div class="cost">yours <b>1,842</b> oz<br><span class="g">enemy 1,790 oz</span></div></div>`;
+// men laid out in blocks (portrait: our side at the foot, the enemy up the map)
+function men(w, h, ox, oy) {
+  let s = '';
+  const block = (cx, cy, cols, rows, cls, gap = 9) => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) s += `<i class="man ${cls}" style="left:${ox + cx + (c - (cols - 1) / 2) * gap}px;top:${oy + cy + r * gap}px"></i>`; };
+  block(w * 0.5, h * 0.18, 12, 2, '');              // spears in front
+  block(w * 0.5, h * 0.36, 9, 2, 'shot');           // shot behind
+  block(w * 0.13, h * 0.24, 2, 4, 'light');         // light foot, left wing
+  block(w * 0.87, h * 0.24, 2, 4, 'light');         // right wing
+  block(w * 0.12, h * 0.55, 2, 2, 'horse', 12);     // light horse
+  block(w * 0.88, h * 0.55, 2, 2, 'horse', 12);
+  s += `<i class="man gen" style="left:${ox + w * 0.5}px;top:${oy + h * 0.68}px"></i>`;
+  for (const [dx, dy] of [[-16, 6], [16, 6], [0, 18]]) s += `<i class="man guard" style="left:${ox + w * 0.5 + dx}px;top:${oy + h * 0.68 + dy}px"></i>`;
+  return s;
+}
+function foes(w, h) { let s = ''; for (let r = 0; r < 4; r++) for (let c = 0; c < 22; c++) s += `<i class="foeman" style="left:${w * 0.1 + c * (w * 0.8 / 21)}px;top:${h * 0.35 + r * 8}px"></i>`; return s; }
+const tools = (extra = '') => `<div class="tools"><span class="btn">${I('clear')} Clear all</span><span class="btn">${I('dice')} Random</span>
+  <div class="slider"><div class="lab"><span>levies</span><span>tier</span><span>elite</span></div><div class="rail"><i style="width:35%"></i><s style="left:35%"></s></div></div>${extra}</div>`;
+const q = new URLSearchParams(location.search); const W = Number(q.get('w') ?? innerWidth), H = Number(q.get('h') ?? innerHeight);
+document.getElementById('root').style.cssText = `position:relative;width:${W}px;height:${H}px;overflow:hidden`;
+let html = '', label = '';
+if (v === 'A' || v === 'C') {
+  const mapH = H - 52 - 50 - 112;
+  const zoneTop = mapH * 0.42;
+  html = `<div class="screen" style="grid-template-rows:52px ${mapH}px 50px 112px">${topBar()}
+  <div class="map"><div class="grid"></div>
+    <div class="foezone" style="left:0;right:0;top:0;height:${zoneTop - 30}px">enemy ground · 160 men${''}</div>${foes(W, zoneTop - 30).replaceAll('top:', 'top:')}
+    <div class="zone" style="left:10px;right:10px;top:${zoneTop}px;bottom:10px"><span class="tag">Your ground</span>${men(W - 20, mapH - zoneTop - 10, 0, 0)}</div>
+    ${v === 'A' ? `<div class="drag" style="left:${W * 0.3}px;top:${zoneTop + (mapH - zoneTop) * 0.47}px;width:${W * 0.4}px;height:44px"><em>+12 pikemen</em></div>
+    <div class="hint">Tap the ground for one man · drag a box to fill it</div>` : ''}
+  </div>
+  ${tools(`<span class="btn">${I('save')}</span>`)}
+  <div class="strip">${units.map((u, i) => unitHtml(u, i, i === 3)).join('')}</div></div>`;
+  label = v === 'A' ? 'A · Portrait, strip below' : 'C · Unit editor open';
+  if (v === 'C') {
+    html += `<div class="sheet">
+      <div class="head"><div class="pic" style="background-image:url(u7.webp)"></div><div><h3>Garrison Spearman</h3><div class="sub">Spear · 18 on the field</div></div><div class="per"><b>23 oz</b>a man · was 14</div></div>
+      <div class="row"><span>Fed</span><div class="chips"><b class="chip">Starved<small>1,600 kcal · 6</small></b><b class="chip">Lean<small>2,400 · 9</small></b><b class="chip">Normal<small>3,200 · 12</small></b><b class="chip on">Well fed<small>4,000 · 15</small></b></div></div>
+      <div class="row"><span>Armour</span><div class="chips"><b class="chip">Garrison coat<small>+0</small></b><b class="chip">Brigandine<small>+5</small></b><b class="chip on">Iron lamellar<small>+8</small></b><b class="chip">Elite brigandine<small>+14</small></b></div></div>
+      <div class="row"><span>Men or women</span><div class="chips"><b class="chip on">Men</b><b class="chip">Women</b><b class="chip">Mixed</b></div></div>
+      <div class="foot"><span class="note">All 18 change · your army 2,004 oz</span><span class="btn">Cancel</span><span class="btn primary">Apply</span></div></div>`;
+  }
+} else {
+  // B: landscape, map left, a rail of units on the right
+  const railW = 232, mapW = W - railW;
+  html = `<div class="screen" style="grid-template-rows:52px ${H - 52}px">${topBar()}
+  <div style="display:grid;grid-template-columns:${mapW}px ${railW}px">
+    <div class="map"><div class="grid"></div>
+      <div class="foezone" style="left:0;top:0;bottom:0;width:${mapW * 0.36}px;border-bottom:0;border-right:1px solid rgba(76,130,216,0.5)">enemy ground</div>
+      <div class="zone" style="left:${mapW * 0.42}px;right:8px;top:8px;bottom:8px"><span class="tag">Your ground</span></div>
+      ${(() => { let s = ''; const ox = mapW * 0.42, w = mapW * 0.58 - 8, h = H - 52 - 16;
+        const block = (cx, cy, cols, rows, cls, gap = 9) => { for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) s += `<i class="man ${cls}" style="left:${ox + cx + r * gap}px;top:${8 + cy + (c - (cols - 1) / 2) * gap}px"></i>`; };
+        block(w * 0.12, h * 0.5, 14, 2, ''); block(w * 0.32, h * 0.5, 10, 2, 'shot'); block(w * 0.2, h * 0.1, 3, 2, 'light'); block(w * 0.2, h * 0.88, 3, 2, 'light');
+        block(w * 0.55, h * 0.12, 2, 2, 'horse', 12); block(w * 0.55, h * 0.86, 2, 2, 'horse', 12);
+        s += `<i class="man gen" style="left:${ox + w * 0.78}px;top:${8 + h * 0.5}px"></i>`;
+        for (const [dx, dy] of [[8, -14], [8, 14], [20, 0]]) s += `<i class="man guard" style="left:${ox + w * 0.78 + dx}px;top:${8 + h * 0.5 + dy}px"></i>`;
+        return s; })()}
+      <div class="hint" style="left:auto;right:10px;transform:none">Tap a picture, then the ground · drag a box for a block</div>
+    </div>
+    <div class="rail-panel"><div class="units2">${units.map((u, i) => unitHtml(u, i, i === 2)).join('')}</div>
+      <div class="slider"><div class="lab"><span>levies</span><span>tier</span><span>elite</span></div><div class="rail"><i style="width:35%"></i><s style="left:35%"></s></div></div>
+      <div class="slider"><div class="lab"><span>enemy budget</span><span>1,790 oz</span></div><div class="rail"><i style="width:50%"></i><s style="left:50%"></s></div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="btn">${I('clear')} Clear</span><span class="btn">${I('dice')} Random</span><span class="btn">${I('save')} Save</span><span class="btn primary">${I('play')} Fight</span></div>
+    </div></div></div>`;
+  label = 'B · Landscape, rail on the right';
+}
+document.getElementById('root').innerHTML = html + `<div class="label" style="${v === 'B' ? 'top:auto;bottom:8px;right:auto;left:10px' : ''}">${label}</div>`;
+</script>
+</body>
+</html>
