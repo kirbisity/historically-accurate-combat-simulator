@@ -157,7 +157,7 @@ export function installMenus(game) {
     body.parentElement.classList.add('home');
     body.append(el('div', { className: 'choices home-choices' },
       // Story mode: the stories, each played its own way for now (stories(), below).
-      choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: stories, tone: 'gold' }),
+      choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: () => stories(), tone: 'gold' }),
       choice({ glyph: 'banner', kicker: t('menu.home.battle.kicker'), title: t('menu.home.battle.title'), text: t('menu.home.battle.text'), onClick: levels, tone: 'gold' }),
       choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus }),
       choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' })),
@@ -247,10 +247,10 @@ export function installMenus(game) {
     if (game.hitFeel) panel.append(hitFeelPanel(game.hitFeel.settings, game.hitFeel.save));
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
     // More: what is built but is not one of the four ways to play. Level Mode is the Dunnottar stage, which is listed with the
-    // stories, so it opens that list; the sandbox, the tutorial and the intro start as they always did.
+    // stories, so it opens that list (its Back to Settings again); the sandbox, the tutorial and the intro start as they always did.
     panel.append(el('section', { className: 'audio-mixer more-row', ariaLabel: t('settings.more') }, el('h2', { textContent: t('settings.more') }),
       el('div', { className: 'more-links' },
-        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: stories }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: () => stories(settings) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
         // The tutorial's two parts, either one picked: the yard, or the battle (battletutorial.js).
         el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('tutorial.pickYard'), onclick: () => { close(); game.tutorial(); } }),
@@ -330,9 +330,10 @@ export function installMenus(game) {
   // Two stories with two ways of playing, kept apart for now and meant to grow together: one Ming conscript's life (src/story/,
   // its own screen, storyview.js, opened over the fight behind the menus) and the Dunnottar stage (src/levelmode/, started through
   // `game.onStage(key)`, which main.js wires; unwired, its card does nothing). Stages not open yet are left off.
-  function stories() {
-    redraw = stories;
-    const body = screen('stages-screen', t('menu.home.story.title'), t('menu.stories.lede'), home);
+  // `back` the screen its Back returns to: home, or Settings when it was opened from Settings' More (Level Mode).
+  function stories(back = home) {
+    redraw = () => stories(back);
+    const body = screen('stages-screen', t('menu.home.story.title'), t('menu.stories.lede'), back);
     // Its picture is the Hun River battle (Sarhu, 1619) the life ends in.
     const lifeCard = addBattleThumb(choice({ glyph: 'book', kicker: t('menu.stories.life.kicker'), title: t('menu.stories.life.title'), text: t('menu.stories.life.text'), onClick: () => { close(); game.story?.(); }, tone: 'gold' }), 'sarhu');
     const life = withStory(lifeCard, { title: t('menu.stories.life.title'), kicker: t('menu.stories.life.kicker'), lines: [t('menu.stories.life.text')] });
