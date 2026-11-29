@@ -812,7 +812,8 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
       // (Over the ear the edge does not thin onto the skin: it lies over the ear's top, which stands out from it.)
       const overShare = overEar > 0.01 ? Math.min(1, overEar / Math.max(1e-6, cap.overEars)) : 0;
       if (!bare && !hangsHere) thickness *= 1 - (1 - HAIR_MASS.edgeThin) * hairSmoothstep(0.8, 1, share) * (1 - overShare);
-      if (overShare) thickness += HAIR_MASS.ear[2] * overShare * hairSmoothstep(leave - overEar - 0.1, leave - 0.12, polar);
+      const earLift = overShare ? HAIR_MASS.ear[2] * overShare * hairSmoothstep(leave - overEar - 0.1, leave - 0.12, polar) : 0;
+      thickness += earLift;
       let length = radial.length() + thickness * r;
       // A rounded volume: blown out to it, coming back in towards the scalp at the hairline.
       const reach = bare ? 0 : roundReach(cap.round, radial.clone().normalize(), r);
@@ -827,7 +828,8 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
       const point = centre.clone().add(radial.setLength(length));
       if (swell) point.addScaledVector(new THREE.Vector3(Math.cos(polar) * Math.cos(azimuth), -Math.sin(polar), Math.cos(polar) * Math.sin(azimuth)), swell * sag * r);
       points.push(point);
-      stand.push(Math.max(0, thickness));
+      // (Less what stands it off an ear: that is the ear under it, not a volume of hair that springs, HAIR_MASS.volumeFrom.)
+      stand.push(Math.max(0, thickness - earLift));
     }
     const scalpLength = hairLengthsOf(points).at(-1);
     // Its lock, and where across it the column lies (its ridge: 1 at the lock's middle, towards 0 at the gaps either side).
