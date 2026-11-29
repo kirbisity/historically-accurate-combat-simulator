@@ -15,13 +15,20 @@
 //           Per tap: whether it landed, the time from the tap to the blow,
 //           and how the rider was left (his horse's pace, the man ahead of
 //           him or not).
+//   melee   the player in a mêlée, not a charge: his horse walked up beside
+//           the man (the stick at a walk on a line `side` m off him) and
+//           reined in there, the attack tapped every 1.2 s once the man is
+//           within 2.5 m of his hips; the stick let go to stand, taken up
+//           again to walk on round him if he gets behind. Per tap: whether a
+//           blow went, and whether it met him (or his guard); and what the
+//           horse did to him (trampled).
 // A bout runs until the man is out or the rider is off his horse (or the time
 // is up): per minute is per minute of a rider at a man. A blow "connects"
 // when it meets the man or his guard (landed or blocked);
 // a blow on his horse does not count (these men have none).
 // Usage: node tools/mounted-reach.js [seeds] [seconds] [mode ...] [-- rider ...]
-//   modes: ai player early assist (all four by default)
-//   riders: sabre sword lance (all by default); the men on foot: a yari man and a knight on foot (long sword, plate)
+//   modes: ai player early assist melee (all five by default)
+//   riders: sabre sword katana lance (all by default); the men on foot: a yari man and a knight on foot (long sword, plate)
 
 import { P, PRESETS } from '../src/body.js';
 import { thinkAll } from '../src/ai.js';
@@ -41,6 +48,7 @@ const FIELD = { halfX: 30, halfZ: 20 };
 export const RIDERS = {
   sabre: { label: 'sabre (kheshig, steppe horse)', inputs: { ...PRESETS.saber, style: 'saberShield' }, move: 'gladiusCut' },
   sword: { label: 'long sword (Sir Edric, destrier)', inputs: { ...PRESETS.knight }, move: 'oberhau' },
+  katana: { label: 'katana (Takeda Shingen)', inputs: { ...PRESETS.samurai }, move: 'kesagiri' },
   lance: { label: 'lance (Maximilian, destrier)', inputs: { ...PRESETS.maximilian }, move: 'lanceThrust' },
 };
 export const MEN = {
@@ -176,13 +184,51 @@ export function assistBout(riderKey, manKey, seed, length = seconds) {
   return { taps, connects: connects(world, me.id), minutes: world.time / 60 };
 }
 
+/** The player in a mêlée (see the head of the file): taps, blows made, blows that met the man, and his tramplings. */
+export function meleeBout(riderKey, manKey, seed, length = Math.min(seconds, 20), { side = 1.3 } = {}) {
+  const world = riderAndMan(riderKey, manKey, seed);
+  const [me, man] = world.fighters;
+  const orders = newOrders();
+  let taps = 0;
+  let nextTap = 0;
+  const thrown = me.stats.thrown;
+  runWhile(world, length, (w, dt) => {
+    thinkAll(w, dt, new Set([me.id]));
+    orders.stick = null;
+    if (me.mount && man.state === 'up') {
+      const horse = me.mount;
+      const at = point(man.x, P.pelvis);
+      const to = [at[0] - horse.at[0], at[2] - horse.at[1]];
+      const distance = Math.hypot(to[0], to[1]);
+      const forward = yawRotate([1, 0, 0], horse.yaw);
+      // (Walked up on his weapon side, and on round him at a walk once he is behind; reined in beside him.)
+      const ahead = (forward[0] * to[0] + forward[2] * to[1]) / Math.max(distance, 1e-6);
+      if (distance > 2.2 || ahead < -0.3) {
+        const left = [-to[1] / distance, to[0] / distance];
+        const pass = [at[0] + left[0] * side - horse.at[0], at[2] + left[1] * side - horse.at[1]];
+        const way = Math.hypot(pass[0], pass[1]);
+        orders.stick = { dir: [pass[0] / way, pass[1] / way], amount: 0.35 };
+      }
+      const hips = point(me.x, P.pelvis);
+      if (w.time >= nextTap && !me.punch && Math.hypot(at[0] - hips[0], at[2] - hips[2]) < 2.5) {
+        orders.requests.push({ move: RIDERS[riderKey].move, zone: 'head', strength: 'quick', at: w.time });
+        taps += 1;
+        nextTap = w.time + 1.2;
+      }
+    }
+    directFighter(w, me, orders, dt);
+  });
+  const trampled = world.events.filter((event) => event.kind === 'trampled' && event.fighter === man.id).length;
+  return { taps, blows: me.stats.thrown - thrown, connects: connects(world, me.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === me.id).length, trampled, down: man.state !== 'up', minutes: world.time / 60 };
+}
+
 const fmt = (value, digits = 1) => (Number.isFinite(value) ? value.toFixed(digits) : '-');
 const median = (values) => {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
   return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : NaN;
 };
 
-const modes = modeArgs.length ? modeArgs : ['ai', 'player', 'early', 'assist'];
+const modes = modeArgs.length ? modeArgs : ['ai', 'player', 'early', 'assist', 'melee'];
 const riders = riderArgs.length ? riderArgs : Object.keys(RIDERS);
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const mode of modes) {
@@ -204,6 +250,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           for (const tap of all) ends[tap.end ?? 'running'] = (ends[tap.end ?? 'running'] ?? 0) + 1;
           console.log(`${label}: ${all.length} taps, ${hits.length} hit (${fmt((100 * hits.length) / Math.max(1, all.length), 0)} %), tap to blow median ${fmt(median(hits.map((tap) => tap.toHit)), 2)} s (from ${fmt(median(all.map((tap) => tap.from)))} m), tap to reins back median ${fmt(median(all.map((tap) => tap.handedBack - tap.at)))} s, connects per minute ${fmt(blows / minutes)}`);
           console.log(`         ended: ${Object.entries(ends).map(([end, count]) => `${end} ${count}`).join(', ')}; reins back at a median ${fmt(median(all.map((tap) => tap.pace)))} m/s, facing him (within 45°) ${all.filter((tap) => tap.facing > Math.cos(Math.PI / 4)).length} of ${all.length}`);
+          continue;
+        }
+        if (mode === 'melee') {
+          const tally = { taps: 0, blows: 0, connects: 0, landed: 0, trampled: 0, down: 0, minutes: 0 };
+          for (let seed = 1; seed <= seeds; seed += 1) {
+            const bout = meleeBout(riderKey, manKey, seed);
+            for (const key of Object.keys(tally)) tally[key] += Number(bout[key]);
+          }
+          console.log(`${label}: ${tally.taps} taps, ${tally.blows} blows (${fmt((100 * tally.blows) / Math.max(1, tally.taps), 0)} % of taps), ${tally.connects} connect (${tally.landed} landed: ${fmt((100 * tally.connects) / Math.max(1, tally.blows), 0)} % of blows), ${fmt(tally.connects / tally.minutes)} per minute; trampled ${tally.trampled}; the man down in ${tally.down} of ${seeds}`);
           continue;
         }
         const tally = { passes: 0, thrown: 0, connects: 0, landed: 0, minutes: 0 };

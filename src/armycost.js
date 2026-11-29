@@ -10,6 +10,14 @@
 // price and wage series and armour studies (named per figure, as quoted secondhand in the general literature); where a
 // figure is an estimate with no recorded price behind it, it says so.
 //
+// The costs are in silver at purchasing-power parity, "silver (PPP)", on the principle of GDP (PPP): an ounce paid in one place
+// and time is counted for what it bought there and then, not for its weight. Silver bought more in some places than others
+// (more in Ming China than in 1840s Britain), so two armies' nominal ounces are not the same resources. Each period's
+// prices (ERA_PRICES) are in its own nominal silver; buyingPower turns them into the reference's ounces by what an ounce
+// bought there in grain, the staple every army ate: an ounce of Western Europe c. 1415 (ARMY_COST.pppGrain) is the unit.
+// A man's food is costed as delivered to the field, not as bought: carrying grain to an army cost more than the grain
+// (ARMY_COST.haul).
+//
 // Nothing here fights: the setup screen shows these costs, and a random army is generated to a budget (randomarmy.js).
 
 import { normaliseInputs } from './body.js';
@@ -30,6 +38,19 @@ export const ARMY_COST = {
   // *Nutrient Requirements of Horses*), most of it hay and grass, which cost about half what bread grain did a calorie.
   fodderKcal: 25000,
   fodderPrice: 0.5,
+  // An army's food (and its horses' fodder) cost this many times its price at market by the time it reached the men: the
+  // carriage, the carriers' and the beasts' own eating on the road, and what spoiled or was lost. Shen Kuo worked it out
+  // for the Song (*Mengxi Bitan* 11, c. 1088): a porter carries 6 dou of rice and eats 2 sheng a day, so with one porter a
+  // soldier an army can march 9 days out and back, with three porters a soldier 16 days, the porters eating most of what
+  // they carry; the Ming's and the Qing's frontier grain was reckoned the same way, several dan spent to set one dan down
+  // at the border (Perdue, *China Marches West*, 2005, on the Qing's Zunghar campaigns). In Europe, Diocletian's Price
+  // Edict of 301 has a 1,200 lb wagon-load of wheat doubling its price in some 300 miles of road (Jones, *The Later Roman
+  // Empire*, 1964); a campaign far from water was worse. Three times, for a season's campaign fed from depots by road and
+  // river: grain at market, and twice it again to get it there. One rule for every army; a machine eats nothing.
+  haul: 3,
+  // The reference for the silver (PPP): the grain price (an ounce per 1,000 kcal) of Western Europe c. 1415, the medieval
+  // period's (ERA_PRICES.medieval.grain). A period whose grain cost more silver has its ounces counted for less.
+  pppGrain: 0.003,
 };
 
 // The price of armour goes about as the square of its metal's proof (outfits.js ARMOUR_METALS): better steel took more fuel,
@@ -73,8 +94,15 @@ export const ERA_PRICES = {
     grain: 0.003, ration: 3, wage: 0.17, doubling: 0.4, clothes: 0.7, cloth: 0.4, metal: 0.9,
     weapons: { haft: 0.3, blade: 1, bow: 1, crossbow: 3, gun: 2.5, shield: 0.4 }, horse: 35,
   },
-  // Ming China, Sengoku Japan and the Later Jin, c. 1590. The tael ~37 g (1.2 oz); silver bought much more in East Asia than in
-  // Europe (gold to silver 1:6-8 against 1:12), so the same men cost fewer ounces. Rice ~0.6 tael the shi of ~77 kg in the
+  // Ming China, Sengoku Japan and the Later Jin, c. 1590. The tael ~37 g (1.2 oz). In grain an ounce bought a little more here
+  // than in Western Europe c. 1415 (buyingPower: some 1.15 times, as rice against wheat below), and about as much as in
+  // 1750s London against Beijing (the subsistence basket 1.14 times dearer in London: Allen, Bassino, Ma, Moll-Murata and
+  // van Zanden, 'Wages, prices, and living standards in China, 1738-1925', *Economic History Review* 64 S1, 2011, table 5);
+  // what was far lower in silver was pay (the same paper: London's labourer earned four times Beijing's), so an East Asian
+  // man costs fewer ounces mostly because he was paid and kitted with less, not because his ounces bought more. Japan's rice
+  // was dearer in silver than China's (Osaka ~20-30 monme the koku of ~150 kg in the early 1600s, rising to ~60 by 1700:
+  // Iwahashi 1981, as quoted secondhand; hence Japan's silver flowing to China), but its armies are costed at the Ming
+  // figures here, the period's one East Asian table. Rice ~0.6 tael the shi of ~77 kg in the
   // 1580s-90s (Wang Yeh-chien's Jiangnan series, as quoted secondhand): ~0.0026 oz a Mcal. The Ming line soldier about a tael
   // a month (~0.04 oz a day at his skill: Huang, *Taxation and Governmental Finance in Sixteenth-Century Ming China*, 1974), a
   // general's household man (jiading) several times it; an ashigaru 2-3 ryō a year, a lesser samurai 15-20 koku: `doubling`
@@ -84,13 +112,24 @@ export const ERA_PRICES = {
     grain: 0.0026, ration: 1.5, wage: 0.04, doubling: 0.14, clothes: 0.25, cloth: 0.15, metal: 0.45,
     weapons: { haft: 0.15, blade: 0.5, bow: 0.4, crossbow: 0.6, gun: 1, shield: 0.15 }, horse: 12,
   },
-  // The 1840s (the Napoleonic armies' heirs, the Opium War's British and Qing). The shilling ~5.2 g of silver (0.168 oz).
+  // The 1840s in Britain (the Napoleonic armies' heirs, the Opium War's British). The shilling ~5.2 g of silver (0.168 oz).
   // Wheat ~66 s the quarter in 1840 (the Corn Law years; the Qing's rice cheaper): ~0.012 oz a Mcal. The British private
   // 1 s 1 d a day (~0.18 oz at his skill, 0.6). A Land Pattern musket ~£1 (Bailey, *British Military Flintlocks*, 2009),
   // a cavalry remount ~£20-£40. The cuirass and the rest are estimates.
   industrial: {
     grain: 0.012, ration: 2, wage: 0.1, doubling: 0.3, clothes: 1.5, cloth: 0.5, metal: 0.4,
     weapons: { haft: 0.3, blade: 1.5, bow: 1, crossbow: 1, gun: 3.5, shield: 0.5 }, horse: 70,
+  },
+  // The Qing of the Opium War, c. 1840 (the Green Standard, the villagers of Sanyuanli). Rice at Canton ~$2-3 the picul of
+  // 60.5 kg (the *Canton Register*'s market reports, 1830s; the Spanish dollar ~24 g of silver), ~1 g of silver a kilo as in
+  // the 1750s (0.024 taels the kilo at Canton: Allen et al. 2011): ~0.009 oz a Mcal, so an ounce bought a third more grain
+  // than in Britain. The Green Standard's foot soldier 1-1.5 taels a month and a ration of rice, its war soldier (zhanbing)
+  // the more, a banner cavalryman 3 taels (Luo Ergang, *Lüying bingzhi*, 1945, as quoted secondhand): ~0.05 oz a day at his
+  // skill, `doubling` 0.2. Kit, weapons and the horse are the Ming's estimates carried to the 1840s at the rise in rice
+  // (about 3.5 times since the 1590s).
+  qing: {
+    grain: 0.009, ration: 1.5, wage: 0.05, doubling: 0.2, clothes: 0.9, cloth: 0.5, metal: 1.6,
+    weapons: { haft: 0.5, blade: 1.7, bow: 1.4, crossbow: 2, gun: 3.5, shield: 0.5 }, horse: 40,
   },
   // The 2020s at ~$20 an ounce. Wheat ~$200 a tonne: ~0.003 oz a Mcal. A US Army private's base pay ~$2,400 a month (~4 oz a
   // day at his skill, 0.55); body armour and helmet ~$1,500, an M4 ~$1,000, a pistol ~$500; a horse ~$3,000.
@@ -111,7 +150,7 @@ const FACTION_ERA = {
 };
 const KIT_ERA = {
   hanSoldier: 'ancient', hanCavalry: 'ancient', xiongnu: 'ancient', hun: 'ancient', hunNoble: 'ancient',
-  greenStandard: 'industrial', cantonVillager: 'industrial',
+  greenStandard: 'qing', cantonVillager: 'qing',
 };
 
 // Men paid far above what their training alone would earn: the centurion, at ~15 times the legionary's pay under Domitian
@@ -127,6 +166,14 @@ const MACHINE_KITS = { go2Dog: 150, spotDog: 6250, vision60Dog: 7500, humanoid: 
 /** A man's period: his kit's, if it is of another than his faction's, else his faction's (ERA_PRICES key). */
 export function eraOf(inputs) {
   return KIT_ERA[inputs.outfit?.kind] ?? FACTION_ERA[factionOf(inputs)] ?? 'medieval';
+}
+
+/**
+ * What an ounce of silver of a man's period bought, in the reference's ounces (ARMY_COST.pppGrain): the reference's grain
+ * price over his period's. Multiply a nominal cost by it for the cost in silver (PPP).
+ */
+export function buyingPower(inputs) {
+  return ARMY_COST.pppGrain / ERA_PRICES[eraOf(inputs)].grain;
 }
 
 /** What kind of arm a weapon is, for its price: a bow, a crossbow (a bolt shot from a stock), a gun, a blade, or a haft (spear, polearm, club, staff, javelin). */
@@ -171,9 +218,10 @@ function horsePrice(inputs, prices) {
 }
 
 /**
- * What a man cost to field for a campaign season, in silver ounces: `kit` (armour, weapons, horse, bought once), `food` (his
- * daily calories, and his horse's fodder, for ARMY_COST.days at his period's grain price), `wage` (his day's pay by his
- * training and standing, for as long), and their `total`.
+ * What a man cost to field for a campaign season, in silver ounces at purchasing-power parity (buyingPower): `kit` (armour,
+ * weapons, horse, bought once), `food` (his daily calories, and his horse's fodder, for ARMY_COST.days at his period's
+ * grain price, delivered: ARMY_COST.haul), `wage` (his day's pay by his training and standing, for as long), and their
+ * `total`; `nominal` the total in his own period's ounces, as paid.
  */
 export function manCost(raw) {
   const inputs = normaliseInputs(raw);
@@ -184,13 +232,15 @@ export function manCost(raw) {
   const kit = (machine ?? 0) + prices.clothes + armourPrice(inputs, prices) + weaponsPrice(inputs, prices) + horsePrice(inputs, prices);
   const fodder = isMounted(inputs) && !spec.machine ? ARMY_COST.fodderKcal * ARMY_COST.fodderPrice : 0;
   const eats = spec.machine ? 0 : inputs.calories;
-  const food = ((eats * prices.ration + fodder) / 1000) * prices.grain * days;
+  const food = ((eats * prices.ration + fodder) / 1000) * prices.grain * ARMY_COST.haul * days;
   const daily = spec.machine ? 0 : prices.wage * 2 ** ((inputs.skill - ARMY_COST.wageSkill) / prices.doubling) * (STATUS[kind] ?? 1);
   const wage = daily * days;
-  return { kit, food, wage, total: kit + food + wage };
+  const nominal = kit + food + wage;
+  const ppp = buyingPower(inputs);
+  return { kit: kit * ppp, food: food * ppp, wage: wage * ppp, total: nominal * ppp, nominal };
 }
 
-/** What an army cost to field (silver ounces): its men's manCost totals. */
+/** What an army cost to field (silver ounces, PPP): its men's manCost totals. */
 export function armyCost(cast) {
   return cast.reduce((sum, inputs) => sum + manCost(inputs).total, 0);
 }

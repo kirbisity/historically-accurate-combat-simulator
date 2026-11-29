@@ -317,7 +317,8 @@ function ringFloor(world) {
 const perilMarks = createPerilMarks(scene);
 const executeMarks = createExecuteMarks(scene);
 // The training yard's bow and harness, lit in gold, and the harness's frame (yardkit.js).
-const yardKit = createYardKit(scene);
+// (On the stand, the harness he will wear: the trainee as yardPutOn will make him.)
+const yardKit = createYardKit(scene, { harnessOf: () => normaliseInputs(structuredClone({ ...state.rosters.red[0], ...YARD.armoured })) });
 // The battle tutorial's guides on the field: the range ring and the road round the flank (battleguide.js).
 const battleGuide = createBattleGuide(scene);
 // His place in the line in a story battle (story/placemark.js): a ring at his slot, an arrow to it while he is out of it.
@@ -3979,6 +3980,8 @@ function yardPutOn() {
   const trainee = yardTrainee();
   yardRemake(trainee, { ...state.rosters.red[0], ...YARD.armoured });
   trainee.offerWrestle = false;
+  // (Put on by skipping ahead to the knight as well: the stand left empty.)
+  for (const stand of state.world.kitStands ?? []) stand.taken = true;
 }
 
 /** What a step needs of the yard as it begins. */

@@ -1748,6 +1748,11 @@ export const WORLD = {
     // into the pommel, not out of the saddle (a third: the bow of a war saddle stands a hand above the thigh, the legs braced
     // forward against the stirrups take the rest as they can). Across or from behind it holds nothing.
     seat: { speed: 5, pommel: 0.35, across: 0.55, horseShare: 0.2, kickFree: 3, carried: 0.5, grip: 0.25 },
+    // reach: leaning out of the saddle to cut at a man below and beside him (physics/mounted.js saddleReach): his trunk tipped
+    // over about his hips toward the mark, as far as brings it within the stroke's distance (the arm `easy` out and the
+    // blade's contact share), at most `most` rad (~40°); in at `inHz`, back up at `outHz`. Leaned all the way out the seat
+    // holds `seat` less (keepSeat). (A lean to 57° was tried, 2026-11-29: ~10 cm more reach, but a sabre's cut at the
+    // gallop met a yari man less often, 0.87 a pass against 0.95, and in a mêlée no more blows met: tools/mounted-reach.js.)
     reach: { easy: 0.6, most: 0.7, steps: 14, inHz: 3, outHz: 1.2, damping: 1, seat: 0.35 },
     coupling: { forms: { couched: 0.6, twoThrust: 0.35, oneThrust: 0.12, twoSwing: 0.04, oneSwing: 0.03 }, across: 0.4, horse: 0.167 },
     twist: 1.3,
@@ -1788,7 +1793,12 @@ export const WORLD = {
     // pace ahead is still his to cut at, leaning out); behind him, or square beside
     // him, his arm cannot come round past his own body and the saddle's cantle, nor his eye follow, so a horse taken in the
     // flank (the T-bone) carries a rider who can neither strike nor parry.
+    // `armSide` (rad, 2026-11-29): on his sword arm's own side the arm does not come across his body: his shoulders turned
+    // and his trunk leaned out over that side (saddleReach), it goes round to square beside him and a little past, as the
+    // cavalry sword exercises taught it (the 1796 drill's cuts at infantry to the right, its right and rear protects): the
+    // man at his stirrup is his to cut at and guard against; behind him, and square on his bridle side, still not.
     arc: 1.5,
+    armSide: 1.75,
     // The one thing a horse will not be ridden into: a hedge of points (physics/mounted.js hedgeBalk). Looking `look` m ahead (its
     // stopping distance from the gallop to a canter and some: ~11 m at its pulling up, so it sees them in time to check)
     // across `width` m either side of its line, it counts the enemy's levelled long points (a held weapon of `long` m or more

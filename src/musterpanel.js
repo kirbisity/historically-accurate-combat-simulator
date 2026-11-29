@@ -11,7 +11,7 @@
 // Everything here works on the screen's state handed in as `ctx` (musterview.js): its sides, its view, and the changes it
 // may make (own, replaceMen, adopt, clearSide...). Nothing here touches the map.
 
-import { manCost } from './armycost.js';
+import { ARMY_COST, manCost } from './armycost.js';
 import { formationsOf } from './muster.js';
 import { FACTIONS } from './outfits.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
@@ -155,7 +155,7 @@ export function drawStrip(ctx) {
         ariaLabel: t('muster.unitCard', { unit: name, n: count, cost }),
         // (Tapped again, the unit is put down: with none picked, a tap on a man takes him out.)
         onclick: () => { view.brush[corner] = on ? null : unit.id; ctx.refresh(); },
-      }, pic, panelEl('span', { className: 'c' }, panelEl('b', { textContent: cost }), ' oz')));
+      }, pic, panelEl('span', { className: 'c', title: t('muster.ppp') }, panelEl('b', { textContent: cost }), panelEl('small', { textContent: t('muster.ozUnit') }))));
     if (on && ctx.army) card.append(panelEl('button', { type: 'button', className: 'setup-card-edit', title: t('muster.editUnit', { unit: name }), ariaLabel: t('muster.editUnit', { unit: name }), onclick: () => openEditor(ctx, corner, unit) }, uiIcon('pencil')));
     return card;
   }));
@@ -166,11 +166,11 @@ export function drawStrip(ctx) {
 // ---- The tools -------------------------------------------------------------------------------
 
 /** A slider with words at its ends and in its middle (the tier's levies / tier / elite). */
-function panelSlider({ className, min, max, step, value, words, label, oninput, onchange }) {
+function panelSlider({ className, min, max, step, value, words, label, title, oninput, onchange }) {
   const input = panelEl('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value), ariaLabel: label });
   input.addEventListener('input', () => oninput?.(Number(input.value)));
   input.addEventListener('change', () => onchange?.(Number(input.value)));
-  return panelEl('label', { className: `setup-slider ${className}` }, panelEl('span', { className: 'lab' }, ...words.map((word) => (word instanceof Node ? word : panelEl('span', { textContent: word })))), input);
+  return panelEl('label', { className: `setup-slider ${className}`, ...(title ? { title } : {}) }, panelEl('span', { className: 'lab' }, ...words.map((word) => (word instanceof Node ? word : panelEl('span', { textContent: word })))), input);
 }
 
 /**
@@ -229,7 +229,7 @@ export function drawTools(ctx) {
   const showBudget = (scale) => { budgetWords.textContent = t('muster.oz', { n: ounces(ownCost * scale) }); };
   showBudget(view.budgetScale);
   const budget = panelSlider({
-    className: 'budget', min: Math.log2(least), max: Math.log2(most), step: 0.1, value: Math.log2(view.budgetScale), label: t('muster.budget'),
+    className: 'budget', min: Math.log2(least), max: Math.log2(most), step: 0.1, value: Math.log2(view.budgetScale), label: t('muster.budget'), title: t('muster.ppp'),
     words: [t('muster.budget'), budgetWords],
     oninput: (value) => showBudget(2 ** value),
     onchange: (value) => {
@@ -243,7 +243,8 @@ export function drawTools(ctx) {
     },
   });
   const save = toolButton('save', null, () => openSetups(ctx), { className: 'setup-save', title: t('muster.setups'), ariaLabel: t('muster.setups') });
-  tools.replaceChildren(clear, random, panelEl('div', { className: 'setup-sliders' }, tier, budget), save);
+  // (Random and the tier it rolls at side by side, one group: the slider acts at the button's next press.)
+  tools.replaceChildren(clear, panelEl('div', { className: 'setup-roll' }, random, tier), budget, save);
 }
 
 // ---- The sheets ------------------------------------------------------------------------------
@@ -325,8 +326,10 @@ export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, singl
   return [
     panelEl('div', { className: 'head' }, pic,
       panelEl('div', { className: 'who' }, panelEl('h3', { textContent: name }), panelEl('span', { className: 'sub', textContent: sub })),
-      panelEl('div', { className: 'per' }, perMan, perWas)),
-    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.fed') }), fedWords), fed),
+      panelEl('div', { className: 'per', title: t('muster.ppp') }, perMan, perWas)),
+    panelEl('p', { className: 'ppp', textContent: t('muster.ppp') }),
+    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.fed') }), fedWords), fed,
+      panelEl('span', { className: 'hint', textContent: t('muster.ed.fedNote', { n: ARMY_COST.haul }) })),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.armour') })), chips),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: sexLabel }), womenWords), women),
     ...(extra?.(current, draft) ?? []),

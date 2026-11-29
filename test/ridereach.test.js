@@ -10,9 +10,9 @@ import { riderAndMan } from '../tools/mounted-reach.js';
 
 const FIELD = { halfX: 30, halfZ: 20 };
 
-/** A rider standing his horse, and a man on foot standing still `out` m to his right (`ahead` m forward); nobody thinks. */
-function besideHim(riderInputs, out, ahead = 0.3) {
-  const w = createWorld([{ inputs: { ...structuredClone(riderInputs), mounted: true }, corner: 'red' }, { inputs: structuredClone(PRESETS.street), corner: 'blue' }], { seed: 3, arena: FIELD });
+/** A rider standing his horse, and a man on foot (`manInputs`) standing still `out` m to his right (`ahead` m forward); nobody thinks. */
+function besideHim(riderInputs, out, ahead = 0.3, manInputs = PRESETS.street) {
+  const w = createWorld([{ inputs: { ...structuredClone(riderInputs), mounted: true }, corner: 'red' }, { inputs: structuredClone(manInputs), corner: 'blue' }], { seed: 3, arena: FIELD });
   const [rider, man] = w.fighters;
   const horse = rider.mount;
   const right = yawRotate([0, 0, -1], horse.yaw);
@@ -259,4 +259,27 @@ test('a tap from the saddle on an enemy far off picks the one it lands on; none 
   assert.equal(fightUiChargePick(w, me, [5, 5], project), null, 'on nobody');
   const foot = riderAmongMen(34, false);
   assert.equal(fightUiChargePick(foot.w, foot.me, at(foot.distant), project), null);
+});
+
+test('from a halted horse a tap at a man within the lean\'s reach beside him is a blow at once, not a charge: the horse stays, the blade meets him, and each tap again is another', () => {
+  for (const [inputs, move] of [[PRESETS.saber, 'gladiusCut'], [PRESETS.samurai, 'kesagiri']]) {
+    // On his sword side, a little ahead: a pace out from the horse's barrel, where sitting up the blade falls short; a man in
+    // plate, who stays on his feet through the cuts.
+    const { w, rider, man } = besideHim(inputs, 1.4, 0.3, PRESETS.knight);
+    const orders = newOrders();
+    const start = [...rider.mount.at];
+    for (let tap = 0; tap < 3; tap += 1) {
+      orders.requests.push({ move, zone: 'head', strength: 'quick', at: w.time });
+      const thrown = rider.stats.thrown;
+      advance(w, 1 / 60, (world, dt) => directFighter(world, rider, orders, dt));
+      assert.ok(rider.stats.thrown > thrown, `${inputs.style}: tap ${tap + 1} is a blow at once`);
+      assert.ok(!orders.charge || orders.charge.reins === false, 'no charge has the reins');
+      advance(w, 1.2, (world, dt) => directFighter(world, rider, orders, dt));
+    }
+    const met = w.events.filter((event) => (event.kind === 'landed' || event.kind === 'blocked') && event.attacker === rider.id && event.defender === man.id).length;
+    assert.ok(met >= 2, `${inputs.style}: met him ${met} of 3`);
+    assert.ok(rider.mount, 'still in the saddle');
+    assert.ok(Math.hypot(rider.mount.at[0] - start[0], rider.mount.at[1] - start[1]) < 0.6, 'the horse stood');
+    assert.equal(w.events.filter((event) => event.kind === 'trampled').length, 0, 'nobody ridden down');
+  }
 });
