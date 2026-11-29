@@ -353,9 +353,11 @@ export const PHOTO_MAKEUP = {
   contourShare: 0.7,
   // Blush: a sheer layer (a tint over the skin's own texture) at this share at full, built up as `blushDepth` coats (the
   // tint's ratio to the skin raised to it: one coat of a pink on a fair skin barely shows, the chart's flushes are several),
-  // its ellipse this many times as wide as tall, widened by half again when swept up to the temple. The tint never
+  // its ellipse this many times as wide as tall (1.25: a round on the cheek's apple; at 1.6 its top edge lay level across
+  // the cheek), widened by half again when swept up to the temple. Its edge falls off as a bell squared: nothing left at
+  // twice its radius, no flat core. The tint never
   // lightens the skin as a whole (its luminance held to 1): a pink on a deep skin is a rosy cast, not a chalky glow.
-  blushShare: 1, blushDepth: 1.6, blushAspect: 1.6,
+  blushShare: 1, blushDepth: 1.6, blushAspect: 1.25,
   // Eye shadow on the lid: the lid's ellipse in eye half-widths and half-heights (its centre raised by `lidRise` and
   // `reachRise` of them), and how much higher and wider `reach` and `smoke` carry it; it is solid to `lidCore` of its radius,
   // smoked to that less `smokeBlur`. (The chart's lids are coloured from the lashes to the crease, two to three eye-heights
@@ -455,7 +457,8 @@ function makeupGLSL() {
   vec2 mkD = mkF - vec2(faceMkBlush.z * 2.0, faceMkBlush.y);
   mkD = vec2(dot(mkD, vec2(cos(mkTilt), -sin(mkTilt))), dot(mkD, vec2(sin(mkTilt), cos(mkTilt))));
   vec2 mkR = vec2(faceMkBlush.w * ${f(m.blushAspect)} * (1.0 + 0.5 * faceMkBlushLift), faceMkBlush.w);
-  float mkBlush = exp(-dot(mkD / mkR, mkD / mkR)) * faceMkBlush.x * mkBare;
+  float mkBell = exp(-0.5 * dot(mkD / mkR, mkD / mkR));
+  float mkBlush = mkBell * mkBell * mkBell * min(1.0, faceMkBlush.x) * mkBare;
   vec3 mkTint = pow(faceMkBlushC / MK_NEUTRAL, vec3(${f(m.blushDepth)}));
   mkTint /= max(1.0, mkLum(mkTint));
   mkBase *= mix(vec3(1.0), mkTint, ${f(m.blushShare)} * mkBlush);

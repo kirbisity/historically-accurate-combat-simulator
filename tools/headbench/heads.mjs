@@ -12,7 +12,8 @@
 // body under this bench's light, 42 cm of it: the neck's join is judged there; with body-front the answer carries the
 // drawn colours of cheek, chin, neck and upper chest). The answer printed: each head's lid at rest, and the
 // page's errors. BEARD=full (or goatee, mustache) in the environment gives the men that beard;
-// MAKEUP=<a look of facecustom/makeup.js> makes each a made face that wears its reference face with that makeup.
+// MAKEUP=<a look of facecustom/makeup.js> makes each a made face that wears its reference face with that makeup;
+// PRESET=<a fighter preset> dresses each as that preset (its helmet and hair kept: the body tiles show the headgear on the face's head).
 import { writeFileSync } from 'node:fs';
 import { openPage } from './cdp.mjs';
 const [out, sizeText, kindsText, ...faces] = process.argv.slice(2);
@@ -20,7 +21,7 @@ const page = await openPage();
 if (!(await page.game())) { console.log('the game did not come up; errors:', JSON.stringify(page.errors.slice(0, 6))); await page.close(); process.exit(1); }
 const result = await page.evaluate(`(async () => {
   boxer.skipIntro?.(); boxer.closeMenus?.();
-  const base = boxer.presets.contender.look ?? {};
+  const process_preset = ${JSON.stringify(process.env.PRESET ?? 'contender')}; const base = boxer.presets[process_preset].look ?? {}; const geared = process_preset !== 'contender';
   const process_beard = ${JSON.stringify(process.env.BEARD ?? 'none')}; const process_makeup = ${JSON.stringify(process.env.MAKEUP ?? null)};
   const faces = ${JSON.stringify(faces)}; const kinds = ${JSON.stringify(kindsText.split(','))}; const size = ${Number(sizeText)};
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -33,7 +34,7 @@ const result = await page.evaluate(`(async () => {
   const info = [];
   for (let row = 0; row < faces.length; row += 1) {
     const sex = /-w[1-4]$/.test(faces[row]) ? 'female' : 'male';
-    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: process_beard, faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row], ...(process_makeup ? { faceCustom: { sex, photo: faces[row], makeup: process_makeup } } : {}) } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
+    boxer.fight([{ preset: process_preset, name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, ...(geared ? {} : { hairStyle: sex === 'female' ? 'bun' : 'cleanShort' }), facialHair: process_beard, faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row], ...(process_makeup ? { faceCustom: { sex, photo: faces[row], makeup: process_makeup } } : {}) } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
     boxer.finishBuilding?.(); boxer.finishSkins?.();
     // (Not paused from the start: the body is painted in the face's skin over the fight's first frames, and a fight
     // paused at once shows a head on a body still in its kit's skin.)
@@ -72,7 +73,7 @@ const result = await page.evaluate(`(async () => {
         read(patches);
         // (And the same with the face's map a flat neutral and no relief: the head in the body's plain skin, shaded as it
         // is. What differs between the two is the map's doing; what differs between patches in this one is the light's.)
-        const skinMaterial = head.shell.mesh.material; const uniformsNow = skinMaterial.userData.scalp;
+        const skinMaterial = head.shell.mesh.material; const uniformsNow = skinMaterial.userData.scalp; uniformsNow.faceFineGain ??= { value: 0 };
         const kept = [skinMaterial.map, uniformsNow.faceFineGain.value, skinMaterial.normalScale.x];
         const neutral = new THREE.DataTexture(new Uint8Array(4).fill(Math.round(0.45 * 255)), 1, 1, THREE.RGBAFormat); neutral.needsUpdate = true;
         skinMaterial.map = neutral; uniformsNow.faceFineGain.value = 0; skinMaterial.normalScale.set(0, 0);
@@ -83,7 +84,7 @@ const result = await page.evaluate(`(async () => {
       (home ?? scene).add(fighterView.group); if (!home) scene.remove(fighterView.group);
       sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
     }
-    const head = boxer.state.views[0].head; const mesh = head.shell.mesh; const painted = mesh.material; const uniforms = painted.userData.scalp;
+    const head = boxer.state.views[0].head; const mesh = head.shell.mesh; const painted = mesh.material; const uniforms = painted.userData.scalp; uniforms.faceFineGain ??= { value: 0 };
     info.push({ face: faces[row], worn: painted.userData.photoFace ?? null, lid: painted.userData.lid?.value ?? null, patches });
     if (painted.userData.lid) painted.userData.lid.value = 0;
     if (mesh.geometry.userData.headLod) mesh.geometry.setIndex(mesh.geometry.userData.headLod.near);

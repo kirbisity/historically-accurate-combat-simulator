@@ -101,12 +101,17 @@ ASYM_RANGE = (0.75, 1.33)
 # forehead's own lightness over `round` texels about it is a lock of hair's shadow or a crease, lit again on the head
 # model as a smudge or a line that the photograph does not show at a glance, and is filled from the skin beside it.
 # (It was once filled from its mirror image, which a shadow across both sides passed through.)
-FOREHEAD = {'clear': 0.02, 'dark': 0.93, 'round': 14}
+# `corner`: at the forehead's sides, skin under this share of the forehead's middle's lightness is a mark too.
+# `temple`: the same test beside the eyes, from this many half eye-distances out from the face's middle (easing in to the second).
+FOREHEAD = {'clear': 0.02, 'dark': 0.93, 'round': 14, 'temple': (1.55, 1.8), 'corner': 0.86}
 # The head model ends at the jaw (src/headlattice.js HEAD_LATTICE.lid, the chin's row): the body's neck, in the fighter's
 # flat skin colour, meets it there. So the map is that skin colour by that row, eased to it over NECK_FADE of the atlas's
 # height above it (two centimetres: a beard thins out over them): a photo's shade under the jaw, a beard or the profile's side carried to the last row
 # stood against the neck as a hard edge along the jaw.
 NECK_FADE = 0.08
+# A bearded man's lower face is eased to his skin from this far above the jaw line (the atlas's height: under the lower
+# lip down).
+BEARD_FADE = 0.16
 # The sockets' and the nose's sides' shade lifted: over a blur of `sigma` texels, by no more than `range`, `share` of it;
 # `socket` the sockets' reach about each eye (Gaussian, shares of the atlas's width and height), `nose` the bridge's half
 # width (share of the width), from the eyes' row to the nostrils'.
@@ -445,8 +450,18 @@ def build(fid, entry, closeup, out):
     # forehead round it is filled from the skin beside it.
     spec = FOREHEAD
     over_brows = smoothstep(R_BROW * H - spec['clear'] * H, R_BROW * H - (spec['clear'] + 0.025) * H, YY) * oval
+    # (And at the temples, beside the brows' tails and the eyes' outer corners down to the eyes' row: hair falls there too,
+    # and its shadow stood on the head as a grey mark beside the eye. Not the brows themselves.)
+    brow_hair = np.clip(blur(sample(polygon_mask(img.shape, [P[BROWS[0]], P[BROWS[1]]]), sx, sy), 2.0) * 3, 0, 1)
+    temples = smoothstep(spec['temple'][0] * E, spec['temple'][1] * E, np.abs(XX - CX)) * smoothstep(ER + 0.03 * H, ER + 0.01 * H, YY) * oval * (1 - brow_hair)
+    over_brows = np.maximum(over_brows, temples)
+    # (A whole corner of the forehead under a fall of hair is not darker than the skin round it, being all of what is round
+    # it: at the forehead's sides the test is also against the forehead's middle, `corner` of its lightness and under.)
+    middle_patch = (np.abs(XX - CX) < 0.6 * E) & (YY < R_BROW * H - (spec['clear'] + 0.025) * H) & (YY > R_BROW * H - 0.11 * H) & (oval > 0.8)
+    corners = smoothstep(1.0 * E, 1.3 * E, np.abs(XX - CX)) * over_brows
     light = lum(flat); round_it = blur(light * oval, spec['round']) / np.maximum(blur(oval, spec['round']), 1e-3)
     marked = smoothstep(spec['dark'], spec['dark'] - 0.05, light / np.maximum(round_it, 1e-3)) * over_brows
+    if middle_patch.sum() > 50: marked = np.maximum(marked, smoothstep(spec['corner'], spec['corner'] - 0.07, light / max(float(np.median(light[middle_patch])), 1e-3)) * corners)
     marked = np.clip(blur(marked, 2.0) * 2.0, 0, 1)
     if marked.max() > 0.2:
         flat = fill_from(flat, 1 - marked, sigmas=(3, 6, 12, 24))
@@ -528,6 +543,9 @@ def build(fid, entry, closeup, out):
     reach = blur(keep, EASE_SIGMA)
     near = np.clip(reach / 0.3, 0, 1)
     neck = smoothstep(CR - NECK_FADE * H, CR - 0.002 * H, YY)
+    # (A beard thins out towards the jaw over a longer way, BEARD_FADE: at full darkness to within two centimetres of
+    # the jaw line and gone at it, it stood on the head as a dark block cut off above the neck's plain skin.)
+    if bearded: neck = np.maximum(neck, smoothstep(CR - BEARD_FADE * H, CR - 0.002 * H, YY))
     toward = near * (1 - neck)
     albedo = albedo * toward[..., None] + skin * (1 - toward[..., None])
     # The skin carried on has the face's own grain (GRAIN), fading out down the neck (the body's skin has its own).

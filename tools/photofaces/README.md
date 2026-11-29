@@ -52,7 +52,10 @@ a beard (`ft_build.py` `BEARDED`).
   each texel taking the colour where its point on the head is seen (the features land on the model's:
   `src/photoface.js` `PHOTO_ATLAS`); its broad light divided out (over its skin alone, then again
   down the cheeks' sides); what is not skin by colour and brightness (hair, scarves, hoods, a lock over the forehead,
-  thin strands, glasses' frames on the faces in `GLASSES`) taken out and filled from the skin round it; the light all the
+  thin strands, glasses' frames on the faces in `GLASSES`) taken out and filled from the skin round it; a forehead's
+  marks filled likewise (`FOREHEAD`: darker than the skin round it over the brows and beside the eyes, or, at the
+  forehead's sides, than the forehead's middle); a bearded man's lower face eased to his skin over twice the way
+  (`BEARD_FADE`), so his beard thins towards the jaw; the light all the
   photographs share (the middle face's skin lightness: `COMMON`) divided out, so the nose's sides and the sockets are not
   painted dark under the head model's own shading; the profile's side laid where the front's edge fades, in the front's
   colour (`SIDES`); the rest of the head filled from the face's own skin by ever wider blurs, with the cheeks' grain

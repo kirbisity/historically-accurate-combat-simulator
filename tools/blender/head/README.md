@@ -143,3 +143,24 @@ the repository served on 8997) and against the photographs:
 - `tones.py`, `eyes.py`, `features.py`, `trace.py`: a face's tone, its painted eye, its mouth and eye landmarks, and
   those stage by stage from photograph to lattice, against the photograph.
 - `grazing.py`: template, set mix, own head and residual bare under a raking light.
+- `stages.py`: a face's mouth corners and eye opening sub-step by sub-step from photograph to the game's lattice, the
+  lattice read through the photograph's own camera at the end (a close-up's perspective lifts a mouth's corners 0.015
+  to 0.02 of its width against a level view: compare like with like). `FRESH=1` works the head out again with the
+  tools as they are; `CLOSE_*` and `CORRECT_PASSES` try bases.py's closing and correction settings on a few faces.
+- The head against the neck: `rims.mjs` (each face's jaw line against the head of no particular face, which the neck
+  is drawn to), `joinmesh.mjs` (head and body as meshes in Node: where the neck becomes the outer surface, the two's
+  normals there, whether the head stands out under it), `folds.mjs` (triangles turned over on all 232 own heads and
+  crowd heads, the skirt under the jaw included), `rake.mjs` (the join bare under a raking light, in the game's skin
+  with `GAME=1`, as edges with `WIRE=1`), `neckat.mjs` (the body's skin points against a head's lower rings in the game).
+- `custom.mjs`: the face customiser driven end to end on its own page (photo pick, slider, preset, makeup, view, hair).
+  `distance.mjs`: heads from 5, 15 and 40 m at the game's lens. `heads.mjs` with `PRESET=<fighter preset>`: headgear on
+  a face's own head.
+- `cdp.mjs` reads `HEADBENCH_PAGE` and `HEADBENCH_PORT` for another page and DevTools port.
+
+How a head meets the body: the body's neck is drawn to the jaw line of the head of no particular face
+(src/basebody.js neckUnderHead, src/headrings-data.js), whoever's head it carries, its top 3 mm inside the head's wall
+from just under that line up. A face's own jaw stands up to 4 mm out or in and 5 mm up or down of it, so the head's own
+skin runs on under its jaw line (src/headlattice.js `HEAD_LATTICE.skirt`: the lattice's last rows, which used to be a
+flat lid): it leaves the jaw in the wall's direction, turns under and goes into the neck at an angle, lit as the neck
+where it goes in, and the head's wall is kept outside the neck's top. The neck is a few hundred points; nothing here
+relies on the two surfaces lying in one another.

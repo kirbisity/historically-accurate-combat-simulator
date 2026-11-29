@@ -58,6 +58,8 @@ export const MAKEUP_COLOUR = {
   // A pigment that reads on a deep skin is richer: saturation raised by this share for a skin as far below the reference as
   // the reference is from black (lowered for a fairer one by the same rule, half as much).
   richer: 0.2,
+  // A blush's amount on the fairest and the deepest skins, as shares of what a look gives (makeupValues).
+  blushShare: [0.6, 1.6],
   // Liner and mascara: a brown-black, the same on every skin.
   liner: '#140f10',
   // Contour: the skin's own colour, deeper and a little cooler (a shadow, not a brown stripe).
@@ -374,7 +376,10 @@ export function makeupValues(input, skin, neutral = 0.45) {
       blush: (() => {
         const pigment = makeupColour(parts.blush.colour, C.adapt.blush ?? 0, skin);
         const over = relative(pigment);
-        return [over[0], over[1], Math.min(over[2], (over[1] * pigment[2]) / Math.max(pigment[1], 1e-3))];
+        // (Nor less red against green than half way (in ratio) to its own: on a deep skin, redder than a pink already, the
+        // pink's ratio is near even and the flush did not show at all.)
+        const green = Math.min(over[1], over[0] * Math.sqrt(pigment[1] / Math.max(pigment[0], 1e-3)));
+        return [over[0], green, Math.min(over[2], (green * pigment[2]) / Math.max(pigment[1], 1e-3))];
       })(),
       // (A metal keeps its colour on every skin: gold is gold.)
       shadow: relative(makeupColour(parts.shadow.colour, C.adapt.shadow * (1 - parts.shadow.metal), skin)),
@@ -388,7 +393,9 @@ export function makeupValues(input, skin, neutral = 0.45) {
     numbers: {
       cover: parts.base.cover, finish: parts.base.finish, pale: parts.base.pale,
       under: parts.conceal.under, highlight: parts.conceal.highlight, contour: parts.contour.amount,
-      blush: parts.blush.amount, blushRow: parts.blush.row, blushOut: parts.blush.out, blushSize: parts.blush.size, blushLift: parts.blush.lift,
+      // (A sheer layer shows more on a fair skin than on a deep one: laid by the skin's depth against the reference skin's,
+      // within C.blushShare, so a flush reads on each and floods neither.)
+      blush: parts.blush.amount * mkClamp(Math.sqrt(mkLuminance(mkRgb(C.referenceSkin)) / Math.max(mkLuminance(skinRgb), 1e-3)), C.blushShare), blushRow: parts.blush.row, blushOut: parts.blush.out, blushSize: parts.blush.size, blushLift: parts.blush.lift,
       shadow: parts.shadow.amount, reach: parts.shadow.reach, smoke: parts.shadow.smoke, lower: parts.shadow.lower, shimmer: parts.shadow.shimmer, metal: parts.shadow.metal,
       liner: parts.liner.amount, wing: parts.liner.wing, linerLower: parts.liner.lower, lashes: parts.lashes.amount, brow: parts.brow.fill,
       lip: parts.lip.amount, gloss: parts.lip.gloss, gradient: parts.lip.gradient, over: parts.lip.over,
