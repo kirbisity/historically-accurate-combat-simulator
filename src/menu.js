@@ -1,12 +1,12 @@
 // The way in: a home screen, and from it (in this order) Career (to come), Story,
-// Battle Mode, Level Mode, The Last Gate, Deadliest Warrior, Who Wins? (the quick battle: a random fighter) and the Sandbox; and a character
+// Battle Mode, Level Mode, The Last Gate, Deadliest Warrior and the Sandbox; and a character
 // creator that goes one plain
 // question at a time. The menus only choose fighters and places; the
 // fights themselves are the same world as everywhere else (main.js does
 // the starting, through the hooks it hands over).
 
 import { normaliseInputs, PRESETS } from './body.js';
-import { GLADIATORS, randomBoxer, randomCharacter, randomGladiator, redress, weightOf } from './cast.js';
+import { randomCharacter } from './cast.js';
 import { STYLE_KEYS, STYLES } from './moves.js';
 import { CLOTH_COLORS, FACTION_KEYS, FACTIONS, factionOf, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, helmChoices, helmSlotOf, outfitOf, outfitSets, OUTFITS, pickableSets, randomColors, setCard, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
@@ -18,12 +18,13 @@ import { addBattleThumb } from './battlethumbs.js';
 import { musterScreen } from './musterview.js';
 import { customBattleScreen } from './custombattleview.js';
 import { CUSTOM_BATTLE } from './custombattle.js';
-import { lineShown, pairedOpponent, ratingOf, starsOf, styleName, WARRIORS } from './roster.js';
+import { lineShown, ratingOf, starsOf, styleName, WARRIORS } from './roster.js';
 import { WEAPONS } from './weapons.js';
+import { randomPair } from './randomfight.js';
 import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadout.js';
 import { boltedOn, breedOf, canRide, mountOf } from './horses.js';
 import { shadeGradient, shadeTone, toneShade } from './skintones.js';
-import { fightUiHomeSwitch } from './fightui/toggle.js';
+import { FIGHT_UI_DESIGNS, fightUiChoose, fightUiPreferred } from './fightui/index.js';
 import { STAGE_LIST } from './levelmode/story.js';
 import { audioMixer } from './audio/controls.js';
 import { hitFeelPanel } from './hitfeelview.js';
@@ -32,20 +33,13 @@ import { LAST_GATE, LAST_GATE_MODES, LAST_GATE_MODE_KEYS } from './lastgate.js';
 import { lastGateBoardList, lastStandBuilder } from './lastgateview.js';
 import { lastStandLevel } from './squad.js';
 import { uiIcon, withIcon } from './uiicons.js';
+import { hairStyleKey, hairStylesFor } from './hairmass.js';
 import { faceCustomScreen } from './faceui/view.js';
+import { unitEditor } from './musterpanel.js';
+import { portraitPrint } from './portraits.js';
+import { fighterCode, fighterFromCode } from './savedsetups.js';
+import { armOf, armourChoices, boutFighter, editFighter, soundInputs } from './unitedit.js';
 import { readFaceStore, wearKeptFace } from './faceui/state.js';
-
-// The two quick battles: what each is called, where it is fought, who fights.
-export const EVENTS = {
-  boxing: {
-    title: { en: 'Prize Fight', zh: '职业拳赛' }, kicker: { en: 'Boxing', zh: '拳击' }, place: 'ring', glyph: 'glove',
-    blurb: { en: 'Gloves on, in the ring, one weight class. Any unarmed style — and they mix them.', zh: '戴上拳套，上擂台，同一个量级。徒手流派随便用——还能混着来。' },
-  },
-  gladiator: {
-    title: { en: 'Blood & Sand', zh: '血与沙' }, kicker: { en: 'Gladiator', zh: '角斗' }, place: 'colosseum', glyph: 'swords',
-    blurb: { en: 'The Colosseum. Knights, samurai, gladiators — steel, any weight, no rules.', zh: '罗马斗兽场。骑士、武士、角斗士——真刀真枪，不分量级，没有规矩。' },
-  },
-};
 
 // What the character creator offers in each kind of fight.
 // Passive is the sandbox's: nobody makes a fighter who will not fight.
@@ -72,7 +66,8 @@ const STYLE_NOTES = {
   langyaShield: { en: 'A wolf-tooth mace and an iron parry buckler: crushes armour.', zh: '狼牙棒配铁格挡盾：专砸盔甲。' }, jinLance: { en: 'The Jin heavy spear: couched at the gallop, fought at the point on foot; the wolf-tooth mace when it is lost.', zh: '金国重枪：纵马夹枪冲，步战用枪尖扎；枪丢了抽狼牙棒。' }, mingLance: { en: 'The Ming horseman\'s long cavalry spear: couched at the gallop, kept at the point after; the dao when it is lost.', zh: '明军骑兵长枪：纵马夹枪冲，冲过了接着用枪尖扎；枪丢了拔腰刀。' }, langya: { en: 'The wolf-tooth mace alone: crushes armour.', zh: '单手狼牙棒：专砸盔甲。' }, maceShield: { en: 'A flanged mace and kalkan: the answer to armour.', zh: '翼锤配圆盾：盔甲的克星。' }, champi: { en: 'The Inca star mace: a bronze star on a wooden haft, swung overhead and from the side.', zh: '印加星锤：木柄上一颗青铜星，过顶抡，侧面扫。' }, steppeBow: { en: 'A composite bow: a faster, harder arrow; the sabre up close.', zh: '复合弓：箭更快更狠；近身换马刀。' }, mingBow: { en: 'The Ming composite bow: a heavier arrow than the steppe bow\'s, a little slower; the sidearm up close.', zh: '明弓：箭比草原弓的沉，稍慢一点；近身换副武器。' }, archerYumi: { en: 'The long Japanese bow, shot from a distance; the sidearm up close.', zh: '和弓长弓，远远地射；近身换副武器。' }, kheshigBow: { en: 'Up to five quick arrows, then straight in with the flanged mace.', zh: '最多五支快箭，然后提着翼锤直冲上去。' }, cumanBow: { en: 'Up to five quick arrows from the composite bow, then the bow dropped and straight in with the sabre.', zh: '复合弓最多五支快箭，然后扔弓，拔马刀直冲。' }, swordShield: { en: 'A curved sabre and a small round shield.', zh: '弯刀配小圆盾。' }, guandao: { en: 'A heavy crescent blade on a long shaft: crushing cuts.', zh: '长杆上一片沉重的月牙刃：劈下去就是碾碎。' }, zhanmadao: { en: 'The iron men\'s long-hafted sabre: great cuts at men and at horses\' legs.', zh: '铁人的长柄斩马刀：大刀阔斧，砍人也砍马腿。' },
 };
 const HAIR = { black: '#120d0a', 'dark brown': '#2a1a10', brown: '#6b4a2a', blond: '#c9a25e', red: '#8a3a1c', grey: '#8d8d8d' };
-const HAIR_STYLES = { male: ['cleanShort', 'fade', 'buzz', 'spiky', 'cornrows', 'midLong', 'long', 'dreads', 'topknot', 'sakayaki', 'bald'], female: ['bun', 'ponytail', 'cleanShort', 'midLong', 'long', 'dreads', 'topknot'] };
+// Every hair style, each sex's own first (hairmass.js: any style can be chosen for anyone).
+const HAIR_STYLES = { male: hairStylesFor('male'), female: hairStylesFor('female') };
 /** A style's name, and its weapon when the name does not already say it. */
 const words = (key) => key.replace(/([A-Z])/g, ' $1').toLowerCase();
 // The creator's chips and swatches (hair, eyes, beards, skin, the cloth colours, a horse's barding), in either language.
@@ -147,42 +142,32 @@ export function installMenus(game) {
   });
   const show = (id) => {
     if (!id) redraw = null;
-    for (const other of ['home', 'quick', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen', 'face-screen']) document.getElementById(other).hidden = other !== id;
+    for (const other of ['home', 'lastgate-screen', 'levels-screen', 'muster-screen', 'custom-screen', 'stages-screen', 'versus', 'wizard', 'settings-screen', 'face-screen']) document.getElementById(other).hidden = other !== id;
     document.body.dataset.overlay = id ?? '';
   };
   const close = () => show(null);
 
   // ---- Home ------------------------------------------------------------
-  // In order. Career is first and not open yet (it needs a store of its own, to come): when it is, it gets its onClick.
+  // The four ways to play, in order, and Settings below them. Everything else (the faces, the attack controls, the tutorial,
+  // the intro, Level Mode and the Sandbox) is a tool or a setting, not a way to play: it lives in Settings (settings(), below).
   function home() {
     game.attract();
     redraw = home;
     const body = screen('home', t('game.title'), t('menu.home.lede'), null);
     body.parentElement.classList.add('home');
     body.append(el('div', { className: 'choices home-choices' },
-      choice({ glyph: 'trophy', kicker: t('menu.home.career.kicker'), title: t('menu.home.career.title'), text: t('menu.home.career.text'), tone: 'career' }),
       // Story mode: the stories, each played its own way for now (stories(), below).
       choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: stories, tone: 'gold' }),
       choice({ glyph: 'banner', kicker: t('menu.home.battle.kicker'), title: t('menu.home.battle.title'), text: t('menu.home.battle.text'), onClick: levels, tone: 'gold' }),
-      choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' }),
       choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus }),
-      choice({ glyph: 'bolt', kicker: t('menu.home.quick.kicker'), title: t('menu.home.quick.title'), text: t('menu.home.quick.text'), onClick: quickEvent })),
+      choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' })),
       el('div', { className: 'home-links' },
-        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
-        // The sandbox (every setting: teams, bodies, layers) is a tool, not a way to play: a link here, beside the tutorial.
-        el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
-        // The intro (intro.js) again: the legends, then back here.
-        el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }),
-        // How the player attacks (fightui/): tapping his man or the buttons; a tap flips it.
-        fightUiHomeSwitch((textContent, onclick) => el('button', { className: 'replay-intro', type: 'button', icon: 'pad', textContent, onclick })),
-        // The face customizer (faceui/): the face the player's fighter wears, kept in this browser.
-        el('button', { className: 'replay-intro', type: 'button', icon: 'palette', textContent: t('face.home'), title: t('face.homeTitle'), onclick: () => faceScreen({ onBack: home }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'cog', textContent: t('menu.home.settings'), onclick: settings })));
     show('home');
   }
 
   // ---- The face customizer (faceui/view.js) ------------------------------------------------------------------------
-  // Opened from home (the face kept and, if ticked, worn by the player's fighter in a quick fight) and from the creator's Look
+  // Opened from Settings (the face kept and, if ticked, worn by the Deadliest Warrior creator's fighter) and from the creator's Look
   // step (`onUse`: the face put on the fighter being made, as `look.faceCustom`). It redraws itself on a switch of language.
   function faceScreen(options) {
     redraw = null;
@@ -242,41 +227,36 @@ export function installMenus(game) {
       draw();
       panel.append(el('section', { className: 'audio-mixer quality-row dynres-row', ariaLabel: t('settings.dynres') }, el('h2', { textContent: t('settings.dynres') }), seg, note));
     }
+    // How the player attacks (fightui/): tapping his man or the buttons; kept in this browser, and the fight's footer flips it too.
+    const attackNames = { target: t('menu.controls.body'), buttons: t('menu.controls.buttons') };
+    const controlsSeg = el('div', { className: 'seg controls-seg', role: 'radiogroup' });
+    const drawControls = () => controlsSeg.replaceChildren(...Object.keys(FIGHT_UI_DESIGNS).map((id) => {
+      const on = id === fightUiPreferred();
+      const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: attackNames[id] ?? FIGHT_UI_DESIGNS[id].name, role: 'radio', ariaChecked: String(on) });
+      button.dataset.controls = id;
+      button.onclick = () => { fightUiChoose(id); drawControls(); };
+      return button;
+    }));
+    drawControls();
+    panel.append(el('section', { className: 'audio-mixer controls-row', ariaLabel: t('settings.controls') }, el('h2', { textContent: t('settings.controls') }), controlsSeg, el('p', { className: 'quality-note', textContent: t('menu.controls.title') })));
+    // The face customizer (faceui/): the face the Deadliest Warrior creator's fighter wears, kept in this browser.
+    panel.append(el('section', { className: 'audio-mixer faces-row', ariaLabel: t('face.home') }, el('h2', { textContent: t('face.home') }),
+      el('p', { className: 'quality-note', textContent: t('face.homeTitle') }),
+      el('button', { className: 'replay-intro', type: 'button', icon: 'palette', textContent: t('face.home'), onclick: () => faceScreen({ onBack: settings }) })));
     if (game.audio) panel.append(audioMixer(game.audio));
     if (game.hitFeel) panel.append(hitFeelPanel(game.hitFeel.settings, game.hitFeel.save));
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
+    // More: what is built but is not one of the four ways to play. Level Mode is the Dunnottar stage, which is listed with the
+    // stories, so it opens that list; the sandbox, the tutorial and the intro start as they always did.
+    panel.append(el('section', { className: 'audio-mixer more-row', ariaLabel: t('settings.more') }, el('h2', { textContent: t('settings.more') }),
+      el('div', { className: 'more-links' },
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: stories }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
+        // The intro (intro.js) again: the legends, then back to the menu.
+        el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }))));
     body.append(panel);
     show('settings-screen');
-  }
-
-  // ---- Who Wins? (the quick battle) ------------------------------------------------
-  // One tap from here to the fight (then the side): a random fighter for you. Making your own is the smaller way.
-  function quickEvent() {
-    redraw = quickEvent;
-    const body = screen('quick', t('menu.home.quick.title'), t('menu.quick.lede'), home);
-    const random = (eventKey) => (eventKey === 'boxing' ? randomBoxer() : randomGladiator());
-    body.append(
-      el('div', { className: 'choices two' }, ...Object.entries(EVENTS).map(([key, event]) => choice({ glyph: event.glyph, kicker: pick(event.kicker), title: pick(event.title), text: pick(event.blurb), onClick: () => startQuick(key, random(key)) }))),
-      el('div', { className: 'quick-make' }, el('span', { textContent: t('menu.quick.make') }),
-        ...Object.entries(EVENTS).map(([key, event]) => el('button', { type: 'button', icon: 'pencil', textContent: pick(event.title), onclick: () => wizard({ event: key, start: random(key), finish: () => t('wizard.fight'), onDone: (inputs) => startQuick(key, inputs), onBack: quickEvent }) }))),
-    );
-    show('quick');
-  }
-
-  function startQuick(eventKey, player) {
-    const event = EVENTS[eventKey];
-    // The prize fight pairs by weight (every man fights mixed, gloved); the arena by rating: one of each kind of man, the nearer his rating to yours the likelier.
-    const arenaOpponent = () => {
-      const kinds = GLADIATORS.map((key) => ({ key, inputs: PRESETS[key] }));
-      const { key } = pairedOpponent(player, kinds.map((kind) => ({ ...kind.inputs, key: kind.key })), Math.random);
-      return randomGladiator(Math.random, key);
-    };
-    const opponent = () => (eventKey === 'boxing' ? randomBoxer(Math.random, { weightKg: weightOf(player) }) : arenaOpponent());
-    close();
-    // (The face made in the customizer, on the player's fighter when it is to be worn: faceui/state.js wearKeptFace.)
-    const worn = wearKeptFace(player);
-    const fight = () => game.match({ red: [worn], blue: [opponent()], place: event.place, game: 'quick', label: pick(event.title), next: { text: t('menu.quick.next'), run: fight } });
-    fight();
   }
 
   // ---- Last Stand Squad: a level, the squad, its places, and in (lastgate.js, squad.js) ----------------------------
@@ -417,6 +397,9 @@ export function installMenus(game) {
     const at = kept?.at ?? { red: opening('red'), blue: opening('blue') };
     redraw = () => versus({ faction, custom, mounted, at });
     const entry = (corner) => custom[corner] ?? roster(corner)[at[corner]];
+    // The unit editor's sheet (musterpanel.js unitEditor), over the screen for whichever side is being adjusted.
+    const sheet = el('div', { className: 'setup-sheet setup-editor dw-editor', hidden: true, role: 'dialog' });
+    const closeSheet = () => { sheet.hidden = true; sheet.replaceChildren(); };
     const sides = {};
     for (const corner of ['red', 'blue']) {
       const tabs = el('div', { className: 'dw-tabs', role: 'tablist' }, ...FACTION_KEYS.filter((key) => WARRIORS.some((warrior) => warrior.faction === key)).map((key) => {
@@ -440,7 +423,13 @@ export function installMenus(game) {
       const title = el('div', { className: 'dw-name' });
       const prev = el('button', { className: 'dw-arrow prev', type: 'button', ariaLabel: t('menu.versus.prev'), textContent: '‹', onclick: () => turn(corner, -1) });
       const next = el('button', { className: 'dw-arrow next', type: 'button', ariaLabel: t('menu.versus.next'), textContent: '›', onclick: () => turn(corner, 1) });
-      const own = el('button', { className: 'dw-own', type: 'button', icon: 'pencil', textContent: t('menu.versus.own'), onclick: () => wizard({ event: 'any', start: randomCharacter(), finish: () => t('menu.versus.use'), onDone: (inputs) => { custom[corner] = { key: `custom-${corner}-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }; game.attract(); show('versus'); redraw = () => versus({ faction, custom, mounted, at }); draw(corner); }, onBack: () => { show('versus'); redraw = () => versus({ faction, custom, mounted, at }); } }) });
+      const own = el('button', { className: 'dw-own', type: 'button', icon: 'pencil', textContent: t('menu.versus.own'), onclick: () => wizard({ event: 'any', start: wearKeptFace(randomCharacter()), finish: () => t('menu.versus.use'), onDone: (inputs) => { custom[corner] = { key: `custom-${corner}-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }; game.attract(); show('versus'); redraw = () => versus({ faction, custom, mounted, at }); draw(corner); }, onBack: () => { show('versus'); redraw = () => versus({ faction, custom, mounted, at }); } }) });
+      const adjust = el('button', { className: 'dw-mount dw-adjust', type: 'button', icon: 'sliders', textContent: t('menu.versus.edit'), title: t('menu.versus.editTitle'), onclick: () => openAdjust(corner) });
+      // An adjusted, pasted or self-made fighter stands in the middle on a card of his own, drawn live from his inputs
+      // (his print is not the pre-drawn sheet's, portraits.js), over the roster's man he was made from.
+      const mineImage = el('img', { alt: '', draggable: false });
+      const mine = el('div', { className: 'dw-card chosen dw-mine', hidden: true }, mineImage);
+      mine.dataset.slot = '0';
       const portraits = new Map();
       // Swipe across the stage to turn it.
       let downAt = null;
@@ -460,7 +449,7 @@ export function installMenus(game) {
         click.stopPropagation();
       }, true);
       const section = el('section', { className: `dw-side ${corner}` }, el('span', { className: 'dw-corner', textContent: corner === 'red' ? t('menu.versus.red') : t('menu.versus.blue') }), tabs, prev, stage, next, title);
-      sides[corner] = { section, cards: [], title, stage, tabs, portraits, own };
+      sides[corner] = { section, cards: [], title, stage, tabs, portraits, own, adjust, mine, mineImage };
     }
     // The faction's warriors as cards on the stage (each portrait made once, kept).
     function build(corner) {
@@ -474,6 +463,7 @@ export function installMenus(game) {
         side.stage.append(card);
         return { card, image, warrior };
       });
+      side.stage.append(side.mine);
       for (const tab of side.tabs.children) tab.classList.toggle('on', tab.dataset.faction === faction[corner]);
       // The row scrolls when the factions don't fit: bring the chosen one into view (the row only, not the page).
       const chosen = side.tabs.querySelector('.dw-tab.on');
@@ -501,6 +491,13 @@ export function installMenus(game) {
         if (offset >= -1 && offset <= 2 && !image.src) game.portrait(warrior.key, warrior.inputs).then((url) => { image.src = url; });
       }
       const shown = entry(corner);
+      side.mine.hidden = !custom[corner];
+      if (custom[corner] && side.mine.dataset.key !== shown.key) {
+        side.mine.dataset.key = shown.key;
+        side.mineImage.removeAttribute('src');
+        const key = shown.key;
+        game.portrait(key, shown.inputs).then((url) => { if (side.mine.dataset.key === key) side.mineImage.src = url; }).catch(() => {});
+      }
       // His strength in stars (roster.js), the rating behind them on hover.
       const stars = starsOf(shown.inputs);
       const starLine = el('span', { className: 'dw-stars', textContent: stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : '', title: stars ? t('menu.versus.rating', { rating: ratingOf(shown.inputs) }) : '' });
@@ -518,24 +515,104 @@ export function installMenus(game) {
       const loreButton = el('button', { type: 'button', className: 'dw-mount', icon: 'armour', textContent: t('menu.versus.armour'), title: t('menu.versus.armourTitle') });
       loreButton.onclick = () => openInfoPop(setCardElement(wornCard(shown.inputs), () => game.portrait(shown.key ?? `lore:${shown.title}`, shown.inputs)), { label: t('menu.versus.armourLabel', { name: tname(shown.title) }) });
       // Under his name: on horseback or not, his armour, and making your own instead, side by side.
-      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] ? nameLine(shown.line) : lineShown(shown.inputs) }), el('div', { className: 'dw-buttons' }, mount, loreButton, side.own));
-      if (custom[corner]) side.title.prepend(el('em', { textContent: t('menu.versus.yours') }));
+      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
+      if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited ? 'menu.versus.edited' : 'menu.versus.yours') }));
+    }
+    /** A corner given a fighter adjusted or pasted: kept as his own card (`edited`: his kit as given, not re-dressed for the bout). */
+    function setFighter(corner, { inputs, title, faction: own }) {
+      custom[corner] = { key: `edited-${corner}-${portraitPrint(inputs)}`, title, inputs, faction: own, edited: true };
+      draw(corner);
+    }
+    /**
+     * The chosen fighter's editor (spec goal 14): the setup screen's unit editor for one man (his food, armour among his
+     * faction's kits, man or woman as the same slider with two stops), his cost as it moves, and his code to copy, or a
+     * code pasted to put that fighter on this side.
+     */
+    function openAdjust(corner) {
+      const shown = entry(corner);
+      const own = shown.faction ?? factionOf(shown.inputs);
+      const sample = shown.inputs;
+      const words = el('p', { className: 'note', ariaLive: 'polite', textContent: t('menu.versus.editNote') });
+      const code = el('textarea', { readOnly: true, rows: 2, className: 'setup-code', hidden: true, ariaLabel: t('muster.set.code') });
+      const paste = el('textarea', { rows: 2, placeholder: t('muster.set.paste'), ariaLabel: t('muster.set.paste') });
+      const codeRow = (current) => {
+        const copy = () => {
+          code.value = fighterCode({ inputs: current(), title: shown.title, faction: own, mounted: mounted[corner] });
+          code.hidden = false;
+          code.select();
+          const written = globalThis.navigator?.clipboard?.writeText?.(code.value);
+          if (written) written.then(() => { words.textContent = t('muster.set.copied'); }, () => { words.textContent = t('muster.set.copyBy'); });
+          else words.textContent = t('muster.set.copyBy');
+        };
+        const load = () => {
+          const pasted = fighterFromCode(paste.value);
+          if (!pasted) {
+            words.textContent = t('menu.versus.badCode');
+            return;
+          }
+          // A code is whatever was pasted: its numbers checked, and the drawing guarded, so a forged one is refused, not thrown.
+          const inputs = soundInputs(pasted.inputs);
+          const before = { fighter: custom[corner], mounted: mounted[corner] };
+          try {
+            if (!inputs) throw new Error('forged code');
+            mounted[corner] = pasted.mounted;
+            setFighter(corner, { inputs, title: pasted.title, faction: pasted.faction ?? factionOf(inputs) });
+          } catch {
+            custom[corner] = before.fighter;
+            mounted[corner] = before.mounted;
+            try { draw(corner); } catch { /* the side was drawn from this before: it draws again */ }
+            words.textContent = t('menu.versus.badCode');
+            return;
+          }
+          closeSheet();
+        };
+        return [el('div', { className: 'row' }, el('div', { className: 'row-head' }, el('span', { textContent: t('muster.set.code') })),
+          el('div', { className: 'setup-codes' }, el('button', { type: 'button', icon: 'copy', textContent: t('muster.set.copy'), onclick: copy }), code),
+          el('div', { className: 'setup-codes' }, paste, el('button', { type: 'button', textContent: t('muster.set.loadCode'), onclick: load })),
+          words)];
+      };
+      sheet.replaceChildren(...unitEditor({
+        sample, single: true, kits: armourChoices(own, sample), name: tname(shown.title),
+        sub: t('menu.versus.editSub', { arm: t(`muster.arm.${armOf(sample)}`), faction: tname(FACTIONS[own]?.label ?? '') }),
+        paint: (pic) => game.portrait(shown.key ?? `lore:${shown.title}`, sample).then((url) => { pic.style.backgroundImage = `url("${url}")`; }).catch(() => {}),
+        womenNow: sample.sex === 'female' ? 1 : 0,
+        extra: codeRow, onCancel: closeSheet,
+        onApply: (draft) => {
+          closeSheet();
+          if (!Object.keys(draft).length) return;
+          setFighter(corner, { inputs: editFighter(sample, draft), title: shown.title, faction: own });
+        },
+      }));
+      sheet.dataset.corner = corner;
+      sheet.hidden = false;
     }
     const fightButton = el('button', { className: 'primary big dw-fight', type: 'button', textContent: t('menu.versus.fight') });
     fightButton.onclick = () => {
-      // A character in armour comes in one of its picked designs.
-      const red = normaliseInputs(redress(structuredClone(entry('red').inputs)));
-      const blue = normaliseInputs(redress(structuredClone(entry('blue').inputs)));
+      // A character in armour comes in one of its picked designs; one adjusted or pasted in the kit he was given.
+      const red = boutFighter(entry('red').inputs, { mounted: mounted.red, ownKit: Boolean(entry('red').edited) });
+      const blue = boutFighter(entry('blue').inputs, { mounted: mounted.blue, ownKit: Boolean(entry('blue').edited) });
       const armed = [red, blue].some((inputs) => STYLES[inputs.style]?.weapon);
-      red.mounted = (mounted.red || boltedOn(red)) && canRide(red);
-      blue.mounted = (mounted.blue || boltedOn(blue)) && canRide(blue);
       // Horsemen fight on the open field: room to charge and wheel round.
       const place = red.mounted || blue.mounted ? 'field' : armed ? 'colosseum' : 'ring';
       close();
       const fight = () => game.match({ red: [red], blue: [blue], place, game: 'versus', label: t('menu.home.versus.title'), next: { text: t('menu.versus.rematch'), retry: true, run: fight } });
       fight();
     };
-    body.append(sides.red.section, el('div', { className: 'dw-middle' }, el('span', { className: 'dw-vs', textContent: t('menu.versus.vs') }), fightButton), sides.blue.section);
+    // Random fight (spec goal 15, randomfight.js): both corners are given the two drawn, by faction and carousel place, so the
+    // screen shows who fights, and the bout starts at once as any Deadliest Warrior bout does.
+    const randomButton = el('button', { className: 'dw-random', type: 'button', icon: 'die', textContent: t('menu.versus.random'), title: t('menu.versus.randomTitle') });
+    randomButton.onclick = () => {
+      const picked = randomPair();
+      ['red', 'blue'].forEach((corner, index) => {
+        faction[corner] = picked[index].faction;
+        at[corner] = Math.max(0, roster(corner).findIndex((warrior) => warrior.key === picked[index].key));
+        custom[corner] = null;
+        mounted[corner] = false;
+        build(corner);
+      });
+      fightButton.onclick();
+    };
+    body.append(sides.red.section, el('div', { className: 'dw-middle' }, el('span', { className: 'dw-vs', textContent: t('menu.versus.vs') }), fightButton, randomButton), sides.blue.section, sheet);
     build('red');
     build('blue');
     show('versus');
@@ -731,7 +808,7 @@ export function installMenus(game) {
         el('label', { className: 'field' }, el('b', { textContent: t('wizard.name') }), name),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.sex') }), buttons(['male', 'female'], () => inputs.sex, (sex) => {
           inputs.sex = sex;
-          if (!HAIR_STYLES[sex].includes(inputs.look.hairStyle)) inputs.look.hairStyle = HAIR_STYLES[sex][0];
+          if (!HAIR_STYLES[sex].includes(hairStyleKey(inputs.look.hairStyle))) inputs.look.hairStyle = HAIR_STYLES[sex][0];
           if (sex === 'female') inputs.look.facialHair = 'none';
           // An origin chosen with no composite of this sex: the nearest that has one, the skin kept within its range.
           settleOrigin(inputs.look, photoFaceRegions(sex));
@@ -932,9 +1009,10 @@ export function installMenus(game) {
       const origin = originNow();
       // His face shaped bone by bone (faceui/): the customizer, back here with the face on him as `look.faceCustom`.
       const shapeFace = () => faceScreen({
-        face: look.faceCustom ?? readFaceStore()?.face ?? null, sex: inputs.sex,
+        face: look.faceCustom ?? readFaceStore()?.face ?? null, sex: inputs.sex, hair: look.hairStyle ?? null,
         onBack: () => { show('wizard'); draw(); },
-        onUse: (face) => { look.faceCustom = face; show('wizard'); draw(); },
+        // (The hair chosen there is his own: not dealt by his people's custom, haircustoms.js.)
+        onUse: (face, hair) => { look.faceCustom = face; if (hair) Object.assign(look, { hairStyle: hair, hairDealt: false }); show('wizard'); draw(); },
       });
       content.append(...[
         el('div', { className: 'field face-field' }, el('b', { textContent: t('face.title') }), el('div', { className: 'chips' },
@@ -942,7 +1020,7 @@ export function installMenus(game) {
           look.faceCustom ? el('button', { type: 'button', className: 'chip', textContent: t('face.customOff'), onclick: () => { delete look.faceCustom; draw(); } }) : null)),
         origin ? el('div', { className: 'field' }, el('b', { textContent: t('wizard.origin') }), originPicker(origin)) : null,
         skinSlider(origin),
-        el('div', { className: 'field' }, el('b', { textContent: t('wizard.hair') }), buttons(HAIR_STYLES[inputs.sex] ?? HAIR_STYLES.male, () => look.hairStyle, (style) => { look.hairStyle = style; })),
+        el('div', { className: 'field' }, el('b', { textContent: t('wizard.hair') }), buttons(HAIR_STYLES[inputs.sex] ?? HAIR_STYLES.male, () => hairStyleKey(look.hairStyle), (style) => { Object.assign(look, { hairStyle: style, hairDealt: false }); }, (style) => t(`builder.hair.${style}`))),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.hairColour') }), swatches(HAIR, () => look.hairColor, (hex) => { look.hairColor = hex; })),
         inputs.sex === 'male' ? el('div', { className: 'field' }, el('b', { textContent: t('wizard.facialHair') }), buttons(['none', 'stubble', 'mustache', 'beard'], () => look.facialHair, (hair) => { look.facialHair = hair; })) : null,
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.eyes') }), buttons(['brown', 'hazel', 'blue', 'green', 'grey', 'amber'], () => look.eyeColor, (eye) => { look.eyeColor = eye; })),
@@ -965,5 +1043,5 @@ export function installMenus(game) {
 
   // Back to the menu from a fight.
   game.onMenu(home);
-  return { lastGate, home, levels, stories, versus, quickEvent, customBattle, close };
+  return { lastGate, home, levels, stories, versus, customBattle, close };
 }

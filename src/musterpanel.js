@@ -18,7 +18,7 @@ import { PORTRAIT_INDEX } from './portraits-data.js';
 import { portraitFor } from './portraits.js';
 import { getLang, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
-import { applyUnitEdit, armOf, armourChoices, kitArmourOf, fedOf, womenOf } from './unitedit.js';
+import { applyUnitEdit, armOf, armourChoices, editFighter, kitArmourOf, fedOf, womenOf } from './unitedit.js';
 import { deleteSetup, loadSavedSetup, savedSetups, saveSetup, setupCode, setupFromCode } from './savedsetups.js';
 
 const panelEl = (tag, props = {}, ...children) => {
@@ -244,21 +244,21 @@ function openSheet(ctx, className, ...children) {
 }
 
 /**
- * The unit editor: every man of `unit` on the side changed at once (unitedit.js applyUnitEdit): fed (a slider, starved to
- * well fed, his calories and cost shown as it moves), armour (the faction's kits, cheapest to best, each with what it adds
- * to a man's cost), and the share of women (a slider, none by default). Nothing changes until Apply.
+ * The unit editor's sheet, the one both screens mount (the setup screen's for a unit, the Deadliest Warrior screen's for
+ * one fighter): fed (a slider, starved to well fed, his calories and cost shown as it moves), armour (`kits`: his
+ * faction's, cheapest to best, each with what it adds to a man's cost) and sex: for a unit the share of women (a slider,
+ * none by default), for one man (`single`) the same slider with two stops, a man or a woman. `sample` is one man as he
+ * stands, `edit` the edit he was given before (the draft starts from it); `paint(pic)` draws his picture; `noteOf(draft)`
+ * the line by the buttons; `extra(current)` more rows above them (`current()`: the man as the draft would make him).
+ * Nothing changes until Apply hands `onApply` the draft. Returns the sheet's children.
  */
-export function openEditor(ctx, corner, unit) {
-  const mine = ctx.sides[corner];
-  const keyOf = (inputs) => ctx.unitIdOf(corner, inputs);
-  const sample = unitSample(ctx, corner, unit);
-  const theirs = mine.men.filter((inputs) => keyOf(inputs) === unit.id);
-  const draft = { ...(mine.edits?.[unit.id] ?? {}) };
+export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, single = false, edit = {}, noteOf = null, extra = null, onApply, onCancel }) {
+  const draft = { ...(edit ?? {}) };
   const was = manTotal(sample);
-  const kits = armourChoices(ctx.army.faction(corner), sample);
   const kitNow = kitArmourOf(sample);
   const kitBase = kits.find((kit) => kit.kind === kitNow.kind && kit.key === kitNow.key)?.kit ?? 0;
-  const name = panelWords(unit.label);
+  // (One man edited stands for his unit: a share of women on one man rounds to a man or a woman.)
+  const current = () => editFighter(sample, draft);
 
   const perMan = panelEl('b');
   const perWas = panelEl('span');
@@ -266,24 +266,26 @@ export function openEditor(ctx, corner, unit) {
   const womenWords = panelEl('b');
   const note = panelEl('span', { className: 'note' });
   const pic = panelEl('span', { className: 'pic' });
-  paintPortrait(ctx, pic, unit, sample, corner);
+  paint?.(pic);
   /** The costs and words as the draft now stands. */
   const show = () => {
-    const one = applyUnitEdit([sample], unit.id, draft, () => unit.id)[0];
+    const one = current();
     perMan.textContent = t('muster.oz', { n: ounces(manCost(one).total) });
-    perWas.textContent = t('muster.ed.perMan', { n: ounces(was) });
+    perWas.textContent = t(single ? 'muster.ed.was' : 'muster.ed.perMan', { n: ounces(was) });
     fedWords.textContent = `${t('muster.ed.kcal', { n: one.calories.toLocaleString() })} · ${t('muster.oz', { n: ounces(manCost(one).food) })}`;
-    womenWords.textContent = t('muster.ed.share', { n: Math.round((draft.women ?? womenOf(theirs)) * 100) });
-    note.textContent = t('muster.ed.note', { n: theirs.length, cost: ounces(sideCostOf(applyUnitEdit(mine.men, unit.id, draft, keyOf))) });
+    const women = draft.women ?? womenNow;
+    womenWords.textContent = single ? t(women >= 0.5 ? 'muster.ed.woman' : 'muster.ed.man') : t('muster.ed.share', { n: Math.round(women * 100) });
+    note.textContent = noteOf?.(draft) ?? '';
   };
   const fed = panelSlider({
     className: 'fed', min: 0, max: 1, step: 0.05, value: draft.fed ?? fedOf(sample), label: t('muster.ed.fed'),
     words: [t('muster.ed.starved'), t('muster.ed.wellFed')],
     oninput: (value) => { draft.fed = value; show(); },
   });
+  const sexLabel = t(single ? 'muster.ed.sex' : 'muster.ed.women');
   const women = panelSlider({
-    className: 'women', min: 0, max: 1, step: 0.05, value: draft.women ?? womenOf(theirs), label: t('muster.ed.women'),
-    words: [t('muster.ed.allMen'), t('muster.ed.allWomen')],
+    className: 'women', min: 0, max: 1, step: single ? 1 : 0.05, value: Math.round((draft.women ?? womenNow) * (single ? 1 : 20)) / (single ? 1 : 20), label: sexLabel,
+    words: single ? [t('muster.ed.man'), t('muster.ed.woman')] : [t('muster.ed.allMen'), t('muster.ed.allWomen')],
     oninput: (value) => { draft.women = value; show(); },
   });
   const chips = panelEl('div', { className: 'chips', role: 'radiogroup', ariaLabel: t('muster.ed.armour') });
@@ -301,26 +303,44 @@ export function openEditor(ctx, corner, unit) {
   drawChips();
   // (The kit he wears brought into view in the row.)
   requestAnimationFrame(() => chips.querySelector('.chip.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
-  const apply = () => {
-    const keep = ctx.own(corner);
-    keep.edits = { ...(keep.edits ?? {}), [unit.id]: { ...draft } };
-    ctx.replaceMen(corner, applyUnitEdit(keep.men, unit.id, draft, keyOf));
-    ctx.samples?.clear();
-    ctx.changed(corner);
-    closeSheet(ctx);
-    ctx.refresh();
-  };
-  openSheet(ctx, 'setup-editor',
+  show();
+  return [
     panelEl('div', { className: 'head' }, pic,
-      panelEl('div', { className: 'who' }, panelEl('h3', { textContent: name }), panelEl('span', { className: 'sub', textContent: t('muster.ed.onField', { arm: t(`muster.arm.${armOf(sample)}`), n: theirs.length }) })),
+      panelEl('div', { className: 'who' }, panelEl('h3', { textContent: name }), panelEl('span', { className: 'sub', textContent: sub })),
       panelEl('div', { className: 'per' }, perMan, perWas)),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.fed') }), fedWords), fed),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.armour') })), chips),
-    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.women') }), womenWords), women),
+    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: sexLabel }), womenWords), women),
+    ...(extra?.(current) ?? []),
     panelEl('div', { className: 'foot' }, note,
-      panelEl('button', { type: 'button', textContent: t('muster.ed.cancel'), onclick: () => closeSheet(ctx) }),
-      panelEl('button', { type: 'button', className: 'primary', textContent: t('muster.ed.apply'), onclick: apply })));
-  show();
+      panelEl('button', { type: 'button', textContent: t('muster.ed.cancel'), onclick: () => onCancel?.() }),
+      panelEl('button', { type: 'button', className: 'primary', textContent: t('muster.ed.apply'), onclick: () => onApply({ ...draft }) })),
+  ];
+}
+
+/** The setup screen's unit editor: every man of `unit` on the side changed at once (unitedit.js applyUnitEdit). */
+export function openEditor(ctx, corner, unit) {
+  const mine = ctx.sides[corner];
+  const keyOf = (inputs) => ctx.unitIdOf(corner, inputs);
+  const sample = unitSample(ctx, corner, unit);
+  const theirs = mine.men.filter((inputs) => keyOf(inputs) === unit.id);
+  openSheet(ctx, 'setup-editor', ...unitEditor({
+    sample, kits: armourChoices(ctx.army.faction(corner), sample), name: panelWords(unit.label),
+    sub: t('muster.ed.onField', { arm: t(`muster.arm.${armOf(sample)}`), n: theirs.length }),
+    paint: (pic) => paintPortrait(ctx, pic, unit, sample, corner),
+    womenNow: womenOf(theirs), edit: mine.edits?.[unit.id],
+    noteOf: (draft) => t('muster.ed.note', { n: theirs.length, cost: ounces(sideCostOf(applyUnitEdit(mine.men, unit.id, draft, keyOf))) }),
+    onCancel: () => closeSheet(ctx),
+    onApply: (draft) => {
+      const keep = ctx.own(corner);
+      keep.edits = { ...(keep.edits ?? {}), [unit.id]: draft };
+      ctx.replaceMen(corner, applyUnitEdit(keep.men, unit.id, draft, keyOf));
+      ctx.samples?.clear();
+      ctx.changed(corner);
+      closeSheet(ctx);
+      ctx.refresh();
+    },
+  }));
 }
 
 /** The side being set up as a setup (savedsetups.js): each man's full inputs (without the battle's own tags), his unit, his place as his side sees it, the general. */

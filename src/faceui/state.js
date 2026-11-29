@@ -2,6 +2,7 @@
 // is pasted or uploaded), the sliders in their groups, and a slider set or reset. Plain data in, plain data out, so node's
 // tests read it as the screen does (src/faceui/view.js draws it).
 
+import { hairShapeOf } from '../hairmass.js';
 import { defaultFace, FACE_SLIDERS, faceFromJSON, faceToJSON, makeupPart, normalizeFace, normalizeMakeup, withMakeupPart } from './core.js';
 
 export const FACE_UI = {
@@ -116,7 +117,7 @@ export function readFaceStore(storage = globalThis.localStorage) {
     if (!text) return null;
     const kept = JSON.parse(text);
     if (!kept || typeof kept !== 'object' || !kept.face) return null;
-    return { face: normalizeFace(kept.face), wear: Boolean(kept.wear) };
+    return { face: normalizeFace(kept.face), wear: Boolean(kept.wear), hair: hairShapeOf(kept.hair) ? kept.hair : null };
   } catch {
     return null;
   }
@@ -125,18 +126,18 @@ export function readFaceStore(storage = globalThis.localStorage) {
 /** Keep the face (and whether it is worn); a storage that is missing or refuses keeps it for this visit only. */
 export function writeFaceStore(record, storage = globalThis.localStorage) {
   try {
-    storage?.setItem(FACE_UI.storageKey, JSON.stringify({ face: normalizeFace(record.face), wear: Boolean(record.wear) }));
+    storage?.setItem(FACE_UI.storageKey, JSON.stringify({ face: normalizeFace(record.face), wear: Boolean(record.wear), hair: hairShapeOf(record.hair) ? record.hair : null }));
     return true;
   } catch {
     return false;
   }
 }
 
-/** A fighter's inputs with the kept face on him (`look.faceCustom`) when it is to be worn and he has none of his own. */
+/** A fighter's inputs with the kept face on him (`look.faceCustom`, and its hair) when it is to be worn and he has none of his own. */
 export function wearKeptFace(inputs, storage = globalThis.localStorage) {
   const kept = readFaceStore(storage);
   if (!kept?.wear || inputs?.look?.faceCustom) return inputs;
-  return { ...inputs, look: { ...inputs.look, faceCustom: kept.face } };
+  return { ...inputs, look: { ...inputs.look, faceCustom: kept.face, ...(kept.hair ? { hairStyle: kept.hair, hairDealt: false } : {}) } };
 }
 
 // ---- Makeup ------------------------------------------------------------------------------------------------------------

@@ -51,6 +51,8 @@ const UI_ICON_PATHS = {
   die: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><circle cx="8.6" cy="8.6" r=".7"/><circle cx="15.4" cy="15.4" r=".7"/><circle cx="12" cy="12" r=".7"/><circle cx="15.4" cy="8.6" r=".7"/><circle cx="8.6" cy="15.4" r=".7"/>',
   // The camera.
   camera: '<rect x="3.5" y="7.5" width="11.5" height="9.5" rx="1.5"/><path d="M15 11l5.5-3v8.5L15 13.5"/>',
+  // Adjusting a fighter (his food, kit, sex): two sliders.
+  sliders: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
   // The colours' key: a palette.
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 2-.9 2-1.9 0-1.4-1-1.8-1-3 0-1 .9-1.6 2-1.6h2.2c1.9 0 3.3-1.4 3.3-3.3 0-4-3.8-7.2-8.5-7.2z"/><circle cx="7.6" cy="12.8" r=".9"/><circle cx="9" cy="8.6" r=".9"/><circle cx="13" cy="7.2" r=".9"/><circle cx="16.6" cy="9.8" r=".9"/>',
   // Make your own: a pencil.

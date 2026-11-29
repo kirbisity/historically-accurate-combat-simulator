@@ -1,8 +1,8 @@
 // The switch between the two attack controls: "Controls: Body · Buttons" in
-// the fight's footer (with a key that opens the legend of the colours), and
-// a line on the home screen that flips it. Both remember the choice.
+// the fight's footer (with a key that opens the legend of the colours); the
+// same choice is made in Settings (menu.js). Both remember it.
 
-import { FIGHT_UI_DESIGNS, fightUiChoose, fightUiPreferred } from './index.js';
+import { fightUiChoose, fightUiPreferred } from './index.js';
 import { fightUiElement, fightUiLegend } from './kit.js';
 import { onLangChange, t } from '../i18n.js';
 
@@ -34,16 +34,4 @@ export function fightUiWireToggle(pick) {
   legend.addEventListener('click', () => showLegend(false));
   addEventListener('fightui', (event) => paint(event.detail));
   paint(fightUiPreferred());
-}
-
-/** The home screen's line: "Controls: Body", a tap flips to the other. */
-export function fightUiHomeSwitch(make) {
-  const designName = (id) => ({ target: t('menu.controls.body'), buttons: t('menu.controls.buttons') })[id] ?? FIGHT_UI_DESIGNS[id].name;
-  const label = () => t('menu.controls', { name: designName(fightUiPreferred()) });
-  const button = make(label(), () => {
-    fightUiChoose(fightUiPreferred() === 'target' ? 'buttons' : 'target');
-    button.textContent = label();
-  });
-  button.title = t('menu.controls.title');
-  return button;
 }

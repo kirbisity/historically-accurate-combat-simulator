@@ -27,6 +27,10 @@ export const CLOTH_WIND = {
 // Shared by every waving material: the time (s), the wind's way (x, z) and its strength (0..1 of `fullAt`).
 const CLOTH_WIND_UNIFORMS = { uWindTime: { value: 0 }, uWindWay: { value: null }, uWindStrength: { value: 0 } };
 
+// The air now, in the world (m/s along x and z, its speed) and the fight's time: the same air as the uniforms, for what moves
+// on the CPU in it (hairswing.js: hair and ribbons, dragged by it).
+export const AIR_NOW = { x: 0, z: 0, speed: 0, time: 0 };
+
 const clothWindWay = () => (CLOTH_WIND_UNIFORMS.uWindWay.value ??= new THREE.Vector2(1, 0));
 
 /** The shared wind uniforms ({ uWindTime, uWindWay, uWindStrength }), for a material of another module that moves in the same air. */
@@ -47,6 +51,7 @@ export function updateClothWind(view, world) {
   if (wind.speed > 1e-3) way.set(wind.x / wind.speed, wind.z / wind.speed);
   CLOTH_WIND_UNIFORMS.uWindStrength.value = Math.min(1, wind.speed / CLOTH_WIND.fullAt);
   CLOTH_WIND_UNIFORMS.uWindTime.value = world?.time ?? 0;
+  Object.assign(AIR_NOW, { x: wind.x, z: wind.z, speed: wind.speed, time: world?.time ?? 0 });
 }
 
 /** Hook the shared wind into a material's vertex shader: `body` is GLSL that moves `transformed` (local) by the uniforms. */

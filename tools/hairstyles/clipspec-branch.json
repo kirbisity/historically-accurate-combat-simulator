@@ -1,0 +1,84 @@
+{
+ "styles": [
+  "caesar",
+  "matronUpdo",
+  "vikingUndercut",
+  "shieldmaiden",
+  "sakayaki",
+  "mongolBraid",
+  "queue",
+  "topknot",
+  "edoPinned",
+  "hime",
+  "long",
+  "renaissanceCurls",
+  "pageboy",
+  "longWaves",
+  "braidedUpdo",
+  "powderedWig",
+  "sidePart",
+  "ringlets",
+  "victorianUpdo",
+  "gibson",
+  "fingerWave",
+  "afro",
+  "mullet",
+  "mopTop",
+  "modBob",
+  "buzz",
+  "topKnotFade",
+  "sweptBack",
+  "cleanShort",
+  "twoBlock",
+  "bun",
+  "precisionBob",
+  "dreads",
+  "cornrows",
+  "maasaiBraids",
+  "nativeBraids",
+  "kegul",
+  "spiky",
+  "fade",
+  "ponytail",
+  "ringletPigtails",
+  "bald"
+ ],
+ "bodies": [
+  {
+   "key": "man",
+   "preset": "amateur",
+   "sex": "male"
+  },
+  {
+   "key": "woman",
+   "preset": "contender",
+   "sex": "female"
+  },
+  {
+   "key": "heavy",
+   "preset": "heavy",
+   "sex": "male"
+  },
+  {
+   "key": "line",
+   "preset": "lineInfantry",
+   "sex": "male",
+   "accessories": []
+  },
+  {
+   "key": "samuraiF",
+   "preset": "naginata",
+   "sex": "female",
+   "accessories": []
+  },
+  {
+   "key": "knightHelm",
+   "preset": "knight",
+   "sex": "male"
+  }
+ ],
+ "duel": {
+  "samples": 8,
+  "every": 12
+ }
+}

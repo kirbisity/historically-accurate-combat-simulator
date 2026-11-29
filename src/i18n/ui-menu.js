@@ -1,8 +1,9 @@
-// The menus' strings (home, settings, the quick fight, the battle and stage lists, Deadliest Warrior, the character creator),
+// The menus' strings (home, settings, the battle and stage lists, Deadliest Warrior, the character creator),
 // the intro's and the tutorial's, by key: { en, zh } (src/i18n/ui.js).
 export const UI_MENU = {
   // ---- Home
   'menu.home.lede': { en: 'Fighters of bone, muscle and steel — every blow simulated.', zh: '骨肉为躯，钢铁为刃——每一击都是真算出来的。' },
+  // (Career is not on the home screen any more; these words wait for it.)
   'menu.home.career.kicker': { en: 'Coming soon', zh: '即将推出' },
   'menu.home.career.title': { en: 'Career', zh: '生涯' },
   'menu.home.career.text': { en: 'One fighter, bout after bout, as he rises. Being built now.', zh: '一个人，一场接一场，往上爬。正在打造中。' },
@@ -17,9 +18,6 @@ export const UI_MENU = {
   'menu.home.versus.kicker': { en: 'Who would win?', zh: '谁更能打？' },
   'menu.home.versus.title': { en: 'Deadliest Warrior', zh: '史上最强战士' },
   'menu.home.versus.text': { en: 'Pick any two warriors and watch them, or fight as one.', zh: '任选两名战士，看他们打，或者亲自上。' },
-  'menu.home.quick.kicker': { en: 'Play now', zh: '马上开打' },
-  'menu.home.quick.title': { en: 'Who Wins?', zh: '谁会赢？' },
-  'menu.home.quick.text': { en: 'A random fighter against whoever comes. One tap.', zh: '随机一个战士，对上谁算谁。点一下就开打。' },
   'menu.home.sandbox.title': { en: 'Sandbox', zh: '沙盒' },
   'menu.home.sandbox.text': { en: 'Every setting: teams, bodies grown from diet and training, every layer.', zh: '什么都能调：阵营、靠饮食和训练长出来的身体、每一层透视。' },
   'menu.home.tutorial': { en: 'Tutorial', zh: '教学' },
@@ -40,6 +38,10 @@ export const UI_MENU = {
   'settings.dynres.off': { en: 'Off', zh: '关' },
   'settings.dynres.on.text': { en: 'When the graphics card falls behind, the picture is drawn with fewer pixels (down to half across) and sharpens again once there is room. The menus and the fight panel stay sharp.', zh: '显卡跟不上时，画面以更少的像素绘制（最低到一半），有余力时再恢复清晰。菜单和战斗面板保持清晰。' },
   'settings.dynres.off.text': { en: 'Always the full pixels, even when the frame rate drops.', zh: '始终满分辨率，即使帧率下降。' },
+  'settings.controls': { en: 'Controls', zh: '操作' },
+  'settings.more': { en: 'More', zh: '更多' },
+  'settings.more.level': { en: 'Level Mode', zh: '关卡模式' },
+  'settings.more.levelText': { en: 'The stage levels (Dunnottar), listed with the stories.', zh: '关卡（邓诺特城堡），和故事列在一起。' },
   'settings.language': { en: 'Language', zh: '语言' },
   'settings.bench': { en: 'Open the sound bench', zh: '打开声音调试台' },
   'settings.audio': { en: 'Audio', zh: '音频' },
@@ -59,12 +61,7 @@ export const UI_MENU = {
   'settings.hitfeel': { en: 'Hit feel', zh: '打击手感' },
   'settings.hitfeel.intensity': { en: '{label} intensity', zh: '{label}强度' },
   'settings.hitfeel.note': { en: 'How your blows land, each scaled by the blow itself. To try some alone: #hitfeel=kick,thump at the end of the address (or all, none).', zh: '你的每一击落下去是什么感觉，力道越大反馈越重。想单独试几项：在网址末尾加 #hitfeel=kick,thump（或 all、none）。' },
-  // ---- Who Wins? (the quick fight)
-  'menu.quick.lede': { en: 'Tap a fight: you get a random fighter.', zh: '选一场：给你随机发一个战士。' },
-  'menu.quick.make': { en: 'Or make your own fighter first:', zh: '或者先捏一个自己的战士：' },
-  'menu.quick.next': { en: 'Next opponent', zh: '下一个对手' },
   // ---- The controls' home switch
-  'menu.controls': { en: 'Controls: {name}', zh: '操作：{name}' },
   'menu.controls.body': { en: 'Body', zh: '点身体' },
   'menu.controls.buttons': { en: 'Buttons', zh: '按键' },
   'menu.controls.legend': { en: 'Colours of the blows', zh: '招式颜色' },
@@ -98,6 +95,8 @@ export const UI_MENU = {
   // ---- Deadliest Warrior
   'menu.versus.prev': { en: 'Previous', zh: '上一个' },
   'menu.versus.next': { en: 'Next', zh: '下一个' },
+  'menu.versus.random': { en: 'Random fight', zh: '随机对战' },
+  'menu.versus.randomTitle': { en: 'Two fighters of about the same cost and period, drawn by weight, and straight into the bout', zh: '抽两个花费相近、年代相同的战士，直接开打' },
   'menu.versus.own': { en: 'Make your own', zh: '自己捏一个' },
   'menu.versus.use': { en: 'Use this fighter', zh: '就用他' },
   'menu.versus.red': { en: 'RED', zh: '红方' },
@@ -114,6 +113,13 @@ export const UI_MENU = {
   'menu.versus.armourTitle': { en: 'What he wears: its story and its stats', zh: '他身上穿的：来历和数据' },
   'menu.versus.armourLabel': { en: '{name}: armour', zh: '{name}：甲胄' },
   'menu.versus.yours': { en: 'Your fighter', zh: '你的战士' },
+  // His editor (spec goal 14: musterpanel.js unitEditor, one fighter).
+  'menu.versus.edit': { en: 'Adjust', zh: '调整' },
+  'menu.versus.editTitle': { en: 'His food, armour and sex, his cost, and his code to copy', zh: '伙食、甲胄、男女，身价，还有可复制的代码' },
+  'menu.versus.edited': { en: 'Adjusted', zh: '已调整' },
+  'menu.versus.editSub': { en: '{arm} · {faction}', zh: '{arm} · {faction}' },
+  'menu.versus.editNote': { en: 'Copy him, or paste a fighter\'s code onto this side.', zh: '复制他，或把别的战士代码贴到这一方。' },
+  'menu.versus.badCode': { en: 'That code is not a fighter.', zh: '这串代码不是战士。' },
   'menu.versus.fight': { en: 'Fight', zh: '开战' },
   'menu.versus.vs': { en: 'VS', zh: 'VS' },
   'menu.versus.rematch': { en: 'Rematch', zh: '再战一场' },

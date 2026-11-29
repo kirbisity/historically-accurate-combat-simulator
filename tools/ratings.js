@@ -24,6 +24,7 @@ import { PRESETS } from '../src/body.js';
 import { hurtShare, thinkAll } from '../src/ai.js';
 import { advance, boutWinner, createWorld, seededRandom } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
+import { fightingEraOf, ERAS } from '../src/eras.js';
 import { factionOf } from '../src/outfits.js';
 import { STYLES } from '../src/moves.js';
 
@@ -50,22 +51,8 @@ export const RATING = {
   health: 0.5,
 };
 
-/**
- * The era a man fights in, by his kit (else his faction): `ancient` (Rome, the arena, Han), `medieval` (to the 1400s),
- * `earlyModern` (the 1500s-1600s: pike and shot, the Ming and the banners, the Sengoku, the conquest of Mexico),
- * `modern` (the 1800s on: police, soldiers, the ring and the street, machines) and `beasts`.
- */
-export const ERAS = {
-  byFaction: { gladiators: 'ancient', romans: 'ancient', knights: 'medieval', steppe: 'medieval', ottomans: 'earlyModern', manchu: 'earlyModern', mexica: 'earlyModern', japanese: 'earlyModern', chinese: 'earlyModern', law: 'modern', street: 'modern', ring: 'modern', machines: 'modern', primates: 'beasts' },
-  byKit: {
-    hanSoldier: 'ancient', guanYu: 'ancient',
-    ironPagoda: 'medieval', wuxia: 'medieval', oyoroi: 'medieval', samurai: 'medieval', sohei: 'medieval', saladin: 'medieval', gaziAlp: 'medieval',
-    tournament: 'earlyModern', conquistadorPlate: 'earlyModern', conquistadorQuilted: 'earlyModern',
-    kungfu: 'modern',
-  },
-  // A medieval foot soldier with a gun is pike and shot.
-  byWeapon: { matchlock: 'earlyModern' },
-};
+// The eras (ERAS, and a man's era) are src/eras.js: the game's Random fight reads the same table.
+export { ERAS };
 
 /** Weapon families: like weapons, rated together first. A style with no weapon fights bare-handed. */
 export const WEAPON_FAMILIES = {
@@ -84,8 +71,7 @@ export function tierOf(warrior) {
   const weapon = style.weapon ?? null;
   const family = Object.keys(WEAPON_FAMILIES).find((name) => WEAPON_FAMILIES[name].includes(weapon)) ?? (weapon ? 'other' : 'bare');
   const faction = factionOf(warrior.inputs) ?? 'none';
-  const kit = warrior.inputs.outfit?.kind;
-  const era = ERAS.byWeapon[weapon] ?? ERAS.byKit[kit] ?? ERAS.byFaction[faction] ?? 'modern';
+  const era = fightingEraOf(warrior.inputs);
   return { era, range: style.ranged ? 'ranged' : 'close', family, faction };
 }
 

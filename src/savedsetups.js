@@ -13,6 +13,8 @@
 // (a rank's men differ in name, face, height and the like), as JSON, packed (LZW over its UTF-8) into URL-safe base64,
 // after a mark and version ("HS1."). A code that will not read back is no setup (null), never an error.
 
+import { STYLES } from './moves.js';
+
 export const SAVED_SETUPS = {
   // The browser's store of setups, by name: { [name]: { code, faction, men, saved } }.
   storageKey: 'gladiator.customBattle.setups.v1',
@@ -143,6 +145,33 @@ export function setupFromCode(code) {
     // (A code cut short or mistyped: not a setup.)
     return null;
   }
+}
+
+// One fighter's code (the Deadliest Warrior screen, spec goal 14): the same format, a side of one man, so a code copied
+// from either screen reads on the other. What the card calls him and whether he rides go in his unit's edits.
+const FIGHTER_UNIT = 'fighter';
+
+/** A lone fighter's code: { inputs, title, faction, mounted } as fighterFromCode reads it back. */
+export function fighterCode({ inputs, title = null, faction = null, mounted = false }) {
+  const { leads, saved, ...own } = inputs;
+  return setupCode({ faction, edits: { [FIGHTER_UNIT]: { title: title ?? own.name ?? '', mounted: Boolean(mounted) } }, men: [{ unit: FIGHTER_UNIT, inputs: own, at: [0, 0], leads: true }] });
+}
+
+/**
+ * The fighter a code holds ({ inputs, title, faction, mounted }), or null for a code that is not one. A whole side's code
+ * gives its general, else its first man; a man with no style the game knows is no fighter (a forged or old code).
+ */
+export function fighterFromCode(code) {
+  const setup = setupFromCode(code);
+  const man = setup?.men.find((each) => each.leads) ?? setup?.men[0];
+  if (!man || typeof man.inputs.style !== 'string' || !STYLES[man.inputs.style]) return null;
+  const about = man.unit === FIGHTER_UNIT && isPlain(setup.edits[FIGHTER_UNIT]) ? setup.edits[FIGHTER_UNIT] : {};
+  return {
+    inputs: man.inputs,
+    title: typeof about.title === 'string' && about.title ? about.title : String(man.inputs.name ?? ''),
+    faction: setup.faction,
+    mounted: about.mounted === true,
+  };
 }
 
 /** The setups kept in this browser: { [name]: { code, faction, men, saved } } ({} where the store cannot be read). */

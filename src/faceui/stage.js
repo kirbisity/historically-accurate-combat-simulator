@@ -4,7 +4,8 @@
 // Similar Faces thumbnails, drawn by the same renderer into one small target and copied out (no second WebGL context).
 
 /* global THREE */
-import { buildCustomHead } from './core.js';
+import { buildCustomHead, FACE_HEAD } from './core.js';
+import { buildHairMass } from '../hairmass.js';
 
 export const FACE_STAGE = {
   // The backdrop: a soft pool of light behind the head in the game's warm black (boxer.css --bg), falling to near black.
@@ -234,10 +235,37 @@ export function faceStage(canvas, face, { insets = () => ({ right: 0, bottom: 0 
     draw();
   }
 
+  // The hair on the head (hairmass.js, the game's own builder, fitted to this head's surface), standing still: chosen in the
+  // sidebar and built again when the head's shape changes.
+  const hair = { style: null, colour: '#3a2a1c', meshes: [] };
+  function buildHair() {
+    for (const mesh of hair.meshes) {
+      mesh.parent?.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    hair.meshes = [];
+    if (!hair.style || !head?.head?.point) return;
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    hair.meshes = buildHairMass({ group: head.group, head: head.head, r: FACE_HEAD.radius, style: hair.style, colour: new THREE.Color(hair.colour), random }).meshes;
+  }
+
   return {
     view,
     setFace(next) {
+      const shape = head.head;
       head.setFace(next);
+      if (head.head !== shape) buildHair();
+      draw();
+    },
+    /** The hair drawn on the head: a style (hairmass.js; null none) and its colour. */
+    setHair(style, colour = hair.colour) {
+      Object.assign(hair, { style, colour });
+      buildHair();
       draw();
     },
     setExpression(weights) {

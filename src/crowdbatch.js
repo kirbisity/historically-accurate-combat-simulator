@@ -17,6 +17,8 @@
 
 import { BONES, bindPoints, boneFrames } from './rig.js';
 import { stretchedInverses } from './crowdview.js';
+import { hairPaintKey } from './haircustoms.js';
+import { OUTFITS } from './outfits.js';
 
 export const CROWD_BATCH = {
   // The switch, for before/after comparison in one page (boxer.crowdBatch).
@@ -51,9 +53,11 @@ const ROW_TEXELS = BONES.length * 4;
 export function batchKey(fighterView) {
   const fighter = fighterView.fighter;
   const { name, heightCm, age, exercise, calories, stats, style, skill, training, bodyFat, look = {}, ...rest } = fighter.body.inputs;
-  const { hairColor, eyeColor, skinTone, hairStyle, facialHair, ...kept } = look;
+  const { hairColor, eyeColor, skinTone, hairStyle, hairDealt, facialHair, ...kept } = look;
   const helmed = Boolean(fighterView.template?.bare);
-  const hair = helmed ? null : [hairStyle, facialHair, hairColor];
+  // (The hair as his far head paints it: the style he is drawn in, haircustoms.js.)
+  const inputs = fighter.body.inputs;
+  const hair = helmed ? null : [hairPaintKey(inputs, OUTFITS[inputs.outfit?.kind]?.designs?.[inputs.outfit?.design]?.hair ?? null), facialHair, hairColor];
   return JSON.stringify([fighter.corner, Math.round(fighter.body.composition.bmi / 3), kept, hair, rest]);
 }
 

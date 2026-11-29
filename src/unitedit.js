@@ -7,8 +7,9 @@
 // Nothing here draws. An edit is plain data ({ fed, armour, women }, each left out where it is not changed), kept per unit
 // on a side (custombattle.js `edits`) and applied whenever the side's men are made, so it holds for men added later too.
 
-import { FRAMES, normaliseInputs } from './body.js';
-import { boltedOn, isMounted } from './horses.js';
+import { DEFAULT_INPUTS, FRAMES, normaliseInputs } from './body.js';
+import { redress } from './cast.js';
+import { boltedOn, canRide, isMounted } from './horses.js';
 import { manCost } from './armycost.js';
 import { STYLES } from './moves.js';
 import { defaultHeadgear, firstDesignOf, OUTFITS, pickableSets, setOfDesign } from './outfits.js';
@@ -97,6 +98,22 @@ export function applyUnitEdit(men, unitKey, { fed, armour, women } = {}, keyOf =
   });
 }
 
+/** One fighter edited (the Deadliest Warrior screen's, spec goal 14): applyUnitEdit on a unit of him alone, so a women share is a switch, 0 a man, 1 a woman. */
+export function editFighter(inputs, edit = {}) {
+  return applyUnitEdit([inputs], 'fighter', edit, () => 'fighter')[0];
+}
+
+/**
+ * A Deadliest Warrior fighter as he goes into the bout: a roster man in one of his kit's designs picked at random (as he
+ * always was), but one the player edited or pasted (`ownKit`) in the very kit he was given; on horseback where he asked
+ * (`mounted`) and can, or where his legs are the machine's.
+ */
+export function boutFighter(inputs, { mounted = false, ownKit = false, random = Math.random } = {}) {
+  const man = normaliseInputs(ownKit ? structuredClone(inputs) : redress(structuredClone(inputs), random));
+  man.mounted = (mounted || boltedOn(man)) && canRide(man);
+  return man;
+}
+
 /** The share of a unit's men who are women (0 for a unit with none on the field). */
 export function womenOf(men) {
   return men.length ? men.filter((inputs) => inputs.sex === 'female').length / men.length : 0;
@@ -139,4 +156,21 @@ export function armOf(inputs) {
     return weapon.shot.thrown || weapon.shot.dart ? 'spear' : 'crossbow';
   }
   return weapon.pointFrom !== undefined || (weapon.length ?? 0) >= 1.4 ? 'spear' : 'blade';
+}
+
+/**
+ * A pasted fighter's inputs made safe to draw: normalised, with every number his sheet carries (height, age, diet, training,
+ * skill) a real number, or null for a code that forges one (a string or NaN in a number's place would reach the portrait and
+ * the cost as NaN, or throw there). A code is only ever read, never trusted.
+ */
+export function soundInputs(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  let inputs;
+  try {
+    inputs = normaliseInputs(structuredClone(raw));
+  } catch {
+    return null;
+  }
+  const numbers = Object.keys(DEFAULT_INPUTS).filter((key) => typeof DEFAULT_INPUTS[key] === 'number');
+  return numbers.every((key) => Number.isFinite(inputs[key])) ? inputs : null;
 }

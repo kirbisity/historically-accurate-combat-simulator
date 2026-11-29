@@ -1,0 +1,59 @@
+{
+ "styles": [
+  "spiky",
+  "cleanShort",
+  "fade",
+  "buzz",
+  "cornrows",
+  "bun",
+  "ponytail",
+  "midLong",
+  "long",
+  "dreads",
+  "topknot",
+  "sakayaki",
+  "ringletPigtails",
+  "ringlets",
+  "ringletUpdo",
+  "hime",
+  "bald"
+ ],
+ "bodies": [
+  {
+   "key": "man",
+   "preset": "amateur",
+   "sex": "male"
+  },
+  {
+   "key": "woman",
+   "preset": "contender",
+   "sex": "female"
+  },
+  {
+   "key": "heavy",
+   "preset": "heavy",
+   "sex": "male"
+  },
+  {
+   "key": "line",
+   "preset": "lineInfantry",
+   "sex": "male",
+   "accessories": []
+  },
+  {
+   "key": "samuraiF",
+   "preset": "naginata",
+   "sex": "female",
+   "accessories": []
+  },
+  {
+   "key": "knightHelm",
+   "preset": "knight",
+   "sex": "male"
+  }
+ ],
+ "duel": {
+  "samples": 8,
+  "every": 12
+ }
+}
