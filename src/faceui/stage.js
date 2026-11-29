@@ -8,6 +8,8 @@ import { buildCustomHead, FACE_HEAD } from './core.js';
 import { buildHairMass } from '../hairmass.js';
 
 export const FACE_STAGE = {
+  // How long the stage keeps drawing while a head's maps are still on their way (seconds).
+  mapsWait: 20,
   // The backdrop: a soft pool of light behind the head in the game's warm black (boxer.css --bg), falling to near black.
   backdrop: { inner: '#2a241c', outer: '#060504', size: 512 },
   // Key: warm, above and to the camera's left, the strongest; it carries the head's big shapes.
@@ -181,6 +183,26 @@ export function faceStage(canvas, face, { insets = () => ({ right: 0, bottom: 0 
     } else last = 0;
     placeCamera(camera, view);
     renderer.render(scene, camera);
+    // (A photo face's maps come in after its head is built: drawn once on demand, the head stood black and glossy, a map
+    // not yet read being black and so no roughness either, until something else asked for a frame. Drawn again while any is
+    // still on its way, for `mapsWait` seconds at most: one that never comes must not keep the stage drawing for good.)
+    if (mapsPending()) {
+      waitedForMaps ||= time;
+      if (time - waitedForMaps < FACE_STAGE.mapsWait * 1000) draw();
+    } else waitedForMaps = 0;
+  }
+  let waitedForMaps = 0;
+  function mapsPending() {
+    let pending = false;
+    head.group.traverse((node) => {
+      const material = node.isMesh ? node.material : null;
+      if (!material) return;
+      for (const texture of [material.map, material.normalMap, material.roughnessMap, ...(material.userData?.faceTextures ?? [])]) {
+        const image = texture?.image;
+        if (texture && texture.isTexture && !texture.isDataTexture && !texture.isCanvasTexture && (!image || image.complete === false || !(image.width > 0))) pending = true;
+      }
+    });
+    return pending;
   }
 
   function resize() {
