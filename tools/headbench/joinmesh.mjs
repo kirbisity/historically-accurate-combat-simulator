@@ -7,7 +7,7 @@
 // The last line is the worst of each over the faces. `set` first: the set's mix alone (a crowd's head); COARSE=1: the
 // crowd's coarser lattice.
 //   node tools/headbench/joinmesh.mjs [set] faceId ...
-import { buildBody } from '../../src/body.js';
+import { buildBody, PRESETS } from '../../src/body.js';
 import { BONE, bindPoints, boneFrames } from '../../src/rig.js';
 import { buildSkinMesh } from '../../src/bodystyles.js';
 import { BASE_BODY, HEAD_SKULL } from '../../src/basebody.js';
@@ -42,7 +42,9 @@ const farthest = (o, d, points, normals, indices) => {
 const bodies = {};
 const bodyOf = (sex) => {
   if (bodies[sex]) return bodies[sex];
-  const row = progression(sex).find(({ key }) => key === (process.env.BODY ?? 'average'));
+  // (BODY=preset:<name>: that fighter preset's own body, as the game builds it for the bench's contender.)
+  const preset = /^preset:(.*)$/.exec(process.env.BODY ?? '')?.[1];
+  const row = preset ? { inputs: { ...PRESETS[preset], sex } } : progression(sex).find(({ key }) => key === (process.env.BODY ?? 'average'));
   const body = buildBody(row.inputs); const r = body.lengths.headRadius; const unit = r * size * (1 - smaller);
   const mesh = buildSkinMesh(body, 'base'); const frame = boneFrames(bindPoints(body), body)[BONE.head];
   const origin = frame.origin.map((value, axis) => value - frame.y[axis] * (seat - lift) * r);
@@ -77,8 +79,25 @@ for (const face of faces) {
     cells.push(`${String(degrees).padStart(3)}: ${seam === null ? ' none' : (seam * mm).toFixed(0).padStart(5)} ${apart.toFixed(0).padStart(3)}deg ${headOut.toFixed(1).padStart(4)}`);
     mine.apart = Math.max(mine.apart, apart); if (degrees >= 90) mine.sides = Math.max(mine.sides, apart); mine.headOut = Math.max(mine.headOut, headOut);
   }
-  for (const key of Object.keys(worst)) worst[key] = Math.max(worst[key], mine[key]);
+  // (PROFILE=1: the outline itself at the sides and the nape, the outer surface's distance from the head's axis every 6 mm
+  // down (h the head's, n the neck's), and its deepest notch: how far the outline comes in under the head and goes out
+  // again below (a roll under the skull; a neck that reads as a neck narrows or runs straight to the head, 0).)
+  if (process.env.PROFILE) {
+    for (const degrees of [90, 120, 150, 180]) {
+      const angle = (degrees * Math.PI) / 180; const d = [Math.cos(angle), 0, Math.sin(angle)]; const line = []; const radii = [];
+      for (let y = -0.4; y >= -1.75; y -= 0.06) {
+        const [h, n] = [farthest([0, y, 0], d, hp, hn, head.indices)?.along ?? 0, farthest([0, y, 0], d, skin, normals, near)?.along ?? 0];
+        radii.push(Math.max(h, n) * mm); line.push(`${(Math.max(h, n) * mm).toFixed(0)}${n > h ? 'n' : 'h'}`);
+      }
+      let notch = 0; let least = Infinity; let before = 0; let peak = 0;
+      radii.forEach((radius, index) => { if (index > 2) { before = Math.max(before, radii[index - 1]); if (radius < least) least = radius; notch = Math.max(notch, Math.min(peak - least, radius - least)); } peak = Math.max(peak, radius); });
+      console.log(`  ${String(degrees).padStart(3)} deg notch ${notch.toFixed(1).padStart(4)} mm: ${line.join(' ')}`);
+      mine.notch = Math.max(mine.notch ?? 0, notch);
+    }
+    worst.notch = Math.max(worst.notch ?? 0, mine.notch);
+  }
+  for (const key of ['apart', 'sides', 'headOut']) worst[key] = Math.max(worst[key], mine[key]);
   if (!quiet) console.log(face.padEnd(22), cells.join(' | '));
   else console.log(face.padEnd(22), `normals apart at the join up to ${mine.apart.toFixed(0)} deg under the jaw, ${mine.sides.toFixed(0)} from the jaw's angle back; head out of the neck under it up to ${mine.headOut.toFixed(1)} mm`);
 }
-console.log(`worst over ${faces.length}: normals apart at the join ${worst.apart.toFixed(0)} deg under the jaw (the crease where the neck comes out from under it), ${worst.sides.toFixed(0)} deg from the jaw's angle round the back; head out of the neck under the join ${worst.headOut.toFixed(1)} mm  (per azimuth: join's height mm, normals apart, head out under it mm)`);
+console.log(`worst over ${faces.length}: normals apart at the join ${worst.apart.toFixed(0)} deg under the jaw (the crease where the neck comes out from under it), ${worst.sides.toFixed(0)} deg from the jaw's angle round the back; head out of the neck under the join ${worst.headOut.toFixed(1)} mm${worst.notch === undefined ? '' : `; deepest notch in the outline at the sides and nape ${worst.notch.toFixed(1)} mm`}  (per azimuth: join's height mm, normals apart, head out under it mm)`);

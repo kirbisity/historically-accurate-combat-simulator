@@ -112,6 +112,9 @@ NECK_FADE = 0.08
 # A bearded man's lower face is eased to his skin from this far above the jaw line (the atlas's height: under the lower
 # lip down).
 BEARD_FADE = 0.16
+# The chin keeps its own beard: within the first of these (half eye-distances from the face's middle: the chin's own
+# width) the lower face is eased only as any face is (NECK_FADE), and over the longer way from the second out (the jaw).
+BEARD_CHIN = (0.55, 1.1)
 # The sockets' and the nose's sides' shade lifted: over a blur of `sigma` texels, by no more than `range`, `share` of it;
 # `socket` the sockets' reach about each eye (Gaussian, shares of the atlas's width and height), `nose` the bridge's half
 # width (share of the width), from the eyes' row to the nostrils'.
@@ -196,7 +199,8 @@ HAIR_ROUND = (0.17, 0.21)
 # Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
 # given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
 # `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
-GRAIN = {'patch': 44, 'sigma': 2.0, 'gain': 1.0}
+# `cap`: the grain's values kept within this many of the patch's own spreads (3: skin's grain is untouched, a mole's dot is cut to it).
+GRAIN = {'patch': 44, 'sigma': 2.0, 'gain': 1.0, 'cap': 3.0}
 # The light the photographs share (`--shade`): they are all lit softly from the front, so after each face's own light
 # is flattened every skin is still darker down the nose's sides, in the sockets and under the lip by about the same
 # amount, and the head model, lit in the game, shades the same places again (a second, painted nose beside the lit
@@ -545,7 +549,11 @@ def build(fid, entry, closeup, out):
     neck = smoothstep(CR - NECK_FADE * H, CR - 0.002 * H, YY)
     # (A beard thins out towards the jaw over a longer way, BEARD_FADE: at full darkness to within two centimetres of
     # the jaw line and gone at it, it stood on the head as a dark block cut off above the neck's plain skin.)
-    if bearded: neck = np.maximum(neck, smoothstep(CR - BEARD_FADE * H, CR - 0.002 * H, YY))
+    # (But not the chin's own beard: under the mouth the jaw line's row is the chin's point, in front of the neck and
+    # not against it, and eased over the longer way a goatee or a chin's tuft was gone. BEARD_CHIN.)
+    if bearded:
+        far = NECK_FADE + (BEARD_FADE - NECK_FADE) * smoothstep(BEARD_CHIN[0] * E, BEARD_CHIN[1] * E, np.abs(XX - CX))
+        neck = np.maximum(neck, np.clip((YY - (CR - far * H)) / np.maximum(far * H - 0.002 * H, 1e-6), 0, 1) ** 2 * (3 - 2 * np.clip((YY - (CR - far * H)) / np.maximum(far * H - 0.002 * H, 1e-6), 0, 1)))
     toward = near * (1 - neck)
     albedo = albedo * toward[..., None] + skin * (1 - toward[..., None])
     # The skin carried on has the face's own grain (GRAIN), fading out down the neck (the body's skin has its own).
@@ -555,6 +563,10 @@ def build(fid, entry, closeup, out):
     for side_ in (-1, 1):
         x, y = int(CX + side_ * E - size / 2), int(ER + 0.42 * (MR - ER) - size / 4)
         patch = fine[y:y + size, x:x + size]
+        # (A mole or a mark in the patch is not grain: mirrored and laid over the whole head it printed as rows of
+        # rings on the forehead and the cheeks' sides. Kept to GRAIN's `cap` of the patch's own spread, a robust one.)
+        spread = 1.4826 * float(np.median(np.abs(patch - np.median(patch)))) + 1e-6
+        patch = np.clip(patch, np.median(patch) - GRAIN['cap'] * spread, np.median(patch) + GRAIN['cap'] * spread)
         tile = np.block([[patch, patch[:, ::-1]], [patch[::-1], patch[::-1, ::-1]]])
         tiles.append(np.tile(tile, (H // (2 * size) + 1, W // (2 * size) + 1))[:H, :W])
     # (The two cheeks' tiles a third of a tile apart, so neither's repeat shows.)

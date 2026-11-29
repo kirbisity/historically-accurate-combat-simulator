@@ -14,7 +14,7 @@
 
 import { FACE_MORPH, faceMarks, morphHeadPoint } from './facemorph.js';
 import { PHOTO_HEAD, faceStructure, headSmooth, photoLandmarks } from './photohead.js';
-import { BASE_BODY, headJawLine } from './basebody.js';
+import { BASE_BODY, headJawLine, neckMarginAt } from './basebody.js';
 
 export const HEAD_LATTICE = {
   // The face's shadow is painted only this far round from the face's middle (share of the way round), as on the drawn head.
@@ -343,10 +343,10 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
   const landing = new Array(stride).fill(null);
   if (skirted) {
     const { drop, steep, inset, lean, cover } = HEAD_LATTICE.skirt;
-    const { rise, margin, inward } = BASE_BODY.neckUnder;
+    const { rise, inward } = BASE_BODY.neckUnder;
     const line = headJawLine(female, morph ?? null);
     // (The neck's course at a height, head radii from the head's upright axis: neckUnderHead's `edge`.)
-    const course = (at, y) => at.fill + at.slope * (y - at.y) - margin - (inward * Math.max(0, y - at.y) ** 2) / rise;
+    const course = (at, y) => at.fill + at.slope * (y - at.y) - neckMarginAt(at) - (inward * Math.max(0, y - at.y) ** 2) / rise;
     const polar = (p) => { const rho = Math.hypot(p[0], p[2]); return { rho, y: p[1] / radius, r: rho / radius, at: line(Math.atan2(Math.abs(p[2]), p[0])) }; };
     for (let row = 0; row <= lidRow; row += 1) {
       for (let column = 0; column < stride; column += 1) {
@@ -364,7 +364,7 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
       const out = rho > 1e-9 ? [rim[0] / rho, rim[2] / rho] : [1, 0];
       const proud = Math.abs(r - (at.fill + at.slope * (y - at.y)));
       const y1 = Math.min(at.y, y) - Math.min(drop[1], Math.max(drop[0], steep * proud));
-      const r1 = Math.max(0, at.fill + at.slope * (y1 - at.y) - margin - inset);
+      const r1 = Math.max(0, at.fill + at.slope * (y1 - at.y) - neckMarginAt(at) - inset);
       const end = [out[0] * r1 * radius, y1 * radius, out[1] * r1 * radius];
       const chord = Math.hypot(end[0] - rim[0], end[1] - rim[1], end[2] - rim[2]);
       const unitOf = (v) => { const length = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((value) => value / length); };

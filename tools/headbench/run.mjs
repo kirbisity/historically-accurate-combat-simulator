@@ -8,6 +8,9 @@ const [script, out] = process.argv.slice(2);
 const page = await openPage();
 if (!(await page.game())) { console.log('the game did not come up; errors:', JSON.stringify(page.errors.slice(0, 6))); await page.close(); process.exit(1); }
 try {
+  // (NAPE_FACES, NAPE_PRESET: napeclose.js's faces and body.)
+  if (process.env.NAPE_FACES) await page.evaluate(`window.NAPE_FACES = ${JSON.stringify(process.env.NAPE_FACES.split(','))}`);
+  if (process.env.NAPE_PRESET) await page.evaluate(`window.NAPE_PRESET = ${JSON.stringify(process.env.NAPE_PRESET)}`);
   const answer = await page.evaluate(readFileSync(script, 'utf8'));
   const parsed = typeof answer === 'string' && answer.startsWith('{') ? JSON.parse(answer) : answer;
   if (parsed && parsed.url && out) { writeFileSync(out, Buffer.from(parsed.url.split(',')[1], 'base64')); delete parsed.url; }
