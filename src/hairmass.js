@@ -111,7 +111,9 @@ export const HAIR_MASS = {
     straight: { wave: 0, length: 1, bump: 0, lock: 0.035, gloss: 1 },
     wavy: { wave: 0.08, length: 0.8, bump: 0.01, lock: 0.05, gloss: 0.85 },
     curly: { wave: 0.12, length: 0.45, bump: 0.03, lock: 0.07, gloss: 0.5, curl: { radius: 0.11, pitch: 0.34 } },
-    coily: { wave: 0.07, length: 0.25, bump: 0.1, lock: 0.05, gloss: 0.12 },
+    // (Coiled hair's bumps 0.035: an afro is combed out to an even round, its felt fine; at 0.1 its lumps were a centimetre
+    // and shaded as dark and light patches face-on, the tufts over them flakes.)
+    coily: { wave: 0.07, length: 0.25, bump: 0.035, lock: 0.05, gloss: 0.12 },
   },
   // Columns to a lock round the head (three: a lock some 2.5 cm wide at the head, wider as it falls), and how much shorter a
   // ragged lock's sides are than its middle (of how far it hangs: an uncut lock tapers to a point).
@@ -169,6 +171,9 @@ export const HAIR_MASS = {
   hairlineIn: { step: 0.02, most: 0.5, full: 0.85, behind: 0.04, away: 0.35, ease: 3 },
   // The inner side of the mass and of a lock keeps this much of its light (sheenMaterial `inner`).
   inner: 0.4,
+  // (But a coiled felt's tufts, which lie every way and are as often seen from behind as before: no hair over them shades
+  // their inner side, and at `inner` an afro face-on was dark patches wherever a tuft's tip tilted away.)
+  innerFelt: 0.9,
   // A cap standing off the scalp by more than this (of r) has a volume that springs: a few short chains rooted in the head
   // (`shellChains` round it, hairswing.js `shell`), the cap's points following them by how far out they stand.
   volumeFrom: 0.2,
@@ -1915,7 +1920,8 @@ export function buildHairMass({ group, head, r, style, colour, random, painted =
     const shade = shape.texture === 'coily' ? HAIR_LOCKS.underFelt : HAIR_LOCKS.under;
     const under = shade + (HAIR_LOCKS.underPale - shade) * light;
     add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner, gloss }));
-    add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: HAIR_LOCKS.alphaTest, vertexColors: true, inner: HAIR_MASS.inner, gloss }));
+    // (A coiled felt's tufts lie every way, half of them seen from behind: their inner side is lit as their outer, HAIR_MASS.innerFelt.)
+    add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: HAIR_LOCKS.alphaTest, vertexColors: true, inner: shape.texture === 'coily' ? HAIR_MASS.innerFelt : HAIR_MASS.inner, gloss }));
     // (The locks thin out and go with distance, hairlocks.js lockDetail.)
     if (laid) {
       lockDetail(result.meshes.at(-1), laid);

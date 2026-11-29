@@ -151,9 +151,10 @@ export const HAIR_LOCKS = {
   // (White or fair hair lets light through and scatters it between its locks: the depth between them is hardly darker,
   // `underPale` for pure white. At 0.72 a powdered wig was white streaks on grey.)
   underPale: 0.93,
-  // (Coiled hair is a felt, tuft against tuft: the mass between them is hardly darker; at 0.72 an afro's tufts were flakes
-  // on a dark ground face-on.)
-  underFelt: 0.9,
+  // (Coiled hair is a felt, tuft against tuft: the mass between them is not darker than they are; at 0.72, and at 0.9 and 1,
+  // an afro's tufts were flakes on a dark ground face-on, the mass under them lit darker than the tufts lifted off it.
+  // Set by eye so the ground between them reads as their own shade, an even felt.)
+  underFelt: 1.5,
   // With distance the locks thin out (lockDetail): all of them to `full` m (a duel's two men and the men about the one
   // played), `least` of them by `none` m and none beyond, where a head is a few dozen pixels and the mass alone reads the same.
   detail: { full: 6, none: 16, least: 0.35 },
