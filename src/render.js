@@ -3846,11 +3846,12 @@ function helmetBackFoot(helmet, headGroup) {
 // an upper arm if that is nearest: a pauldron), where the trunk takes only what lies between its axis's ends (it is `open`:
 // it has no round ends, the shoulders close it above) and a shoulder only what lies above its axis or level with it
 // (`shoulderFacing`, the least cosine between the point's way from the axis and the trunk's way up: what lies below is
-// the trunk's side, back and chest, seen from the trunk's own axis and not at a slant from the shoulder's).
+// the trunk's side, back and chest, seen from the trunk's own axis and not at a slant from the shoulder's). `open`: how
+// far (m) past its ends the trunk's side runs on, drawn in to nothing (hairswing.js: no edge for hair to catch on).
 // `margin`: m either side of the band its vertices are taken from in the bind pose. `hand`: how far past the hand the
 // forearm's axis runs, of its length (the fist, a glove). `trunkFrom`: the share of the way up the trunk its axis begins.
 export const HAIR_FIT = {
-  region: [0.12, 0.45], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, shoulderFacing: -0.5,
+  region: [0.12, 0.9], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, shoulderFacing: -0.5, open: 0.03,
   tables: { neck: [6, 12], shoulder: [5, 16], trunk: [10, 24], arm: [5, 8], forearm: [7, 6] },
 };
 
@@ -3872,7 +3873,7 @@ const HAIR_CORE_AND_ARMS = [0, 1, 2, 3, 4, 5];
 function hairFieldsNew() {
   return HAIR_FIELDS.map(({ part, kind, bone, own }) => {
     const [along, around] = HAIR_FIT.tables[kind];
-    return { part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around, table: new Float32Array(along * around), radius: 0, open: kind === 'trunk' };
+    return { part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around, table: new Float32Array(along * around), radius: 0, open: kind === 'trunk' ? HAIR_FIT.open : 0 };
   });
 }
 
@@ -3948,20 +3949,24 @@ let hairFieldFilled = new Float32Array(256);
 
 const hairSkinBase = new THREE.Vector3();
 const hairSkinPart = new THREE.Vector3();
-const hairSkinBone = new THREE.Matrix4();
+const hairSkinBones = [];
 
-/** A skinned vertex where it is drawn now, in the world (three r128's SkinnedMesh.boneTransform, its weights read as packed). */
+/** A skinned mesh's bones as they carry its bind pose now (each bone's world matrix by its inverse bind), into hairSkinBones: once a fit, not once a vertex. */
+function hairSkinPose(mesh) {
+  const { bones, boneInverses } = mesh.skeleton;
+  for (let n = 0; n < bones.length; n += 1) (hairSkinBones[n] ??= new THREE.Matrix4()).multiplyMatrices(bones[n].matrixWorld, boneInverses[n]);
+}
+
+/** A skinned vertex where it is drawn now, in the world (three r128's SkinnedMesh.boneTransform, its weights read as packed; hairSkinPose called for its mesh). */
 function hairSkinnedAt(mesh, vertex, target) {
-  const { geometry, skeleton } = mesh;
+  const { geometry } = mesh;
   const { skinIndex, skinWeight } = geometry.attributes;
   hairSkinBase.fromBufferAttribute(geometry.attributes.position, vertex).applyMatrix4(mesh.bindMatrix);
   target.set(0, 0, 0);
   for (let k = 0; k < 4; k += 1) {
     const weight = unpackedComponent(skinWeight, vertex, k);
     if (weight === 0) continue;
-    const bone = unpackedComponent(skinIndex, vertex, k);
-    hairSkinBone.multiplyMatrices(skeleton.bones[bone].matrixWorld, skeleton.boneInverses[bone]);
-    target.addScaledVector(hairSkinPart.copy(hairSkinBase).applyMatrix4(hairSkinBone), weight);
+    target.addScaledVector(hairSkinPart.copy(hairSkinBase).applyMatrix4(hairSkinBones[unpackedComponent(skinIndex, vertex, k)]), weight);
   }
   return target.applyMatrix4(mesh.bindMatrixInverse).applyMatrix4(mesh.matrixWorld);
 }
@@ -4054,6 +4059,7 @@ function hairFitTables(fighterView, fit, points) {
   };
   fit.meshes.forEach((mesh, m) => {
     mesh.updateWorldMatrix(true, false);
+    hairSkinPose(mesh);
     // (Loose cloth is drawn moved off where it was cut by its swing and the wind, clothsway.js: as far as its looseness, at
     // least the soft swing's floor for a garment that takes the wind, of the most a swing reaches.)
     const sway = mesh.geometry.attributes.clothSway?.array ?? null;

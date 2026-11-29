@@ -73,7 +73,20 @@
     ...(outfit ? { outfit } : {}),
     look: { skinTone: skin ?? (female ? 'light' : 'medium'), hairStyle: style, hairColor: colour ?? (female ? '#3a2a1c' : '#1d1510'), facialHair: 'none', eyeColor: 'brown' },
   });
+  // (Every staging begins the page's random numbers again from one seed: a blow throws the hair a random way, face.js, and
+  // two runs of one bout otherwise differ by where each blow threw it.)
+  function seedRandom(seed = 12345) {
+    let state = seed >>> 0;
+    Math.random = () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
   async function stage(id, spec) {
+    seedRandom();
     bench ??= await import('./src/looksbench.js');
     bench.COMPARE_SCENES[id] = spec;
     await window.__looks.stage(id);
