@@ -771,7 +771,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
       rigged.browDown = RIG_ON_SKIN.brow * Math.max(0, face.brow);
       rigged.browUp = RIG_ON_SKIN.brow * Math.max(0, -face.brow);
       // (The photo's eyes wander as the drawn ones do: the iris slid inside the eye's opening, photoface.js PHOTO_MOUTH.gaze.)
-      skinMaterial.userData.mouth?.gaze.value.set(face.gaze[0] * PHOTO_MOUTH.gaze * 2, face.gaze[1] * PHOTO_MOUTH.gaze * 2);
+      skinMaterial.userData.mouth?.gaze.value.set(face.gaze[0] * PHOTO_MOUTH.gaze, face.gaze[1] * PHOTO_MOUTH.gaze);
     }
     assignColour(skinMaterial, 'color', baseSkin.clone().lerp(new THREE.Color(0x9c3b48), damage * FACE.bruiseShare));
   }
@@ -836,15 +836,15 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     if (!expressions.set(wanted)) return false;
     skull.extra = expressions.offsets;
     skull.extraMoved = true;
-    if (skinMaterial.userData.mouth) skinMaterial.userData.mouth.open.value = expressions.parted();
+    if (skinMaterial.userData.mouth) skinMaterial.userData.mouth.open.value.set(expressions.parted() * 1000, expressions.lipRest * 1000);
     return true;
   }
   // The cranium's half-breadth (head radii, over the ears' tops): a helmet fitted over a narrower head is widened to it (render.js).
   let breadth = 0;
   const skullPosition = skullGeometry.attributes.position;
   for (let index = 0; index < skullPosition.count; index += 1) if (skullPosition.getY(index) > 0.15 * r) breadth = Math.max(breadth, Math.abs(skullPosition.getZ(index)) / r);
-  // (`face`: the rig's state, `mouthOpen`: how far the lips are parted, in the lip line's strip's heights: for tools and tests.)
-  return { group, shell: skull, update, dangles, hideHair, showHair, curtains, hairMaterial, breadth, setExpression, faceCustom: custom, moulded, face, mouthOpen: () => expressions?.parted() ?? 0, grid: photoHead?.grid ?? null, get hairSwing() { return hairSwing; } };
+  // (`face`: the rig's state, `mouthOpen`: how far the lips are parted at the middle, mm: for tools and tests.)
+  return { group, shell: skull, update, dangles, hideHair, showHair, curtains, hairMaterial, breadth, setExpression, faceCustom: custom, moulded, face, mouthOpen: () => (expressions?.parted() ?? 0) * 1000, grid: photoHead?.grid ?? null, get hairSwing() { return hairSwing; } };
 }
 
 function hairLock(group, material, points, width, thickness, taper = 1) {

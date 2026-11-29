@@ -709,9 +709,9 @@ export function faceSculptor(face) {
  * A head's expressions, ready to be mixed each frame: `head` the head model's mesh (buildLatticeHead's or
  * buildFallbackHead's: a made face's, built with a sculptor, or a dealt face's, whose landmarks are read off its own
  * points), `scale` the mesh's units per unit radius (three axes). Returns { offsets: Float32Array (three a point),
- * set(weights): whether the offsets changed, parted(): how far the lips are parted at the middle now, in the lip
- * line's strip's own heights at rest (photoface.js draws the mouth's inside by it), lips: the strip's two rows'
- * places down the atlas }. The skin under the jaw (headlattice.js HEAD_LATTICE.skirt) follows its rim, less by the row
+ * set(weights): whether the offsets changed, parted(): how far the lips are parted at the middle now (the mesh's
+ * units, over the lip line's strip's own height at rest, `lipRest`: photoface.js draws the mouth's inside by the two),
+ * lips: the strip's two rows' places down the atlas }. The skin under the jaw (headlattice.js HEAD_LATTICE.skirt) follows its rim, less by the row
  * down to its landing on the neck, which stays: an open jaw does not tear it or lift it off the neck.
  */
 export function headExpressions(head, scale) {
@@ -759,8 +759,8 @@ export function headExpressions(head, scale) {
   const [upperLip, lowerLip] = lipRows(rows).map((row) => row * stride + (stride - 1) / 2);
   const lipSpan = (extra) => Math.hypot(...[0, 1, 2].map((axis) => (unit[lowerLip * 3 + axis] - unit[upperLip * 3 + axis]) * scale[axis] + (extra ? extra[lowerLip * 3 + axis] - extra[upperLip * 3 + axis] : 0)));
   const lipRest = Math.max(1e-9, lipSpan(null));
-  const parted = () => (moved ? Math.max(0, lipSpan(offsets) / lipRest - 1) : 0);
-  return { offsets, set, compiled, parted, lips: lipRows(rows).map((row) => rows[row]) };
+  const parted = () => (moved ? Math.max(0, lipSpan(offsets) - lipRest) : 0);
+  return { offsets, set, compiled, parted, lipRest, lips: lipRows(rows).map((row) => rows[row]) };
 }
 
 export const FACE_HEAD = {
