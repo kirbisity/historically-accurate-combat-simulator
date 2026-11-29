@@ -46,12 +46,12 @@ export const HAIR_LOCKS = {
   // Where the hair hangs to a cut, this share of the locks run all the way to it (the outer hair, whose tips are the hem);
   // the rest end on the way down (the layers a cut leaves, more of them in a shorter, shaggier cut).
   through: { crop: 0, short: 0, medium: 0.45, long: 0.7, tied: 0 },
-  // A lock's width (of r) by texture: straight and wavy hair gathers in locks a finger or two wide; curls in fewer, fatter
-  // ones that each turn about themselves (narrow and many they read as frizz); coiled hair in small tufts.
-  width: { straight: 0.2, wavy: 0.2, curly: 0.3, coily: 0.26 },
+  // A lock's width (of r) by texture: straight and wavy hair gathers in locks a finger or two wide; curls in ones that each
+  // turn about themselves (wider and fewer, at 0.3, they read as flakes, not curls); coiled hair in small tufts.
+  width: { straight: 0.2, wavy: 0.2, curly: 0.22, coily: 0.26 },
   // How many locks deep the mass is covered (each place lies under about this many: enough that the mass shows only as the
   // dark between them).
-  layers: { straight: 3, wavy: 3, curly: 2.3, coily: 3 },
+  layers: { straight: 3, wavy: 3, curly: 3, coily: 3 },
   // At most this many locks a head (a long full style would take more than it needs; the triangles are for the close
   // fighters only, but each moving vertex is also a vertex of the swing).
   // (A tuft is one flat segment, a quarter of a lock's triangles: `mostTufts` of them.)
@@ -84,7 +84,7 @@ export const HAIR_LOCKS = {
   segments: [2, 22],
   // A wavy lock bends side to side and a curl turns about its own length (a share of a full turn each wave: a curl is a
   // ribbon wound round, a wave a ribbon swaying); the wavelength and height are the texture's own (hairmass.js HAIR_MASS.textures).
-  turn: { straight: 0, wavy: 0.06, curly: 0.2, coily: 0 },
+  turn: { straight: 0, wavy: 0.06, curly: 0.1, coily: 0 },
   // No lock hangs quite true: each leans across by up to this share of its width over its length, one way or the other, so
   // the edge of a hang beside the face and the line of a fringe are locks lying over one another, not a ruled line.
   lean: 0.6,
