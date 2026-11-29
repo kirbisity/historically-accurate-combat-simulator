@@ -704,9 +704,9 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
         fallen += Math.abs(y - (row === 1 ? from.y : last.y));
         // Its texture's waves, growing from the root (a lock waves out and back, and a little across).
         if (texture.wave) {
-          // (No higher than a hang shorter than a wave and a half can carry: a curly fringe's three centimetres do not
-          // swing out a wave's full height, which stood it off the brow as a peak.)
-          const room = Math.min(1, Math.abs(end - from.y) / (1.5 * texture.length * r));
+          // (No higher than the hang's length can carry: none under half a wave long, all from two waves: a curly fringe's
+          // few centimetres do not swing out a wave's full height, which stood it off the brow as a cap's peak.)
+          const room = Math.max(0, Math.min(1, (Math.abs(end - from.y) / (texture.length * r) - 0.5) / 1.5));
           const wave = Math.sin((fallen / (texture.length * r)) * Math.PI * 2 + phase) * texture.wave * r * Math.min(1, t * 3) * room;
           point.addScaledVector(side, Math.max(-0.4 * texture.wave * r, wave)).addScaledVector(across, 0.5 * Math.cos((fallen / (texture.length * r)) * Math.PI * 2 + phase) * texture.wave * r * Math.min(1, t * 3) * room);
         }

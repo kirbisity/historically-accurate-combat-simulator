@@ -78,7 +78,9 @@ export const HAIR_LOCKS = {
   step: 0.14,
   hangStep: 0.26,
   // (A wave or a curl needs this many points to its wavelength to turn in a curve.)
-  perWave: 5,
+  perWave: 6,
+  // A lock sways across by this share of its texture's wave height (the rest of the wave is the mass's own, under it).
+  sway: 0.75,
   segments: [2, 22],
   // A wavy lock bends side to side and a curl turns about its own length (a share of a full turn each wave: a curl is a
   // ribbon wound round, a wave a ribbon swaying); the wavelength and height are the texture's own (hairmass.js HAIR_MASS.textures).
@@ -456,7 +458,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       const set = cap.ripple ? cap.ripple[1] * ((node.point.y - centre.y) + 0.45 * node.point.x) / Math.max(1e-6, node.point.distanceTo(centre)) : null;
       const turns = set !== null ? set : wave.wave ? (lengths[k] / (wave.length * r)) * Math.PI * 2 + phase : 0;
       const grown = Math.min(1, t * 4);
-      const swayed = set !== null ? Math.cos(turns) * cap.ripple[0] * r * 2.2 * grown : wave.wave ? Math.sin(turns) * wave.wave * r * grown : 0;
+      const swayed = set !== null ? Math.cos(turns) * cap.ripple[0] * r * 2.2 * grown : wave.wave ? Math.sin(turns) * wave.wave * r * config.sway * grown : 0;
       const roll = config.turn[texture] * Math.PI * 2 * Math.sin(turns) * grown;
       const side = across.clone().multiplyScalar(Math.cos(roll)).addScaledVector(node.normal, Math.sin(roll));
       const out = node.normal.clone().multiplyScalar(Math.cos(roll)).addScaledVector(across, -Math.sin(roll));
