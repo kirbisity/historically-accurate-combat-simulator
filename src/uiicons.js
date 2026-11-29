@@ -55,6 +55,10 @@ const UI_ICON_PATHS = {
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 2-.9 2-1.9 0-1.4-1-1.8-1-3 0-1 .9-1.6 2-1.6h2.2c1.9 0 3.3-1.4 3.3-3.3 0-4-3.8-7.2-8.5-7.2z"/><circle cx="7.6" cy="12.8" r=".9"/><circle cx="9" cy="8.6" r=".9"/><circle cx="13" cy="7.2" r=".9"/><circle cx="16.6" cy="9.8" r=".9"/>',
   // Make your own: a pencil.
   pencil: '<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/><path d="M14 6.5l3.5 3.5M5 15.5L8.5 19"/>',
+  // The setup screen's tools (musterpanel.js): clear all (a bin), keep a setup (a disk), copy its code (two sheets).
+  trash: '<path d="M4.5 7h15M10 7V4.5h4V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 10.5v6M13.5 10.5v6"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>',
   // The sound bench: a headset.
   headset: '<path d="M5.5 14v-2a6.5 6.5 0 0 1 13 0v2"/><rect x="3.5" y="13.5" width="3.8" height="6.5" rx="1.2"/><rect x="16.7" y="13.5" width="3.8" height="6.5" rx="1.2"/>',
   // What a man wears: a breastplate.
@@ -69,6 +73,9 @@ const UI_ICON_PATHS = {
   knife: '<path d="M19.5 4c.3 5.5-2.7 9.8-8 12L9 13.5z"/><path d="M7.5 12l4.5 4.5M9.8 14.2L4.5 19.5"/>',
   // A gun.
   gun: '<path d="M3 7h18v3.5H10.5L9 19H5l1.5-8.5H3z"/><path d="M10.2 13.5h2a1.6 1.6 0 0 0 1.6-1.6v-1.4"/>',
+  // A unit card's arm (musterpanel.js): a spear or polearm (a long haft and its head), a crossbow (the stock across its bow).
+  spear: '<path d="M5 19L16.5 7.5"/><path d="M16.5 7.5l1-4 3 3-4 1z"/><path d="M6.5 15.5l2 2"/>',
+  crossbow: '<path d="M4 9c4-5 12-5 16 0"/><path d="M4 9l8 3 8-3"/><path d="M12 5v15M10 17.5h4"/>',
   // A grenade to throw: a bomb.
   bomb: '<circle cx="10.5" cy="14.5" r="6"/><path d="M14.7 10.3l2-2M16.7 8.3c.8-1.8 2.3-2.3 3.8-1.6M19.5 3v1.2M22 5.5h-1.2"/>',
   // More arrows brought up: a crate.

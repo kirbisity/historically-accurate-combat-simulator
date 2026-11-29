@@ -14,6 +14,8 @@ import { FACTIONS } from './outfits.js';
 import { WARRIORS } from './roster.js';
 import { drawUp, intoZone, MUSTER, zoneOf } from './muster.js';
 import { armyCost } from './armycost.js';
+import { applyUnitEdit, unitKeyOf } from './unitedit.js';
+import { OUTFITS } from './outfits.js';
 import { seededRandom } from './physics.js';
 import { armyPlaces, FACTION_ARMIES, randomArmy, rankMan, rankUnitId } from './randomarmy.js';
 import { ARMIES } from './scenarios.js';
@@ -79,6 +81,9 @@ export const CUSTOM_BATTLE = {
   // random army of `men` at `tier` (randomarmy.js), rolled from `seed`; the player's side's general the man played, the
   // enemy (the other side) as many men as cost what the player's side costs.
   first: { map: 'field', factions: { red: 'knights', blue: 'japanese' }, men: 12, tier: 0.5, seed: 1 },
+  // The enemy's budget (the setup screen's cost slider) is the player's side's cost times a scale from `budget[0]` to
+  // `budget[1]`, 1 by default: a quarter of his cost up to four times it.
+  budget: [0.25, 4],
 };
 
 // (Where the place is not on the page, the custom test page's stand-in says so: its ground is not offered.)
@@ -193,6 +198,28 @@ function customPyongyang() {
   };
 }
 
+/**
+ * The units of a side's men loaded from a saved setup whose unit its faction does not have (another faction's, or one
+ * the game has since dropped): one unit each, made as its first such man was saved, named by his kit and weapon.
+ */
+function savedUnits(side, known) {
+  const units = new Map();
+  for (const man of side?.men ?? []) {
+    if (!man.inputs || units.has(man.unit) || known.some((unit) => unit.id === man.unit)) continue;
+    const model = man.inputs;
+    units.set(man.unit, {
+      id: man.unit,
+      saved: true,
+      label: `${OUTFITS[model.outfit?.kind]?.label ?? model.name}${STYLES[model.style]?.label ? ` · ${STYLES[model.style].label}` : ''}`,
+      mounted: isMounted(model),
+      shoots: Boolean(STYLES[model.style]?.ranged),
+      make: () => structuredClone(model),
+      matches: (inputs) => unitKeyOf(inputs) === man.unit,
+    });
+  }
+  return [...units.values()];
+}
+
 /** The ground a battle is fought on (its map's, else the first's). */
 const mapOf = (battle) => CUSTOM_BATTLE.maps[battle.map] ?? CUSTOM_BATTLE.maps[CUSTOM_BATTLE.first.map];
 
@@ -223,7 +250,7 @@ function customOrder(arena) {
  */
 export function customLevel(battle) {
   const map = mapOf(battle);
-  const units = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, customUnitsOf(battle.factions[corner])]));
+  const units = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, [...customUnitsOf(battle.factions[corner]), ...savedUnits(battle.sides[corner], customUnitsOf(battle.factions[corner]))]]));
   const sideNames = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, FACTIONS[battle.factions[corner]]?.label ?? corner]));
   const level = {
     title: CUSTOM_BATTLE.title,
@@ -242,19 +269,31 @@ export function customLevel(battle) {
     custom: true,
     fighters: [],
   };
-  const men = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, battle.sides[corner].men.filter((man) => units[corner].some((unit) => unit.id === man.unit))]));
+  const men = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, battle.sides[corner].men.filter((man) => man.inputs || units[corner].some((unit) => unit.id === man.unit))]));
   // A man of a side who leads it (`leads`: a random army's general) bears its standard and commands it (physics.js
-  // raiseStandards; battlegeneral.js), unless he is the man played: the player's general holds his own weapon.
+  // raiseStandards; battlegeneral.js), unless he is the man played: the player's general holds his own weapon. A man loaded
+  // from a saved setup is his saved inputs (`inputs`), not his unit made again.
   const madeMan = (corner, man, index) => {
-    const inputs = units[corner].find((unit) => unit.id === man.unit).make(index);
+    const inputs = man.inputs ? structuredClone(man.inputs) : units[corner].find((unit) => unit.id === man.unit).make(index);
     const played = battle.lead?.corner === corner && battle.lead.index === index;
     return man.leads && !played ? { ...inputs, leads: true } : inputs;
+  };
+  // Each unit's edits (unitedit.js: fed, armour, women) over its men, as the setup screen's unit editor left them.
+  const madeSide = (corner) => {
+    const keyOf = (inputs) => units[corner].find((unit) => unit.matches(inputs))?.id ?? unitKeyOf(inputs);
+    let made = men[corner].map((man, index) => madeMan(corner, man, index));
+    for (const [unit, edit] of Object.entries(battle.sides[corner].edits ?? {})) made = applyUnitEdit(made, unit, edit, keyOf);
+    return made;
   };
   // Each side in its faction's colours (armythemes.js), the blue in its alternate where the two would look alike.
   level.caps = groundCaps(level);
   level.themes = factionThemes(battle.factions);
-  level.cast = () => themedSides(Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, men[corner].map((man, index) => madeMan(corner, man, index))])), level.themes);
-  level.places = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, battle.sides[corner].men.filter((man) => units[corner].some((unit) => unit.id === man.unit)).map((man) => man.at)]));
+  level.cast = () => themedSides(Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, madeSide(corner)])), level.themes);
+  level.places = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, men[corner].map((man) => man.at)]));
+  // For the setup screen: each side's general (the man who `leads`), whether the game rolled it, and its units' edits.
+  level.leaders = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, men[corner].findIndex((man) => man.leads)]));
+  level.generated = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, Boolean(battle.sides[corner].generated)]));
+  level.edits = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, structuredClone(battle.sides[corner].edits ?? {})]));
   return level;
 }
 
@@ -263,6 +302,22 @@ export function customCounts(side) {
   const counts = {};
   for (const man of side.men) counts[man.unit] = (counts[man.unit] ?? 0) + 1;
   return counts;
+}
+
+const isPlainInputs = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && typeof value.style === 'string';
+const unitShare = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : undefined);
+
+/** A side's unit edits kept to what the editor can set (unitedit.js): fed and women 0..1, armour a kit that exists. */
+function settledEdits(edits) {
+  const kept = {};
+  for (const [unit, edit] of Object.entries(edits && typeof edits === 'object' ? edits : {})) {
+    const fed = unitShare(edit?.fed);
+    const women = unitShare(edit?.women);
+    const armour = OUTFITS[edit?.armour?.kind] && typeof edit.armour.key === 'string' ? { kind: edit.armour.kind, key: edit.armour.key } : undefined;
+    const one = { ...(fed !== undefined ? { fed } : {}), ...(armour ? { armour } : {}), ...(women !== undefined ? { women } : {}) };
+    if (Object.keys(one).length) kept[unit] = one;
+  }
+  return kept;
 }
 
 /**
@@ -281,6 +336,9 @@ export function settleBattle(battle) {
     lead: null,
     // How many random sides the battle has rolled (freshSide's seeds: each roll another army).
     rolls: Number.isInteger(battle?.rolls) && battle.rolls >= 0 ? battle.rolls : 0,
+    // The setup screen's sliders: the tier random armies are rolled at, and the enemy's budget as a scale of the player's cost.
+    tier: Number.isFinite(battle?.tier) ? Math.max(0, Math.min(1, battle.tier)) : first.tier,
+    budgetScale: Number.isFinite(battle?.budgetScale) ? Math.max(CUSTOM_BATTLE.budget[0], Math.min(CUSTOM_BATTLE.budget[1], battle.budgetScale)) : 1,
   };
   const weathers = customWeathersOf(settled.map);
   settled.weather = weathers.length ? (weathers.some((weather) => weather.key === battle?.weather) ? battle.weather : weathers[0].key) : null;
@@ -288,13 +346,16 @@ export function settleBattle(battle) {
   for (const corner of CUSTOM_CORNERS) {
     const known = new Set(level.units[corner].map((unit) => unit.id));
     const men = (Array.isArray(battle?.sides?.[corner]?.men) ? battle.sides[corner].men : [])
-      .filter((man) => known.has(man?.unit) && Array.isArray(man.at) && man.at.every(Number.isFinite))
+      // (A man loaded from a saved setup, `inputs` his own, is kept whatever his unit: it is the setup's.)
+      .filter((man) => (known.has(man?.unit) || (typeof man?.unit === 'string' && isPlainInputs(man.inputs))) && Array.isArray(man.at) && man.at.every(Number.isFinite))
       .slice(0, level.caps.side)
-      .map((man) => ({ unit: man.unit, at: intoZone(level, corner, man.at), ...(man.leads === true ? { leads: true } : {}) }));
+      .map((man) => ({ unit: man.unit, at: intoZone(level, corner, man.at), ...(man.leads === true ? { leads: true } : {}), ...(isPlainInputs(man.inputs) ? { inputs: man.inputs } : {}) }));
     const formation = battle?.sides?.[corner]?.formation;
     settled.sides[corner] = { men, formation: formation === 'level' || formation === 'hand' || formation in MUSTER.formations ? formation : 'level' };
     // (A side the game rolled, not set up by hand: the enemy's is rolled again to the player's side's cost when that changes.)
     if (battle?.sides?.[corner]?.generated === true) settled.sides[corner].generated = true;
+    const edits = settledEdits(battle?.sides?.[corner]?.edits);
+    if (Object.keys(edits).length) settled.sides[corner].edits = edits;
   }
   while (settled.sides.red.men.length + settled.sides.blue.men.length > level.caps.total) {
     const bigger = settled.sides.red.men.length >= settled.sides.blue.men.length ? 'red' : 'blue';
@@ -337,10 +398,11 @@ const sideSeed = (roll, faction, corner) => rankSeedOf(`${faction}.${corner}.${r
 export function matchEnemy(battle) {
   const own = playerCorner(battle);
   const enemy = own === 'red' ? 'blue' : 'red';
-  if (!battle.sides[enemy]?.generated) return battle;
+  // (A player's side of nobody, cleared to be set up again, leaves the enemy as it is until he has men to be matched.)
+  if (!battle.sides[enemy]?.generated || !battle.sides[own]?.men?.length) return battle;
   const rolls = (battle.rolls ?? 0) + 1;
-  const budget = sideCost({ ...battle, sides: { ...battle.sides, [enemy]: { men: [] } } }, own);
-  const side = freshSide(battle.map, battle.factions[enemy], enemy, { budget, seed: sideSeed(rolls, battle.factions[enemy], enemy) });
+  const budget = sideCost({ ...battle, sides: { ...battle.sides, [enemy]: { men: [] } } }, own) * (battle.budgetScale ?? 1);
+  const side = freshSide(battle.map, battle.factions[enemy], enemy, { budget, tier: battle.tier ?? CUSTOM_BATTLE.first.tier, seed: sideSeed(rolls, battle.factions[enemy], enemy) });
   return settleBattle({ ...battle, rolls, sides: { ...battle.sides, [enemy]: side } });
 }
 
@@ -349,8 +411,30 @@ export function sideCost(battle, corner) {
   return armyCost(customLevel(battle).cast()[corner]);
 }
 
+/**
+ * The battle with a side rolled afresh at the battle's tier (the setup screen's Random): the player's side as many men as
+ * it has (CUSTOM_BATTLE.first's if none), its general played if the player was playing on it, the enemy matched to it
+ * again (matchEnemy); the enemy's to cost what the player's side costs times the budget scale, `generated`.
+ */
+export function rollSide(battle, corner) {
+  const own = playerCorner(battle);
+  const rolls = (battle.rolls ?? 0) + 1;
+  const tier = battle.tier ?? CUSTOM_BATTLE.first.tier;
+  const seed = sideSeed(rolls, battle.factions[corner], corner);
+  if (corner !== own) {
+    const budget = sideCost({ ...battle, sides: { ...battle.sides, [corner]: { men: [] } } }, own) * (battle.budgetScale ?? 1);
+    const side = freshSide(battle.map, battle.factions[corner], corner, { budget, tier, seed });
+    return settleBattle({ ...battle, rolls, sides: { ...battle.sides, [corner]: side } });
+  }
+  const side = freshSide(battle.map, battle.factions[corner], corner, { men: battle.sides[corner].men.length || CUSTOM_BATTLE.first.men, tier, seed });
+  // (The player's own side, rolled: his, not the game's; the general his if he was playing on it.)
+  delete side.generated;
+  const lead = battle.lead?.corner === corner ? (side.general === null ? null : { corner, index: side.general }) : battle.lead;
+  return matchEnemy(settleBattle({ ...battle, rolls, lead, sides: { ...battle.sides, [corner]: side } }));
+}
+
 /** The side the player plays (the man played's), else red's. */
-function playerCorner(battle) {
+export function playerCorner(battle) {
   return battle.lead?.corner ?? 'red';
 }
 
@@ -403,21 +487,21 @@ export function changeBattle(battle, { map = battle.map, factions = {}, weather 
   const ownNew = fresh[own] !== battle.factions[own];
   if (ownNew) {
     rolls += 1;
-    sides[own] = freshSide(map, fresh[own], own, { seed: sideSeed(rolls, fresh[own], own) });
+    sides[own] = freshSide(map, fresh[own], own, { tier: battle.tier ?? CUSTOM_BATTLE.first.tier, seed: sideSeed(rolls, fresh[own], own) });
     lead = battle.lead && sides[own].general !== null ? { corner: own, index: sides[own].general } : null;
   }
   if (fresh[enemy] !== battle.factions[enemy] || (ownNew && battle.sides[enemy]?.generated)) {
     rolls += 1;
-    const budget = sideCost(settleBattle({ map, factions: fresh, sides: { [own]: sides[own], [enemy]: { men: [] } }, lead }), own);
-    sides[enemy] = freshSide(map, fresh[enemy], enemy, { budget, seed: sideSeed(rolls, fresh[enemy], enemy) });
+    const budget = sideCost(settleBattle({ map, factions: fresh, sides: { [own]: sides[own], [enemy]: { men: [] } }, lead }), own) * (battle.budgetScale ?? 1);
+    sides[enemy] = freshSide(map, fresh[enemy], enemy, { budget, tier: battle.tier ?? CUSTOM_BATTLE.first.tier, seed: sideSeed(rolls, fresh[enemy], enemy) });
   }
-  const changed = settleBattle({ map, weather, factions: fresh, sides, lead, rolls });
+  const changed = settleBattle({ map, weather, factions: fresh, sides, lead, rolls, tier: battle.tier, budgetScale: battle.budgetScale });
   // A floor of another size: each side drawn up again in its own order (places on the old floor mean little on the new).
   if (map !== battle.map) {
     const level = customLevel(changed);
     for (const corner of CUSTOM_CORNERS) {
       const side = changed.sides[corner];
-      const made = side.men.map((man, index) => level.units[corner].find((unit) => unit.id === man.unit).make(index));
+      const made = side.men.map((man, index) => man.inputs ?? level.units[corner].find((unit) => unit.id === man.unit).make(index));
       // (A side placed by hand, or a random army's: drawn up again in the standard layout, its general centre-back.)
       const leader = changed.lead?.corner === corner ? changed.lead.index : side.men.findIndex((man) => man.leads);
       const places = side.formation === 'hand'
