@@ -332,9 +332,11 @@ export const HAIR_SHAPES = {
   // Long, parted, falling straight past the face and over the shoulders to the shoulder blades (the long straight curtain).
   long: {
     cap: { crown: 0.09, edge: 0.05, part: 0 },
-    // (The curtain begins beside the parting: the reference's hair falls from the part over the corners of the forehead, the
-    // face open in a narrow strip at the top; begun at 0.2 the corner showed as a bare notch at the temple.)
-    hang: { fringe: null, sides: -2.5, back: -3.7, drape: 0.55, curtain: 0.12 },
+    // (The curtain begins nearer the parting: the reference's hair falls from the part over the corners of the forehead, the
+    // face open in a narrow strip at the top; begun at 0.2 the corner showed as a bare notch at the temple. At 0.12 it framed
+    // the face as the reference's does but crossed the eyes in a duel three times as often, tools/clipcheck/hairrun.mjs
+    // `eyes`: 0.16 between.)
+    hang: { fringe: null, sides: -2.5, back: -3.7, drape: 0.55, curtain: 0.16 },
     length: 'long', drawn: 'long', sex: 'any',
   },
   // Renaissance long waves: parted in the middle, falling in soft waves past the shoulders.
