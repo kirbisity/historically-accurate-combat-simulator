@@ -60,6 +60,9 @@ export function varyCharacter(inputs, random = Math.random, { sex: wanted = null
       eyeColor: pickOne(looks.eyeColor, random),
       hairStyle: pickOne(looks.hair[sex], random),
       facialHair: sex === 'female' ? 'none' : pickOne(looks.facialHair, random),
+      // His hair is drawn as his people wore it in his period (haircustoms.js), dealt by his own seed when he is drawn; the
+      // style picked above stays for the old draw (a draw taken out would change every man cast after him).
+      hairDealt: true,
     },
   };
   const build = sex === base.sex ? 1 : sex === 'female' ? CAST.sexBuild : 1 / CAST.sexBuild;
@@ -85,6 +88,8 @@ export function drilledSoldier(preset, random = Math.random, { name = null } = {
   const base = normaliseInputs(structuredClone(preset));
   const soldier = {
     ...base,
+    // (His hair dealt from his unit's custom, haircustoms.js: the men of a unit differ as men did.)
+    look: { ...base.look, hairDealt: true },
     name: name ?? pickOne(CAST.names[base.sex], random),
     heightCm: Math.round(Math.min(200, Math.max(150, base.heightCm + jitter(random) * CAST.height))),
     age: Math.round(Math.min(45, Math.max(18, base.age + jitter(random) * CAST.age))),

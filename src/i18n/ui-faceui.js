@@ -38,6 +38,8 @@ export const UI_FACEUI = {
   'face.group.surface': { en: 'Skin surface', zh: '皮肤表面' },
   'face.group.makeup': { en: 'Makeup', zh: '妆容' },
   'face.makeup.look': { en: 'Look', zh: '妆容风格' },
+  'face.hair': { en: 'Hair', zh: '发型' },
+  'face.hairStyle': { en: 'Style', zh: '发式' },
   'face.makeup.strength': { en: 'Strength', zh: '浓淡' },
   'face.makeup.reset': { en: 'Reset parts', zh: '还原细节' },
   'face.makeup.lip.colour': { en: 'Lip colour', zh: '唇色' },

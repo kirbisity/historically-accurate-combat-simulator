@@ -12,6 +12,7 @@ import {
 } from './state.js';
 import { onLangChange, pick, t } from '../i18n.js';
 import { uiIcon, withIcon } from '../uiicons.js';
+import { hairStylesFor } from '../hairmass.js';
 
 export const FACE_VIEW = {
   // How long after the last slider move the face is kept and the Similar Faces grid drawn again (ms): a drag keeps neither busy.
@@ -50,14 +51,16 @@ function faceUiRng(seed) {
  *   face       the face to start from (else the one kept in this browser, else the first preset's)
  *   sex        the sex to start a new face as, when there is no face to start from
  *   onBack()   leave the screen (after it has been taken down)
- *   onUse(face) where the face is wanted (the creator's fighter): its button "Use this face"; without it the screen keeps the
+ *   hair       the hair to start with (a hairmass.js style), else the one kept with the face, else the sex's first
+ *   onUse(face, hair) where the face is wanted (the creator's fighter), with the hair chosen: its button "Use this face"; without it the screen keeps the
  *              face in this browser and offers "Your fighter wears it" (the player's fighter in every quick fight)
  *   storage    where the face is kept (localStorage by default)
  * Returns { face(), setFace(face), close() } (and the stage, for tests).
  */
-export function faceCustomScreen(root, { face: startFace = null, sex = null, onBack = null, onUse = null, storage = globalThis.localStorage } = {}) {
+export function faceCustomScreen(root, { face: startFace = null, sex = null, hair: startHair = null, onBack = null, onUse = null, storage = globalThis.localStorage } = {}) {
   const kept = readFaceStore(storage);
   let face = startFace ? parseFaceObject(startFace) : kept?.face ?? facePreset(Object.keys(ETHNICITY_PRESETS)[0], sex ?? 'male');
+  let hair = startHair ?? kept?.hair ?? hairStylesFor(face.sex)[0];
   let wear = kept?.wear ?? false;
   let seed = 1;
   let settleTimer = 0;
@@ -73,6 +76,7 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
   const panel = faceEl('aside', { className: 'face-panel' });
   root.append(stageBox, panel);
   const stage = faceStage(canvas, face, { insets: coveredBySidebar });
+  stage.setHair(hair);
   const thumbCanvases = Array.from({ length: FACE_UI.similarCount }, () => faceEl('canvas', { className: 'face-thumb-canvas' }));
   let variants = [];
 
@@ -100,7 +104,7 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
     views.replaceChildren(...Object.keys(FACE_STAGE.views).map((name) => faceEl('button', { type: 'button', textContent: t(`face.view.${name}`), dataset: { view: name }, onclick: () => stage.snap(name) })));
     if (backButton) backButton.textContent = t('common.back');
     sliderControls.clear();
-    panel.replaceChildren(head(), presetRow(), toolRow(), similarSection(), ...slidersByGroup(FACE_SLIDERS).map(groupSection), makeupSection(), fileSection(), useRow());
+    panel.replaceChildren(head(), presetRow(), toolRow(), similarSection(), hairSection(), ...slidersByGroup(FACE_SLIDERS).map(groupSection), makeupSection(), fileSection(), useRow());
     panel.classList.toggle('folded', !sheetOpen);
     stage.resize();
     paintThumbs();
@@ -173,6 +177,14 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
     return row;
   }
 
+  /** The Hair section: every style the game draws (the face's sex's own first), on the head as it is chosen. */
+  function hairSection() {
+    const select = faceEl('select', { className: 'face-hair-style', ariaLabel: t('face.hair'), onchange: () => { hair = select.value; stage.setHair(hair); keepNow(); } },
+      ...hairStylesFor(face.sex).map((key) => new Option(t(`builder.hair.${key}`), key)));
+    select.value = hair;
+    return groupFrame('hair', t('face.hair'), [faceEl('label', { className: 'face-makeup-pick' }, faceEl('span', { className: 'face-slider-name', textContent: t('face.hairStyle') }), select)]);
+  }
+
   /**
    * The Makeup section: the look (none and the chart's twelve), the whole look's strength, and its main parts (FACE_UI.makeup:
    * lip, shadow and blush colours, blush, liner and its wing, the base's finish), each set over the look and reset with it.
@@ -238,7 +250,7 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
   }
 
   function useRow() {
-    if (onUse) return faceEl('footer', { className: 'face-use' }, faceEl('button', { type: 'button', className: 'primary face-use-button', textContent: t('face.useHere'), onclick: () => { keepNow(); const chosen = face; takeDown(); onUse(chosen); } }));
+    if (onUse) return faceEl('footer', { className: 'face-use' }, faceEl('button', { type: 'button', className: 'primary face-use-button', textContent: t('face.useHere'), onclick: () => { keepNow(); const chosen = face; takeDown(); onUse(chosen, hair); } }));
     const check = faceEl('input', { type: 'checkbox', className: 'face-wear', checked: wear, onchange: () => { wear = check.checked; keepNow(); } });
     return faceEl('footer', { className: 'face-use' }, faceEl('label', { className: 'face-wear-row' }, check, faceEl('span', { textContent: t('face.wear') })));
   }
@@ -275,7 +287,7 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, onB
   }
 
   function keepNow() {
-    writeFaceStore({ face, wear }, storage);
+    writeFaceStore({ face, wear, hair }, storage);
   }
 
   /** The nine variations of the face as it is now, drawn by the stage's one renderer (only while the grid is open). */

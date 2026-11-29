@@ -13,13 +13,14 @@
 //   on a canvas).
 //
 // The hair's volume is hairmass.js's (each style's own shape). For the
-// painted hairline the drawn styles (face.js LOOK_OPTIONS.hairStyle) map
-// onto lengths: crop (buzz, fade, cornrows: the stubble painted dense under
-// a fade's top or between the braids), short, medium, long and tied.
+// painted hairline each style names its length (hairmass.js HAIR_SHAPES
+// `length`): crop (buzz, fade, cornrows, an undercut: the stubble painted
+// dense under a fade's top or between the braids), short, medium, long and
+// tied; and a shaved pate its bare scalp (`scalp`).
 
 /* global THREE */
 
-import { sheenMaterial } from './hairmass.js';
+import { hairShapeOf, sheenMaterial } from './hairmass.js';
 
 export const PHOTO_HAIR = {
   // Beard cards: segments, lift off the skin at the root and the tip (of the head's radius).
@@ -38,15 +39,12 @@ export const PHOTO_HAIR = {
   hairline: { crop: 0.225, short: 0.215, medium: 0.205, long: 0.2, tied: 0.205 },
   nape: 0.64,
   sideburn: 0.5,
+  // A shaved pate's painted scalp: the front hairline (atlas row; 0 none: the forehead bare to the crown) and how much of the
+  // crown is bare (1 all). The sakayaki and the queue shave the front and the crown; the kegül's band takes the crown, leaving
+  // the hairline's forelock.
+  shaved: { pate: { hairline: 0, crown: 1 }, front: { hairline: 0, crown: 1 }, band: { hairline: 0.2, crown: 1 } },
 };
 
-const STYLE_LENGTH = {
-  buzz: 'crop', fade: 'crop', cornrows: 'crop', bald: 'bald',
-  cleanShort: 'short', spiky: 'short',
-  midLong: 'medium', dreads: 'medium',
-  long: 'long', hime: 'long', ringlets: 'long',
-  bun: 'tied', ponytail: 'tied', topknot: 'tied', sakayaki: 'tied', ringletUpdo: 'tied', ringletPigtails: 'tied',
-};
 const hairSmooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -54,22 +52,24 @@ const hairSmooth = (a, b, x) => {
 
 /** The style's length class, and whether an older man's hair recedes and thins. */
 export function hairLength(style) {
-  return STYLE_LENGTH[style] ?? 'short';
+  return hairShapeOf(style)?.length ?? 'short';
 }
 
 /** The painted scalp's numbers for a style, sex and age (seeded variation: `random`). */
 export function photoScalp(style, female, age, random) {
   const length = hairLength(style);
   if (length === 'bald') return { hairline: 0.2, temple: 0, sideburn: 0.5, nape: 0.64, density: 0, crown: 0, seed: random() * 50 };
-  // Sakayaki: the front shaved back over the crown (no front hairline, the crown bare), the sides and back grown.
-  if (style === 'sakayaki') return { hairline: 0, temple: 0, sideburn: PHOTO_HAIR.sideburn + 0.03 * random(), nape: PHOTO_HAIR.nape + 0.02, density: 1, crown: 1, seed: random() * 50 };
+  // A shaved pate (the sakayaki's front and crown, the queue's forehead back to the crown, the kegül's band over the top):
+  // no front hairline, the crown bare (the cap's grown hair begins behind it, hairmass.js `shaved`), the sides and back grown.
+  const shaved = PHOTO_HAIR.shaved[hairShapeOf(style)?.scalp];
+  if (shaved) return { hairline: shaved.hairline, temple: 0, sideburn: PHOTO_HAIR.sideburn + 0.03 * random(), nape: PHOTO_HAIR.nape + 0.02, density: 1, crown: shaved.crown, seed: random() * 50 };
   const balding = female ? 0 : Math.min(1, Math.max(0, (age - 38) / 32)) * (0.4 + 0.6 * random());
   return {
     hairline: PHOTO_HAIR.hairline[length] + 0.05 * balding + (random() - 0.5) * 0.01,
     temple: (female ? 0.008 : 0.02) + 0.06 * balding + 0.01 * random(),
     sideburn: female ? 0.44 : PHOTO_HAIR.sideburn + 0.03 * random(),
     nape: PHOTO_HAIR.nape + (length === 'crop' ? -0.03 : 0.02),
-    density: length === 'crop' ? 0.8 : 1,
+    density: length === 'crop' ? hairShapeOf(style)?.stubble ?? 0.8 : 1,
     crown: 0.8 * Math.max(0, balding - 0.3),
     seed: random() * 50,
   };
