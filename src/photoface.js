@@ -110,11 +110,51 @@ export function loadPhotoFaces() {
   return photoLoading;
 }
 
+// What a map reads as until its file has come (0..255: red, green, blue, alpha), by what the shader makes of it, so a
+// head built before its maps is drawn in its fighter's flat skin and not black and glossy (a texture with no image
+// reads black: no colour, and no roughness either): the albedo the atlas's neutral (the material's colour times it is
+// the skin), a normal map straight out, the roughness map its own mean, the pores' blue its middle, the detail masks
+// nothing.
+const PHOTO_MAP_BLANKS = [
+  [/-albedo\.jpg$/, () => { const grey = Math.round(photoManifest.neutral * 255); return [grey, grey, grey, 255]; }],
+  [/-normal\.jpg$|^relief-|^wrinkles\.png$/, () => [128, 128, 255, 255]],
+  [/^pores\.png$/, () => [128, 128, 128, 255]],
+  [/^rough\.png$/, () => [155, 155, 155, 255]],
+  [/^detail\.png$/, () => [0, 0, 0, 0]],
+];
+const photoBlanks = new Map();
+/** The one-pixel picture a map is until it loads (PHOTO_MAP_BLANKS), one shared by every map of its kind. */
+function photoBlank(file) {
+  const [, colourOf] = PHOTO_MAP_BLANKS.find(([pattern]) => pattern.test(file)) ?? [null, () => [128, 128, 128, 255]];
+  const [r, g, b, a] = colourOf();
+  const key = `${r},${g},${b},${a}`;
+  if (!photoBlanks.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1; canvas.height = 1;
+    const context = canvas.getContext('2d');
+    context.fillStyle = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+    context.fillRect(0, 0, 1, 1);
+    photoBlanks.set(key, canvas);
+  }
+  return photoBlanks.get(key);
+}
+
+/** One of the faces' maps as a texture (shared by all who use it): its blank at once, its picture when that has come (`userData.pending` until then). */
 function photoTexture(file) {
   if (photoTextures.has(file)) return photoTextures.get(file).texture;
-  const texture = new THREE.TextureLoader().load(photoFile(file), (loaded) => {
+  const url = photoFile(file);
+  const texture = new THREE.Texture(photoBlank(file));
+  // (three.js r128's textures carry no userData of their own.)
+  texture.userData = { pending: true };
+  texture.needsUpdate = true;
+  new THREE.ImageLoader().load(url, (image) => {
+    texture.image = image;
+    // (As THREE.TextureLoader has it: a JPEG has no alpha.)
+    texture.format = /\.jpe?g$/i.test(file) ? THREE.RGBFormat : THREE.RGBAFormat;
+    texture.userData.pending = false;
+    texture.needsUpdate = true;
     const entry = photoTextures.get(file);
-    if (entry) entry.bytes = Math.round(loaded.image.width * loaded.image.height * 4 * (4 / 3));
+    if (entry) entry.bytes = Math.round(image.width * image.height * 4 * (4 / 3));
   });
   texture.wrapS = THREE.RepeatWrapping;
   texture.anisotropy = 4;
