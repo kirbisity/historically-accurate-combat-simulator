@@ -573,6 +573,16 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             py = a.y + wy * t + dy * out;
             pz = a.z + wz * t + dz * out;
           }
+          // Kept off the face as the chains' nodes are (keepOffHead): a vertex cut behind the face's box is put out of it by
+          // the shorter way, back or sideways (the nodes alone left the tips of the sheet and of the locks between them to
+          // blow across the cheek and the eyes).
+          if (rest[i] < face.x && px > face.x && py < face.top && py > face.bottom) {
+            const beside = face.side - Math.abs(pz);
+            if (beside > 0) {
+              if (px - face.x < beside) px = face.x;
+              else pz = pz < 0 ? -face.side : face.side;
+            }
+          }
           array[i] = px;
           array[i + 1] = py;
           array[i + 2] = pz;
