@@ -6,7 +6,7 @@ person.
 
 - `ai-nationality-composites/<group>/<set>.jpg`: 29 sets, each a grid of four men over four women. Every face is used.
 - `master-sheets/`: one man and one woman a set (`picks.txt`), a tight front close-up (about twice as sharp as the grid)
-  and a left profile. The close-up is the front of that face's map; the profile is its sides, its ears and the skin under
+  and a left profile. The close-up is the front of that face's map; the profile is its sides, and the skin under
   its jaw, laid on the atlas through the person's fitted head (`tools/blender/head/unwrap.py`), and the sides of the
   other faces of its set and sex. Three profiles are another person (the README says) and are not used.
 

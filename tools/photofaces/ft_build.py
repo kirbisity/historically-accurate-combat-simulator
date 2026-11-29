@@ -111,8 +111,8 @@ SHADE_LIFT = {'sigma': 5, 'range': (0.8, 1.6), 'share': 0.85, 'socket': (0.055, 
 # film look, a black-and-white photo); a skin outside is brought to the nearest edge (skin_in_range), its brightness kept.
 SKIN_HUE = (8, 24)
 SKIN_SAT = (0.25, 0.55)
-# How far each skin's brightness is drawn to its set's (and sex's) median (settle_set_skins).
-SET_PULL = 0.5
+# How shaded a texel may be (of the cheeks' brightness) and still count as the face's skin when its tone is taken.
+TONE_FLOOR = 0.35
 # The rest of the head, away from the face: its filled colour eased to the skin's own by this blur's reach (texels), all
 # the way at the back, the scalp and under the jaw, so the neck (the body, in the same skin) meets it without a seam.
 EASE_SIGMA = 40
@@ -179,13 +179,13 @@ NORMAL_SIZE = (768, 384)
 RELIEF_SET = 0.2
 # The face's sides (a profile photograph on the atlas, `--sides`): its colour is brought to the front's by the two's skin
 # where they overlap (the photographs were graded apart), and it takes over from the front as the front's own edge fades.
-# The ear (about `ear`: its middle and its spread, shares of the atlas's width and height: the head model's) keeps
-# skin as dark as `ear_floor` of the cheeks: its hollows are shade, and are the ear. Round it, from `hair` round the
+# The ear (about `ear`: its middle and its spread, shares of the atlas's width and height: the head model's) is left
+# out of the side: no photograph's ear is painted. Round it, from `hair` round the
 # head (shares of the width: where the sideburn begins), is where hair falls: skin there is read as strictly as over
 # the forehead (UPPER_FLOOR), and a beard is kept as the man's own only this side of it. `feather`: the blur (texels:
 # a centimetre and a half, so the join is some four centimetres wide) of the front's edge where the side takes over. `flat`:
 # the blur (texels: three or four millimetres) over which the side's own light is taken out.
-SIDES = {'ear': (0.272, 0.575, 0.022, 0.09), 'ear_floor': 0.3, 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6}
+SIDES = {'ear': (0.272, 0.575, 0.035, 0.11), 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6}
 # Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
 # given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
 # `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
@@ -370,11 +370,16 @@ def build(fid, entry, closeup, out):
     oval = smoothstep(0.7, 1.0, blur(oval, EDGE_FEATHER)) * front
     # The face's sides: a profile photograph already on the atlas (SIDES), where there is one: brought to the front's colour
     # by the two's skin where they overlap, and laid where the front's own edge has faded. `cover`: all a photograph shows.
-    cover, ear = oval, np.zeros((H, W), dtype=np.float32)
+    cover = oval
     sides = entry.get('sides')
     if sides and os.path.exists(sides):
         given = np.asarray(Image.open(sides).convert('RGBA').resize((W, H), Image.LANCZOS), dtype=np.float32) / 255
         side_rgb, side_on = given[..., :3], smoothstep(0.5, 1.0, given[..., 3])
+        # Not the ear (SIDES.ear): a photograph's ear, laid through a fitted head whose ear is a millimetre or five from the
+        # model's, paints its rim and its hollows beside the model's ear, on the cheek. The model's ear takes the face's
+        # skin, and its shape is the base's relief map's.
+        u0, r0, du, dr = SIDES['ear']
+        side_on = side_on * (1 - np.clip(2 * np.maximum.reduce([gauss(CX + side * u0 * W, r0 * H, du * W, dr * H) for side in (-1, 1)]), 0, 1))
         # Only the side's skin, not its light (SIDES.flat): a profile is lit from its own front, and its shade behind the
         # cheekbone, under the sideburn and in the ear's hollows was painted on a head that shades those places itself,
         # a hand's breadth of folds and a dark patch from the cheek to the ear. Its lightness over a blur is divided out
@@ -390,8 +395,6 @@ def build(fid, entry, closeup, out):
         take = side_on * (1 - smoothstep(0.35, 0.95, blur(oval, SIDES['feather'])))
         face = face * (1 - take[..., None]) + side_rgb * take[..., None]
         cover = np.maximum(oval, side_on)
-        u0, r0, du, dr = SIDES['ear']
-        ear = np.maximum.reduce([gauss(CX + side * u0 * W, r0 * H, du * W, dr * H) for side in (-1, 1)]) * side_on
     protect = np.clip(blur(protect, 1.5) * 1.6, 0, 1)
     # (The nostrils, dark as hair, kept: the nose's lower part, about the nostrils' row.)
     protect = np.maximum(protect, np.clip(blur(nostrils, 1.0) * 1.3, 0, 1) * smoothstep(R_NOSE * H - 0.04 * H, R_NOSE * H - 0.015 * H, YY))
@@ -413,6 +416,13 @@ def build(fid, entry, closeup, out):
         dc = np.linalg.norm(chroma(np.clip(image, 1e-3, 1)) - c0, axis=-1)
         level = lum(image) / ref
         return smoothstep(SKIN_CHROMA * 1.3, SKIN_CHROMA * 0.8, dc) * smoothstep(floor - 0.08, floor + 0.05, level) * smoothstep(SKIN_LEVEL[1] + 0.2, SKIN_LEVEL[1], level)
+    # The person's own tone: the middle of all the face's skin in the photo as it is (TONE_FLOOR: its shaded skin too), which
+    # is what the head and the body are in the end. Not the cheeks' patches above, which are the face's lit top (they
+    # are only what the light is flattened to): a head in their colour was lighter than its photograph, a woman's by
+    # a clear step.
+    # (A man's from the nostrils up: below is where a beard or its shadow is, and that is not his skin's colour.)
+    whole = ((skin_of(face, TONE_FLOOR) * oval) > 0.5) & ((entry['sex'] != 'male') | (YY < R_NOSE * H))
+    own_tone = np.median(face[whole], axis=0) if whole.sum() > 500 else skin
     # The light flattened over the skin alone (a first, loose reading of it on the photo as it is: RAW_FLOOR), so hair or a
     # beard is not lifted by its own darkness into reading as skin.
     raw_skin = skin_of(face, RAW_FLOOR) * cover
@@ -468,8 +478,8 @@ def build(fid, entry, closeup, out):
     upper = np.clip(smoothstep(R_BROW * H - 0.015 * H, R_BROW * H - 0.04 * H, YY) + smoothstep(1.35 * E, 1.7 * E, np.abs(XX - CX)) * (YY < R_EYE * H + 0.02 * H), 0, 1)
     # (And round the ear, where the sides' hair is: SIDES.)
     past_face = smoothstep(SIDES['hair'][0] * W, SIDES['hair'][1] * W, np.abs(XX - CX))
-    upper = np.clip(upper + past_face * (1 - np.clip(ear * 2, 0, 1)), 0, 1)
-    skinlike = skin_of(flat, SKIN_LEVEL[0] + (UPPER_FLOOR - SKIN_LEVEL[0]) * upper + (SIDES['ear_floor'] - SKIN_LEVEL[0]) * ear * (1 - upper))
+    upper = np.clip(upper + past_face, 0, 1)
+    skinlike = skin_of(flat, SKIN_LEVEL[0] + (UPPER_FLOOR - SKIN_LEVEL[0]) * upper)
     # (Thin dark lines: strands of hair, glasses' frames.)
     thin_zone = smoothstep(R_BROW * H - 0.02 * H, R_BROW * H - 0.045 * H, YY) + smoothstep(0.6 * U_EAR * W, 0.8 * U_EAR * W, np.abs(XX - CX)) * (YY < R_NOSE * H)
     if entry.get('id') in GLASSES:
@@ -502,13 +512,13 @@ def build(fid, entry, closeup, out):
     keep = cover * np.clip(np.maximum(skinlike, keep_protect), 0, 1)
     keep = np.minimum(keep, blur(keep, 2.0) * 1.15)
     keep = np.minimum(keep, blur(keep, 4.0) * 1.3)
-    # The skin itself (the manifest's, which the body wears, and what the rest of the head is eased to) is the middle of
-    # the face's skin as it now is, not the cheeks' alone: under a soft light the cheeks under the eyes are a dark skin's
-    # brightest part (its sheen), and a head whose cheeks are the body's colour is darker than its own neck everywhere
-    # else. (A beard is not skin: his lower face is left out.)
+    # The skin itself (the manifest's, which the body wears, and what the rest of the head is eased to) is the person's
+    # tone, and the face's skin as it now is, its light flattened, is brought to it by its middle, so head and neck
+    # are one colour. (A beard is not skin: his lower face is left out.)
     sure = (keep > 0.8) & (protect < 0.1) & (oval > 0.8) & ((lower < 0.5) | (not bearded))
     if sure.sum() > 500:
-        skin = np.median(flat[sure], axis=0)
+        flat = flat * (own_tone / np.maximum(np.median(flat[sure], axis=0), 1e-3))
+    skin = own_tone
     # (The rest of the head is that skin, the manifest's and the body's: the neck meets it.)
     # Past the face: its colours carried out from its sure skin by ever wider blurs (a smooth continuation, not its rim's),
     # the photo faded into them over the feathered edge.
@@ -624,19 +634,6 @@ def roughness():
     return rough
 
 
-def settle_set_skins(faces):
-    """Each skin's brightness drawn SET_PULL of the way (in log terms) to its set's and sex's median: the photos' exposure,
-    which jumps from face to face of one set, is not the people's skin; its hue and saturation, and the rest of its
-    brightness, its own."""
-    import colorsys
-    hsv = {k: colorsys.rgb_to_hsv(*[int(f['skin'][i:i + 2], 16) / 255 for i in (1, 3, 5)]) for k, f in faces.items()}
-    for k, f in faces.items():
-        kin = [hsv[o][2] for o in faces if faces[o]['set'] == f['set'] and faces[o]['sex'] == f['sex']]
-        h, s_, v = hsv[k]
-        v = float(np.exp(np.log(v) * (1 - SET_PULL) + np.log(np.median(kin)) * SET_PULL))
-        f['skin'] = '#%02x%02x%02x' % tuple(int(round(min(1, c) * 255)) for c in colorsys.hsv_to_rgb(h, s_, v))
-
-
 def preview(fid, face, out):
     """A lit preview of a face, its skin applied, for the contact sheets (not shipped)."""
     rel = np.asarray(Image.open(f'{out}/{fid}-albedo.jpg'), dtype=np.float32) / 255
@@ -712,7 +709,6 @@ def main():
     for (fid, _entry, closeup, _out), face in zip(jobs, made):
         faces[fid] = face
         print(fid, face['skin'], 'detail', face['detail'], 'sharpen', face['sharpen'], 'beard', face['beardiness'], 'BEARDED' if face['beard'] else '', 'close' if closeup else '', flush=True)
-    settle_set_skins(faces)
     for fid, face in faces.items():
         preview(fid, face, out)
     if only:
