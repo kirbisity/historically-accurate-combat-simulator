@@ -270,12 +270,12 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     if (distance < wanted && distance > 1e-6) position.copy(q).addScaledVector(v, wanted / distance);
   }
   // The body's capsules a point is kept out of: each, and the taper over a trunk capsule's end (`top`: the neck's root,
-  // as wide there as the neck).
+  // `topShare` times as wide there as the neck's capsule).
   function keepOffBody(position, colliders) {
     for (const collider of colliders) {
       if (collider.a === collider.b || collider.part === 'leg') continue;
       pushOutOfCapsule(position, collider.a, collider.b, collider.radius, collider.radius, collider.top ? 'top' : null);
-      if (collider.top && neck.radius) pushOutOfCapsule(position, collider.b, collider.top, collider.radius, neck.radius, 'bottom');
+      if (collider.top && neck.radius) pushOutOfCapsule(position, collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), 'bottom');
     }
   }
 
@@ -490,7 +490,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       for (const collider of colliders) {
         if (collider.a === collider.b || collider.part === 'leg') continue;
         local(collider.a, collider.b, collider.radius, collider.radius, collider.top ? 1 : 0);
-        if (collider.top && neck.radius) local(collider.b, collider.top, collider.radius, neck.radius, -1);
+        if (collider.top && neck.radius) local(collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), -1);
       }
       // Each node's swing, in the head's space (its world place brought back, less its rest), eased towards its neighbours'
       // on a hang; a piece's link turns.
