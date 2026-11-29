@@ -93,6 +93,10 @@ export const HAIR_SWING = {
   // through itself; held apart at half, hair gathered on a shoulder was pushed off it again); only between chains
   // of nearly one length (`alike`: a hime's side locks are cut apart from the long back and swing apart from it).
   spread: [0.2, 1.2],
+  // (`alike` 0.75: the shorter no less than three quarters of the longer. The value was lost from here on 2026-11-28 while
+  // the code went on reading it: every pair then counted as alike, and a hime's jaw-length side lock was held node for
+  // node to the long hair behind it.)
+  alike: 0.75,
   // Where the body stands between two neighbouring chains of a hang (the point midway between their nodes is in a
   // collider: one has fallen before a shoulder and the other behind it) the sheet is parted there: the two are not held
   // together, and what is drawn between them goes each with its own chain alone (hairmass.js draws the sheet in two
@@ -110,6 +114,14 @@ export const HAIR_SWING = {
   // shoulder crept down it at a few centimetres a second and fell off seconds later), and then rubs by `kinetic` of that
   // (half: once it goes it goes, it does not creep).
   friction: { static: 0.6, kinetic: 0.3 },
+  // A limb that moves more than `share` of its own furthest reach in a substep (a glove thrown, an arm whipped up: some
+  // 4 cm of a glove's 9) is met along the hair's way past it, in steps that long and at most `steps` of them, not only
+  // where the hair is when the substep ends (sweep).
+  sweep: { share: 0.45, steps: 4 },
+  // A collider further than this (m) from a node the first time a substep's constraints are solved is not asked the other
+  // times (a node moves a few millimetres between them; the body's nine colliders asked of every node every time were
+  // most of a long head's cost).
+  skip: 0.02,
   // The speed a node that lay on something the substep before loses in a substep, in place of its chain's own damping:
   // what slows hair that slides is what it slides on. (Damped as in the air, at seven per cent a substep, hair thrown
   // over a shoulder slid back off it at a crawl, ten or twenty centimetres a second for a second or two.)
@@ -277,8 +289,9 @@ function hairHeadTable(head) {
 
 // A collider's numbers for a substep, flat (HAIR_COLLIDER_STRIDE each): its axis from `a` (0-2) by `w` (3-5), w's length
 // squared (6), the two directions across it its table turns from (7-9, 10-12), how far its ends and those directions move
-// in the substep (13-15 a, 16-18 b, 19-21, 22-24), and its furthest reach (25).
-const HAIR_COLLIDER_STRIDE = 26;
+// in the substep (13-15 a, 16-18 b, 19-21, 22-24), its furthest reach (25), and the further of its two ends' moves in the
+// substep (26).
+const HAIR_COLLIDER_STRIDE = 27;
 const HAIR_COLLIDER_MOST = 24;
 
 /**
@@ -334,7 +347,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       world: new Float32Array(count * 3), previous: new Float32Array(count * 3), local: new Float32Array(count * 3), raw: new Float32Array(count * 3),
       turns: spec.shell ? null : new Float32Array(count * 9), frame: new Float32Array(count * 9),
       // What it last touched this substep: the way out of it there and how far that collider moved (per node).
-      touched: new Uint8Array(count), out: new Float32Array(count * 3), carried: new Float32Array(count * 3), pressed: new Float32Array(count),
+      touched: new Uint8Array(count), nearby: new Uint32Array(count), out: new Float32Array(count * 3), carried: new Float32Array(count * 3), pressed: new Float32Array(count),
       // Its thickness (local; set below from what is drawn on it), and the colliders it can reach this frame.
       radius: 0, near: new Int8Array(HAIR_COLLIDER_MOST), nearCount: 0,
       // Its rest (HAIR_SWING.sleep): where its nodes were when it last went anywhere, for how many frames it has not, and
@@ -506,6 +519,8 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   const profiles = new Array(HAIR_COLLIDER_MOST).fill(null);
   const colliderParts = new Array(HAIR_COLLIDER_MOST).fill('');
   let colliderCount = 0;
+  // (How many of them are limbs: the first so many.)
+  let limbCount = 0;
   let colliderKey = '';
   const limbs = ['arm', 'forearm', 'hand'];
 
@@ -514,6 +529,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     let count = 0;
     let key = '';
     for (let pass = 0; pass < 2; pass += 1) {
+      if (pass === 1) limbCount = count;
       for (const collider of colliders) {
         if (collider.a === collider.b || collider.part === 'leg' || collider.radius <= 0 || limbs.includes(collider.part) !== (pass === 0) || count >= HAIR_COLLIDER_MOST) continue;
         const o = count * 9;
@@ -557,6 +573,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       const wz = F[o + 5];
       const span = wx * wx + wy * wy + wz * wz;
       F[o + 6] = span;
+      F[o + 26] = Math.sqrt(Math.max(F[o + 13] ** 2 + F[o + 14] ** 2 + F[o + 15] ** 2, F[o + 16] ** 2 + F[o + 17] ** 2 + F[o + 18] ** 2));
       // Its two directions across: the one given, squared to the axis, and the third.
       let ux = before[g + 6] + (given[g + 6] - before[g + 6]) * share;
       let uy = before[g + 7] + (given[g + 7] - before[g + 7]) * share;
@@ -628,6 +645,8 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   let probeDistance = 0;
   let probeReach = 0;
 
+  // (Whether the collider last asked lies within HAIR_SWING.skip of the node.)
+  let probed = false;
   // (The first thing it touched this time through, where it touches two: a crease, as between a raised arm and the neck.)
   let firstX = 0;
   let firstY = 0;
@@ -784,10 +803,50 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     return true;
   }
 
-  /** The node, `radius` thick, kept out of collider `n`. */
+  /**
+   * A limb that moves fast against the node (HAIR_SWING.sweep): the node's way through the substep as the limb saw it,
+   * from where it stood against the limb when the substep began to where it is, walked in steps; where a step lies in the
+   * limb the node is set there (the side it met the limb on), for keepOff to put it out of. Asked only where it is now, a
+   * glove thrown a hand's breadth a substep left the hair it met behind it: on its far side, or inside it past its axis and
+   * put out forwards.
+   */
+  function sweep(n, radius) {
+    const o = n * HAIR_COLLIDER_STRIDE;
+    const least = config.sweep.share * F[o + 25];
+    if (F[o + 26] < least || !probe(n, radius + 2 * F[o + 26])) return;
+    // (Where it began, carried as far as the limb's axis there has moved since.)
+    const qx = sx + F[o + 13] + (F[o + 16] - F[o + 13]) * probeT;
+    const qy = sy + F[o + 14] + (F[o + 17] - F[o + 14]) * probeT;
+    const qz = sz + F[o + 15] + (F[o + 18] - F[o + 15]) * probeT;
+    const ex = px - qx;
+    const ey = py - qy;
+    const ez = pz - qz;
+    const way = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    if (way < least) return;
+    const steps = Math.min(config.sweep.steps, Math.ceil(way / least));
+    const ax = px;
+    const ay = py;
+    const az = pz;
+    for (let step = 0; step < steps; step += 1) {
+      px = qx + (ex * step) / steps;
+      py = qy + (ey * step) / steps;
+      pz = qz + (ez * step) / steps;
+      const inside = probe(n, radius) && probeReach > 0 && probeReach + radius > probeDistance;
+      // (In it already as the substep began: nothing was met on the way.)
+      if (inside && step === 0) break;
+      if (inside) return;
+    }
+    px = ax;
+    py = ay;
+    pz = az;
+  }
+
+  /** The node, `radius` thick, kept out of collider `n` (`probed`: whether it lies within HAIR_SWING.skip of it). */
   function keepOff(n, radius) {
-    if (!probe(n, radius) || probeReach <= 0 || probeDistance < 1e-7) return;
+    probed = false;
+    if (!probe(n, radius + config.skip) || probeReach <= 0 || probeDistance < 1e-7) return;
     const depth = probeReach + radius - probeDistance;
+    probed = depth > -config.skip;
     if (depth <= 0) return;
     const o = n * HAIR_COLLIDER_STRIDE;
     nx = probeX / probeDistance;
@@ -1037,7 +1096,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   }
 
   /** A chain's constraints solved once, root to tip: each node's length, its fold, what it lies on. */
-  function solve(chain) {
+  function solve(chain, first) {
     const { count, rest, world, previous, segments, fold, touched: marks, out, carried } = chain;
     const radius = chain.ring ? config.sheet : chain.radius * scale;
     const localRadius = radius / scale;
@@ -1115,7 +1174,20 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         // Out of each collider it is in, in the frame's order (the limbs first, so they give way to the body). (Out of the
         // one it is deepest in alone, tried for hair creeping on the shoulder's top where three tables lap over: it lay no
         // stiller in a bout, and hair between a glove and a shoulder was left in the glove half again as often.)
-        for (let c = 0; c < chain.nearCount; c += 1) keepOff(chain.near[c], radius);
+        // (Those it is nowhere near the first time through a substep are not asked again in it: HAIR_SWING.skip.)
+        if (first) {
+          let nearby = 0;
+          for (let c = 0; c < chain.nearCount; c += 1) {
+            const n = chain.near[c];
+            if (n < limbCount) sweep(n, radius);
+            keepOff(n, radius);
+            if (probed) nearby |= 1 << c;
+          }
+          chain.nearby[k] = nearby;
+        } else {
+          const nearby = chain.nearby[k];
+          for (let c = 0; c < chain.nearCount; c += 1) if (nearby & (1 << c)) keepOff(chain.near[c], radius);
+        }
         keepOffHead(localRadius, chain.gap[k], chain.behind[k], chain.ahead === undefined ? Infinity : rest[i] + chain.ahead, rest[i + 2]);
         chain.pressed[k] = pressedIn;
         if (touched) {
@@ -1306,7 +1378,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     if (first) findParted();
     for (let pass = 0; pass < config.iterations; pass += 1) {
       holdSheet();
-      for (const chain of chains) if (!chain.asleep) solve(chain);
+      for (const chain of chains) if (!chain.asleep) solve(chain, pass === 0);
     }
     for (const chain of chains) if (!chain.asleep) close(chain, h);
   }
