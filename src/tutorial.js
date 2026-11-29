@@ -572,6 +572,7 @@ export function installTutorial(root, baseHooks) {
       last = hooks.now();
       card.hidden = false;
       card.dataset.part = part.key;
+      skipAll.dataset.part = part.key;
       begin(run.step);
     },
     stop() {

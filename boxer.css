@@ -1005,6 +1005,13 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
   .tutorial-card .actions button { min-height: 30px; padding: 3px 12px; font-size: 12px; }
   .tutorial-card .text { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.32; }
 }
+/* The battle tutorial's card: under the strength bar at the top (the sides' names, their bar), clear of the order bar on the left;
+   no corner Skip tutorial (it would sit on the enemy's name: the footer's Menu leaves the battle as well). */
+.tutorial-skip[data-part="battle"] { display: none; }
+.tutorial-card[data-part="battle"] { top: calc(58px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 900px) and (max-height: 480px) and (min-width: 700px) {
+  .tutorial-card[data-part="battle"] { width: min(440px, calc(100% - 430px)); top: calc(54px + env(safe-area-inset-top, 0px)); }
+}
 /* (On a phone on its side the corner's Skip tutorial stands at the card's height: the card kept clear of it.) */
 @media (max-width: 900px) and (max-height: 480px) and (min-width: 700px) {
   .tutorial-card { width: min(480px, calc(100% - 420px)); }

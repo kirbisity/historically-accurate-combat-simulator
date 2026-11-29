@@ -1624,6 +1624,12 @@ function followCamera(fighter, dt) {
   }, realSeconds(), dt));
   Object.assign(orbit, { yaw: view.yaw, pitch: view.pitch, distance: view.distance });
   orbit.target.set(...view.target);
+  // The battle tutorial stopped on a mistake: the camera up over its guide, so the ring or the road is seen whole (drawBattleGuide).
+  const overview = battleTut.active && state.paused ? battleTut.overview : null;
+  if (overview) {
+    Object.assign(orbit, { yaw: overview.yaw ?? orbit.yaw, pitch: overview.pitch, distance: overview.distance });
+    orbit.target.set(...overview.target);
+  }
   if (endingCam) endingCamera(dt);
   cutsceneDirector.steer(dt);
   if (state.world.stage?.level) twistDirector.steer(state.world);
@@ -4168,7 +4174,8 @@ function placeBattle() {
   battleGuide.hide();
   battleTut.guideUntil = null;
   giveFireOrder(world, general, true);
-  giveOrder(world, general, 'hold');
+  battleTut.startSerial = giveOrder(world, general, 'hold')?.serial ?? null;
+  battleTut.overview = null;
   const leader = battleFoeLeader();
   if (leader) giveOrder(world, leader, 'line', { dir: [-1, 0] });
   battleTut.held = leader ? [leader.id] : [];
@@ -4195,8 +4202,10 @@ function battleLineUp({ place = false } = {}) {
   const world = state.world;
   const general = battleGeneral();
   if (!world || !general) return;
+  // (Only where he never drew them up himself: a world just made, or the steps before skipped. A line he drew up and then
+  // held, marched or changed is his.)
   const standing = newestOrder(world, 'red');
-  if (standing?.kind === 'line' && !place) return;
+  if (!place && standing?.serial !== battleTut.startSerial) return;
   const command = giveOrder(world, general, 'line', { dir: battleTowardFoe() });
   if (!command?.places || !place) return;
   for (const [id, [x, z]] of Object.entries(command.places)) placeFighter(world.fighters[Number(id)], x, z);
@@ -4257,6 +4266,11 @@ function drawBattleGuide(kind) {
   if (guide === 'range') {
     const centre = watch.shotCentre() ?? [general.x[P.pelvis * 3], general.x[P.pelvis * 3 + 2]];
     battleGuide.showRange(centre, watch.range, ground);
+    // (Looking down on the ring from high over his line: the spearmen coming at its far side are in the picture.)
+    const toward = battleTowardFoe();
+    const look = [centre[0] + toward[0] * watch.range * 0.6, centre[1] + toward[1] * watch.range * 0.6];
+    // (Seen from the side: his line at one end of the wide screen, the spearmen coming from the other, the ring between.)
+    battleTut.overview = { target: [look[0], ground(look[0], look[1]), look[1]], yaw: Math.atan2(toward[0], -toward[1]), pitch: 1.0, distance: watch.range * 2.6 };
     return;
   }
   const centre = watch.enemyCentre();
@@ -4269,7 +4283,18 @@ function drawBattleGuide(kind) {
     half = Math.max(half, Math.abs((fighter.x[P.pelvis * 3] - centre[0]) * left[0] + (fighter.x[P.pelvis * 3 + 2] - centre[1]) * left[1]));
   }
   const from = general.mount ? general.mount.at : [general.x[P.pelvis * 3], general.x[P.pelvis * 3 + 2]];
-  battleGuide.showFlank(flankRoad(from, centre, facing, half), ground);
+  const road = flankRoad(from, centre, facing, half);
+  battleGuide.showFlank(road, ground);
+  // (Over the whole road, his horse at one end and the spearmen's backs at the other.)
+  const xs = road.map((at) => at[0]);
+  const zs = road.map((at) => at[1]);
+  const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+  const extent = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 16);
+  // (Seen from the side the road goes round, so it runs across the wide screen and its loop comes nearest, under the card.)
+  const side = Math.sign((road[1][0] - centre[0]) * left[0] + (road[1][1] - centre[1]) * left[1]) || 1;
+  // (Looked at a little beyond its middle, so the spearmen at the far side sit below the card.)
+  const look = [middle[0] - left[0] * side * extent * 0.18, middle[1] - left[1] * side * extent * 0.18];
+  battleTut.overview = { target: [look[0], ground(look[0], look[1]), look[1]], yaw: Math.atan2(left[1] * side, left[0] * side), pitch: 1.0, distance: extent * 1.6 };
 }
 
 /** A mistake (the run's): the fight stopped, its guide drawn; the card says what went wrong (tutorial.js). */
@@ -4283,6 +4308,7 @@ function showBattleMistake(kind) {
 /** Try again: the fight goes on with the guide still drawn a while; the fire held again, or the spearmen begun again. */
 function retryBattleMistake(kind) {
   state.paused = false;
+  battleTut.overview = null;
   labelKeyed($('#pause'), 'fight.pause');
   battleTut.guideUntil = realSeconds() + BATTLE_GUIDE_SECONDS;
   const general = battleGeneral();

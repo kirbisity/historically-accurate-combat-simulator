@@ -170,6 +170,11 @@ test('charge: the general and a retainer both striking from behind a broken line
   assert.ok(!run.done, 'his alone');
   run.observe(quiet({ standing: 0.55, strikes: [{ byGeneral: false, byGuard: true, rear: true }] }), tick);
   assert.ok(run.done, 'his and a retainer\'s');
+  // Once he has gone in from behind, a blow from their front in the press is no mistake.
+  const among = at('charge');
+  among.observe(quiet({ standing: 0.6, strikes: [{ byGeneral: true, byGuard: false, rear: true }] }), tick);
+  among.observe(quiet({ standing: 0.6, strikes: [{ byGeneral: true, byGuard: false, rear: false }] }), tick);
+  assert.equal(among.mistake, null);
   assert.equal(restartStepFor('charge'), 'fire', 'a defeat in the charge starts again at the fire');
   assert.equal(restartStepFor('toggle'), 'toggle');
 });

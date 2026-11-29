@@ -304,7 +304,8 @@ export function createBattleRun(steps = BATTLE_STEPS) {
         for (const strike of seen.strikes ?? []) {
           const verdict = judgeStrike({ byGeneral: strike.byGeneral, rear: strike.rear, standing: seen.standing });
           if (verdict === 'early') fault('earlyCharge');
-          else if (verdict === 'front') fault('frontCharge');
+          // (Into their face is his mistake only before he has gone in from behind: once among them, blows fall every way.)
+          else if (verdict === 'front' && progress.generalRear === 0) fault('frontCharge');
           else if (verdict === 'rear' && strike.byGeneral) progress.generalRear += 1;
           else if (verdict === 'rear' && strike.byGuard) progress.guardRear += 1;
           if (run.mistake) break;
