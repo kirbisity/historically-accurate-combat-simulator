@@ -703,11 +703,14 @@ const MING_PEOPLE = { pyongyang: 'ming', koxinga: 'mingSouth', coast: 'mingCoast
 const mingRank = (rank, people, design = null) => (random, style) => mingSoldier(random, style, rank, { people, design });
 // The banners' ranks: the banner men in the eight colours on foot, the Bayara of the guard on horse.
 const bannerRank = (rank, mounted = false) => (random, style) => bannerman(random, style, rank, { mounted });
+// `weights`: how often a random army (randomarmy.js) arms a man of the rank with each style (a style not named, once). The
+// katana was a samurai's sidearm, rarely his main weapon on a battlefield: most fought with the yari or the naginata, some
+// with the bow, a few with the kanabō (the user's call, 2026-11-28). (The set battle's own men, SEKIGAHARA_SIDE, are as they were.)
 const sengokuArmy = (side) => ({
   ranks: {
-    samurai: { label: 'Samurai', kinds: ['samurai', 'samuraiTosei'], styles: ['katana', 'naginata', 'yari', 'archerYumi'], make: (random, style) => sengokuWarrior(random, side, style, 'samurai') },
-    ashigaru: { label: 'Ashigaru', kinds: ['ashigaru'], styles: ['yari', 'archerYumi', 'matchlock', 'katana', 'naginata'], make: (random, style) => sengokuWarrior(random, side, style, 'ashigaru') },
-    horse: { label: 'Mounted samurai', kinds: ['samurai', 'samuraiTosei'], mounted: true, styles: ['yari', 'katana', 'archerYumi'], make: (random, style) => samuraiHorseman(random, side, style) },
+    samurai: { label: 'Samurai', kinds: ['samurai', 'samuraiTosei'], styles: ['katana', 'naginata', 'yari', 'archerYumi', 'kanabo'], weights: { yari: 5, naginata: 3, archerYumi: 1.5, katana: 0.8, kanabo: 0.5 }, make: (random, style) => sengokuWarrior(random, side, style, 'samurai') },
+    ashigaru: { label: 'Ashigaru', kinds: ['ashigaru'], styles: ['yari', 'archerYumi', 'matchlock', 'katana', 'naginata'], weights: { yari: 8, matchlock: 4, archerYumi: 2.5, naginata: 0.5, katana: 0.3 }, make: (random, style) => sengokuWarrior(random, side, style, 'ashigaru') },
+    horse: { label: 'Mounted samurai', kinds: ['samurai', 'samuraiTosei'], mounted: true, styles: ['yari', 'katana', 'archerYumi'], weights: { yari: 4, archerYumi: 2, katana: 0.4 }, make: (random, style) => samuraiHorseman(random, side, style) },
   },
 });
 // A sea raider wears whatever he has (cast.js WOKOU_KIT): any of these.
@@ -817,8 +820,9 @@ export const ARMIES = {
     label: 'The wokou',
     ranks: {
       ronin: { label: 'Rōnin', kinds: ['ronin'], styles: ['ronin'], make: (random, style) => roninWarrior(random, style) },
-      samurai: { label: 'Samurai', kinds: ['samurai', 'samuraiTosei'], styles: ['katana', 'odachi', 'yari', 'naginata'], make: (random, style) => wokouSamurai(random, style) },
-      japanese: { label: 'Japanese raider', kinds: RAIDER_KINDS, styles: ['katana', 'odachi', 'naginata', 'archerYumi'], make: (random, style) => wokouRaider(random, style, 'japanese') },
+      // (The raiders' long swords were their terror, the ōdachi and the katana: still, most carried the polearm.)
+      samurai: { label: 'Samurai', kinds: ['samurai', 'samuraiTosei'], styles: ['katana', 'odachi', 'yari', 'naginata'], weights: { yari: 2.5, naginata: 2.5, odachi: 1.5, katana: 0.8 }, make: (random, style) => wokouSamurai(random, style) },
+      japanese: { label: 'Japanese raider', kinds: RAIDER_KINDS, styles: ['katana', 'odachi', 'naginata', 'archerYumi'], weights: { naginata: 2.5, archerYumi: 1.5, odachi: 1, katana: 0.8 }, make: (random, style) => wokouRaider(random, style, 'japanese') },
       chinese: { label: 'Chinese raider', kinds: ['wokou', 'wokouArmoured'], styles: ['dao', 'spear', 'matchlock'], make: (random, style) => wokouRaider(random, style, 'chinese') },
     },
   },

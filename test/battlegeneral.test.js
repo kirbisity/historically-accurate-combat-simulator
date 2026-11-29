@@ -93,6 +93,21 @@ test('a custom battle: each general bumped, his guards added on top of his men, 
   for (let step = 0; step < 30; step += 1) thinkAll(world, 1 / 60, new Set([world.commanders.red]));
 });
 
+test('a custom battle\'s guards are his faction\'s retainers in his side\'s colours: plate for the knight, samurai for the Japanese', () => {
+  const world = customWorld(20);
+  const guardsOf = (corner) => sideOf(world, corner).filter((fighter) => fighter.guardOf === world.commanders[corner]);
+  for (const guard of guardsOf('red')) {
+    assert.equal(guard.body.inputs.rankUnit, 'lords.knightFoot.longsword');
+    assert.equal(guard.body.inputs.outfit.theme, world.fighters[world.commanders.red].body.inputs.outfit.theme, 'his general\'s colours');
+  }
+  for (const guard of guardsOf('blue')) {
+    assert.ok(['samurai', 'samuraiTosei'].includes(guard.body.inputs.outfit.kind), guard.body.inputs.outfit.kind);
+    assert.equal(guard.body.inputs.style, 'yari');
+  }
+  const [first, second] = guardsOf('red');
+  assert.notDeepEqual(first.body.inputs.look, second.body.inputs.look, 'two men, not one twice');
+});
+
 test('a set battle: its men unchanged in number, the guards drawn from them', () => {
   const plain = setBattle('agincourt', { battleMode: false });
   const world = setBattle('agincourt');

@@ -5,7 +5,8 @@ import { canRide, isMounted } from '../src/horses.js';
 import { createWorld } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
 import { inZone, MUSTER, musterLevel, roomFor, unitOf } from '../src/muster.js';
-import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, readCustomBattle, settleBattle, writeCustomBattle } from '../src/custombattle.js';
+import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, matchEnemy, readCustomBattle, settleBattle, sideCost, writeCustomBattle } from '../src/custombattle.js';
+import { manCost } from '../src/armycost.js';
 
 const memoryStorage = () => {
   const kept = new Map();
@@ -161,4 +162,55 @@ test('the Jiangnan canal town: the wokou battle\'s court on the place\'s square,
   assert.equal(weathers[0].key, Object.keys(CANAL_TOWN_WEATHER)[0]);
   assert.equal(level.weather.town.name, 'damp');
   assert.equal(customLevel(changeBattle(battle, { weather: 'rain' })).weather.town.name, 'rain');
+});
+
+test('a side\'s units are its period armies\' ranks first, then its named fighters', () => {
+  const units = customUnitsOf('japanese');
+  const firstWarrior = units.findIndex((unit) => unit.warrior);
+  assert.ok(firstWarrior > 0 && units.slice(0, firstWarrior).every((unit) => unit.army && unit.rank && unit.style));
+  assert.ok(units.slice(firstWarrior).every((unit) => unit.warrior));
+  const yari = units.find((unit) => unit.id === 'east.samurai.yari');
+  assert.equal(yari.make(0).style, 'yari');
+  assert.notDeepEqual(yari.make(0).look, yari.make(1).look, 'each man of a rank his own');
+  assert.deepEqual(yari.make(3), yari.make(3));
+});
+
+test('a first visit: the player\'s side a random army under its general, played; the enemy generated to cost as much', () => {
+  const first = firstBattle();
+  const red = first.sides.red.men;
+  assert.equal(red.length, CUSTOM_BATTLE.first.men);
+  assert.deepEqual(first.lead, { corner: 'red', index: red.findIndex((man) => man.leads) });
+  assert.equal(red[first.lead.index].unit, 'plate', 'the Noble Knight his side\'s general');
+  const blue = first.sides.blue.men;
+  assert.equal(blue.filter((man) => man.leads).length, 1);
+  assert.ok(['nanban', 'odachi'].includes(blue.find((man) => man.leads).unit));
+  const cast = customLevel(first).cast();
+  assert.ok(!cast.red[first.lead.index].leads, 'the man played holds his own weapon, not the standard');
+  assert.ok(cast.blue.some((inputs) => inputs.leads), 'the enemy\'s general leads it');
+  // The men costed are the men fought: the enemy no dearer than the player's side, and short of it by less than a man.
+  const within = (battle) => {
+    const [own, enemy] = [sideCost(battle, 'red'), sideCost(battle, 'blue')];
+    const dearest = Math.max(...customLevel(battle).cast().blue.map((inputs) => manCost(inputs).total));
+    assert.ok(enemy <= own + 1e-9 && own - enemy < 1.5 * dearest, `${own.toFixed(1)} against ${enemy.toFixed(1)}`);
+  };
+  within(first);
+  assert.ok(first.sides.blue.generated && first.sides.red.generated);
+  // The enemy's faction changed: generated again to the player's side's cost.
+  const chinese = changeBattle(first, { factions: { blue: 'chinese' } });
+  within(chinese);
+  assert.deepEqual(chinese.lead, first.lead);
+  // The player's side changed: a rolled enemy rolled again to its new cost; one set up by hand kept as it was.
+  const romans = changeBattle(first, { factions: { red: 'romans' } });
+  within(romans);
+  assert.notDeepEqual(romans.sides.blue, first.sides.blue);
+  assert.equal(romans.sides.red.men[romans.lead.index].unit, 'centurion');
+  const byHand = settleBattle({ ...first, sides: { ...first.sides, blue: { ...first.sides.blue, generated: false } } });
+  assert.deepEqual(changeBattle(byHand, { factions: { red: 'romans' } }).sides.blue, byHand.sides.blue);
+  const edited = settleBattle({ ...first, sides: { ...first.sides, red: { ...first.sides.red, men: first.sides.red.men.slice(0, 6) } } });
+  within(matchEnemy(edited));
+  assert.equal(matchEnemy(byHand), byHand);
+  // The same faction rolled again is another army.
+  const again = changeBattle(changeBattle(first, { factions: { blue: 'chinese' } }), { factions: { blue: 'japanese' } });
+  assert.notDeepEqual(again.sides.blue.men, first.sides.blue.men);
+  assert.ok(again.rolls > first.rolls);
 });
