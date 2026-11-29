@@ -1040,23 +1040,10 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         touched = false;
         touches = 0;
         pressedIn = chain.pressed[k];
-        // Out of the body as one thing: of the colliders it is in, the one it is deepest in, and that one alone this time
-        // through. (Out of each in turn, where two or three tables lap over one another on the shoulder's top the ways
-        // out disagreed from one substep to the next, the friction had no one surface to hold to, and hair crept.)
-        {
-          let most = 0;
-          let which = -1;
-          for (let c = 0; c < chain.nearCount; c += 1) {
-            const n = chain.near[c];
-            if (!probe(n, radius) || probeReach <= 0) continue;
-            const depth = probeReach + radius - probeDistance;
-            if (depth > most) {
-              most = depth;
-              which = n;
-            }
-          }
-          if (which >= 0) keepOff(which, radius);
-        }
+        // Out of each collider it is in, in the frame's order (the limbs first, so they give way to the body). (Out of the
+        // one it is deepest in alone, tried for hair creeping on the shoulder's top where three tables lap over: it lay no
+        // stiller in a bout, and hair between a glove and a shoulder was left in the glove half again as often.)
+        for (let c = 0; c < chain.nearCount; c += 1) keepOff(chain.near[c], radius);
         keepOffHead(localRadius, chain.gap[k], chain.behind[k], chain.ahead === undefined ? Infinity : rest[i] + chain.ahead, rest[i + 2]);
         chain.pressed[k] = pressedIn;
         if (touched) {
@@ -1451,6 +1438,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             y += weight * (at[a + 1] * g + at[a + 4] * f + (m[n + 1] * g + m[n + 10] * f) * ox + (m[n + 4] * g + m[n + 13] * f) * oy + (m[n + 7] * g + m[n + 16] * f) * oz);
             z += weight * (at[a + 2] * g + at[a + 5] * f + (m[n + 2] * g + m[n + 11] * f) * ox + (m[n + 5] * g + m[n + 14] * f) * oy + (m[n + 8] * g + m[n + 17] * f) * oz);
           }
+          let lifted = false;
           if (share > 0 && share < 1 && gone < 0.5) {
             // Between two chains that both lie on one thing: lifted onto it. The two nodes lie on a round surface and
             // what is drawn between them is the chord, under it by a share of how far apart they are for how far their
@@ -1481,6 +1469,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
                   x += (lx / size) * lift;
                   y += (ly / size) * lift;
                   z += (lz / size) * lift;
+                  lifted = true;
                 }
               }
             }
@@ -1506,6 +1495,8 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             x += (sx - x) * gone;
             y += (sy - y) * gone;
             z += (sz - z) * gone;
+          }
+          if (lifted || gone > 0.001) {
             // (And no further from its own root than its hair is long: a strand rooted between two chains slants to one
             // of them, it does not stretch to it; near the scalp the sheet stays whole.)
             const rx = x - roots[i];
