@@ -1163,6 +1163,14 @@ body.cutscene .fight-ui, body.cutscene .hud, body.cutscene .player-status, body.
 /* The speaker button: the top right corner of every screen, over the menus and the fight alike; the fight's top bar keeps clear of it. */
 .sound-toggle { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 9; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--panel); color: var(--fg); }
 .sound-toggle[aria-pressed="true"] { color: var(--muted); }
+/* The side rings' toggle (siderings.js), in Battle Mode only: small, just left of the speaker, lit while the rings are on. */
+.rings-toggle { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(58px + env(safe-area-inset-right, 0px)); z-index: 9; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--panel); color: var(--muted); }
+.rings-toggle[aria-pressed="true"] { color: var(--fg); box-shadow: inset 0 0 0 1px currentColor; }
+.rings-toggle[hidden] { display: none; }
+body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
+/* (With it shown, the top bar ends left of it too, so the strength bar's right-hand side reads clear of the button; its shade still runs under both buttons.) */
+.arena:has(#rings-toggle:not([hidden])) .hud { right: calc(98px + env(safe-area-inset-right, 0px)); }
+.arena:has(#rings-toggle:not([hidden])) .strength::before { right: -98px; }
 .hud { right: calc(60px + env(safe-area-inset-right, 0px)); }
 .tutorial-skip, body.playing .sandbox-menu { right: calc(60px + env(safe-area-inset-right, 0px)); }
 /* (The stage's comrades, top right: fightui.css comes after this sheet, so a more particular selector.) */
