@@ -1,10 +1,10 @@
 // Page side (not part of the game; pasted into a probe): the hair's colliders and its chains drawn over fighter 0.
 // window.__hairDebug(view) adds them to the scene and returns the group. Each collider is drawn as the surface its table
-// holds (render.js HAIR_FIT: rows along its axis, columns round it from `u`), a plain capsule as a tube.
+// holds (render.js HAIR_FIT: rows along its axis, or from below to above its point, columns round from `u`), a plain capsule as a tube.
 window.__hairDebug = (v) => {
   const sw = v.head.hairSwing;
   const g = new THREE.Group();
-  const cols = { neck: 0xff00ff, trapezius: 0x0000ff, trunk: 0x00ff00, arm: 0xffff00, forearm: 0xff8800 };
+  const cols = { neck: 0xff00ff, thorax: 0x0000ff, shoulder: 0x00ffff, trunk: 0x00ff00, arm: 0xffff00, forearm: 0xff8800 };
   for (const c of sw.colliders) {
     if (!cols[c.part] || c.a === c.b) continue;
     const w = c.b.clone().sub(c.a);
@@ -25,6 +25,11 @@ window.__hairDebug = (v) => {
       const read = (r, k) => (c.table ? c.table[r * (c.around ?? 1) + (c.around > 1 ? k : 0)] : c.radius);
       const radius = (read(r0, c0) * (1 - fc) + read(r0, c1) * fc) * (1 - fr) + (read(r0 + 1, c0) * (1 - fc) + read(r0 + 1, c1) * fc) * fr;
       const angle = (col / around) * Math.PI * 2;
+      if (c.ball) {
+        // (About a point: rows from below to above it.)
+        const lat = (t - 0.5) * Math.PI;
+        return c.a.clone().addScaledVector(w.clone().normalize(), Math.sin(lat) * radius).addScaledVector(u, Math.cos(lat) * Math.cos(angle) * radius).addScaledVector(side, Math.cos(lat) * Math.sin(angle) * radius);
+      }
       return c.a.clone().addScaledVector(w, t).addScaledVector(u, Math.cos(angle) * radius).addScaledVector(side, Math.sin(angle) * radius);
     };
     for (let row = 0; row <= (rows - 1) * fine; row += 1) {
