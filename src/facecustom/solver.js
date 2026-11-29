@@ -26,7 +26,7 @@
 /* global THREE */
 import { FACE_PRESET, FACE_SHAPE_IDS, faceBaseWeights, faceShapeKey, normalizeFace, sliderOffset } from './schema.js';
 import { faceHeadResidual } from '../faceheads.js';
-import { buildLatticeHead } from '../headlattice.js';
+import { buildLatticeHead, latticeLipRows } from '../headlattice.js';
 import { HEAD_GRID_DATA } from '../headgrid-data.js';
 import { PHOTO_ATLAS } from '../photoface.js';
 import { HEAD_SKULL } from '../basebody.js';
@@ -254,16 +254,26 @@ export const FACE_COUPLING_MOST = 0.2;
  * (`fearOpen`, `press`): the driver says which a man does (its `fearParts`: headExpressions).
  */
 export const FACE_EXPRESSIONS = {
-  fury: [faceMove('browIn', 0, -0.05, -0.02), faceMove('browOut', 0, 0.015, 0), faceGrow('eye', 0, -0.2, 0), faceMove('alar', 0, 0.01, 0.02), faceMove('lipUpper', 0.005, 0.015, 0), faceMove('corner', 0, -0.025, 0), faceMove('jaw', 0.015, 0, 0)],
-  fear: [faceMove('browIn', 0, 0.05, 0), faceMove('brow', 0, 0.03, 0), faceGrow('eye', 0, 0.3, 0.05), faceMove('corner', -0.01, -0.01, 0.025)],
-  fearOpen: [faceTurn('jaw', 'z', -0.06, 'hinge')],
+  // Fury: the brows down and knit, the nostrils flared and the upper lip raised off the teeth, the lower lip drawn down and the
+  // corners out and down so the mouth is square, the jaw a little open: the teeth bared top and bottom.
+  fury: [faceMove('browIn', 0, -0.06, -0.025), faceMove('brow', 0, -0.02, 0), faceMove('browOut', 0, 0.012, 0), faceGrow('eye', 0, -0.12, 0), faceMove('alar', 0, 0.022, 0.028), faceMove('cheek', 0, 0.02, 0),
+    faceMove('lipUpper', 0.008, 0.065, 0), faceMove('lipLower', 0, -0.055, 0), faceMove('corner', -0.005, -0.012, 0.02), faceTurn('jaw', 'z', -0.05, 'hinge')],
+  // Fear: the brows up and drawn together, the eyes wide, the mouth's corners drawn back and a little down.
+  fear: [faceMove('browIn', 0, 0.07, -0.02), faceMove('brow', 0, 0.04, 0), faceMove('browOut', 0, 0.01, 0), faceGrow('eye', 0, 0.4, 0.05), faceMove('corner', -0.02, -0.012, 0.03), faceMove('lipLower', 0, -0.01, 0)],
+  fearOpen: [faceTurn('jaw', 'z', -0.1, 'hinge')],
   // The lips pressed together and drawn thin; the jaw shifted to one side.
   press: [faceMove('lipUpper', -0.008, -0.012, 0), faceMove('lipLower', -0.008, 0.012, 0), faceMove('corner', -0.004, 0, 0.012)],
   jawLeft: [faceMove('jaw', 0, 0, 0.03)],
   jawRight: [faceMove('jaw', 0, 0, -0.03)],
-  shout: [faceTurn('jaw', 'z', -0.16, 'hinge'), faceMove('lipUpper', 0, 0.02, 0), faceMove('corner', -0.01, 0, 0.02), faceMove('browIn', 0, -0.025, -0.01), faceMove('alar', 0, 0, 0.015), faceMove('cheek', 0, 0.015, 0)],
+  // A shout: the jaw wide, the brows down over it, the upper lip and the cheeks raised, the nostrils wide.
+  shout: [faceTurn('jaw', 'z', -0.2, 'hinge'), faceMove('lipUpper', 0, 0.025, 0), faceMove('corner', -0.01, 0, 0.02), faceMove('browIn', 0, -0.045, -0.02), faceMove('brow', 0, -0.03, 0), faceMove('alar', 0, 0.008, 0.018), faceMove('cheek', 0, 0.02, 0)],
   calm: [faceMove('brow', 0, 0.008, 0), faceGrow('eye', 0, -0.08, 0), faceMove('corner', 0, 0.006, 0)],
-  pain: [faceMove('browIn', 0, -0.04, -0.02), faceGrow('eye', 0, -0.45, 0), faceMove('cheek', 0, 0.03, 0), faceMove('corner', -0.01, 0.01, 0.035), faceMove('lipUpper', 0, 0.02, 0), faceTurn('jaw', 'z', -0.04, 'hinge')],
+  // (A lip's pull is written at the lip's middle; its edge at the lip line, a reach away, moves about a quarter as far: the
+  // lip thins as it is drawn back, and the written pull is some four times what the edge shows.)
+  // Pain: a grimace. The eyes screwed shut under knit brows, the cheeks up under them, the corners of the mouth pulled back and
+  // up, and the lips drawn off teeth that stay clenched (the jaw does not open: the lips' own pulls part them).
+  pain: [faceMove('browIn', 0, -0.05, -0.025), faceMove('brow', 0, -0.015, 0), faceGrow('eye', 0, -0.7, 0), faceMove('cheek', 0.005, 0.05, 0), faceMove('alar', 0, 0.015, 0.015), faceMove('corner', -0.015, 0.02, 0.045),
+    faceMove('lipUpper', 0, 0.075, 0), faceMove('lipLower', 0, -0.08, 0)],
   smirk: [{ ...faceMove('corner', -0.005, 0.04, 0.02), side: 'left' }, { ...faceMove('cheek', 0.005, 0.02, 0), side: 'left' }, { ...faceGrow('eye', 0, -0.1, 0), side: 'left' }],
   jawOpen: [faceTurn('jaw', 'z', -0.2, 'hinge')],
   browUp: [faceMove('brow', 0, 0.045, 0)],
@@ -534,27 +544,103 @@ export function solveFacePoints(basePositions, face, out = null, opts = {}) {
 }
 
 /**
- * The expressions worked out on a made head: for each of FACE_EXPRESSIONS, the points it moves and by how much at its
- * full weight ({ index: Uint32Array, delta: Float32Array (three a point) }), on `points` (flat, unit space, the sculpted
- * head's) with the sculpted landmarks `marks` (compileFace's). One stroke each, no flow: an expression is small.
+ * The expressions worked out on a head: for each of FACE_EXPRESSIONS, the points it moves and by how much at its
+ * full weight ({ index: Uint32Array, delta: Float32Array (three a point) }), on `points` (flat, unit space, the head's
+ * as it is drawn) with its landmarks `marks` (compileFace's, or headMarks's). One stroke each, no flow: an expression is
+ * small. `jaw`: each point's share of the jaw bone's turn (jawShares: the lips parted along the lip line), in place of
+ * the bone's own round patch; none, the patch. `lips`: { lipUpper, lipLower }, each point's share of that lip's own pulls
+ * (lipShares: each kept to its side of the lip line); none, each lip's patch as it is.
  */
-export function compileExpressions(points, marks) {
+export function compileExpressions(points, marks, { jaw = null, lips = null } = {}) {
   const compiled = {};
   const by = new Float64Array(3);
+  const one = new Float64Array(3);
+  const swings = (change) => jaw && change.bone === 'jaw' && change.kind === 'turn' && change.axis === 'z';
+  const lipOf = (change) => (lips && (change.bone === 'lipUpper' || change.bone === 'lipLower') ? change.bone : null);
   for (const [name, changes] of Object.entries(FACE_EXPRESSIONS)) {
-    const instances = instancesOf([{ changes, amount: FACE_EXPRESSION_BLEND.gain }], marks);
+    const amount = FACE_EXPRESSION_BLEND.gain;
+    const instances = instancesOf([{ changes: changes.filter((change) => !swings(change) && !lipOf(change)), amount }], marks);
+    // (The jaw's swing about its hinge, in profile: each point by its own share of the bone.)
+    const swung = changes.filter(swings).map((change) => ({ angle: change.angle * amount, about: marks[change.about ?? FACE_BONES.jaw.at] }));
+    // (A lip's own pull, kept to its side of the lip line: lipShares.)
+    const pulled = changes.filter(lipOf).map((change) => ({ instances: instancesOf([{ changes: [change], amount }], marks), share: lips[change.bone] }));
     const index = [];
     const delta = [];
     for (let at = 0; at < points.length; at += 3) {
       by[0] = 0; by[1] = 0; by[2] = 0;
       addMoves(instances, points[at], points[at + 1], points[at + 2], by, 0);
+      for (const { angle, about } of swung) {
+        const share = jaw[at / 3];
+        by[0] -= share * angle * (points[at + 1] - about[1]);
+        by[1] += share * angle * (points[at] - about[0]);
+      }
+      for (const pull of pulled) {
+        const share = pull.share[at / 3];
+        if (share <= 0) continue;
+        one[0] = 0; one[1] = 0; one[2] = 0;
+        addMoves(pull.instances, points[at], points[at + 1], points[at + 2], one, 0);
+        by[0] += share * one[0]; by[1] += share * one[1]; by[2] += share * one[2];
+      }
       if (Math.abs(by[0]) + Math.abs(by[1]) + Math.abs(by[2]) < FACE_EXPRESSION_BLEND.least) continue;
       index.push(at / 3);
       delta.push(by[0], by[1], by[2]);
     }
-    compiled[name] = { index: Uint32Array.from(index), delta: Float32Array.from(delta) };
+    // (`swing`: the jaw's turn in it, radians at the full weight: how far the jaw itself has dropped is the sum of these.)
+    compiled[name] = { index: Uint32Array.from(index), delta: Float32Array.from(delta), swing: swung.reduce((sum, { angle }) => sum + angle, 0) };
   }
   return compiled;
+}
+
+/**
+ * A head's own landmarks for its expressions, when no sculptor left any (a dealt face's head: headlattice.js with no
+ * `sculpt`): read off its points by the atlas's places (faceLandmarks), with the derived ones (the jaw's hinge).
+ */
+export function headMarks(head) {
+  const unit = new Float32Array(head.unit.length * 3);
+  head.unit.forEach((p, vertex) => unit.set(p, vertex * 3));
+  return derivedMarks(faceLandmarks(unit, head.uvs));
+}
+
+/**
+ * The lips part. The jaw is one bone: the skin of the chin and the lower lip rides it, the upper lip is on the skull and
+ * does not, and the cheeks stretch between. The jaw bone's round patch alone (FACE_BONES.jaw) gave the upper lip 0.4 of
+ * the swing and the lower 0.65, so an open jaw dragged the whole mouth down shut, its lips' skin stretched.
+ *   `span`    how far round from the middle the lips part, as a share of the way to the mouth's corner (the atlas's
+ *             place for it): past the corner the cheek's skin is one piece and the patch's own share stands;
+ *   `lens`    the parting's outline between the corners: the share of the full parting at a point `u` of the way out
+ *             is (1 - u^2)^lens (1: a parabola each lip, the opening a pointed lens as an open mouth is);
+ * (The mouth's inside is drawn where the lip line's own strip of the lattice is pulled open: photoface.js PHOTO_MOUTH.)
+ */
+export const FACE_MOUTH = {
+  span: 1,
+  lens: 1,
+};
+
+/** The two rows of a head's lattice the lip line lies between (headlattice.js latticeLipRows, at the atlas's lip line). */
+export const lipRows = (rows) => latticeLipRows(rows, PHOTO_ATLAS.mouthRow);
+
+/**
+ * Each point's share of the jaw's swing (Float32Array, a point): the jaw bone's own patch (its weight about `marks`,
+ * as addMoves weighs it), parted along the lip line between the mouth's corners (FACE_MOUTH): above it none of the
+ * swing, below it the chin's own share (the lower lip and the chin are on the one bone), each by the lens's outline,
+ * so at the corners both come back to the patch's. `points` flat, unit space; `uvs` the atlas's; `rows` and `stride`
+ * the lattice's.
+ */
+export function jawShares(points, uvs, marks, rows, stride) {
+  const bone = FACE_BONES.jaw;
+  const centre = marks[bone.at];
+  const patch = (x, y, z) => flowSmooth(FACE_FLOW.front[0], FACE_FLOW.front[1], x) * Math.exp(-(((x - centre[0]) / bone.reach[0]) ** 2 + ((y - centre[1]) / bone.reach[1]) ** 2 + ((z - centre[2]) / bone.reach[2]) ** 2));
+  const chin = patch(marks.chin[0], marks.chin[1], marks.chin[2]);
+  const [upper] = lipRows(rows);
+  const corner = FACE_LANDMARK_PLACES.mouthCorner[0] * FACE_MOUTH.span;
+  const shares = new Float32Array(points.length / 3);
+  for (let vertex = 0; vertex < shares.length; vertex += 1) {
+    const own = patch(points[vertex * 3], points[vertex * 3 + 1], points[vertex * 3 + 2]);
+    const out = Math.abs(uvs[vertex * 2] - 0.5) / corner;
+    const lens = out < 1 ? (1 - out * out) ** FACE_MOUTH.lens : 0;
+    shares[vertex] = Math.floor(vertex / stride) <= upper ? own * (1 - lens) : own + Math.max(0, chin - own) * lens;
+  }
+  return shares;
 }
 
 export const FACE_EXPRESSION_BLEND = {
@@ -643,16 +729,43 @@ export function faceSculptor(face) {
 }
 
 /**
- * A made head's expressions, ready to be mixed each frame: `head` the head model's mesh (buildLatticeHead's or
- * buildFallbackHead's, built with a sculptor), `scale` the mesh's units per unit radius (three axes). Returns
- * { offsets: Float32Array (three a point), set(weights): whether the offsets changed }. The skin under the jaw
- * (headlattice.js HEAD_LATTICE.skirt) follows its rim, less by the row down to its landing on the neck, which stays:
- * an open jaw does not tear it or lift it off the neck.
+ * Each point's share of each lip's own pulls ({ lipUpper, lipLower }: Float32Array, a point; the pull itself is the lip
+ * bone's patch as ever). A lip's muscles move that lip: between the mouth's corners the upper lip's pull stops at the lip
+ * line and the lower lip's begins there, by the same lens as the jaw's parting (FACE_MOUTH), so a lip raised off the teeth
+ * parts the mouth; whole, a lip's patch reached across the line, a few millimetres away, and carried the other lip with
+ * it, the mouth moved shut. Past the corners the patch is one piece.
+ */
+export function lipShares(uvs, rows, stride) {
+  const [upper] = lipRows(rows);
+  const corner = FACE_LANDMARK_PLACES.mouthCorner[0] * FACE_MOUTH.span;
+  const count = uvs.length / 2;
+  const shares = { lipUpper: new Float32Array(count), lipLower: new Float32Array(count) };
+  for (let vertex = 0; vertex < count; vertex += 1) {
+    const out = Math.abs(uvs[vertex * 2] - 0.5) / corner;
+    const lens = out < 1 ? (1 - out * out) ** FACE_MOUTH.lens : 0;
+    const above = Math.floor(vertex / stride) <= upper;
+    shares.lipUpper[vertex] = above ? 1 : 1 - lens;
+    shares.lipLower[vertex] = above ? 1 - lens : 1;
+  }
+  return shares;
+}
+
+/**
+ * A head's expressions, ready to be mixed each frame: `head` the head model's mesh (buildLatticeHead's or
+ * buildFallbackHead's: a made face's, built with a sculptor, or a dealt face's, whose landmarks are read off its own
+ * points), `scale` the mesh's units per unit radius (three axes). Returns { offsets: Float32Array (three a point),
+ * set(weights): whether the offsets changed, parted(): how far the lips are parted at the middle now (the mesh's
+ * units, over the lip line's strip's own height at rest, `lipRest`), mouth(): that parting and whose it is (the jaw's drop,
+ * each lip's own pull off the teeth: photoface.js draws the mouth's inside and the teeth by them),
+ * lips: the strip's two rows' places down the atlas }. The skin under the jaw (headlattice.js HEAD_LATTICE.skirt) follows its rim, less by the row
+ * down to its landing on the neck, which stays: an open jaw does not tear it or lift it off the neck.
  */
 export function headExpressions(head, scale) {
   const unit = new Float32Array(head.unit.length * 3);
   head.unit.forEach((p, vertex) => unit.set(p, vertex * 3));
-  const compiled = compileExpressions(unit, head.sculpted.marks);
+  const marks = head.sculpted?.marks ?? headMarks(head);
+  const jaw = jawShares(unit, head.uvs, marks, head.grid.rows, head.grid.stride);
+  const compiled = compileExpressions(unit, marks, { jaw, lips: lipShares(head.uvs, head.grid.rows, head.grid.stride) });
   const { rowCount, stride, lidRow, rows } = head.grid;
   if (lidRow < rowCount - 1) {
     for (const shape of Object.values(compiled)) {
@@ -689,7 +802,25 @@ export function headExpressions(head, scale) {
     moved = any;
     return wrote;
   };
-  return { offsets, set, compiled };
+  // The lip line's strip at the face's middle: its height at rest, and now.
+  const [upperLip, lowerLip] = lipRows(rows).map((row) => row * stride + (stride - 1) / 2);
+  const lipSpan = (extra) => Math.hypot(...[0, 1, 2].map((axis) => (unit[lowerLip * 3 + axis] - unit[upperLip * 3 + axis]) * scale[axis] + (extra ? extra[lowerLip * 3 + axis] - extra[upperLip * 3 + axis] : 0)));
+  const lipRest = Math.max(1e-9, lipSpan(null));
+  const parted = () => (moved ? Math.max(0, lipSpan(offsets) - lipRest) : 0);
+  // What of that parting is whose (the mesh's units, at the middle): the jaw's own drop (the weights' swings summed, at the
+  // lower lip's place from the hinge), the upper lip raised off the teeth, the lower lip drawn down off them.
+  const jawReach = jaw[lowerLip] * Math.abs(unit[lowerLip * 3] - marks.hinge[0]) * scale[1];
+  const mouth = (out = {}) => {
+    let swing = 0;
+    for (const name in last) swing += last[name] * (compiled[name]?.swing ?? 0);
+    out.parted = parted();
+    out.jaw = moved ? Math.abs(swing) * jawReach : 0;
+    out.upper = moved ? Math.max(0, offsets[upperLip * 3 + 1]) : 0;
+    out.lower = moved ? Math.max(0, -offsets[lowerLip * 3 + 1] - out.jaw) : 0;
+    out.rest = lipRest;
+    return out;
+  };
+  return { offsets, set, compiled, parted, mouth, lipRest, lips: lipRows(rows).map((row) => rows[row]) };
 }
 
 export const FACE_HEAD = {

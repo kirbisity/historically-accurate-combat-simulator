@@ -571,6 +571,7 @@ function compactTemplate(template) {
   template.colors = keptOf(template.colors, keptIds, 3);
   template.vertexSegment = keptOf(template.vertexSegment, keptIds);
   template.variant = keptOf(template.variant, keptIds);
+  template.bakedOn = keptOf(template.bakedOn, keptIds);
   for (const name of TEMPLATE_INDEX_NAMES) template[name] = template[name].map((vertex) => used[vertex]);
   template.vertices = kept.length;
   return keptIds;

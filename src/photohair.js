@@ -38,6 +38,10 @@ export const PHOTO_HAIR = {
   // The scalp's painted hairline (atlas rows, from the crown), by length.
   hairline: { crop: 0.225, short: 0.215, medium: 0.205, long: 0.2, tied: 0.205 },
   nape: 0.64,
+  // The nape's hairs thin out over this much more (atlas rows, some 2 cm) than the hairline's centimetre: the hair at the back
+  // of the neck grows finer and sparser downwards to nothing (and a clipper's taper follows that), so the nape fades into
+  // the neck. (With the front's edge it was a straight hard band across the neck under a crop.)
+  napeFade: 0.085,
   sideburn: 0.5,
   // The hairline's turn at the temple down to the sideburn: between these atlas columns off the middle (the brow's
   // corner, the front of the ear), by this power of the way across: it leaves the brow on a slant and steepens to the
@@ -88,7 +92,8 @@ export function scalpCover(u, v, scalp) {
   const line = side + (scalp.nape - side) * hairSmooth(0.24, 0.32, du);
   const ear = hairSmooth(1, 0.6, Math.hypot((du - 0.258) / 0.035, (row - 0.48) / 0.09));
   const crown = 1 - scalp.crown * hairSmooth(0.16, 0, row);
-  return hairSmooth(line + 0.012, line - 0.018, row) * (1 - ear) * crown * scalp.density;
+  const fade = PHOTO_HAIR.napeFade * hairSmooth(0.26, 0.34, du);
+  return hairSmooth(line + 0.012, line - 0.018 - fade, row) * (1 - ear) * crown * scalp.density;
 }
 
 /** The shader's version of scalpCover, with noise in the hairline and strands (photoface.js puts it in the face's shader). */
@@ -112,13 +117,15 @@ float faceScalp(vec2 uv) {
   // At the edge the hairs thin out one by one, not as a soft wash.
   // (Over some 8 mm: the edge of a head of hair is a centimetre of thinning hairs, and the hair's mass begins behind it,
   // hairmass.js hairlineIn. It was 5 mm.)
-  float edge = smoothstep(line + 0.02, line - 0.034, row);
+  // (Longer at the nape, PHOTO_HAIR.napeFade: the hairs there thin out downwards over a couple of centimetres.)
+  float fade = ${PHOTO_HAIR.napeFade.toFixed(3)} * smoothstep(0.26, 0.34, du);
+  float edge = smoothstep(line + 0.02, line - 0.034 - fade, row);
   // Each hair's cell is a fraction of a millimetre (1400 round the head): where cells come smaller than a pixel, the pixel takes
   // their share covered (the step's expected value) rather than one cell's all or nothing, which drew the edge as pixel noise.
   vec2 hairCell = uv * vec2(1400.0, 700.0);
   float perPixel = max(fwidth(hairCell.x), fwidth(hairCell.y));
   float hairs = mix(step(faceHash(floor(hairCell) * 0.37 + faceHairSeed), edge * 1.15), min(1.0, edge * 1.15), smoothstep(0.35, 1.0, perPixel)) * step(0.002, edge);
-  return mix(hairs, 1.0, smoothstep(line - 0.02, line - 0.06, row)) * (1.0 - ear) * crown * faceHairDensity;
+  return mix(hairs, 1.0, smoothstep(line - 0.02 - fade, line - 0.06 - fade, row)) * (1.0 - ear) * crown * faceHairDensity;
 }`;
 
 let strandAtlas = null;
@@ -265,6 +272,8 @@ export function buildPhotoBeard({ group, head, r, facialHair = 'none', colour, r
     if (!strips.length) return;
     const mesh = new THREE.Mesh(mergeStrips(strips), material);
     mesh.userData[tag] = true;
+    // (Each point's root on the head, its lattice point: the cards follow the skin when a face moves, face.js setExpression.)
+    if (strips.every((strip) => strip.root !== undefined)) mesh.userData.cardRoots = Uint32Array.from(strips.flatMap((strip) => new Array(strip.positions.length / 3).fill(strip.root)));
     mesh.castShadow = true;
     group.add(mesh);
     triangles += strips.length * PHOTO_HAIR.segments * 2;
@@ -288,7 +297,7 @@ export function buildPhotoBeard({ group, head, r, facialHair = 'none', colour, r
       const side = Math.sign(root.z) || 1;
       const down = new THREE.Vector3(0, -1, side * spec.splay).addScaledVector(normal, spec.out).normalize();
       const length = (inLip ? spec.length : facialHair === 'longBeard' ? 0.5 : spec.length) * r;
-      beard.push(cardStrip({ root, direction: down, length, width: spec.width * r, surface, centre, random, steps: 3, lift: spec.lift }));
+      beard.push({ ...cardStrip({ root, direction: down, length, width: spec.width * r, surface, centre, random, steps: 3, lift: spec.lift }), root: index });
     }
     const beardMaterial = cardMaterial(colour);
     add(beard, beardMaterial, 'photoBeard');

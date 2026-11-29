@@ -179,6 +179,7 @@ export const UI_BUILDER = {
   'builder.hair.edoPinned': { en: 'Edo dressed hair with pins', zh: '江户日本发髻（簪）' },
   'builder.hair.midLong': { en: 'medieval pageboy', zh: '中世纪齐耳童花头' },
   'builder.hair.ringletUpdo': { en: 'Victorian updo', zh: '维多利亚盘发' },
+  'builder.hair.cavalierCurls': { en: 'cavalier curls', zh: '骑士长卷发' },
   'builder.beard.none': { en: 'none', zh: '无' },
   'builder.beard.stubble': { en: 'stubble', zh: '胡茬' },
   'builder.beard.mustache': { en: 'mustache', zh: '八字胡' },

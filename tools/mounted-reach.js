@@ -22,19 +22,28 @@
 //           again to walk on round him if he gets behind. Per tap: whether a
 //           blow went, and whether it met him (or his guard); and what the
 //           horse did to him (trampled).
+//   close    a man close by but out of the blow's reach, the horse standing: the man set `out` m from the rider's hips
+//           (2.2 to 6) at a bearing off the horse's head (ahead on the sword side, abreast of it, ahead on the bridle side,
+//           behind on the sword side), one tap: the time to the blow that meets him, how far the horse went and how fast
+//           (a full charge gallops through and wheels back; a mêlée rider turns and steps in), and how the tap ended.
+//   flank    a man pressed against the horse's flank on the sword side (0.5 to 0.8 m from the horse's middle, a little
+//           ahead, abreast, a little behind), standing his ground (he thinks: he guards), the horse standing: one tap,
+//           whether the blow met him (or his guard) and landed.
+//   reach    how far out to the sword side a man standing still is cut at from the standing horse (1 to 2.3 m from the
+//           rider's hips): whether the tap's blow is made at once, whether it lands, and its energy (J).
 // A bout runs until the man is out or the rider is off his horse (or the time
 // is up): per minute is per minute of a rider at a man. A blow "connects"
 // when it meets the man or his guard (landed or blocked);
 // a blow on his horse does not count (these men have none).
 // Usage: node tools/mounted-reach.js [seeds] [seconds] [mode ...] [-- rider ...]
-//   modes: ai player early assist melee (all five by default)
+//   modes: ai player early assist melee close flank reach (all eight by default)
 //   riders: sabre sword katana lance (all by default); the men on foot: a yari man and a knight on foot (long sword, plate)
 
 import { P, PRESETS } from '../src/body.js';
 import { thinkAll } from '../src/ai.js';
 import { directFighter, newOrders } from '../src/control.js';
 import { MOVES, STYLES, moveRange } from '../src/moves.js';
-import { advance, createWorld, point } from '../src/physics.js';
+import { advance, createWorld, placeFighter, point } from '../src/physics.js';
 import { vec, yawRotate } from '../src/pose.js';
 
 const args = process.argv.slice(2);
@@ -74,6 +83,10 @@ function runWhile(world, length, think) {
   while (world.time < length - 1e-9 && rider.mount && man.state !== 'out') advance(world, 1 / 60, think);
   return world.time;
 }
+/** What the bout did to the man on foot: the times he fell, and whether he was killed (out). */
+const harm = (world, man) => ({ falls: world.events.filter((event) => event.kind === 'fell' && event.fighter === man.id).length, kills: man.state === 'out' ? 1 : 0 });
+/** The energies (J) of the blows that landed on a man (the blade's, the horse's speed in it). */
+const energies = (world, attacker) => world.events.filter((event) => event.kind === 'landed' && event.attacker === attacker && Number.isFinite(event.energy)).map((event) => event.energy);
 const connects = (world, attacker, since = -Infinity) => world.events.filter((event) => event.time >= since && (event.kind === 'landed' || event.kind === 'blocked') && event.attacker === attacker).length;
 
 /** The riding AI against the man: passes (each time his phase turns to 'past') and blows. */
@@ -88,7 +101,7 @@ export function aiBout(riderKey, manKey, seed, length = seconds) {
     if (now === 'past' && phase !== 'past') passes += 1;
     phase = now;
   });
-  return { passes, thrown: rider.stats.thrown, connects: connects(world, rider.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === rider.id).length, minutes: world.time / 60 };
+  return { passes, thrown: rider.stats.thrown, connects: connects(world, rider.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === rider.id).length, ...harm(world, world.fighters[1]), energies: energies(world, rider.id), minutes: world.time / 60 };
 }
 
 /**
@@ -140,7 +153,7 @@ export function playerBout(riderKey, manKey, seed, length = seconds, { side = 1.
     } else orders.stick = null;
     directFighter(w, me, orders, dt);
   });
-  return { passes, thrown: me.stats.thrown, connects: connects(world, me.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === me.id).length, minutes: world.time / 60 };
+  return { passes, thrown: me.stats.thrown, connects: connects(world, me.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === me.id).length, ...harm(world, man), energies: energies(world, me.id), minutes: world.time / 60 };
 }
 
 /** The assist: a tap while it is idle (control.js orders.charge), and what came of each. */
@@ -181,7 +194,7 @@ export function assistBout(riderKey, manKey, seed, length = seconds) {
     directFighter(w, me, orders, dt);
   });
   if (current) settle();
-  return { taps, connects: connects(world, me.id), minutes: world.time / 60 };
+  return { taps, connects: connects(world, me.id), ...harm(world, man), minutes: world.time / 60 };
 }
 
 /** The player in a mêlée (see the head of the file): taps, blows made, blows that met the man, and his tramplings. */
@@ -219,7 +232,90 @@ export function meleeBout(riderKey, manKey, seed, length = Math.min(seconds, 20)
     directFighter(w, me, orders, dt);
   });
   const trampled = world.events.filter((event) => event.kind === 'trampled' && event.fighter === man.id).length;
-  return { taps, blows: me.stats.thrown - thrown, connects: connects(world, me.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === me.id).length, trampled, down: man.state !== 'up', minutes: world.time / 60 };
+  return { taps, blows: me.stats.thrown - thrown, connects: connects(world, me.id), landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === me.id).length, trampled, down: man.state !== 'up', ...harm(world, man), energies: energies(world, me.id), minutes: world.time / 60 };
+}
+
+/** A world of the rider standing his horse and the man set `out` m from his hips at `bearing` rad off the horse's head (+ to the right, his sword side). */
+function placedBeside(riderKey, manKey, seed, out, bearing, fromHorse = false) {
+  const world = riderAndMan(riderKey, manKey, seed);
+  const [me, man] = world.fighters;
+  const horse = me.mount;
+  const forward = yawRotate([1, 0, 0], horse.yaw);
+  const right = yawRotate([0, 0, -1], horse.yaw);
+  const from = fromHorse ? [horse.at[0], 0, horse.at[1]] : point(me.x, P.pelvis);
+  const way = vec.add(vec.scale(forward, Math.cos(bearing)), vec.scale(right, Math.sin(bearing)));
+  placeFighter(man, from[0] + way[0] * out, from[2] + way[2] * out);
+  advance(world, 0.3);
+  return world;
+}
+
+export const CLOSE = { outs: [2.2, 3, 4, 6], bearings: [0.6, 1.4, -0.7, 2.3] };
+
+/** A man close by, one tap, the horse standing (see the head of the file). */
+export function closeBout(riderKey, manKey, seed, out, bearing, length = 8) {
+  const world = placedBeside(riderKey, manKey, seed, out, bearing);
+  const [me, man] = world.fighters;
+  const orders = newOrders();
+  const start = [...me.mount.at];
+  const begun = world.time;
+  orders.requests.push({ move: RIDERS[riderKey].move, zone: 'head', strength: 'quick', at: world.time });
+  let fastest = 0;
+  let farthest = 0;
+  let toHit = null;
+  let ridden = 0;
+  let last = [...me.mount.at];
+  while (world.time < begun + length && me.mount && man.state !== 'out') {
+    advance(world, 1 / 60, (w, dt) => {
+      thinkAll(w, dt, new Set([me.id]));
+      directFighter(w, me, orders, dt);
+    });
+    if (!me.mount) break;
+    fastest = Math.max(fastest, Math.abs(me.mount.speed));
+    farthest = Math.max(farthest, Math.hypot(me.mount.at[0] - start[0], me.mount.at[1] - start[1]));
+    ridden += Math.hypot(me.mount.at[0] - last[0], me.mount.at[1] - last[1]);
+    last = [...me.mount.at];
+    if (toHit === null && connects(world, me.id, begun) > 0) toHit = world.time - begun;
+    if (toHit !== null && !orders.charge) break;
+  }
+  return { hit: toHit !== null, toHit, fastest, farthest, ridden, end: orders.charge ? 'running' : orders.charged?.end ?? 'none', landed: world.events.filter((event) => event.kind === 'landed' && event.attacker === me.id).length, ...harm(world, man) };
+}
+
+/**
+ * How far out beside the horse a tap's blow from the standing horse meets a man standing still (nobody thinks): set
+ * `out` m to the sword side of the rider's hips and a little ahead, from 1 m out by 0.1 m. Each: whether it was thrown at
+ * once (saddleBlowAt: within the blow's reach, leaning out), whether it landed, and with what energy (J).
+ */
+export function reachBout(riderKey, manKey, seed, out) {
+  const world = placedBeside(riderKey, manKey, seed, Math.hypot(out, 0.3), Math.atan2(out, 0.3));
+  const [me, man] = world.fighters;
+  const orders = newOrders();
+  const thrown = me.stats.thrown;
+  orders.requests.push({ move: RIDERS[riderKey].move, zone: 'head', strength: 'quick', at: world.time });
+  advance(world, 1 / 60, (w, dt) => directFighter(w, me, orders, dt));
+  const blow = me.stats.thrown > thrown && !orders.charge?.reins;
+  if (blow) advance(world, 1, (w, dt) => directFighter(w, me, orders, dt));
+  const landed = energies(world, me.id);
+  return { blow, landed: landed.length > 0, energy: landed[0] ?? NaN };
+}
+
+export const FLANK = { outs: [0.5, 0.65, 0.8], aheads: [0.35, 0, -0.25] };
+
+/** A man against the horse's flank on the sword side, `out` m from its middle and `ahead` m forward of it: one tap. */
+export function flankBout(riderKey, manKey, seed, out, ahead, length = 1.5) {
+  const world = placedBeside(riderKey, manKey, seed, Math.hypot(out, ahead), Math.atan2(out, ahead), true);
+  const [me, man] = world.fighters;
+  const orders = newOrders();
+  const begun = world.time;
+  orders.requests.push({ move: RIDERS[riderKey].move, zone: 'head', strength: 'quick', at: world.time });
+  const thrown = me.stats.thrown;
+  while (world.time < begun + length && me.mount && man.state !== 'out') {
+    advance(world, 1 / 60, (w, dt) => {
+      thinkAll(w, dt, new Set([me.id]));
+      directFighter(w, me, orders, dt);
+    });
+  }
+  const met = world.events.filter((event) => event.time >= begun && (event.kind === 'landed' || event.kind === 'blocked') && event.attacker === me.id);
+  return { blow: me.stats.thrown > thrown, hit: met.length > 0, landed: met.some((event) => event.kind === 'landed'), ...harm(world, man) };
 }
 
 const fmt = (value, digits = 1) => (Number.isFinite(value) ? value.toFixed(digits) : '-');
@@ -228,7 +324,7 @@ const median = (values) => {
   return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : NaN;
 };
 
-const modes = modeArgs.length ? modeArgs : ['ai', 'player', 'early', 'assist', 'melee'];
+const modes = modeArgs.length ? modeArgs : ['ai', 'player', 'early', 'assist', 'melee', 'close', 'flank', 'reach'];
 const riders = riderArgs.length ? riderArgs : Object.keys(RIDERS);
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const mode of modes) {
@@ -239,34 +335,71 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           const all = [];
           let blows = 0;
           let minutes = 0;
+          let falls = 0;
+          let kills = 0;
           for (let seed = 1; seed <= seeds; seed += 1) {
             const bout = assistBout(riderKey, manKey, seed);
             all.push(...bout.taps);
             blows += bout.connects;
             minutes += bout.minutes;
+            falls += bout.falls;
+            kills += bout.kills;
           }
           const hits = all.filter((tap) => tap.hit);
           const ends = {};
           for (const tap of all) ends[tap.end ?? 'running'] = (ends[tap.end ?? 'running'] ?? 0) + 1;
-          console.log(`${label}: ${all.length} taps, ${hits.length} hit (${fmt((100 * hits.length) / Math.max(1, all.length), 0)} %), tap to blow median ${fmt(median(hits.map((tap) => tap.toHit)), 2)} s (from ${fmt(median(all.map((tap) => tap.from)))} m), tap to reins back median ${fmt(median(all.map((tap) => tap.handedBack - tap.at)))} s, connects per minute ${fmt(blows / minutes)}`);
+          console.log(`${label}: ${all.length} taps, ${hits.length} hit (${fmt((100 * hits.length) / Math.max(1, all.length), 0)} %), tap to blow median ${fmt(median(hits.map((tap) => tap.toHit)), 2)} s (from ${fmt(median(all.map((tap) => tap.from)))} m), tap to reins back median ${fmt(median(all.map((tap) => tap.handedBack - tap.at)))} s, connects per minute ${fmt(blows / minutes)}, falls ${fmt(falls / seeds, 2)} and kills ${fmt(kills / seeds, 2)} a bout`);
           console.log(`         ended: ${Object.entries(ends).map(([end, count]) => `${end} ${count}`).join(', ')}; reins back at a median ${fmt(median(all.map((tap) => tap.pace)))} m/s, facing him (within 45°) ${all.filter((tap) => tap.facing > Math.cos(Math.PI / 4)).length} of ${all.length}`);
           continue;
         }
+        if (mode === 'close') {
+          for (const out of CLOSE.outs) {
+            const all = [];
+            for (const bearing of CLOSE.bearings) for (let seed = 1; seed <= seeds; seed += 1) all.push(closeBout(riderKey, manKey, seed, out, bearing));
+            const hits = all.filter((bout) => bout.hit);
+            const ends = {};
+            for (const bout of all) ends[bout.end] = (ends[bout.end] ?? 0) + 1;
+            console.log(`${label} at ${out} m: ${hits.length} of ${all.length} met him, tap to blow median ${fmt(median(hits.map((bout) => bout.toHit)), 2)} s, horse ridden median ${fmt(median(all.map((bout) => bout.ridden)))} m (top ${fmt(median(all.map((bout) => bout.fastest)))} m/s), falls ${all.reduce((sum, bout) => sum + bout.falls, 0)}, kills ${all.reduce((sum, bout) => sum + bout.kills, 0)}; ended ${Object.entries(ends).map(([end, count]) => `${end} ${count}`).join(', ')}`);
+          }
+          continue;
+        }
+        if (mode === 'reach') {
+          const rows = [];
+          for (let out = 1; out <= 2.3 + 1e-9; out += 0.1) {
+            const all = [];
+            for (let seed = 1; seed <= seeds; seed += 1) all.push(reachBout(riderKey, manKey, seed, out));
+            rows.push(`${out.toFixed(1)} m ${all.filter((bout) => bout.blow).length}/${all.filter((bout) => bout.landed).length}/${fmt(median(all.map((bout) => bout.energy)), 0)} J`);
+          }
+          console.log(`${label} (out: blows at once/landed/median energy): ${rows.join(', ')}`);
+          continue;
+        }
+        if (mode === 'flank') {
+          for (const out of FLANK.outs) {
+            const all = [];
+            for (const ahead of FLANK.aheads) for (let seed = 1; seed <= seeds; seed += 1) all.push(flankBout(riderKey, manKey, seed, out, ahead));
+            console.log(`${label} at ${out} m from the horse's middle: ${all.filter((bout) => bout.blow).length} blows of ${all.length} taps, ${all.filter((bout) => bout.hit).length} met him (${all.filter((bout) => bout.landed).length} landed), falls ${all.reduce((sum, bout) => sum + bout.falls, 0)}, kills ${all.reduce((sum, bout) => sum + bout.kills, 0)}`);
+          }
+          continue;
+        }
         if (mode === 'melee') {
-          const tally = { taps: 0, blows: 0, connects: 0, landed: 0, trampled: 0, down: 0, minutes: 0 };
+          const tally = { taps: 0, blows: 0, connects: 0, landed: 0, trampled: 0, down: 0, falls: 0, kills: 0, minutes: 0 };
+          const joules = [];
           for (let seed = 1; seed <= seeds; seed += 1) {
             const bout = meleeBout(riderKey, manKey, seed);
             for (const key of Object.keys(tally)) tally[key] += Number(bout[key]);
+            joules.push(...bout.energies);
           }
-          console.log(`${label}: ${tally.taps} taps, ${tally.blows} blows (${fmt((100 * tally.blows) / Math.max(1, tally.taps), 0)} % of taps), ${tally.connects} connect (${tally.landed} landed: ${fmt((100 * tally.connects) / Math.max(1, tally.blows), 0)} % of blows), ${fmt(tally.connects / tally.minutes)} per minute; trampled ${tally.trampled}; the man down in ${tally.down} of ${seeds}`);
+          console.log(`${label}: ${tally.taps} taps, ${tally.blows} blows (${fmt((100 * tally.blows) / Math.max(1, tally.taps), 0)} % of taps), ${tally.connects} connect (${tally.landed} landed: ${fmt((100 * tally.connects) / Math.max(1, tally.blows), 0)} % of blows), ${fmt(tally.connects / tally.minutes)} per minute; trampled ${tally.trampled}; the man down in ${tally.down} of ${seeds}; falls ${fmt(tally.falls / seeds, 2)} and kills ${fmt(tally.kills / seeds, 2)} a bout; landed blows' energy median ${fmt(median(joules), 0)} J`);
           continue;
         }
-        const tally = { passes: 0, thrown: 0, connects: 0, landed: 0, minutes: 0 };
+        const tally = { passes: 0, thrown: 0, connects: 0, landed: 0, falls: 0, kills: 0, minutes: 0 };
+        const joules = [];
         for (let seed = 1; seed <= seeds; seed += 1) {
           const bout = mode === 'ai' ? aiBout(riderKey, manKey, seed) : playerBout(riderKey, manKey, seed, seconds, { early: mode === 'early' ? 8 : null });
           for (const key of Object.keys(tally)) tally[key] += bout[key];
+          joules.push(...bout.energies);
         }
-        console.log(`${label}: ${tally.passes} passes, ${tally.thrown} blows, ${tally.connects} connect (${tally.landed} landed): ${fmt(tally.connects / Math.max(1, tally.passes), 2)} per pass, ${fmt(tally.connects / tally.minutes)} per minute, ${fmt((100 * tally.connects) / Math.max(1, tally.thrown), 0)} % of blows`);
+        console.log(`${label}: ${tally.passes} passes, ${tally.thrown} blows, ${tally.connects} connect (${tally.landed} landed): ${fmt(tally.connects / Math.max(1, tally.passes), 2)} per pass, ${fmt(tally.connects / tally.minutes)} per minute, ${fmt((100 * tally.connects) / Math.max(1, tally.thrown), 0)} % of blows; falls ${fmt(tally.falls / seeds, 2)} and kills ${fmt(tally.kills / seeds, 2)} a bout; landed blows' energy median ${fmt(median(joules), 0)} J`);
       }
     }
   }

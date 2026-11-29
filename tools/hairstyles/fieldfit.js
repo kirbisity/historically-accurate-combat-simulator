@@ -37,10 +37,11 @@
     }
     let fade = 1;
     let across = Math.max(0, Math.min(1, raw));
-    if (c.open && (raw < 0 || raw > 1)) {
+    const open = raw < 0 ? c.open : raw > 1 ? c.openEnd ?? c.open : 0;
+    if (open) {
       const past = (raw < 0 ? -raw : raw - 1) * Math.sqrt(span);
-      if (past >= c.open) return -Infinity;
-      fade = 1 - past / c.open;
+      if (past >= open) return -Infinity;
+      fade = 1 - past / open;
       across = raw;
     }
     const t = Math.max(0, Math.min(1, raw));
@@ -50,6 +51,8 @@
     const row = t * (c.along - 1);
     const r0 = Math.min(c.along - 2, Math.floor(row));
     const fr = row - r0;
+    // (An arm's rows about their own centres, render.js HAIR_FIT.centring.)
+    if (c.centre) d.addScaledVector(u, -(c.centre[r0 * 2] * (1 - fr) + c.centre[r0 * 2 + 2] * fr)).addScaledVector(side, -(c.centre[r0 * 2 + 1] * (1 - fr) + c.centre[r0 * 2 + 3] * fr));
     const column = (Math.atan2(d.dot(side), d.dot(u)) / (2 * Math.PI) + 1) * c.around;
     const c0 = Math.floor(column) % c.around;
     const c1 = (c0 + 1) % c.around;

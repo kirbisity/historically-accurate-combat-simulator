@@ -5,6 +5,8 @@ import { thinkAll } from '../src/ai.js';
 import { attackMark, chargeTarget, CONTROL, directFighter, newOrders, swingAt } from '../src/control.js';
 import { advance, createWorld, placeFighter, point, throwPunch } from '../src/physics.js';
 import { WORLD } from '../src/physics/config.js';
+import { dismount } from '../src/physics/mounted.js';
+import { closeIn } from '../src/riding.js';
 import { vec, yawRotate } from '../src/pose.js';
 import { riderAndMan } from '../tools/mounted-reach.js';
 
@@ -272,9 +274,12 @@ test('from a halted horse a tap at a man within the lean\'s reach beside him is 
       orders.requests.push({ move, zone: 'head', strength: 'quick', at: w.time });
       const thrown = rider.stats.thrown;
       advance(w, 1 / 60, (world, dt) => directFighter(world, rider, orders, dt));
-      assert.ok(rider.stats.thrown > thrown, `${inputs.style}: tap ${tap + 1} is a blow at once`);
-      assert.ok(!orders.charge || orders.charge.reins === false, 'no charge has the reins');
+      // (The first at once; a man the last blow staggered back out of the blade's reach is stepped in to first, not charged:
+      // riding.js closeIn.)
+      if (tap === 0) assert.ok(rider.stats.thrown > thrown, `${inputs.style}: tap ${tap + 1} is a blow at once`);
+      assert.ok(!orders.charge || orders.charge.reins === false || orders.charge.phase === 'close', 'no charge has the reins');
       advance(w, 1.2, (world, dt) => directFighter(world, rider, orders, dt));
+      assert.ok(rider.stats.thrown > thrown, `${inputs.style}: tap ${tap + 1} is a blow`);
     }
     const met = w.events.filter((event) => (event.kind === 'landed' || event.kind === 'blocked') && event.attacker === rider.id && event.defender === man.id).length;
     assert.ok(met >= 2, `${inputs.style}: met him ${met} of 3`);
@@ -282,4 +287,82 @@ test('from a halted horse a tap at a man within the lean\'s reach beside him is 
     assert.ok(Math.hypot(rider.mount.at[0] - start[0], rider.mount.at[1] - start[1]) < 0.6, 'the horse stood');
     assert.equal(w.events.filter((event) => event.kind === 'trampled').length, 0, 'nobody ridden down');
   }
+});
+
+test('a tap at a man near but out of reach from a standing horse brings the horse round and steps it in, not a charge: it never gallops, goes a few metres at most, and the blow meets him; a man far off is charged as before', () => {
+  let met = 0;
+  for (const bearing of [0.6, 1.4, -0.7, 2.3]) {
+    // (2.4 m from his hips: past the lean's reach, nearer than a run in which the horse would come up past a mêlée's pace.)
+    const { w, rider } = besideHim(PRESETS.saber, 2.4 * Math.sin(bearing), 2.4 * Math.cos(bearing), PRESETS.knight);
+    const orders = newOrders();
+    orders.requests.push({ move: 'gladiusCut', zone: 'head', strength: 'quick', at: w.time });
+    const start = [...rider.mount.at];
+    let fastest = 0;
+    let phase = null;
+    while (w.time < 6 && !orders.charged) {
+      advance(w, 1 / 60, (world, dt) => directFighter(world, rider, orders, dt));
+      phase ??= orders.charge?.phase ?? null;
+      fastest = Math.max(fastest, Math.abs(rider.mount.speed));
+    }
+    assert.equal(phase, 'close', `bearing ${bearing}: come at as in a mêlée`);
+    assert.ok(fastest < 3, `bearing ${bearing}: at a walk (${fastest.toFixed(1)} m/s)`);
+    assert.ok(Math.hypot(rider.mount.at[0] - start[0], rider.mount.at[1] - start[1]) < 3, `bearing ${bearing}: a step or two`);
+    assert.equal(orders.charged?.end, 'beside', `bearing ${bearing}: ${orders.charged?.end}`);
+    if (w.events.some((event) => (event.kind === 'landed' || event.kind === 'blocked') && event.attacker === rider.id)) met += 1;
+  }
+  assert.ok(met >= 3, `met him from ${met} of 4 bearings`);
+  // Far off: the charge.
+  const far = besideHim(PRESETS.saber, 2, 12, PRESETS.knight);
+  const farOrders = newOrders();
+  farOrders.requests.push({ move: 'gladiusCut', zone: 'head', strength: 'quick', at: far.w.time });
+  advance(far.w, 1 / 60, (world, dt) => directFighter(world, far.rider, farOrders, dt));
+  assert.equal(farOrders.charge?.phase, 'charge');
+});
+
+test('the mêlée rule: near and slow is a mêlée; galloping past the same man, or far off, is a charge', () => {
+  const { rider, man } = besideHim(PRESETS.saber, 2.4, 0.3, PRESETS.knight);
+  assert.equal(closeIn(rider, man, 'gladiusCut'), true);
+  rider.mount.speed = 9;
+  rider.mount.velocity = yawRotate([9, 0, 0], rider.mount.yaw);
+  assert.equal(closeIn(rider, man, 'gladiusCut'), false, 'at the gallop he is inside the horse\'s turn: ridden past and wheeled');
+  const far = besideHim(PRESETS.saber, 0, 9, PRESETS.knight);
+  assert.equal(closeIn(far.rider, far.man, 'gladiusCut'), false);
+});
+
+test('a man pressed against the horse\'s flank is cut at with a short cut drawn in toward him: the sabre meets him where the wide cut went over him', () => {
+  let landed = 0;
+  for (const out of [0.5, 0.65]) {
+    for (const ahead of [0.35, 0]) {
+      for (const seed of [1, 2, 3]) {
+        const w = riderAndMan('sabre', 'yari', seed);
+        const [rider, man] = w.fighters;
+        const horse = rider.mount;
+        const right = yawRotate([0, 0, -1], horse.yaw);
+        const forward = yawRotate([1, 0, 0], horse.yaw);
+        placeFighter(man, horse.at[0] + right[0] * out + forward[0] * ahead, horse.at[1] + right[2] * out + forward[2] * ahead);
+        advance(w, 0.3);
+        const orders = newOrders();
+        orders.requests.push({ move: 'gladiusCut', zone: 'head', strength: 'quick', at: w.time });
+        advance(w, 1.2, (world, dt) => directFighter(world, rider, orders, dt));
+        if (w.events.some((event) => event.kind === 'landed' && event.attacker === rider.id)) landed += 1;
+      }
+    }
+  }
+  // (Drawn in, 2026-11-29: 6 of 12; the wide cut, 1.)
+  assert.ok(landed >= 4, `landed ${landed} of 12`);
+});
+
+test('from the saddle a katana is held in one hand, the other free for the reins, and in both again on foot; an ōdachi stays in both', () => {
+  const { w, rider } = besideHim(PRESETS.samurai, 3);
+  assert.equal(rider.weapon.kind, 'katana');
+  assert.equal(rider.weapon.spec.hands, 'one');
+  assert.equal(rider.weapon.twoHanded, false);
+  assert.deepEqual(rider.intent.weaponArms, [rider.weapon.main]);
+  assert.ok(dismount(w, rider));
+  advance(w, 0.2);
+  assert.equal(rider.weapon.spec.hands, 'two', 'on foot, both hands');
+  assert.equal(rider.weapon.twoHanded, true);
+  const odachi = besideHim({ ...PRESETS.samurai, style: 'odachi' }, 3);
+  assert.equal(odachi.rider.weapon.kind, 'odachi');
+  assert.equal(odachi.rider.weapon.spec.hands, 'two', 'the ōdachi in both from the saddle');
 });

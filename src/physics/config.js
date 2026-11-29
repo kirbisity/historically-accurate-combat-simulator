@@ -1754,6 +1754,13 @@ export const WORLD = {
     // holds `seat` less (keepSeat). (A lean to 57° was tried, 2026-11-29: ~10 cm more reach, but a sabre's cut at the
     // gallop met a yari man less often, 0.87 a pass against 0.95, and in a mêlée no more blows met: tools/mounted-reach.js.)
     reach: { easy: 0.6, most: 0.7, steps: 14, inHz: 3, outHz: 1.2, damping: 1, seat: 0.35 },
+    // closeCut: a cut from the saddle at a man nearer the shoulder than a cut is made at (a man pressed against the horse's
+    // flank) has its path drawn in toward him, by as much as he is nearer, to no less than `least` of its sweep (physics.js
+    // closeCut): the wrist and the elbow still bring the blade round to speed. (Measured 2026-11-29, tools/mounted-reach.js
+    // flank, 8 seeds, a sabre at a yari man 0.5-0.8 m from the horse's middle: 10 of 48 blows met him, 15 drawn in; a
+    // katana's, then in two hands, landed 6 of 48, 17; drawn in tighter, to half, the knight's blows at a knight on foot met
+    // him 5 of 48 where they had met him 28.)
+    closeCut: { least: 0.75 },
     coupling: { forms: { couched: 0.6, twoThrust: 0.35, oneThrust: 0.12, twoSwing: 0.04, oneSwing: 0.03 }, across: 0.4, horse: 0.167 },
     twist: 1.3,
     swingPitch: 0.3,

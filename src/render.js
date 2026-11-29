@@ -35,7 +35,7 @@ import { arenaColosseum, arenaForgetPainted, arenaPaintSteps } from './props/are
 import { harbourPort } from './props/harbour.js';
 import { subwayPuddleFilm, subwayStation } from './props/subway.js';
 import { PLACE_ARENAS } from './props/arenasize.js';
-import { swayGrass } from './clothwind.js';
+import { AIR_NOW, CLOTH_WIND, swayGrass } from './clothwind.js';
 import { coastFarPlaneGuard, coastFort, coastGabions, coastHouses, coastNetRacks, coastPalms, coastPier, coastSampans, coastShip, coastShipMaterials } from './props/coast.js';
 import { buildHarness, buildLionPelt, buildRomanKit, buildScaleShirt, netCord } from './arenaview.js';
 import { ankleFit, footFit } from './footwear.js';
@@ -2741,6 +2741,8 @@ function detailedView(view, fighter, simple) {
     ...physicsLayer, head: headView, layer: 'skin', frames: built.bindFrames, lacquer, rigid, machine, bodyStyle,
     // The helmet as worn (lifted off and thrown when a blow knocks it off: updateProps), and whether it hid the face.
     helmetWorn: headgear?.group ?? null, headTuck, faceHidden, armourBack, armourShell,
+    // (For a crowd template: what its baked helmet does to the head under it, faceCrowdMan.)
+    helm: headgear ? { hidesHair: Boolean(headgear.hidesHair), showsBeard: Boolean(headgear.showsBeard), closed: CLOSED_HELMS.includes(dress.head?.kind) } : null,
   };
   if (later) queueSkin(fighterView, wanted);
   return fighterView;
@@ -3348,10 +3350,13 @@ function bakeCrowdTemplate(view, fighter, shapeKey = null) {
     steelOutlineIndex: join(Uint32Array, full.steelMesh?.geometry.index.array ?? [], after(baked.outlined.steel)),
     vertexSegment: [...full.vertexSegment, ...new Array(added).fill(null)],
     variant: join(Uint8Array, new Uint8Array(own), baked.variant),
+    // (Which points were baked on, not the body's own skin and cloth: faceCrowdMan finds the baked head by it.)
+    bakedOn: join(Uint8Array, new Uint8Array(own), new Uint8Array(added).fill(1)),
     frames,
     headRadius: fighter.body.lengths.headRadius,
     lacquer: full.lacquer,
     vertices: own + added,
+    helm: full.helm,
     // Each index as one GPU attribute, made the first time a man is drawn from it and shared by all who are (crowdView).
     indexAttributes: {},
   };
@@ -3600,6 +3605,122 @@ function crowdView(view, fighter, template) {
   };
 }
 
+/**
+ * A crowd man given a face (main.js keepNearFaces, nearfaces.js: the men near the camera in a battle). His body stays the
+ * crowd's baked one; the head baked into it (its skull, ears, hair and beard: what was baked on the head's bone that is not
+ * his helmet) is left out of his own index, and a photo head is built in its place on his head's frame, as a man drawn in
+ * full has (face.js buildHead: its lids, jaw and the battle's expressions), in the head shape the crowd's has (his set's mix,
+ * `photoCrowdShape`: the baked helmet and the neck's join were fitted to that one). Under a baked helmet that hides the hair it has none
+ * (main.js gives him back to the crowd when the helmet is knocked off, and he is given a face again bare-headed, with hair). Chosen over building the whole man in full by measurement (tools/headbench/promote.js, a 200-man battle,
+ * 2026-11-29): a man built in full stalled the frame 160 to 830 ms as he was built, cost 1.3 ms of every frame after and some
+ * 20 MB; see NEAR_FACES for the head's own figures. False (and nothing done) for a man with no photo face, a closed helm, or
+ * no head. `time`: the world's, for the face he is given to be the one he has now.
+ */
+export function faceCrowdMan(view, fighterView, time = 0) {
+  if (!fighterView.baked || fighterView.faced || fighterView.headDetached || fighterView.faceless) return false;
+  const { fighter, template } = fighterView;
+  const body = fighter.body;
+  const look = lookOf(body.inputs);
+  const dress = leaderDress(dressFor(body.inputs, CORNER_COLORS[fighter.corner]), fighter);
+  const photoFace = template.helm?.closed || dress.armor?.robot || look.faceColor ? null : photoFaceFor(body.inputs, outfitOf(body.inputs).faceRegion);
+  if (!photoFace) {
+    fighterView.faceless = true;
+    return false;
+  }
+  const helmed = Boolean(template.helm) && !fighterView.bareHead;
+  const faceLook = { ...look, hairStyle: hairStyleFor(body.inputs, dress.look.hair), faceMorph: Boolean(styleSpec('lofted').face), photoFace, photoPainted: false, photoCrowdShape: true, photoNoHair: helmed && template.helm.hidesHair };
+  const head = buildHead(body, faceLook, skinHex(look), CORNER_COLORS[fighter.corner]);
+  head.group.matrixAutoUpdate = false;
+  // (His hair as it lies: a crowd man's body has none of what a swinging lock rests on, and a rank of them is not worth the chains.)
+  if (head.hairSwing) head.hairSwing.enabled = false;
+  if (helmed && template.helm.hidesHair) head.hideHair({ beard: template.helm.showsBeard });
+  // (Sweat, water and mud on it as on the rest of him: his own wetness, wetview.js.)
+  const hairDangles = fighterView.wet?.hairDangles;
+  wetDress({ fighter, group: head.group, wet: fighterView.wet, dangles: [] });
+  if (fighterView.wet) fighterView.wet.hairDangles = hairDangles;
+  const holder = fighterView.head.group;
+  holder.add(head.group);
+  // The baked head out of what he draws near (his own indices from here: the template's are every other man's). His far body,
+  // a few merged points, keeps its head, and his face is not drawn while that body is (updateFighterView).
+  const hidden = [];
+  for (const { mesh, steel, source } of [fighterView.near]) {
+    const own = bakedHeadOf(source);
+    for (const part of [mesh, steel]) {
+      if (!part) continue;
+      for (const geometry of new Set([part.geometry, part.userData.ink?.geometry].filter(Boolean))) {
+        const index = geometry.index.array;
+        const kept = [];
+        const taken = [];
+        for (let at = 0; at < index.length; at += 3) (own[index[at]] ? taken : kept).push(index[at], index[at + 1], index[at + 2]);
+        if (!taken.length) continue;
+        hidden.push({ geometry, taken });
+        geometry.setIndex(new THREE.BufferAttribute(new (source.vertices <= 65536 ? Uint16Array : Uint32Array)(kept), 1));
+      }
+    }
+  }
+  fighterView.faced = { head, hidden, plain: fighterView.head, shell: { key: 'head', shell: head.shell } };
+  fighterView.shells.push(fighterView.faced.shell);
+  // (What reads a man's head reads this one; what hangs things on its group still finds the crowd's own.)
+  fighterView.head = { ...head, group: holder, get hairSwing() { return null; } };
+  // (As he is now, at once: a man lying still is not posed again, updateFighterView, and would keep the face he was built with.)
+  for (let settle = 0; settle < 3; settle += 1) head.update(0.5, fighter, time, [], null);
+  return true;
+}
+
+/**
+ * The programs a crowd man's face is drawn with, built now (as an army's models are finished), not on the frame the first man
+ * comes near: a battle whose leads wear closed helms has drawn no photo head till then, and that frame stalled a second.
+ */
+export function warmCrowdFaces(view, fighterViews) {
+  // (One man of each template, up to a few: a bare head's hair, a helmeted one's none, a made-up face are programs apart.)
+  const seen = new Set();
+  for (const fighterView of fighterViews) {
+    if (seen.size >= CROWD_FACE_WARM || !fighterView.baked || seen.has(fighterView.template) || !faceCrowdMan(view, fighterView)) continue;
+    seen.add(fighterView.template);
+    warmWorn(view, [fighterView.faced.head.group]);
+    unfaceCrowdMan(view, fighterView);
+  }
+  return seen.size;
+}
+
+// How many templates' faces are warmed as an army is built (warmCrowdFaces): each is a head built and let go, some 20 ms of the muster.
+const CROWD_FACE_WARM = 8;
+
+/** A faced crowd man given back to the crowd: his photo head let go, the baked head drawn again (unless it has been cut off). */
+export function unfaceCrowdMan(view, fighterView) {
+  const faced = fighterView.faced;
+  if (!faced) return false;
+  faced.head.group.parent?.remove(faced.head.group);
+  disposeObject(faced.head.group);
+  fighterView.shells.splice(fighterView.shells.indexOf(faced.shell), 1);
+  fighterView.head = faced.plain;
+  fighterView.faced = null;
+  fighterView.expression = null;
+  fighterView.expressionShown = false;
+  if (fighterView.headDetached) return true;
+  for (const { geometry, taken } of faced.hidden) {
+    const index = geometry.index.array;
+    const whole = new index.constructor(index.length + taken.length);
+    whole.set(index);
+    whole.set(taken, index.length);
+    geometry.setIndex(new THREE.BufferAttribute(whole, 1));
+  }
+  return true;
+}
+
+/**
+ * Which of a crowd template's points are its baked head (a byte each, made once a template): baked on (`bakedOn`), on the
+ * head's bone, and not the helmet's (HEAD_VARIANT.helmed stays on him).
+ */
+function bakedHeadOf(source) {
+  if (source.bakedHead) return source.bakedHead;
+  const own = new Uint8Array(source.vertices);
+  const bone = source.attributes.skinIndex.array;
+  for (let vertex = 0; vertex < source.vertices; vertex += 1) own[vertex] = source.bakedOn?.[vertex] && bone[vertex * 4] === BONE.head && source.variant?.[vertex] !== HEAD_VARIANT.helmed ? 1 : 0;
+  source.bakedHead = own;
+  return own;
+}
+
 /** One of a template's indices (`name`) set on a geometry as the attribute every man drawn from it shares (crowdView). */
 function shareIndex(geometry, source, name) {
   const attribute = (source.indexAttributes[name] ??= new THREE.BufferAttribute(source[name], 1));
@@ -3615,6 +3736,9 @@ function shareIndex(geometry, source, name) {
 export function bareCrowdHead(fighterView) {
   if (!fighterView.baked) return false;
   if (fighterView.bareHead) return true;
+  // (A crowd man with a face of his own, faceCrowdMan, gives it back first: it was built for the helmet, with no hair. Bare-headed
+  // he is given one again, main.js keepNearFaces, with his hair.)
+  if (fighterView.faced) unfaceCrowdMan(null, fighterView);
   const bodies = [fighterView.near, fighterView.far].filter(Boolean);
   if (!bodies.length || !bodies.every((body) => body.source.bare)) return false;
   // (A head cut off took its helmet with it: nothing to show in its place.)
@@ -3833,7 +3957,10 @@ function helmetBackFoot(helmet, headGroup) {
 //     over all of them;
 //   - about an axis from the neck out to each shoulder joint (the shoulder's top and what lies level with it before and
 //     behind: `shoulderReach`, m, and `shoulderFacing`, the least cosine between a point's way from the axis and the
-//     trunk's way up for the axis to see it);
+//     trunk's way up for the axis to see it; only what lies on its own side of the neck's root, and no round end there:
+//     with one, each shoulder's table held at its neck end the neck's column and the other shoulder as a ball some 10 to
+//     19 cm about the neck's root, and long hair on the far shoulder lay on that ball, centimetres above the skin, and
+//     slid down it outwards to the upper arm);
 //   - about a point (the thorax: a point in the chest below the neck's root): rows from below to above, columns round,
 //     as a globe's parallels and meridians. From inside the chest the shoulders' tops, the slope up into the neck, the
 //     upper back and the chest all face the point squarely, so one table holds them as one surface with no seam along
@@ -3869,15 +3996,24 @@ function helmetBackFoot(helmet, headGroup) {
 // ends an open collider's side runs on, drawn in to nothing (hairswing.js: no edge for hair to catch on). `least`: the
 // least share of a point an entry must have been given to count as reached. `proud`: how many of its points' standard
 // deviations an entry stands above their mean (the bumps within a step, a shoulder blade's edge, are under it).
-// `loose`: the share of a loose cloth's swing (clothsway.js: its looseness, at least the soft swing's floor, of the most a
-// swing reaches: 2.4 to 6.5 cm on a line infantryman's coat) its points are entered further out by. At 1 hair stands off
-// such a coat's shoulders like wings (its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
-// sheet's own half-depth) and none of it is in the coat; at 0.5, 36 mm and 2 vertices in; at 0, 27 mm and 20 in, most of
-// them at the root of the stand collar, which the tables round off (measured 2026-11-29, long hair at rest). Left at 1
-// until the collar's crease is held some other way.
+// `loose`: the share of a loose cloth's swing its points are entered further out by: of the swing as it is (hairClothStir:
+// how far his cloth hangs off his bones now, the most since the last fit, with the wind's bow and the soft swing's
+// flutter), by each point's looseness (clothsway.js: at least the soft swing's floor where the garment takes the wind).
+// A coat hanging still is where it is drawn, and hair lies on it; a coat swinging stands out by its swing. (Entered by
+// the most a swing can ever reach, 2.4 to 6.5 cm on a line infantryman's coat whether it moved or not, hair stood off
+// such a coat's shoulders like wings: its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
+// sheet's own half-depth; measured 2026-11-29, long hair at rest.)
+// `centring`: a limb's flesh does not lie round its bone's line (a forearm's stands some 3 cm to one side of the line from
+// elbow to wrist, which runs along its edge; the glove at its end is round that line): seen from a line along its edge, a
+// round limb is a table running from 1 cm to 7 in a quarter turn, which a few columns read between do not hold (the drawn
+// forearm stood up to a centimetre and more out of its collider, and hair lay in the skin). Each row of an arm's or a
+// forearm's table is therefore read about its own centre, off the axis in the bone's frame (hairFieldCentre): after a fit
+// each row's centre is moved by this share of where its table says the middle of the limb lies, so the next fit's
+// table is near enough one radius all round; `firstFits`: a man's first fit is done this many times over, for the centres
+// to be found before any hair lies on him.
 export const HAIR_FIT = {
   region: [0.12, 0.9], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, thoraxAt: 0.2, thoraxReach: 0.34, thoraxBelow: 0.16, neckMost: 0.78,
-  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1,
+  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1, centring: 0.7, firstFits: 4,
   tables: { neck: [8, 16], thorax: [19, 36], shoulder: [9, 24], trunk: [16, 36], arm: [6, 12], forearm: [7, 8] },
 };
 
@@ -3902,8 +4038,11 @@ function hairFieldsNew() {
     return {
       part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around,
       table: new Float32Array(size), sum: new Float32Array(size), squares: new Float32Array(size), weight: new Float32Array(size), radius: 0,
+      // (An arm's rows' centres, off the axis along `u` and across it: HAIR_FIT.centring.)
+      centre: own ? new Float32Array(along * 2) : null, off: 0,
       // (About a point, `ball`; with no round ends, `open`.)
-      ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
+      // (The shoulder's is open at the neck alone, `openEnd` at its far end: the upper arm begins round its joint.)
+      ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' || kind === 'shoulder' ? HAIR_FIT.open : 0, openEnd: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
     };
   });
 }
@@ -3957,8 +4096,15 @@ function hairFieldSeen(field, point) {
   } else {
     const t = Math.max(0, Math.min(1, along));
     hairFieldD.addScaledVector(hairFieldW, -t);
-    distance = hairFieldD.length();
     hairFieldAt.row = t * (field.along - 1);
+    if (field.centre) {
+      // (From its row's own centre, read between the rows as hairswing.js reads it.)
+      const r0 = Math.min(field.along - 2, Math.floor(hairFieldAt.row));
+      const fr = hairFieldAt.row - r0;
+      hairFieldD.addScaledVector(hairFieldU, -(field.centre[r0 * 2] * (1 - fr) + field.centre[r0 * 2 + 2] * fr));
+      hairFieldD.addScaledVector(hairFieldV, -(field.centre[r0 * 2 + 1] * (1 - fr) + field.centre[r0 * 2 + 3] * fr));
+    }
+    distance = hairFieldD.length();
   }
   hairFieldAt.column = field.around > 1 ? (Math.atan2(hairFieldD.dot(hairFieldV), hairFieldD.dot(hairFieldU)) / (2 * Math.PI) + 1) * field.around : 0;
   return distance;
@@ -4037,6 +4183,47 @@ function hairFieldClose(field) {
   }
 }
 
+/**
+ * An arm's rows' centres moved towards the middle of the limb as its table, just fitted, holds it (HAIR_FIT.centring): a
+ * round limb seen from a point `e` off its middle stands e further off on that side and e nearer on the other, so the mean
+ * of its reach each way times that way, doubled, is e. A row not reached all round (the armpit's side of the shoulder end)
+ * takes the centre of the row beside it. Returns the furthest any centre stands off the axis.
+ */
+function hairFieldCentre(field) {
+  const { along, around, table, centre } = field;
+  let most = 0;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let row = 0; row < along; row += 1) {
+      let whole = true;
+      let eu = 0;
+      let ev = 0;
+      for (let column = 0; column < around; column += 1) {
+        const reach = table[row * around + column];
+        if (reach <= 0) whole = false;
+        const angle = (column / around) * 2 * Math.PI;
+        eu += reach * Math.cos(angle);
+        ev += reach * Math.sin(angle);
+      }
+      if (pass === 0) {
+        field.sum[row] = whole ? 1 : 0;
+        if (whole) {
+          centre[row * 2] += (HAIR_FIT.centring * 2 * eu) / around;
+          centre[row * 2 + 1] += (HAIR_FIT.centring * 2 * ev) / around;
+        }
+      } else if (!field.sum[row]) {
+        const beside = row + 1 < along && field.sum[row + 1] ? row + 1 : row > 0 && field.sum[row - 1] ? row - 1 : -1;
+        if (beside >= 0) {
+          centre[row * 2] = centre[beside * 2];
+          centre[row * 2 + 1] = centre[beside * 2 + 1];
+        }
+      }
+      if (pass === 1) most = Math.max(most, Math.hypot(centre[row * 2], centre[row * 2 + 1]));
+    }
+  }
+  field.sum.fill(0, 0, along);
+  return most;
+}
+
 const hairSkinBase = new THREE.Vector3();
 const hairSkinPart = new THREE.Vector3();
 const hairSkinBones = [];
@@ -4107,7 +4294,7 @@ function hairFit(fighterView) {
     owners.push(Int8Array.from(owner));
     return Uint32Array.from(list);
   });
-  fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields, fitted: false, age: Infinity };
+  fit = fighterView.hairFit = { meshes, attributes: meshes.map((mesh) => mesh.geometry.attributes.position), bands, owners, fields, fitted: false, age: Infinity, stir: 0, stirSeen: 0 };
   return fit;
 }
 
@@ -4135,7 +4322,7 @@ function hairFitTables(fighterView, fit, points) {
       const { along } = hairFieldAt;
       const seen = only >= 0
         || (field.kind === 'thorax' ? distance < HAIR_FIT.thoraxReach && along * hairFieldW.length() > -HAIR_FIT.thoraxBelow
-          : field.kind === 'shoulder' ? distance < HAIR_FIT.shoulderReach && hairFieldD.dot(up) > HAIR_FIT.shoulderFacing * distance
+          : field.kind === 'shoulder' ? along >= 0 && distance < HAIR_FIT.shoulderReach && hairFieldD.dot(up) > HAIR_FIT.shoulderFacing * distance
             : along >= 0 && along <= 1 && (field.kind !== 'neck' || distance < neckMost));
       if (seen) {
         if (rigid) hairFieldRaise(field, distance + loose);
@@ -4148,7 +4335,7 @@ function hairFitTables(fighterView, fit, points) {
     mesh.updateWorldMatrix(true, false);
     hairSkinPose(mesh);
     // (Loose cloth is drawn moved off where it was cut by its swing and the wind, clothsway.js: as far as its looseness, at
-    // least the soft swing's floor for a garment that takes the wind, of the most a swing reaches.)
+    // least the soft swing's floor for a garment that takes the wind, of how far the swing stands now.)
     const sway = mesh.geometry.attributes.clothSway?.array ?? null;
     const air = mesh.geometry.attributes.clothAir?.array ?? null;
     const band = fit.bands[m];
@@ -4157,7 +4344,7 @@ function hairFitTables(fighterView, fit, points) {
       const i = band[n];
       hairSkinnedAt(mesh, i, point);
       const loose = sway ? Math.max(Math.abs(sway[i]), air && air[i] > 0 ? CLOTH_SWAY.soft.floor : 0) : 0;
-      take(owner[n], loose * CLOTH_SWAY.reach * HAIR_FIT.loose, false);
+      take(owner[n], loose * fit.stir * HAIR_FIT.loose, false);
     }
     for (const field of fields) hairFieldLayer(field);
   });
@@ -4182,8 +4369,25 @@ function hairFitTables(fighterView, fit, points) {
     hairFieldClose(field);
     let most = 0;
     for (const value of field.table) if (value > most) most = value;
-    field.radius = most;
+    // (Its furthest reach from the axis itself: its centres stand off it.)
+    field.radius = most + (field.centre ? field.off : 0);
+    if (field.centre) field.off = hairFieldCentre(field);
   }
+}
+
+/**
+ * How far (m) his wholly loose cloth hangs off where it was cut, now: the furthest any bone's swing stands (clothsway.js
+ * ClothSwing), the wind's bow and flap at its strength now, and the soft swing's flutter where he has it; never more than
+ * a swing reaches.
+ */
+function hairClothStir(fighterView) {
+  const swing = fighterView.bones?.swing;
+  if (!swing) return 0;
+  const hung = swing.uniform.value;
+  let far = 0;
+  for (let i = 0; i < hung.length; i += 3) far = Math.max(far, Math.hypot(hung[i], hung[i + 1], hung[i + 2]));
+  const wind = Math.min(1, AIR_NOW.speed / CLOTH_WIND.fullAt);
+  return Math.min(CLOTH_SWAY.reach, far + wind * (CLOTH_SWAY.bow + CLOTH_SWAY.flap) + swing.soft.value * CLOTH_SWAY.soft.flutter.amp);
 }
 
 /**
@@ -4195,10 +4399,13 @@ function hairBodyColliders(fighterView, points, colliders) {
   const fit = hairFit(fighterView);
   hairFieldsPlace(fit.fields, points, fighterView.frames);
   fit.age += 1;
+  fit.stirSeen = Math.max(fit.stirSeen, hairClothStir(fighterView));
   if (!fit.fitted || fit.age >= HAIR_FIT.refit) {
     fit.age = 0;
+    fit.stir = fit.stirSeen;
+    fit.stirSeen = 0;
+    for (let again = fit.fitted ? 1 : HAIR_FIT.firstFits; again > 0; again -= 1) hairFitTables(fighterView, fit, points);
     fit.fitted = true;
-    hairFitTables(fighterView, fit, points);
   }
   return [colliders[0], ...fit.fields];
 }
@@ -4325,8 +4532,17 @@ export function setLayer(fighterView, layer) {
 
 // ---- Per-frame update -----------------------------------------------------
 
-/** A face at rest: every expression channel at 0 (faceexpr.js), for a custom head whose man has gone out of range. */
+/** A face at rest: every expression channel at 0 (faceexpr.js), for a photo head whose man has gone out of range. */
 const NEUTRAL_EXPRESSION = Object.freeze(Object.fromEntries(EXPRESSION_CHANNELS.map((channel) => [channel, 0])));
+
+/** His face this frame: the rig's own life (blinks, a wince, panting), and the battle's expression where his head takes it. */
+function updateFace(fighterView, fighter, step, time, hairColliders) {
+  fighterView.head.update?.(step, fighter, time, hairColliders, fighterView.expression ?? null);
+  if (fighterView.head.setExpression && (fighterView.expression || fighterView.expressionShown)) {
+    fighterView.head.setExpression(fighterView.expression ?? NEUTRAL_EXPRESSION);
+    fighterView.expressionShown = Boolean(fighterView.expression);
+  }
+}
 
 export function updateFighterView(fighterView, dt, time) {
   // (What a robot dog carries, bolted on its back, is drawn with the robot, not as a man: robotdogview.js.)
@@ -4399,10 +4615,12 @@ export function updateFighterView(fighterView, dt, time) {
     const at = fighterView.frames[index].origin;
     (split?.boneSide[index] ? split.upperBones : fighterView.bones)[index].matrixWorld.makeScale(1e-4, 1e-4, 1e-4).setPosition(at[0], at[1], at[2]);
   }
+  // (A crowd man's own face, faceCrowdMan, only on his near body: the far one has its head baked in.)
+  if (fighterView.faced) fighterView.faced.head.group.visible = !fighterView.far?.mesh.visible;
   const headFrame = fighterView.frames[BONE.head];
   // Seated a little down the neck, as drawn heads are. (A crowd man's head is baked: his group holds only what he can lose.)
   const seat = fighter.body.lengths.headRadius * HEAD_SEAT;
-  if (!fighterView.headDetached && !(fighterView.baked && !fighterView.headProps.length)) {
+  if (!fighterView.headDetached && !(fighterView.baked && !fighterView.headProps.length && !fighterView.faced)) {
     fighterView.head.group.matrix.fromArray(frameMatrix({ ...headFrame, origin: headFrame.origin.map((value, axis) => value - headFrame.y[axis] * seat) })).scale(HEAD_SCALES);
     fighterView.head.group.matrixWorldNeedsUpdate = true;
   }
@@ -4413,8 +4631,13 @@ export function updateFighterView(fighterView, dt, time) {
   // Each hand in what it is doing (a crowd man's are baked as he stood: none among his attachments).
   updateHands(fighterView, frames);
   if (fighter.damageVersion !== fighterView.damageVersion) paintDamage(fighterView);
-  // A baked crowd fighter has no flesh, face or cloth of his own to move.
+  // A baked crowd fighter has no flesh, face or cloth of his own to move (but the face a near one is given: faceCrowdMan).
   if (fighterView.baked) {
+    if (fighterView.faced && !fighterView.headDetached && fighterView.faced.head.group.visible) {
+      const pace = Math.min(dt, 1 / 30);
+      fighterView.faced.shell.shell.update(pace);
+      updateFace(fighterView, fighter, pace, time, []);
+    }
     addBanner(fighterView);
     if (fighterView.layer === 'physics') updatePhysicsLayer(fighterView);
     return;
@@ -4429,16 +4652,10 @@ export function updateFighterView(fighterView, dt, time) {
   // Hair rests on a closer fit of the neck, shoulders and trunk, and on the armour worn over them (hairColliders).
   // (Only for hair that swings on it now, hairswing.js: a drawn head's locks hang on the cloth's capsules.)
   const hairColliders = fighterView.head.hairSwing?.enabled && !fighterView.headDetached ? hairBodyColliders(fighterView, points, colliders) : colliders;
-  // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A stock head
-  // takes it as offsets to its rig; a custom head, facecustom/solver.js, as weights to its own bones and shapes, once more as
-  // neutral when he goes out of range so no far face is left holding a snarl.)
-  if (!fighterView.headDetached) {
-    fighterView.head.update?.(step, fighter, time, hairColliders, fighterView.expression ?? null);
-    if (fighterView.head.setExpression && (fighterView.expression || fighterView.expressionShown)) {
-      fighterView.head.setExpression(fighterView.expression ?? NEUTRAL_EXPRESSION);
-      fighterView.expressionShown = Boolean(fighterView.expression);
-    }
-  }
+  // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A drawn head
+  // takes it as offsets to its rig; a photo head on the head model (a made face's or a dealt one's, facecustom/solver.js) as
+  // weights to its own bones and shapes, once more as neutral when he goes out of range so no far face is left holding a snarl.)
+  if (!fighterView.headDetached) updateFace(fighterView, fighter, step, time, hairColliders);
   // (His armour's wear first: a blow near a hung piece knocks it, a cut cord loosens it, a piece cut loose falls.)
   updateArmourWear(fighterView, fighter);
   for (const dangle of fighterView.dangles) dangle.update(step, colliders.slice(1));

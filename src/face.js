@@ -19,14 +19,14 @@ import { SoftShell } from './soft.js';
 import { outlineFor, STYLE, surface } from './toon.js';
 import { assignColour } from './looks/kit.js';
 import { FACE_MORPH, faceMarks, faceMorphKey, faceMorphWeights, morphHeadPoint } from './facemorph.js';
-import { paintFromFace, PHOTO_ATLAS, photoSkinMaterial } from './photoface.js';
+import { paintFromFace, PHOTO_ATLAS, PHOTO_MOUTH, photoSkinMaterial } from './photoface.js';
 import { buildPhotoHead, PHOTO_HEAD } from './photohead.js';
 import { HEAD_GRID_DATA } from './headgrid-data.js';
 import { buildLatticeHead } from './headlattice.js';
 import { buildPhotoBeard, photoScalp, scalpCover } from './photohair.js';
 import { buildHairMass, buildHairRim, drawnHairStyle, HAIR_STYLE_KEYS, headEllipsoid } from './hairmass.js';
 import { buildHairSwing, HAIR_SWING } from './hairswing.js';
-import { faceSculptor, headExpressions } from './facecustom/solver.js';
+import { FACE_LANDMARK_PLACES, FACE_MOUTH, faceSculptor, headExpressions } from './facecustom/solver.js';
 import { shapeForCast } from './facebases.js';
 import { faceHeadResidual } from './faceheads.js';
 import { skinMaterialFor } from './facecustom/skin.js';
@@ -161,6 +161,12 @@ const FACE = {
   // a quarter at most, past which a drawn eye reads as a cartoon's.
   lidWidest: -0.25,
 };
+
+// The rig's own mouth and brow on a head that moves its own skin (a photo head on the head model): the rig's `mouth` (0 shut
+// to 1 wide: a wince, panting, a daze, a man knocked out) as this much of the jaw's full opening (FACE_EXPRESSIONS.jawOpen:
+// 18 degrees at the full; a man panting hard, 0.9, a finger's breadth), and its `brow` (1 down and knit, -1 raised) as this
+// much of the brows' own shapes (browDown, browUp).
+const RIG_ON_SKIN = { mouth: 0.6, brow: 0.8 };
 
 // ---- Skull --------------------------------------------------------------
 
@@ -426,7 +432,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // reference face's own, fitted to its photograph; not in a crowd, whose heads are a few pixels, are built by the
   // hundred and are their sets' mix alone). A made face's sliders are sculpted on top.
   const headShape = photo && PHOTO_HEAD.model.on ? shapeForCast(photo) : null;
-  const ownHead = headShape?.residual && !look.photoPainted ? faceHeadResidual(headShape.residual) : null;
+  // (`photoCrowdShape`: a crowd man given a face, render.js faceCrowdMan, keeps the crowd's head shape, which his baked helmet
+  // and his neck's join were fitted to.)
+  const ownHead = headShape?.residual && !look.photoPainted && !look.photoCrowdShape ? faceHeadResidual(headShape.residual) : null;
   // (On the head model, headlattice.js, or the drawn head: PHOTO_HEAD.model.on.)
   const photoHead = photo ? (PHOTO_HEAD.model.on ? buildLatticeHead : buildPhotoHead)({
     data: HEAD_GRID_DATA, radius: r,
@@ -656,7 +664,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     const colour = new THREE.Color(photoHair);
     const coarse = Boolean(look.photoPainted);
     photo.hairTriangles = buildPhotoBeard({ group, head: photoHead, r, facialHair: look.facialHair, colour, random, coarse });
-    if (!coarse) {
+    // (`photoNoHair`: a head whose hair nothing will show, a crowd man's under his baked helmet, render.js faceCrowdMan: its
+    // painted scalp only, the hair's mass, a third of a head's build, not made.)
+    if (!coarse && !look.photoNoHair) {
       // (`painted`: the scalp's paint with no thinning or shaving, as the hairline alone: the mass begins behind it, hairmass.js.)
       const hairline = { ...scalp, density: 1, crown: 0 };
       const hair = buildHairMass({ group, head: photoHead, r, style: look.hairStyle, colour, random, painted: (u, v) => scalpCover(u, v, hairline) });
@@ -677,7 +687,15 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // as offsets to this rig's own values, and the mouth's resting breadth to stretch or press from.
   const offsets = stockOffsets(null);
   const mouthRest = { line: mouthLine.scale.x, x: mouthLine.position.x };
+  // A photo head on the head model moves its own skin (setExpression below): every such head but a crowd's, a made face's
+  // and a dealt one's alike. While it is given the battle's expression (`live`: he is near the camera) the rig's own mouth
+  // and brow (a wince, panting, a daze, a man knocked out) go to that skin too (`rigged`, RIG_ON_SKIN), and the drawn
+  // mouth, which would lie over the real one, is not shown.
+  const moulded = Boolean(photoHead?.grid && photoHead.unit && PHOTO_HEAD.model.on && !look.photoPainted);
+  let live = false;
+  const rigged = { jawOpen: 0, browDown: 0, browUp: 0 };
   function update(dt, fighter, time, colliders = [], expression = null) {
+    live = moulded && Boolean(expression);
     for (const dangle of dangles) dangle.update(dt, colliders);
     face.blinkIn -= dt;
     if (face.blinkIn <= 0) {
@@ -693,7 +711,8 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     // (Panting and the flush read the stamina below empty too: the player's overdraft pants faster, to the full.)
     const panting = Math.max(0, 0.45 - fighter.stamina) * 2 * (0.6 + 0.4 * Math.sin(time * Math.PI * 1.7 * (1 + WORLD.overdraft.breath.quicken * overdraftDepth(fighter.stamina))));
 
-    stockOffsets(out ? null : expression, offsets);
+    // (A head that moves its own skin takes the weights there: none of them on the rig as well.)
+    stockOffsets(out || moulded ? null : expression, offsets);
     let lid = 0.1 * punching + 0.75 * wince + 0.45 * stunned + offsets.lid;
     if (face.blinking > 0 || out) lid = 1;
     const mouthOpen = out ? 0.6 : Math.max(0, Math.min(1, Math.min(1, 0.9 * wince + panting + 0.3 * stunned) * (punching ? 0.2 : 1) + offsets.mouth));
@@ -727,7 +746,7 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
       stroke.rotation.z = face.brow * -0.22;
     }
     mouthLine.visible = face.mouth < 0.25;
-    opening.visible = !mouthLine.visible;
+    opening.visible = !mouthLine.visible && !live;
     guard.visible = opening.visible;
     const breadth = 1 + offsets.width;
     opening.scale.set((0.5 + 0.5 * face.mouth) * breadth, Math.max(0.15, face.mouth), 1);
@@ -751,6 +770,15 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     // A photo face blinks and winces with its eyelids drawn down in the shader.
     // (Not wider than at rest: the photo's eye is in its map, and a lid raised past it would draw the lid up off the eye.)
     if (skinMaterial.userData.lid) skinMaterial.userData.lid.value = Math.max(0, face.lid);
+    if (live) {
+      rigged.jawOpen = RIG_ON_SKIN.mouth * face.mouth;
+      rigged.browDown = RIG_ON_SKIN.brow * Math.max(0, face.brow);
+      rigged.browUp = RIG_ON_SKIN.brow * Math.max(0, -face.brow);
+      // (The photo's eyes wander as the drawn ones do: the iris slid inside the eye's opening, photoface.js PHOTO_MOUTH.gaze.)
+      // (No further than `gazeMost`: a dazed man's wander is three times a steady one's, and the photo's iris slid that far would leave its eye.)
+      const slide = (value) => Math.max(-PHOTO_MOUTH.gazeMost, Math.min(PHOTO_MOUTH.gazeMost, value * PHOTO_MOUTH.gaze));
+      skinMaterial.userData.mouth?.gaze.value.set(slide(face.gaze[0]), slide(face.gaze[1]));
+    }
     assignColour(skinMaterial, 'color', baseSkin.clone().lerp(new THREE.Color(0x9c3b48), damage * FACE.bruiseShare));
   }
 
@@ -790,24 +818,61 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     if (hairSwing) hairSwing.enabled = true;
     hidden = null;
   }
-  // A made face's expressions (facecustom/solver.js FACE_EXPRESSIONS): `weights` { fury, fear, shout, calm, pain, smirk, ... }
-  // each 0..1, as offsets of the soft skull's points from the made face (soft.js `extra`: a blow's dent rides on them), so
+  // The head's expressions (facecustom/solver.js FACE_EXPRESSIONS): `weights` { fury, fear, shout, calm, pain, smirk, ... }
+  // each 0..1, as offsets of the soft skull's points from the face at rest (soft.js `extra`: a blow's dent rides on them), so
   // the cost is the points an expression moves, and nothing when the weights are as they were. Worked out the first time
-  // one is asked for. A head that is no made face's, or a crowd's, has none: the call does nothing.
+  // one is asked for, on the head's own landmarks: a made face's as its sculptor left them, a dealt face's read off its
+  // own points. The rig's own mouth and brow are added while the head is live (`rigged`); the mouth's inside is drawn by
+  // how far the lips have parted (photoface.js PHOTO_MOUTH). A crowd's head, or a drawn one, has none: the call does nothing.
   let expressions = null;
+  const mixed = {};
+  const mouthNow = {};
+  // (The beard's cards that know their roots, photohair.js `cardRoots`: the head's points they grow from.)
+  const whiskers = [];
+  group.traverse((object) => {
+    if (object.isMesh && object.userData.cardRoots) whiskers.push({ mesh: object, rest: Float32Array.from(object.geometry.attributes.position.array), roots: object.userData.cardRoots });
+  });
   function setExpression(weights) {
-    if (!custom || look.photoPainted || !photoHead?.sculpted) return false;
-    expressions ??= headExpressions(photoHead, SKULL.map((value) => value * r));
-    if (!expressions.set(weights)) return false;
+    if (!moulded) return false;
+    if (!expressions) {
+      expressions = headExpressions(photoHead, SKULL.map((value) => value * r));
+      skinMaterial.userData.mouth?.band.value.set(expressions.lips[0], expressions.lips[1], FACE_LANDMARK_PLACES.mouthCorner[0] * FACE_MOUTH.span, FACE_MOUTH.lens);
+    }
+    let wanted = weights;
+    if (live) {
+      for (const name in mixed) delete mixed[name];
+      Object.assign(mixed, weights);
+      for (const name in rigged) mixed[name] = Math.min(1, (mixed[name] ?? 0) + rigged[name]);
+      wanted = mixed;
+    }
+    if (!expressions.set(wanted)) return false;
     skull.extra = expressions.offsets;
     skull.extraMoved = true;
+    if (skinMaterial.userData.mouth) {
+      expressions.mouth(mouthNow);
+      skinMaterial.userData.mouth.open.value.set(mouthNow.parted * 1000, mouthNow.rest * 1000);
+      skinMaterial.userData.mouth.bare.value.set(mouthNow.upper * 1000, mouthNow.lower * 1000, mouthNow.jaw * 1000);
+    }
+    // (A beard's and a moustache's cards go with the skin they grow from: each card by its root's own move.)
+    for (const { mesh, rest, roots } of whiskers) {
+      const position = mesh.geometry.attributes.position;
+      const offsets = expressions.offsets;
+      for (let vertex = 0; vertex < roots.length; vertex += 1) {
+        const from = roots[vertex] * 3;
+        position.array[vertex * 3] = rest[vertex * 3] + offsets[from];
+        position.array[vertex * 3 + 1] = rest[vertex * 3 + 1] + offsets[from + 1];
+        position.array[vertex * 3 + 2] = rest[vertex * 3 + 2] + offsets[from + 2];
+      }
+      position.needsUpdate = true;
+    }
     return true;
   }
   // The cranium's half-breadth (head radii, over the ears' tops): a helmet fitted over a narrower head is widened to it (render.js).
   let breadth = 0;
   const skullPosition = skullGeometry.attributes.position;
   for (let index = 0; index < skullPosition.count; index += 1) if (skullPosition.getY(index) > 0.15 * r) breadth = Math.max(breadth, Math.abs(skullPosition.getZ(index)) / r);
-  return { group, shell: skull, update, dangles, hideHair, showHair, curtains, hairMaterial, breadth, setExpression, faceCustom: custom, get hairSwing() { return hairSwing; } };
+  // (`face`: the rig's state, `mouthOpen`: how far the lips are parted at the middle, mm: for tools and tests.)
+  return { group, shell: skull, update, dangles, hideHair, showHair, curtains, hairMaterial, breadth, setExpression, faceCustom: custom, moulded, face, mouthOpen: () => (expressions?.parted() ?? 0) * 1000, grid: photoHead?.grid ?? null, get hairSwing() { return hairSwing; } };
 }
 
 function hairLock(group, material, points, width, thickness, taper = 1) {
