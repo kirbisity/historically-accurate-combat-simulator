@@ -432,7 +432,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // reference face's own, fitted to its photograph; not in a crowd, whose heads are a few pixels, are built by the
   // hundred and are their sets' mix alone). A made face's sliders are sculpted on top.
   const headShape = photo && PHOTO_HEAD.model.on ? shapeForCast(photo) : null;
-  const ownHead = headShape?.residual && !look.photoPainted ? faceHeadResidual(headShape.residual) : null;
+  // (`photoCrowdShape`: a crowd man given a face, render.js faceCrowdMan, keeps the crowd's head shape, which his baked helmet
+  // and his neck's join were fitted to.)
+  const ownHead = headShape?.residual && !look.photoPainted && !look.photoCrowdShape ? faceHeadResidual(headShape.residual) : null;
   // (On the head model, headlattice.js, or the drawn head: PHOTO_HEAD.model.on.)
   const photoHead = photo ? (PHOTO_HEAD.model.on ? buildLatticeHead : buildPhotoHead)({
     data: HEAD_GRID_DATA, radius: r,
@@ -662,7 +664,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     const colour = new THREE.Color(photoHair);
     const coarse = Boolean(look.photoPainted);
     photo.hairTriangles = buildPhotoBeard({ group, head: photoHead, r, facialHair: look.facialHair, colour, random, coarse });
-    if (!coarse) {
+    // (`photoNoHair`: a head whose hair nothing will show, a crowd man's under his baked helmet, render.js faceCrowdMan: its
+    // painted scalp only, the hair's mass, a third of a head's build, not made.)
+    if (!coarse && !look.photoNoHair) {
       // (`painted`: the scalp's paint with no thinning or shaving, as the hairline alone: the mass begins behind it, hairmass.js.)
       const hairline = { ...scalp, density: 1, crown: 0 };
       const hair = buildHairMass({ group, head: photoHead, r, style: look.hairStyle, colour, random, painted: (u, v) => scalpCover(u, v, hairline) });
@@ -822,6 +826,12 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // how far the lips have parted (photoface.js PHOTO_MOUTH). A crowd's head, or a drawn one, has none: the call does nothing.
   let expressions = null;
   const mixed = {};
+  const mouthNow = {};
+  // (The beard's cards that know their roots, photohair.js `cardRoots`: the head's points they grow from.)
+  const whiskers = [];
+  group.traverse((object) => {
+    if (object.isMesh && object.userData.cardRoots) whiskers.push({ mesh: object, rest: Float32Array.from(object.geometry.attributes.position.array), roots: object.userData.cardRoots });
+  });
   function setExpression(weights) {
     if (!moulded) return false;
     if (!expressions) {
@@ -838,7 +848,23 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     if (!expressions.set(wanted)) return false;
     skull.extra = expressions.offsets;
     skull.extraMoved = true;
-    if (skinMaterial.userData.mouth) skinMaterial.userData.mouth.open.value.set(expressions.parted() * 1000, expressions.lipRest * 1000);
+    if (skinMaterial.userData.mouth) {
+      expressions.mouth(mouthNow);
+      skinMaterial.userData.mouth.open.value.set(mouthNow.parted * 1000, mouthNow.rest * 1000);
+      skinMaterial.userData.mouth.bare.value.set(mouthNow.upper * 1000, mouthNow.lower * 1000, mouthNow.jaw * 1000);
+    }
+    // (A beard's and a moustache's cards go with the skin they grow from: each card by its root's own move.)
+    for (const { mesh, rest, roots } of whiskers) {
+      const position = mesh.geometry.attributes.position;
+      const offsets = expressions.offsets;
+      for (let vertex = 0; vertex < roots.length; vertex += 1) {
+        const from = roots[vertex] * 3;
+        position.array[vertex * 3] = rest[vertex * 3] + offsets[from];
+        position.array[vertex * 3 + 1] = rest[vertex * 3 + 1] + offsets[from + 1];
+        position.array[vertex * 3 + 2] = rest[vertex * 3 + 2] + offsets[from + 2];
+      }
+      position.needsUpdate = true;
+    }
     return true;
   }
   // The cranium's half-breadth (head radii, over the ears' tops): a helmet fitted over a narrower head is widened to it (render.js).
