@@ -93,10 +93,11 @@ export const HAIR_SWING = {
   // through itself; held apart at half, hair gathered on a shoulder was pushed off it again); only between chains
   // of nearly one length (`alike`: a hime's side locks are cut apart from the long back and swing apart from it).
   spread: [0.2, 1.2],
-  // (`alike` 0.75: the shorter no less than three quarters of the longer. The value was lost from here on 2026-11-28 while
-  // the code went on reading it: every pair then counted as alike, and a hime's jaw-length side lock was held node for
-  // node to the long hair behind it.)
-  alike: 0.75,
+  // (`alike` 0: every pair of the same count is held. It was 0.75, the shorter no less than three quarters of the longer;
+  // the value was lost from here on 2026-11-28 while the code went on reading it, so every pair has counted as alike
+  // since. Put back at 0.75 on 2026-11-29, long hair's short front locks, let go by the sheet, stood over the crown with
+  // the head still for a quarter of a second, 18 frames of a bout against 1: left at what the code has been doing.)
+  alike: 0,
   // Where the body stands between two neighbouring chains of a hang (the point midway between their nodes is in a
   // collider: one has fallen before a shoulder and the other behind it) the sheet is parted there: the two are not held
   // together, and what is drawn between them goes each with its own chain alone (hairmass.js draws the sheet in two
