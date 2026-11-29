@@ -188,14 +188,14 @@ export const TUTORIAL_STEPS = [
   // yard again here (TUTORIAL.restartFrom). He dies only of what the player does to him.
   {
     key: 'deflect', title: 'Deflect',
-    touch: 'A knight comes at you with a sword, for real. As his blow comes, <b>tap Guard {icon:shield}</b>: your blade meets it in the guard\'s first moment and turns it aside. <b>Deflect one blow.</b>',
+    touch: 'A knight comes at you with a sword, for real. As his blow comes, <b>tap Deflect {icon:shield}</b> (the Guard button, with a blade in hand): your blade meets it in the guard\'s first moment and turns it aside. <b>Deflect one blow.</b>',
     mouse: 'A knight comes at you with a sword, for real. As his blow comes, <b>tap T</b>: your blade meets it in the guard\'s first moment and turns it aside. <b>Deflect one blow.</b>',
     done: (progress) => progress.deflected >= 1,
     stage: 'knight',
   },
   {
     key: 'bigDeflect', title: 'The big deflect',
-    touch: 'Now wait for it: tap Guard <b>at the very last moment</b>, just as his blow is about to land. Timed that late, the deflect throws him wide open: his guard gone, a red point on his helm.',
+    touch: 'Now wait for it: tap Deflect <b>at the very last moment</b>, just as his blow is about to land. Timed that late, the deflect throws him wide open: his guard gone, a red point on his helm.',
     mouse: 'Now wait for it: tap <b>T at the very last moment</b>, just as his blow is about to land. Timed that late, the deflect throws him wide open: his guard gone, a red point on his helm.',
     done: (progress) => progress.bigDeflected >= 1,
   },
@@ -292,12 +292,12 @@ export const TUTORIAL_STEPS_ZH = {
   },
   deflect: {
     title: '弹刀',
-    touch: '一名骑士提剑朝你杀来，动真格的。他那一剑打来时，<b>轻点格挡 {icon:shield}</b>：你的刀在架起的头一刹那迎上去，把它拨开。<b>弹开一剑。</b>',
+    touch: '一名骑士提剑朝你杀来，动真格的。他那一剑打来时，<b>轻点弹反 {icon:shield}</b>（手里有刀时，格挡键就是弹反）：你的刀在架起的头一刹那迎上去，把它拨开。<b>弹开一剑。</b>',
     mouse: '一名骑士提剑朝你杀来，动真格的。他那一剑打来时，<b>轻点 T</b>：你的刀在架起的头一刹那迎上去，把它拨开。<b>弹开一剑。</b>',
   },
   bigDeflect: {
     title: '大弹刀',
-    touch: '这回要沉住气：在他那一剑<b>就要落下的最后一刻</b>才点格挡。时机卡得这么晚，弹刀会把他整个人震开：门户大开，头盔上亮起一个红点。',
+    touch: '这回要沉住气：在他那一剑<b>就要落下的最后一刻</b>才点弹反。时机卡得这么晚，弹刀会把他整个人震开：门户大开，头盔上亮起一个红点。',
     mouse: '这回要沉住气：在他那一剑<b>就要落下的最后一刻</b>才按 <b>T</b>。时机卡得这么晚，弹刀会把他整个人震开：门户大开，头盔上亮起一个红点。',
   },
   execute: {

@@ -3852,6 +3852,8 @@ const YARD = {
   swing: 'naginataCut',
   fist: 'cross',
   reach: 1.9,
+  // s an execution takes from its start to its blow home and him down, at most (finisher.js: the step in, the thrust, the fall).
+  executionSeconds: 5,
 };
 const yard = { swinging: false, eventCursor: 0, lastAt: null, restart: false, disarm: false, knight: false, executed: false };
 
@@ -3870,7 +3872,7 @@ function placeYard() {
   trainee.yaw = 0;
   partner.yaw = Math.PI;
   state.before = null;
-  Object.assign(yard, { eventCursor: 0, lastAt: null, restart: false, knight: false, executed: false });
+  Object.assign(yard, { eventCursor: 0, lastAt: null, restart: false, knight: false, executed: false, executingUntil: null });
   const step = tutorial.run?.step?.key;
   if (!step) return;
   // Dead (or the knight dead other than by the execution) in the knight's steps: back to his first, and he comes on again.
@@ -3900,8 +3902,12 @@ function yardStep(world, partner) {
     }
   }
   if (!yard.swinging || partner.state !== 'up') {
-    partner.move = 0;
-    partner.goTo = null;
+    // Between his swinging lessons he walks back to his mark (a bow wants him some way off) and stands there.
+    const home = [YARD.partnerAt[0], partner.x[P.pelvis * 3 + 1], YARD.partnerAt[1]];
+    const away = Math.hypot(home[0] - partner.x[P.pelvis * 3], home[2] - partner.x[P.pelvis * 3 + 2]);
+    const going = partner.state === 'up' && away > 0.4;
+    partner.goTo = going ? home : null;
+    partner.move = going ? 0.5 : 0;
     return;
   }
   const apart = Math.hypot(trainee.x[P.pelvis * 3] - partner.x[P.pelvis * 3], trainee.x[P.pelvis * 3 + 2] - partner.x[P.pelvis * 3 + 2]);
@@ -3927,9 +3933,10 @@ function yardLayBow(world, trainee) {
 }
 
 /** The harness stood on its frame, lit (once a world). */
-function yardStandKit(world) {
+function yardStandKit(world, trainee) {
   if (world.kitStands?.length) return;
-  world.kitStands = [{ id: 0, x: [YARD.standAt[0], groundHeightAt(YARD.standAt[0], YARD.standAt[1]) || 0, YARD.standAt[1]], yaw: 0.6, taken: false }];
+  // (The yard's sand is flat: the frame stands on the floor his feet are on.)
+  world.kitStands = [{ id: 0, x: [YARD.standAt[0], feetFloor(trainee), YARD.standAt[1]], yaw: 0.6, taken: false }];
 }
 
 /** The partner made over where he stands (`inputs`: the knight, or the trainee's harness), his model built again, kept for a restart. */
@@ -3970,7 +3977,7 @@ function yardStage(what) {
     // His staff let fall; his fists up (STYLES.ringen).
     if (partner.weapon?.held) goToGrips(world, partner);
   } else if (what === 'armour') {
-    yardStandKit(world);
+    yardStandKit(world, trainee);
     // (Begun again at the armour, after the brawl: he is bare-handed as he left it.)
     if (trainee.weapon?.held && !isYardArmoured(trainee)) goToGrips(world, trainee);
   } else if (what === 'knight') {
@@ -3982,6 +3989,7 @@ function yardStage(what) {
     yard.knight = true;
     yard.swinging = false;
     yard.executed = false;
+    yard.executingUntil = null;
     state.orders.lock = partner.id;
   }
 }
@@ -4023,11 +4031,15 @@ function observeYard() {
       if (event.big) seen.bigDeflected += 1;
     }
     if (event.kind === 'executionBlow' && byHim && event.fighter === partner?.id) yard.executed = true;
+    // An execution begun on him: a death while it is under way is the execution's (he may fall a step before its blow is
+    // counted home: finisher.js pushes 'executionBlow' after the blow has gone in).
+    if (event.kind === 'execution' && byHim && event.fighter === partner?.id) yard.executingUntil = event.time + YARD.executionSeconds;
     if (event.kind === 'putOn' && his) putOn = true;
   }
   if (putOn) yardPutOn();
   // The knight's steps: he is not the yard's to watch for a man out (yardStep), so here: the player dead, or the knight dead
   // but not by the execution, and the yard begins again at the knight.
+  if (yard.knight && partner?.state === 'out' && world.time < (yard.executingUntil ?? -Infinity)) yard.executed = true;
   if (yard.knight && (trainee.state === 'out' || (partner?.state === 'out' && !yard.executed))) yard.restart = true;
   const apart = partner ? Math.hypot(partner.x[P.pelvis * 3] - at[0], partner.x[P.pelvis * 3 + 2] - at[2]) : Infinity;
   const weapon = trainee.weapon?.held ? trainee.weapon : null;

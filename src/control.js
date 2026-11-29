@@ -1301,10 +1301,12 @@ export function contextAction(world, fighter) {
     if (weapon.spec.shot && !weapon.loaded) return fighter.reloading ? null : 'reload';
     return 'fire';
   }
-  if (looseNearby(world, fighter)) return 'pickUp';
-  if (kitStandNear(world, fighter)) return 'putOn';
-  // A lesson that asks him to let his weapon fall and fight bare-handed (the yard's brawl: `offerWrestle`), with a man before him.
+  // A lesson that asks him to let his weapon fall and fight bare-handed (the yard's brawl: `offerWrestle`), with a man before him:
+  // before a weapon lying near (the partner's staff at his feet) is offered.
   if (fighter.offerWrestle && weapon && !weapon.spec.mounted && opponent?.state === 'up' && distance < reachOf(fighter) + reachOf(opponent) + CONTROL.wrestleWithin) return 'wrestle';
+  // (A harness laid out to put on is the lesson in hand: before a weapon lying near.)
+  if (kitStandNear(world, fighter)) return 'putOn';
+  if (looseNearby(world, fighter)) return 'pickUp';
   // His weapon in hand doing little against the armour of the man before him (ai.js bestHarmThrough): let it fall and wrestle him.
   if (weapon && !weapon.spec.mounted && opponent?.state === 'up' && distance < reachOf(fighter) + reachOf(opponent) + CONTROL.wrestleWithin && bestHarmThrough(fighter, opponent) < CONTROL.wrestleBelow) return 'wrestle';
   // Within striking range: pressed, he steps in to take hold (goClinch).
