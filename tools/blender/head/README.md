@@ -155,6 +155,14 @@ the repository served on 8997) and against the photographs:
 - `custom.mjs`: the face customiser driven end to end on its own page (photo pick, slider, preset, makeup, view, hair).
   `distance.mjs`: heads from 5, 15 and 40 m at the game's lens. `heads.mjs` with `PRESET=<fighter preset>`: headgear on
   a face's own head.
+- Headgear on the heads (src/headfit.js fits each piece, src/headtuck.js draws in the skull hidden under it):
+  `headmeasure.js` (page side, through `run.mjs` with `NAPE_FACES=`) measures every face's own head as drawn (crown,
+  breadth, length, eyes, brows) and `measures.mjs --pick` names the extremes of each measure per sex (the heads to test
+  on); `gearkinds.mjs` lists every headgear kind an outfit's design wears; `gear.mjs` puts them on heads
+  (`CASES=all`, or names) and counts what the clip detector cannot see once the head is drawn in: the face cut by a rim
+  (`gearlook.js`: points drawn in that can still be seen), the rim's height over the eyes and the brows (`CLIP=1` adds
+  the clip detector); `geartable.mjs BEFORE AFTER` tabulates two runs; `gearsheet.mjs` draws a front and side sheet
+  per kind; `brow.js` the brow under a helmet's peak.
 - `cdp.mjs` reads `HEADBENCH_PAGE` and `HEADBENCH_PORT` for another page and DevTools port.
 
 How a head meets the body: the body's neck is drawn to the jaw line of the head of no particular face
