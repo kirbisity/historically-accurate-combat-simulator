@@ -475,13 +475,13 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             keepOffBody(x, colliders, was);
             onHead.copy(x);
             keepOffBody(x, colliders, was, true);
-            // Pressed by a limb against the head or the neck (a glove held by the cheek): hair stays where it is pressed. Put
+            // Pressed by a limb against the head (a glove held by the cheek): hair stays where it is pressed. Put
             // out of the one into the other and back, it climbed the head to the only way out, up, and stood over the crown.
             let pinned = false;
             if (x.distanceToSquared(onHead) > 1e-14) {
               pressed.copy(x);
+              // (The head alone: between an arm and the neck there is room, and hair held there hung crumpled in the air.)
               keepOffHead(pressed, false, Infinity);
-              if (neck.radius) pushOutOfCapsule(pressed, neck.a, neck.b, neck.radius);
               if (pressed.distanceToSquared(x) > 1e-12) {
                 // (Where it was the substep before, not where the head has just put it out to: put out of the head and
                 // held there each substep, it crept up the skull a hair's breadth at a time and over the crown.)
