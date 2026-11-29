@@ -183,8 +183,9 @@ RELIEF_SET = 0.2
 # skin as dark as `ear_floor` of the cheeks: its hollows are shade, and are the ear. Round it, from `hair` round the
 # head (shares of the width: where the sideburn begins), is where hair falls: skin there is read as strictly as over
 # the forehead (UPPER_FLOOR), and a beard is kept as the man's own only this side of it. `feather`: the blur (texels:
-# a centimetre and a half, so the join is some four centimetres wide) of the front's edge where the side takes over.
-SIDES = {'ear': (0.272, 0.575, 0.022, 0.09), 'ear_floor': 0.3, 'hair': (0.17, 0.21), 'feather': 24}
+# a centimetre and a half, so the join is some four centimetres wide) of the front's edge where the side takes over. `flat`:
+# the blur (texels: three or four millimetres) over which the side's own light is taken out.
+SIDES = {'ear': (0.272, 0.575, 0.022, 0.09), 'ear_floor': 0.3, 'hair': (0.17, 0.21), 'feather': 24, 'flat': 6}
 # Where no photograph shows the head (the scalp, the back, under the jaw; a side with no profile), the skin carried on is
 # given the face's own grain: the fine luminance of its cheeks (a patch of `patch` texels under each eye, less a blur of
 # `sigma`), laid edge to mirrored edge so it has no seam, at `gain`.
@@ -374,6 +375,13 @@ def build(fid, entry, closeup, out):
     if sides and os.path.exists(sides):
         given = np.asarray(Image.open(sides).convert('RGBA').resize((W, H), Image.LANCZOS), dtype=np.float32) / 255
         side_rgb, side_on = given[..., :3], smoothstep(0.5, 1.0, given[..., 3])
+        # Only the side's skin, not its light (SIDES.flat): a profile is lit from its own front, and its shade behind the
+        # cheekbone, under the sideburn and in the ear's hollows was painted on a head that shades those places itself,
+        # a hand's breadth of folds and a dark patch from the cheek to the ear. Its lightness over a blur is divided out
+        # (over what the profile shows alone), so the skin's colour, its stubble and its grain are what is laid.
+        soft = blur(lum(side_rgb) * side_on, SIDES['flat']) / np.maximum(blur(side_on, SIDES['flat']), 1e-3)
+        level = float(np.median(lum(side_rgb)[side_on > 0.5])) if (side_on > 0.5).any() else 1.0
+        side_rgb = side_rgb * (level / np.maximum(soft, 0.25 * level))[..., None]
         both = (oval > 0.5) & (side_on > 0.5) & (np.abs(XX - CX) > 1.2 * E)
         if both.sum() > 200:
             bright = lambda image: image[both][lum(image)[both] >= np.median(lum(image)[both])]
