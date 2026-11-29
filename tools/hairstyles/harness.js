@@ -116,7 +116,7 @@
   }
   // A sequence of one style: 'wind' (a 4 m/s wind across him gusting by half again and back, clothwind.js AIR_NOW set each
   // frame, the body still) or 'turn' (the body turned 115 degrees in a quarter second, then held); frames every `every`.
-  async function sequence(entry, mode, { frames = 96, every = 12, size = 1.5 } = {}) {
+  async function sequence(entry, mode, { frames = 120, every = 8, size = 1.6 } = {}) {
     const { AIR_NOW } = await import('./src/clothwind.js');
     await stage(`seq-${entry.style}-${mode}`, { ...scene(entry.style, [fighter(entry)], [fighter({ ...entry, name: 'other', female: !entry.female })]), place: 'field' });
     sinkOthers(0);
@@ -139,7 +139,12 @@
       }
     };
     step(60, -1);
-    aimAtHead(0, { turn: mode === 'wind' ? 1.9 : 0.9, distance: size, pitch: 0.08, drop: 0.14 });
+    aimAtHead(0, { turn: 0.9, distance: size, pitch: 0.08, drop: 0.14 });
+    // (In the wind the camera looks across it, the wind blowing along +z, so the hair streams in the picture's plane.)
+    if (mode === 'wind') {
+      window.boxer.scene.orbit.yaw = 0.25;
+      window.boxer.playFrames(1);
+    }
     lightHead();
     const x = window.boxer.state.views[0].fighter.x;
     const rest = Float32Array.from(x);
