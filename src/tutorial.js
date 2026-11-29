@@ -28,8 +28,9 @@ export const TUTORIAL = {
   swingEvery: 2.2,
   // m run (the run held, on his feet) to finish the jump and run.
   runFor: 3,
-  // Arrows loosed, if none has gone into Edric, to finish shooting.
-  arrows: 3,
+  // Arrows loosed, if none has gone into Edric, to finish shooting: the step is to hit him, but a player who cannot is not
+  // stuck there (no dead end); six, not three, so three wild shots do not pass for it.
+  arrows: 6,
   // Blows landed bare-handed (or a hold taken) to finish the brawl.
   brawlHits: 2,
   // The step the yard starts again from when the player dies (or the knight dies other than by the execution): the knight's first.
@@ -163,8 +164,8 @@ export const TUTORIAL_STEPS = [
   },
   {
     key: 'shoot', title: 'Shoot',
-    touch: 'Face Edric (Lock helps) and tap the special button, now <b>Fire {icon:target}</b>: you draw and loose. Put an arrow into him, or loose three.',
-    mouse: 'Face Edric (Tab helps) and press <b>F</b>, now <b>Fire {icon:target}</b>: you draw and loose. Put an arrow into him, or loose three.',
+    touch: 'Face Edric (Lock helps) and tap the special button, now <b>Fire {icon:target}</b>: you draw and loose. Put an arrow into him, or loose six.',
+    mouse: 'Face Edric (Tab helps) and press <b>F</b>, now <b>Fire {icon:target}</b>: you draw and loose. Put an arrow into him, or loose six.',
     done: (progress) => progress.arrowHits >= 1 || progress.loosed >= TUTORIAL.arrows,
   },
   {
@@ -278,8 +279,8 @@ export const TUTORIAL_STEPS_ZH = {
   },
   shoot: {
     title: '射箭',
-    touch: '面朝埃德里克（锁定更方便），点特殊键，现在是<b>开火 {icon:target}</b>：开弓放箭。射中他一箭，或者射出三箭。',
-    mouse: '面朝埃德里克（按 Tab 更方便），按 <b>F</b>，现在是<b>开火 {icon:target}</b>：开弓放箭。射中他一箭，或者射出三箭。',
+    touch: '面朝埃德里克（锁定更方便），点特殊键，现在是<b>开火 {icon:target}</b>：开弓放箭。射中他一箭，或者射出六箭。',
+    mouse: '面朝埃德里克（按 Tab 更方便），按 <b>F</b>，现在是<b>开火 {icon:target}</b>：开弓放箭。射中他一箭，或者射出六箭。',
   },
   sidearm: {
     title: '副武器',
