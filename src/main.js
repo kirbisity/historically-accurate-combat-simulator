@@ -2266,6 +2266,8 @@ segmented('#modes', (mode, button) => {
   document.body.classList.toggle('playing', mode === 'play');
 });
 $('#pause').addEventListener('click', () => {
+  // (The battle tutorial stopped on a mistake: only its card's Try again goes on, so the guide is read first.)
+  if (battleTut.active && tutorial.run?.mistake) return;
   state.paused = !state.paused;
   labelKeyed($('#pause'), state.paused ? 'fight.play' : 'fight.pause');
 });
@@ -4179,7 +4181,10 @@ function placeBattle() {
   const leader = battleFoeLeader();
   if (leader) giveOrder(world, leader, 'line', { dir: [-1, 0] });
   battleTut.held = leader ? [leader.id] : [];
-  const again = battleTut.restartKey;
+  // Begun again: from where a defeat (or a late volley) sends it, or, the HUD's Restart, from where the step it was on starts,
+  // so its staging is done again on the new world (the spearmen let go at the fire, his line stood up after the first step).
+  // (Entering the part, the run is not yet made: nothing to begin again.)
+  const again = battleTut.restartKey ?? (tutorial.part?.key === 'battle' && tutorial.run?.step ? restartStepFor(tutorial.run.step.key) : null);
   battleTut.restartKey = null;
   if (again) {
     battleTut.restarts += 1;
@@ -4216,6 +4221,9 @@ function battleStage(what) {
   const world = state.world;
   if (what.startsWith('step:')) {
     document.body.dataset.tutorialStep = what.slice(5);
+    // (The fire step skipped: the guns let go for the charge, as opening fire would have.)
+    const general = battleGeneral();
+    if (what === 'step:charge' && world && general && holdingFire(world, 'red')) giveFireOrder(world, general, false);
     return;
   }
   if (what === 'finished') {

@@ -22,16 +22,18 @@ export const BATTLE_TUTORIAL = {
   shotUnit: 'east.ashigaru.matchlock',
   spearUnit: 'west.ashigaru.yari',
   shot: 12,
-  spears: 16,
+  spears: 12,
   // His mounted retainers: two, whatever the side's size (a side of 13 would give him one: battlegeneral.js guardCount);
-  // the spearmen's leader none (the body of spearmen is the sixteen).
+  // the spearmen's leader none (the body of spearmen is the twelve). Twelve, not sixteen: a matchlock reloads in about 15 s
+  // and the spearmen come from its range to his line in about 9, so the guns have one volley; against sixteen it dropped 1-3
+  // and the melee then ate the guns, against twelve it thins or breaks them more often than not (measured headless, 10 seeds).
   guards: 2,
   // Where he sits his horse, where his men stand about (a box round him, no two nearer than `apart` m), and where the
   // spearmen stand: two ranks, `perRank` abreast, `spacing` m apart, their front at `spearsAt` m.
   generalAt: [-17, 0],
   scatter: { x: [-22, -10], z: [-8, 8], apart: 1.6, seed: 7 },
   spearsAt: 15,
-  perRank: 8,
+  perRank: 6,
   spacing: 1.2,
   rankSpacing: 1.4,
   // A shape is formed when this share of its men stand within `formedWithin` m of their places.
@@ -91,9 +93,9 @@ export const BATTLE_STEPS = [
   },
   {
     key: 'charge', title: 'Charge from behind',
-    touch: 'The volleys have thinned them. Now ride <b>round the end of your line</b>, get <b>behind the spearmen</b>, and charge into their backs: your two retainers ride with you. Wait till their line is broken; never ride into its face.',
-    mouse: 'The volleys have thinned them. Now ride <b>round the end of your line</b>, get <b>behind the spearmen</b>, and charge into their backs: your two retainers ride with you. Wait till their line is broken; never ride into its face.',
-    // He and his retainers both strike them from behind; or nobody is left standing to be charged (the volleys did it all).
+    touch: 'Your volley has torn their line (sometimes it breaks them outright). Now ride <b>round the end of your line</b>, get <b>behind the spearmen</b>, and charge into their backs: your two retainers ride with you; men who run are ridden down from behind. Wait till their line is broken; never ride into its face.',
+    mouse: 'Your volley has torn their line (sometimes it breaks them outright). Now ride <b>round the end of your line</b>, get <b>behind the spearmen</b>, and charge into their backs: your two retainers ride with you; men who run are ridden down from behind. Wait till their line is broken; never ride into its face.',
+    // He and his retainers both strike them from behind; or none of them is left in the fight (out, or fled the field).
     done: (progress) => (progress.generalRear >= 1 && progress.guardRear >= 1) || progress.won,
     restartFrom: BATTLE_TUTORIAL.restartFrom,
     finale: true,
@@ -124,8 +126,8 @@ export const BATTLE_STEPS_ZH = {
   },
   charge: {
     title: '背后突击',
-    touch: '齐射已经打薄了他们。现在<b>绕过你横队的一端</b>，骑到<b>枪兵背后</b>，从背后冲进去：两名旗本骑马跟着你。等他们的阵线崩了再冲，千万别正面撞上去。',
-    mouse: '齐射已经打薄了他们。现在<b>绕过你横队的一端</b>，骑到<b>枪兵背后</b>，从背后冲进去：两名旗本骑马跟着你。等他们的阵线崩了再冲，千万别正面撞上去。',
+    touch: '这一轮齐射撕开了他们的阵线（有时直接打得他们溃逃）。现在<b>绕过你横队的一端</b>，骑到<b>枪兵背后</b>，从背后冲进去：两名旗本骑马跟着你；逃跑的就从背后追杀。等他们的阵线崩了再冲，千万别正面撞上去。',
+    mouse: '这一轮齐射撕开了他们的阵线（有时直接打得他们溃逃）。现在<b>绕过你横队的一端</b>，骑到<b>枪兵背后</b>，从背后冲进去：两名旗本骑马跟着你；逃跑的就从背后追杀。等他们的阵线崩了再冲，千万别正面撞上去。',
   },
 };
 
@@ -258,7 +260,7 @@ const battleProgress = () => ({ lineFormed: false, otherShape: false, advanced: 
  * { order: { kind, serial } | null (the newest order to his side or an arm of it), formed (its shape's formed share, or 0),
  * advanced (m the standing advance has carried), holding (his shot holds fire), wasHolding, nearest (m, the nearest
  * spearman up to a gunner), range (the matchlock's effective range), standing (share of the spearmen still up), strikes
- * ([{ byGeneral, byGuard, rear }] this frame), enemyLeft (spearmen still up) }. A mistake (BATTLE_MISTAKES' key) is held in
+ * ([{ byGeneral, byGuard, rear }] this frame), enemyLeft (spearmen still in the fight, broken and running included) }. A mistake (BATTLE_MISTAKES' key) is held in
  * `mistake` till `clearMistake()`, and no step goes on while one is. Returns { step, index, finished, done, mistake,
  * progress, observe, clearMistake, next, restartAt }.
  */
@@ -347,6 +349,19 @@ const tutorialSpot = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis *
 // Up and fighting: on his feet (or his horse), not fled, not broken and running.
 const standingUp = (fighter) => fighter.state === 'up' && !fighter.fled && !fighter.panicked && !fighter.crawling;
 
+/**
+ * Whether a blow on `victim` by `striker` came from behind: a man running (broken) by the way he runs, his back the side he
+ * runs from; any other by their line's frame (fromRear, `facing`).
+ */
+export function struckFromBehind(victim, striker, facing) {
+  const at = tutorialSpot(victim);
+  const from = tutorialSpot(striker);
+  const running = victim.panicked ? victim.rootVelocity ?? [0, 0] : [0, 0];
+  const speed = Math.hypot(running[0], running[1]);
+  if (speed > 0.8) return fromRear(at, from, [running[0] / speed, running[1] / speed]);
+  return fromRear(at, from, facing);
+}
+
 /** His side's newest order, to all or to an arm (command.js world.commands, world.groupCommands), or null. */
 export function newestOrder(world, corner) {
   const candidates = [world.commands?.[corner], ...Object.values(world.groupCommands?.[corner] ?? {})].filter(Boolean);
@@ -413,7 +428,7 @@ export function createBattleWatch(world, { generalId, corner = 'red', enemy = 'b
         const byGeneral = striker.id === generalId;
         const byGuard = striker.guardOf === generalId;
         if (!byGeneral && !byGuard) continue;
-        strikes.push({ byGeneral, byGuard, rear: fromRear(tutorialSpot(victim), tutorialSpot(striker), facing) });
+        strikes.push({ byGeneral, byGuard, rear: struckFromBehind(victim, striker, facing) });
       }
       const holding = Boolean(world.holdFire?.[corner]);
       const seen = {
@@ -425,7 +440,8 @@ export function createBattleWatch(world, { generalId, corner = 'red', enemy = 'b
         nearest: nearestApart(gunners.map(tutorialSpot), standing.map(tutorialSpot)),
         range,
         standing: standing.length / enemyStart,
-        enemyLeft: standing.length,
+        // (Still in the fight: up, down or running, not out or fled. Broken men running are still there to be ridden down.)
+        enemyLeft: world.fighters.filter((fighter) => fighter.corner === enemy && fighter.state !== 'out' && !fighter.fled).length,
         strikes,
         generalOut: !general || general.state === 'out' || Boolean(general.fled),
         shotLeft: gunners.length,

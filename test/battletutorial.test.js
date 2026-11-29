@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { P } from '../src/body.js';
 import {
   BATTLE_MISTAKES, BATTLE_STEPS, BATTLE_STEPS_ZH, BATTLE_TUTORIAL, createBattleRun, createBattleWatch, formedShare, fromRear,
-  judgeFire, judgeStrike, mistakeWords, restartStepFor, tutorialBattle,
+  judgeFire, judgeStrike, mistakeWords, restartStepFor, struckFromBehind, tutorialBattle,
 } from '../src/battletutorial.js';
 import { giveFireOrder, giveOrder } from '../src/command.js';
 import { CUSTOM_BATTLE, customSetup } from '../src/custombattle.js';
@@ -21,7 +21,7 @@ const at = (key) => {
   return run;
 };
 // A frame of the battle as the watcher reads it: nothing happening, the spearmen far off and the fire held.
-const quiet = (over = {}) => ({ order: null, formed: 0, advanced: 0, holding: true, wasHolding: true, nearest: 30, range, standing: 1, enemyLeft: 16, strikes: [], ...over });
+const quiet = (over = {}) => ({ order: null, formed: 0, advanced: 0, holding: true, wasHolding: true, nearest: 30, range, standing: 1, enemyLeft: 12, strikes: [], ...over });
 
 function tutorialWorld(seed = 3) {
   const muster = customSetup(tutorialBattle());
@@ -44,7 +44,7 @@ test('the steps: line, toggle, march, fire, charge; each with words for a finger
   }
 });
 
-test('the battle: a mounted general, two mounted retainers, twelve matchlocks scattered, sixteen spearmen', () => {
+test('the battle: a mounted general, two mounted retainers, twelve matchlocks scattered, twelve spearmen', () => {
   const world = tutorialWorld();
   const red = world.fighters.filter((fighter) => fighter.corner === 'red');
   const blue = world.fighters.filter((fighter) => fighter.corner === 'blue');
@@ -55,7 +55,7 @@ test('the battle: a mounted general, two mounted retainers, twelve matchlocks sc
   assert.ok(guards.every((guard) => guard.mount), 'his retainers ride');
   const gunners = red.filter((fighter) => fighter.weapon?.kind === 'matchlock');
   assert.equal(gunners.length, 12);
-  assert.equal(blue.length, 16, 'no guards added to the spearmen');
+  assert.equal(blue.length, 12, 'no guards added to the spearmen');
   assert.ok(blue.every((fighter) => fighter.weapon?.kind === 'yari'), 'all spearmen');
   // Scattered: no line in them (their x spread several metres, not one or two ranks).
   const xs = gunners.map((fighter) => fighter.x[P.pelvis * 3]);
@@ -207,7 +207,7 @@ test('the watcher on a real world: the line ordered and its men put in their pla
   seen = watch.see();
   assert.equal(seen.wasHolding, true);
   assert.equal(seen.holding, false);
-  assert.equal(seen.enemyLeft, 16);
+  assert.equal(seen.enemyLeft, 12);
   assert.ok(seen.nearest > range, 'the spearmen start out of range');
 });
 
@@ -225,4 +225,14 @@ test('the watcher reads a blow by the general on a spearman from behind their li
   assert.equal(seen.strikes.length, 2);
   assert.deepEqual(seen.strikes[0], { byGeneral: true, byGuard: false, rear: true });
   assert.equal(seen.strikes[1].byGuard, true);
+});
+
+test('a man running (broken) is struck from behind by the way he runs, not by his line', () => {
+  const body = (x, z, over = {}) => ({ x: Object.assign(new Array(P.pelvis * 3 + 3).fill(0), { [P.pelvis * 3]: x, [P.pelvis * 3 + 2]: z }), ...over });
+  // Their line faces -x; he runs away, +x; the rider comes after him from -x: behind the running man, though in front of the line.
+  const runner = body(10, 0, { panicked: true, rootVelocity: [3, 0] });
+  assert.equal(struckFromBehind(runner, body(8, 0), [-1, 0]), true);
+  assert.equal(struckFromBehind(runner, body(12, 0), [-1, 0]), false, 'met head on as he runs');
+  // Standing in his line: the line's frame.
+  assert.equal(struckFromBehind(body(10, 0), body(8, 0), [-1, 0]), false);
 });

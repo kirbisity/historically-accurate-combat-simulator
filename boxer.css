@@ -1008,6 +1008,8 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
 /* The battle tutorial's card: under the strength bar at the top (the sides' names, their bar), clear of the order bar on the left;
    no corner Skip tutorial (it would sit on the enemy's name: the footer's Menu leaves the battle as well). */
 .tutorial-skip[data-part="battle"] { display: none; }
+/* The finish card: the fight's floating marks (PANIC, BROKEN: drama.js #icons, over the card's layer) kept off it. */
+body[data-tutorial-step="finished"] #icons { visibility: hidden; }
 .tutorial-card[data-part="battle"] { top: calc(58px + env(safe-area-inset-top, 0px)); }
 @media (max-width: 900px) and (max-height: 480px) and (min-width: 700px) {
   .tutorial-card[data-part="battle"] { width: min(440px, calc(100% - 430px)); top: calc(54px + env(safe-area-inset-top, 0px)); }
