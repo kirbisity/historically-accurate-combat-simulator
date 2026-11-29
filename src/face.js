@@ -824,6 +824,12 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // how far the lips have parted (photoface.js PHOTO_MOUTH). A crowd's head, or a drawn one, has none: the call does nothing.
   let expressions = null;
   const mixed = {};
+  const mouthNow = {};
+  // (The beard's cards that know their roots, photohair.js `cardRoots`: the head's points they grow from.)
+  const whiskers = [];
+  group.traverse((object) => {
+    if (object.isMesh && object.userData.cardRoots) whiskers.push({ mesh: object, rest: Float32Array.from(object.geometry.attributes.position.array), roots: object.userData.cardRoots });
+  });
   function setExpression(weights) {
     if (!moulded) return false;
     if (!expressions) {
@@ -840,7 +846,23 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
     if (!expressions.set(wanted)) return false;
     skull.extra = expressions.offsets;
     skull.extraMoved = true;
-    if (skinMaterial.userData.mouth) skinMaterial.userData.mouth.open.value.set(expressions.parted() * 1000, expressions.lipRest * 1000);
+    if (skinMaterial.userData.mouth) {
+      expressions.mouth(mouthNow);
+      skinMaterial.userData.mouth.open.value.set(mouthNow.parted * 1000, mouthNow.rest * 1000);
+      skinMaterial.userData.mouth.bare.value.set(mouthNow.upper * 1000, mouthNow.lower * 1000, mouthNow.jaw * 1000);
+    }
+    // (A beard's and a moustache's cards go with the skin they grow from: each card by its root's own move.)
+    for (const { mesh, rest, roots } of whiskers) {
+      const position = mesh.geometry.attributes.position;
+      const offsets = expressions.offsets;
+      for (let vertex = 0; vertex < roots.length; vertex += 1) {
+        const from = roots[vertex] * 3;
+        position.array[vertex * 3] = rest[vertex * 3] + offsets[from];
+        position.array[vertex * 3 + 1] = rest[vertex * 3 + 1] + offsets[from + 1];
+        position.array[vertex * 3 + 2] = rest[vertex * 3 + 2] + offsets[from + 2];
+      }
+      position.needsUpdate = true;
+    }
     return true;
   }
   // The cranium's half-breadth (head radii, over the ears' tops): a helmet fitted over a narrower head is widened to it (render.js).

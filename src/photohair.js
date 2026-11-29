@@ -265,6 +265,8 @@ export function buildPhotoBeard({ group, head, r, facialHair = 'none', colour, r
     if (!strips.length) return;
     const mesh = new THREE.Mesh(mergeStrips(strips), material);
     mesh.userData[tag] = true;
+    // (Each point's root on the head, its lattice point: the cards follow the skin when a face moves, face.js setExpression.)
+    if (strips.every((strip) => strip.root !== undefined)) mesh.userData.cardRoots = Uint32Array.from(strips.flatMap((strip) => new Array(strip.positions.length / 3).fill(strip.root)));
     mesh.castShadow = true;
     group.add(mesh);
     triangles += strips.length * PHOTO_HAIR.segments * 2;
@@ -288,7 +290,7 @@ export function buildPhotoBeard({ group, head, r, facialHair = 'none', colour, r
       const side = Math.sign(root.z) || 1;
       const down = new THREE.Vector3(0, -1, side * spec.splay).addScaledVector(normal, spec.out).normalize();
       const length = (inLip ? spec.length : facialHair === 'longBeard' ? 0.5 : spec.length) * r;
-      beard.push(cardStrip({ root, direction: down, length, width: spec.width * r, surface, centre, random, steps: 3, lift: spec.lift }));
+      beard.push({ ...cardStrip({ root, direction: down, length, width: spec.width * r, surface, centre, random, steps: 3, lift: spec.lift }), root: index });
     }
     const beardMaterial = cardMaterial(colour);
     add(beard, beardMaterial, 'photoBeard');

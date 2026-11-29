@@ -577,11 +577,15 @@ function makeupLidGLSL() {
  *   `edge`    the lips' edges' softness (mm);
  *   `rough`   its roughness (wet, but in shadow: glossier it shone like lacquer), and no relief (the lips' creases
  *             are not the inside's).
- *   `teeth`   the upper teeth, hanging from the upper lip: how far below it they show (`show`, mm: what a raised lip
- *             bares of an incisor's 10), over what share of the way to the corners (`span`), their colour (linear: a
- *             dull ivory in the mouth's own shade, never white), each tooth's breadth (`breadth`, of the way round the
- *             atlas: 8 mm) and how dark the line between two (`gap`), and how far the mouth is open at the middle (mm)
- *             before they show at all (`from`, `full`: a shout bares them, a parted mouth does not).
+ *   `teeth`   the teeth, which stay where the bones hold them while the lips and the jaw move off them. The upper row
+ *             is the skull's: its tips `upper` mm below the upper lip's edge at rest, so it shows that much of any open
+ *             mouth and all the further the lip is raised off it. The lower row is the jaw's: hidden behind the lower lip
+ *             until that lip is drawn down off it, or the jaw is dropped wide (`lower` mm of it then, from `wide[0]` to
+ *             `wide[1]` mm of the jaw's own drop). Lips parted by their own pull on a jaw that has not dropped show the two
+ *             rows met: clenched teeth. Each over `span` of the way to the corners; their colour (linear: a dull ivory in
+ *             the mouth's own shade, never white; the lower row `lowerShade` of it), each tooth's breadth (`breadth`, of
+ *             the way round the atlas: 8 mm) and how dark the line between two (`gap`), the softness of their edge
+ *             (`edge`, mm), and how far the lips are parted there (mm) before any shows (`from`, `full`).
  *
  * The gaze: the photo's eye is looked up a little to one side inside the eye's opening (`gaze`: the rig's wander,
  * face.js `face.gaze`, times this, as a share of the eye's half-width and half-height on the atlas: the whole of the
@@ -599,13 +603,14 @@ function makeupLidGLSL() {
  */
 export const PHOTO_MOUTH = {
   colour: [0.035, 0.008, 0.008], from: 0.6, full: 3, edge: 0.8, rough: 0.7,
-  teeth: { show: 4.5, span: 0.7, colour: [0.42, 0.38, 0.31], breadth: 0.0165, gap: 0.3, from: 6, full: 11 },
+  teeth: { upper: 3.5, lower: 2.5, wide: [5, 13], span: 0.72, colour: [0.42, 0.38, 0.31], lowerShade: 0.85, breadth: 0.0165, gap: 0.3, edge: 0.6, from: 1.2, full: 3 },
   gaze: 3, gazeMost: 0.2,
-  lid: { from: -0.042, squeeze: 0.4, tone: 0.96, lash: 0.2, lashDark: 0.7, over: 0.8 },
+  lid: { from: -0.042, squeeze: 0.4, tone: 0.96, lash: 0.2, lashDark: 0.7, over: 1.1 },
 };
 
 const PHOTO_SHADER_HEAD = `
 uniform vec2 faceMouth;
+uniform vec3 faceMouthBare;
 uniform vec4 faceMouthBand;
 uniform vec2 faceGaze;
 varying float vFaceRow;
@@ -702,7 +707,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const uniforms = {
     faceFine: { value: photoTexture(`${cast.faceId}-normal.jpg`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceFineOn: { value: PHOTO_HEAD.model.on ? 1 : 0 }, faceLid: { value: 0 },
     // (An open mouth and the gaze: PHOTO_MOUTH; face.js sets them. The band: the lip line's strip's rows, the corner's place round, the lens.)
-    faceMouth: { value: new THREE.Vector2(0, 1) }, faceMouthBand: { value: new THREE.Vector4(0.69, 0.7, 0.05, 1) }, faceGaze: { value: new THREE.Vector2() },
+    faceMouth: { value: new THREE.Vector2(0, 1) }, faceMouthBare: { value: new THREE.Vector3() }, faceMouthBand: { value: new THREE.Vector4(0.69, 0.7, 0.05, 1) }, faceGaze: { value: new THREE.Vector2() },
     faceDetail: { value: photoTexture('detail.png') }, faceWrinkleMap: { value: photoTexture('wrinkles.png') }, facePores: { value: pores },
     faceSeed: { value: d.seed }, faceStubble: { value: d.stubble }, faceFreckles: { value: d.freckles }, faceMoles: { value: d.moles },
     faceRedness: { value: d.redness }, faceWrinkles: { value: d.wrinkles }, faceFill: { value: PHOTO_FACES.fill }, faceHairTint: { value: tint },
@@ -739,7 +744,7 @@ float faceEyeOpen = (1.0 - texture2D(faceFine, vUv).b) * faceFineOn;
 // The gaze (PHOTO_MOUTH.gaze): inside the opening the photo is read a little to one side, most at the eye's middle.
 vec2 faceEyeAt = (vec2(abs(vUv.x - 0.5), vUv.y) - vec2(${PHOTO_ATLAS.eyeU.toFixed(4)}, ${(1 - PHOTO_ATLAS.eyeRow).toFixed(4)})) / vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)});
 float faceEyeIn = smoothstep(0.0, 0.4, 1.0 - dot(faceEyeAt, faceEyeAt) / 1.7);
-vec4 texelColor = texture2D(map, vUv - faceGaze * vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)}) * faceEyeIn * faceEyeOpen);
+vec4 texelColor = texture2D(map, vUv - faceGaze * vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)}) * faceEyeIn * smoothstep(0.3, 0.7, faceEyeOpen));
 texelColor.rgb *= 1.0 - ${PHOTO_FACES.eye.lidShade.toFixed(3)} * faceEyeOpen * texture2D(faceFine, vUv + vec2(0.0, ${PHOTO_FACES.eye.lidReach.toFixed(4)})).b;
 #ifdef FACE_MAKEUP
 float faceMkRough = 1.0;
@@ -777,7 +782,12 @@ for (int side = -1; side <= 1; side += 2) {
   float lidEdge = d.y - (1.0 - 2.0 * faceLid);
   // (The map says where the opening is; the ellipse, half as large again each way with a map, only keeps the two eyes apart.)
   // (Over the opening, its soft rim and the photo's own lashes along its top: a shut eye has no line there.)
-  float lidOver = smoothstep(0.0, 0.25, 1.0 - min(texture2D(faceFine, vUv).b, texture2D(faceFine, vUv - vec2(0.0, ${(eyeHalfV * li.over).toFixed(5)})).b));
+  float lidOver = smoothstep(0.0, 0.25, 1.0 - texture2D(faceFine, vUv).b);
+  if (faceLid > 0.02 && dot(d, d) < 2.5) {
+    // (Above the opening the lid's paint fades into the photo's own skin over a share (lid.over) of the opening's half-height, in steps
+    // of a quarter: one step, it ended in an edge.)
+    for (int rung = 1; rung <= 4; rung += 1) lidOver = max(lidOver, (1.0 - 0.22 * float(rung)) * smoothstep(0.0, 0.25, 1.0 - texture2D(faceFine, vUv - vec2(0.0, ${(eyeHalfV * li.over * 0.25).toFixed(5)} * float(rung))).b));
+  }
   float shut = step(dot(d, d), mix(1.0, 2.5, faceFineOn)) * step(0.0, lidEdge) * step(0.02, faceLid) * mix(1.0, lidOver, faceFineOn);
   vec3 lidPaint = mapTexelToLinear(texture2D(map, vec2(vUv.x, eye.y + ${f(li.from)} + (vUv.y - eye.y) * ${f(li.squeeze)}))).rgb * ${f(li.tone)};${makeupLidGLSL()}
   // (The lashes: along the lid's edge while it is coming down, and along the opening's lower rim, where the map says the eye ends.)
@@ -797,7 +807,14 @@ float faceMouthOpen = faceMouth.x * pow(max(0.0, 1.0 - faceMouthOut * faceMouthO
 float faceMouthTall = faceMouth.y + faceMouthOpen;
 float faceMouthEdge = min(0.5, ${f(mo.edge)} / faceMouthTall);
 float faceMouthIn = step(0.0, faceMouthT) * step(faceMouthT, 1.0) * smoothstep(0.0, faceMouthEdge, faceMouthT) * smoothstep(0.0, faceMouthEdge, 1.0 - faceMouthT) * smoothstep(${f(mo.from)}, ${f(mo.full)}, faceMouthOpen);
-float faceTeeth = (1.0 - smoothstep(${f(mo.teeth.show * 0.8)}, ${f(mo.teeth.show)}, faceMouthT * faceMouthTall)) * (1.0 - smoothstep(${f(mo.teeth.span * 0.75)}, ${f(mo.teeth.span)}, faceMouthOut)) * smoothstep(${f(mo.teeth.from)}, ${f(mo.teeth.full)}, faceMouth.x);
+// (The teeth: the upper row from the upper lip's edge down, the lower from the lower lip's up; faceMouthBare: the upper lip's lift, the lower's drop, the jaw's.)
+float faceMouthLens = faceMouthOpen / max(faceMouth.x, 1e-4);
+float faceMouthY = faceMouthT * faceMouthTall;
+float faceUpperRow = ${f(mo.teeth.upper)} + faceMouthBare.x * faceMouthLens;
+float faceLowerRow = ${f(mo.teeth.lower)} * smoothstep(${f(mo.teeth.wide[0])}, ${f(mo.teeth.wide[1])}, faceMouthBare.z) + faceMouthBare.y * faceMouthLens;
+float faceUpperTeeth = 1.0 - smoothstep(faceUpperRow - ${f(mo.teeth.edge)}, faceUpperRow, faceMouthY);
+float faceLowerTeeth = smoothstep(faceMouthTall - faceLowerRow, faceMouthTall - faceLowerRow + ${f(mo.teeth.edge)}, faceMouthY) * step(faceUpperRow, faceMouthY) * step(0.05, faceLowerRow);
+float faceTeeth = max(faceUpperTeeth, ${f(mo.teeth.lowerShade)} * faceLowerTeeth) * (1.0 - smoothstep(${f(mo.teeth.span * 0.75)}, ${f(mo.teeth.span)}, faceMouthOut)) * smoothstep(${f(mo.teeth.from)}, ${f(mo.teeth.full)}, faceMouthOpen);
 faceTeeth *= 1.0 - ${f(mo.teeth.gap)} * smoothstep(0.44, 0.5, abs(fract((vUv.x - 0.5) / ${f(mo.teeth.breadth)}) - 0.5));
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(${mo.colour.map(f).join(', ')}), vec3(${mo.teeth.colour.map(f).join(', ')}), faceTeeth), faceMouthIn);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -816,10 +833,10 @@ roughnessFactor = clamp(roughnessFactor * faceMkRough, 0.05, 1.0);
   // (The scalp's hairs are filtered by their size on screen: fwidth, core in WebGL 2, an extension in WebGL 1.)
   material.extensions = { derivatives: true };
   // (The made-up variant keyed apart: FACE_MAKEUP in its defines.)
-  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface7|makeup2' : 'photoface7');
+  material.customProgramCacheKey = () => (material.defines?.FACE_MAKEUP !== undefined ? 'photoface8|makeup2' : 'photoface8');
   material.userData.photoFace = cast.id;
   material.userData.lid = uniforms.faceLid;
-  material.userData.mouth = { open: uniforms.faceMouth, band: uniforms.faceMouthBand, gaze: uniforms.faceGaze };
+  material.userData.mouth = { open: uniforms.faceMouth, bare: uniforms.faceMouthBare, band: uniforms.faceMouthBand, gaze: uniforms.faceGaze };
   material.userData.fill = uniforms.faceFill;
   material.userData.scalp = uniforms;
   material.userData.faceTextures = [uniforms.faceFine.value, uniforms.faceDetail.value, uniforms.faceWrinkleMap.value, pores];
