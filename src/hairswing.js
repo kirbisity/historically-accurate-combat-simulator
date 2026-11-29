@@ -116,6 +116,9 @@ export const HAIR_SWING = {
   rubbing: 0.02,
   // Whether what lies held on something is held through the closing length pass as well (close).
   holdAtRest: true,
+  // (2%: under a millimetre of a link, the pull a resting node's friction stands against; the whole strand's stretch
+  // stays under the gate's 5%.)
+  restGive: 0.02,
   // However hard it is pressed, the rub moves a node no more than as if pressed in this far (m) in a substep: hair is
   // light, and a glove driven up the cheek slides under it rather than carrying it up over the head.
   press: 0.003,
@@ -1079,8 +1082,18 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         pz = (a[i + 2] + b[i + 2]) / 2;
         let inside = false;
         for (let c = 0; c < chain.nearCount && !inside; c += 1) inside = probe(chain.near[c], 0) && probeReach > probeDistance;
-        // (Or the two already stand twice as far apart as they were cut: something has been between them.)
-        if (!inside) inside = Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]) > 2 * scale * Math.hypot(chain.rest[i] - right.rest[i], chain.rest[i + 1] - right.rest[i + 1], chain.rest[i + 2] - right.rest[i + 2]);
+        // (Or the two stand twice as far apart as they were cut and the body is between them a quarter of the way from
+        // either: round something the midway point clears. Twice as far apart alone is not parted: with the sheet drawn in
+        // two, one node pushed that far from its neighbour on the open back was let go by the sheet, stayed there, and
+        // showed as a hole in the hair with the skin through it.)
+        if (!inside && Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]) > 2 * scale * Math.hypot(chain.rest[i] - right.rest[i], chain.rest[i + 1] - right.rest[i + 1], chain.rest[i + 2] - right.rest[i + 2])) {
+          for (let quarter = 0.25; quarter < 1 && !inside; quarter += 0.5) {
+            px = a[i] + (b[i] - a[i]) * quarter;
+            py = a[i + 1] + (b[i + 1] - a[i + 1]) * quarter;
+            pz = a[i + 2] + (b[i + 2] - a[i + 2]) * quarter;
+            for (let c = 0; c < chain.nearCount && !inside; c += 1) inside = probe(chain.near[c], 0) && probeReach > probeDistance;
+          }
+        }
         parted[k] = inside ? 1 : 0;
       }
     }
@@ -1187,9 +1200,17 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         ty -= ny * into;
         tz -= nz * into;
         if (Math.sqrt(tx * tx + ty * ty + tz * tz) <= config.friction.static * Math.min(chain.pressed[k], config.press)) {
-          px -= tx;
-          py -= ty;
-          pz -= tz;
+          // (Only while its link is no longer for it than `restGive`: hair does not stretch, and held whatever the link
+          // said, hair lying on a shoulder was drawn out a fifth longer by a head that moved slowly away.)
+          const hx = px - tx - world[i - 3];
+          const hy = py - ty - world[i - 2];
+          const hz = pz - tz - world[i - 1];
+          const most = segments[k] * scale * (1 + config.restGive);
+          if (hx * hx + hy * hy + hz * hz <= most * most) {
+            px -= tx;
+            py -= ty;
+            pz -= tz;
+          }
         }
       }
       world[i] = px;

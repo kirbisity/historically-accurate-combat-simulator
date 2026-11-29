@@ -9,6 +9,11 @@ window.__hairClip = (() => {
   const REACH = 0.08;
   const TOL = 0.001;
   const VISIBLE = 0.004;
+  // A vertex is behind a surface only where its nearest point of it lies along the surface's own normal (its depth behind
+  // the face no less than this share of its distance from it): beyond an open rim (a stand collar's top, a coat's hem) it
+  // is beside the surface, not in it. (0.7: under a crease of a right angle the nearest point is the crease's edge, 45 degrees off either face. Hair standing 4 to 6 cm clear above a line infantryman's collar was counted in his
+  // coat, 40 to 80 vertices, by the side of the rim's face it was on.) `window.__hairClipRim = true`: the count without.
+  const BEHIND = 0.7;
   const CELL = 0.03;
   let P = null;
   let BONE = null;
@@ -147,6 +152,7 @@ window.__hairClip = (() => {
     const closest = [0, 0, 0];
     let touching = 0;
     let pressed = 0;
+    let beside = 0;
     let visible = 0;
     let visiblePlaces = 0;
     let visibleHand = 0;
@@ -192,6 +198,7 @@ window.__hairClip = (() => {
       }
       if (side >= -TOL) continue;
       const depth = -side;
+      if (!window.__hairClipRim && depth < BEHIND * Math.sqrt(bestD)) { beside += 1; continue; }
       if (nearHead) {
         pressed += 1;
         continue;
@@ -219,7 +226,7 @@ window.__hairClip = (() => {
         if (local.x > 0.55 * r && Math.abs(local.z) < 0.5 * r && local.y < 0.12 * r && local.y > -0.25 * r) overEyes += 1;
       }
     }
-    return { hair: hair.length, hairPlaces: places.size, triangles: tris.length, touching, pressed, visible, visiblePlaces, visibleHand, visibleTrunkOnly, deepest: Number((deepest * 1000).toFixed(1)), overEyes, deep, onlyTrunk, regions };
+    return { hair: hair.length, hairPlaces: places.size, triangles: tris.length, touching, pressed, beside, visible, visiblePlaces, visibleHand, visibleTrunkOnly, deepest: Number((deepest * 1000).toFixed(1)), overEyes, deep, onlyTrunk, regions };
   }
 
   return { measure };
