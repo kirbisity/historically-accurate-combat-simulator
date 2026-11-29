@@ -183,8 +183,8 @@ export function faceStage(canvas, face, { insets = () => ({ right: 0, bottom: 0 
     } else last = 0;
     placeCamera(camera, view);
     renderer.render(scene, camera);
-    // (A photo face's maps come in after its head is built: drawn once on demand, the head stood black and glossy, a map
-    // not yet read being black and so no roughness either, until something else asked for a frame. Drawn again while any is
+    // (A photo face's maps come in after its head is built: drawn once on demand, the head would stand in its flat skin
+    // (photoface.js: a map is its blank until its file has come) until something else asked for a frame. Drawn again while any is
     // still on its way, for `mapsWait` seconds at most: one that never comes must not keep the stage drawing for good.)
     if (mapsPending()) {
       waitedForMaps ||= time;
@@ -199,7 +199,7 @@ export function faceStage(canvas, face, { insets = () => ({ right: 0, bottom: 0 
       if (!material) return;
       for (const texture of [material.map, material.normalMap, material.roughnessMap, ...(material.userData?.faceTextures ?? [])]) {
         const image = texture?.image;
-        if (texture && texture.isTexture && !texture.isDataTexture && !texture.isCanvasTexture && (!image || image.complete === false || !(image.width > 0))) pending = true;
+        if (texture && texture.isTexture && !texture.isDataTexture && !texture.isCanvasTexture && (texture.userData?.pending || !image || image.complete === false || !(image.width > 0))) pending = true;
       }
     });
     return pending;
