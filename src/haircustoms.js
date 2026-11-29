@@ -72,7 +72,7 @@ export const HAIR_CUSTOMS = {
   // The wokou of the 1550s: Japanese and Chinese crews together (the Ming records count most of them Chinese).
   wokou: { male: { sakayaki: 0.45, topknot: 0.45, ponytail: 0.1 }, female: { ponytail: 1 }, why: 'Ming records of the 1550s raids: crews of Japanese and Chinese together; the Wokou scroll shows the sakayaki.' },
   // Chinese martial artists of the 1920s and after (Chen Fake's time): the queue gone after 1912, the hair cropped.
-  republicChina: { male: { cleanShort: 0.5, sidePart: 0.3, buzz: 0.2 }, female: { bun: 0.5, modBob: 0.5 }, why: 'Photographs of the 1920s-30s martial artists: hair cropped short after the queue was cut in 1912.' },
+  republicChina: { male: { cleanShort: 0.5, sidePart: 0.3, buzz: 0.2 }, female: { bun: 0.5, fingerWave: 0.5 }, why: 'Photographs of the 1920s-30s martial artists: hair cropped short after the queue was cut in 1912.' },
   // Wuxia: the screen's Ming swordsmen, hair long or knotted.
   wuxia: { male: { topknot: 0.6, long: 0.4 }, female: { long: 0.5, bun: 0.5 }, why: 'The genre\'s swordsmen: the Han topknot or long hair loose behind.' },
   // The Ottomans and the Sultanates: the head shaved under the turban (the Janissaries and the sipahis, by Ottoman custom and
