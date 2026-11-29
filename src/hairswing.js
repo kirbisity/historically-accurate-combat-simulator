@@ -735,9 +735,22 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       fade = 1 - past / open;
     } else across = t < 0 ? 0 : t > 1 ? 1 : t;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const dx = rx - wx * across;
-    const dy = ry - wy * across;
-    const dz = rz - wz * across;
+    let dx = rx - wx * across;
+    let dy = ry - wy * across;
+    let dz = rz - wz * across;
+    if (profile && profile.centre) {
+      // An arm's table is read about its row's own centre, off the axis in the bone's frame (render.js HAIR_FIT.centring:
+      // the flesh does not lie round the bone's line).
+      const { centre, along: rows } = profile;
+      const row = t * (rows - 1);
+      const r0 = row >= rows - 1 ? rows - 2 : row | 0;
+      const fr = row - r0;
+      const cu = centre[r0 * 2] * (1 - fr) + centre[r0 * 2 + 2] * fr;
+      const cv = centre[r0 * 2 + 1] * (1 - fr) + centre[r0 * 2 + 3] * fr;
+      dx -= cu * F[o + 7] + cv * F[o + 10];
+      dy -= cu * F[o + 8] + cv * F[o + 11];
+      dz -= cu * F[o + 9] + cv * F[o + 12];
+    }
     const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (distance >= F[o + 25] + margin) return false;
     probeT = t;

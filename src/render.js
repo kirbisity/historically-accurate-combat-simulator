@@ -3879,9 +3879,17 @@ function helmetBackFoot(helmet, headGroup) {
 // the most a swing can ever reach, 2.4 to 6.5 cm on a line infantryman's coat whether it moved or not, hair stood off
 // such a coat's shoulders like wings: its resting nodes a median 44 mm from the nearest drawn vertex, 12 of that the
 // sheet's own half-depth; measured 2026-11-29, long hair at rest.)
+// `centring`: a limb's flesh does not lie round its bone's line (a forearm's stands some 3 cm to one side of the line from
+// elbow to wrist, which runs along its edge; the glove at its end is round that line): seen from a line along its edge, a
+// round limb is a table running from 1 cm to 7 in a quarter turn, which a few columns read between do not hold (the drawn
+// forearm stood up to a centimetre and more out of its collider, and hair lay in the skin). Each row of an arm's or a
+// forearm's table is therefore read about its own centre, off the axis in the bone's frame (hairFieldCentre): after a fit
+// each row's centre is moved by this share of where its table says the middle of the limb lies, so the next fit's
+// table is near enough one radius all round; `firstFits`: a man's first fit is done this many times over, for the centres
+// to be found before any hair lies on him.
 export const HAIR_FIT = {
   region: [0.12, 0.9], refit: 12, margin: 0.08, hand: 0.25, trunkFrom: 0.12, thoraxAt: 0.2, thoraxReach: 0.34, thoraxBelow: 0.16, neckMost: 0.78,
-  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1,
+  open: 0.03, least: 0.15, proud: 0.75, shoulderReach: 0.2, shoulderFacing: -0.5, loose: 1, centring: 0.7, firstFits: 4,
   tables: { neck: [8, 16], thorax: [19, 36], shoulder: [9, 24], trunk: [16, 36], arm: [6, 12], forearm: [7, 8] },
 };
 
@@ -3906,6 +3914,8 @@ function hairFieldsNew() {
     return {
       part, kind, bone: BONE[bone], own: Boolean(own), a: new THREE.Vector3(), b: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), along, around,
       table: new Float32Array(size), sum: new Float32Array(size), squares: new Float32Array(size), weight: new Float32Array(size), radius: 0,
+      // (An arm's rows' centres, off the axis along `u` and across it: HAIR_FIT.centring.)
+      centre: own ? new Float32Array(along * 2) : null, off: 0,
       // (About a point, `ball`; with no round ends, `open`.)
       // (The shoulder's is open at the neck alone, `openEnd` at its far end: the upper arm begins round its joint.)
       ball: kind === 'thorax', open: kind === 'trunk' || kind === 'neck' || kind === 'shoulder' ? HAIR_FIT.open : 0, openEnd: kind === 'trunk' || kind === 'neck' ? HAIR_FIT.open : 0,
@@ -3962,8 +3972,15 @@ function hairFieldSeen(field, point) {
   } else {
     const t = Math.max(0, Math.min(1, along));
     hairFieldD.addScaledVector(hairFieldW, -t);
-    distance = hairFieldD.length();
     hairFieldAt.row = t * (field.along - 1);
+    if (field.centre) {
+      // (From its row's own centre, read between the rows as hairswing.js reads it.)
+      const r0 = Math.min(field.along - 2, Math.floor(hairFieldAt.row));
+      const fr = hairFieldAt.row - r0;
+      hairFieldD.addScaledVector(hairFieldU, -(field.centre[r0 * 2] * (1 - fr) + field.centre[r0 * 2 + 2] * fr));
+      hairFieldD.addScaledVector(hairFieldV, -(field.centre[r0 * 2 + 1] * (1 - fr) + field.centre[r0 * 2 + 3] * fr));
+    }
+    distance = hairFieldD.length();
   }
   hairFieldAt.column = field.around > 1 ? (Math.atan2(hairFieldD.dot(hairFieldV), hairFieldD.dot(hairFieldU)) / (2 * Math.PI) + 1) * field.around : 0;
   return distance;
@@ -4040,6 +4057,47 @@ function hairFieldClose(field) {
     }
     table.set(next.subarray(0, table.length));
   }
+}
+
+/**
+ * An arm's rows' centres moved towards the middle of the limb as its table, just fitted, holds it (HAIR_FIT.centring): a
+ * round limb seen from a point `e` off its middle stands e further off on that side and e nearer on the other, so the mean
+ * of its reach each way times that way, doubled, is e. A row not reached all round (the armpit's side of the shoulder end)
+ * takes the centre of the row beside it. Returns the furthest any centre stands off the axis.
+ */
+function hairFieldCentre(field) {
+  const { along, around, table, centre } = field;
+  let most = 0;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let row = 0; row < along; row += 1) {
+      let whole = true;
+      let eu = 0;
+      let ev = 0;
+      for (let column = 0; column < around; column += 1) {
+        const reach = table[row * around + column];
+        if (reach <= 0) whole = false;
+        const angle = (column / around) * 2 * Math.PI;
+        eu += reach * Math.cos(angle);
+        ev += reach * Math.sin(angle);
+      }
+      if (pass === 0) {
+        field.sum[row] = whole ? 1 : 0;
+        if (whole) {
+          centre[row * 2] += (HAIR_FIT.centring * 2 * eu) / around;
+          centre[row * 2 + 1] += (HAIR_FIT.centring * 2 * ev) / around;
+        }
+      } else if (!field.sum[row]) {
+        const beside = row + 1 < along && field.sum[row + 1] ? row + 1 : row > 0 && field.sum[row - 1] ? row - 1 : -1;
+        if (beside >= 0) {
+          centre[row * 2] = centre[beside * 2];
+          centre[row * 2 + 1] = centre[beside * 2 + 1];
+        }
+      }
+      if (pass === 1) most = Math.max(most, Math.hypot(centre[row * 2], centre[row * 2 + 1]));
+    }
+  }
+  field.sum.fill(0, 0, along);
+  return most;
 }
 
 const hairSkinBase = new THREE.Vector3();
@@ -4187,7 +4245,9 @@ function hairFitTables(fighterView, fit, points) {
     hairFieldClose(field);
     let most = 0;
     for (const value of field.table) if (value > most) most = value;
-    field.radius = most;
+    // (Its furthest reach from the axis itself: its centres stand off it.)
+    field.radius = most + (field.centre ? field.off : 0);
+    if (field.centre) field.off = hairFieldCentre(field);
   }
 }
 
@@ -4218,10 +4278,10 @@ function hairBodyColliders(fighterView, points, colliders) {
   fit.stirSeen = Math.max(fit.stirSeen, hairClothStir(fighterView));
   if (!fit.fitted || fit.age >= HAIR_FIT.refit) {
     fit.age = 0;
-    fit.fitted = true;
     fit.stir = fit.stirSeen;
     fit.stirSeen = 0;
-    hairFitTables(fighterView, fit, points);
+    for (let again = fit.fitted ? 1 : HAIR_FIT.firstFits; again > 0; again -= 1) hairFitTables(fighterView, fit, points);
+    fit.fitted = true;
   }
   return [colliders[0], ...fit.fields];
 }
