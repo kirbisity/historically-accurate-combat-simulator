@@ -37,8 +37,8 @@ import { hairStyleKey, hairStylesFor } from './hairmass.js';
 import { faceCustomScreen } from './faceui/view.js';
 import { unitEditor } from './musterpanel.js';
 import { portraitPrint } from './portraits.js';
-import { fighterCode, fighterFromCode } from './savedsetups.js';
-import { armOf, armourChoices, boutFighter, editFighter, soundInputs } from './unitedit.js';
+import { fighterFromCode } from './savedsetups.js';
+import { armOf, armourChoices, boutFighter, draftCode, editFighter, soundInputs } from './unitedit.js';
 import { readFaceStore, wearKeptFace } from './faceui/state.js';
 
 // What the character creator offers in each kind of fight.
@@ -157,7 +157,7 @@ export function installMenus(game) {
     body.parentElement.classList.add('home');
     body.append(el('div', { className: 'choices home-choices' },
       // Story mode: the stories, each played its own way for now (stories(), below).
-      choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: stories, tone: 'gold' }),
+      choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: () => stories(), tone: 'gold' }),
       choice({ glyph: 'banner', kicker: t('menu.home.battle.kicker'), title: t('menu.home.battle.title'), text: t('menu.home.battle.text'), onClick: levels, tone: 'gold' }),
       choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus }),
       choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' })),
@@ -247,12 +247,14 @@ export function installMenus(game) {
     if (game.hitFeel) panel.append(hitFeelPanel(game.hitFeel.settings, game.hitFeel.save));
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
     // More: what is built but is not one of the four ways to play. Level Mode is the Dunnottar stage, which is listed with the
-    // stories, so it opens that list; the sandbox, the tutorial and the intro start as they always did.
+    // stories, so it opens that list (its Back to Settings again); the sandbox, the tutorial and the intro start as they always did.
     panel.append(el('section', { className: 'audio-mixer more-row', ariaLabel: t('settings.more') }, el('h2', { textContent: t('settings.more') }),
       el('div', { className: 'more-links' },
-        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: stories }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: () => stories(settings) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
-        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
+        // The tutorial's two parts, either one picked: the yard, or the battle (battletutorial.js).
+        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('tutorial.pickYard'), onclick: () => { close(); game.tutorial(); } }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('tutorial.pickBattle'), onclick: () => { close(); game.battleTutorial(); } }),
         // The intro (intro.js) again: the legends, then back to the menu.
         el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }))));
     body.append(panel);
@@ -328,9 +330,10 @@ export function installMenus(game) {
   // Two stories with two ways of playing, kept apart for now and meant to grow together: one Ming conscript's life (src/story/,
   // its own screen, storyview.js, opened over the fight behind the menus) and the Dunnottar stage (src/levelmode/, started through
   // `game.onStage(key)`, which main.js wires; unwired, its card does nothing). Stages not open yet are left off.
-  function stories() {
-    redraw = stories;
-    const body = screen('stages-screen', t('menu.home.story.title'), t('menu.stories.lede'), home);
+  // `back` the screen its Back returns to: home, or Settings when it was opened from Settings' More (Level Mode).
+  function stories(back = home) {
+    redraw = () => stories(back);
+    const body = screen('stages-screen', t('menu.home.story.title'), t('menu.stories.lede'), back);
     // Its picture is the Hun River battle (Sarhu, 1619) the life ends in.
     const lifeCard = addBattleThumb(choice({ glyph: 'book', kicker: t('menu.stories.life.kicker'), title: t('menu.stories.life.title'), text: t('menu.stories.life.text'), onClick: () => { close(); game.story?.(); }, tone: 'gold' }), 'sarhu');
     const life = withStory(lifeCard, { title: t('menu.stories.life.title'), kicker: t('menu.stories.life.kicker'), lines: [t('menu.stories.life.text')] });
@@ -363,7 +366,9 @@ export function installMenus(game) {
       if (!level.cast) return told;
       return el('div', { className: 'level-card' }, told, el('button', { className: 'level-setup', type: 'button', icon: 'cog', textContent: t('menu.levels.setup'), title: t('menu.levels.setupTitle', { title: tname(level.title) }), onclick: () => muster(key) }));
     };
-    body.append(el('div', { className: 'choices levels' }, custom, yard, ...Object.entries(SCENARIOS).map(card)));
+    // The tutorial's second part: a company to lead (battletutorial.js).
+    const company = choice({ glyph: 'banner', kicker: t('menu.levels.battleTutorial.kicker'), title: t('menu.levels.battleTutorial.title'), text: t('menu.levels.battleTutorial.text'), onClick: () => { close(); game.battleTutorial(); }, tone: 'gold' });
+    body.append(el('div', { className: 'choices levels' }, custom, yard, company, ...Object.entries(SCENARIOS).map(card)));
     show('levels-screen');
   }
 
@@ -535,9 +540,10 @@ export function installMenus(game) {
       const words = el('p', { className: 'note', ariaLive: 'polite', textContent: t('menu.versus.editNote') });
       const code = el('textarea', { readOnly: true, rows: 2, className: 'setup-code', hidden: true, ariaLabel: t('muster.set.code') });
       const paste = el('textarea', { rows: 2, placeholder: t('muster.set.paste'), ariaLabel: t('muster.set.paste') });
-      const codeRow = (current) => {
+      const codeRow = (_current, draft) => {
+        // (The fighter as set here, Apply or not: what the player sees in the editor is what he copies.)
         const copy = () => {
-          code.value = fighterCode({ inputs: current(), title: shown.title, faction: own, mounted: mounted[corner] });
+          code.value = draftCode(sample, draft, { title: shown.title, faction: own, mounted: mounted[corner] });
           code.hidden = false;
           code.select();
           const written = globalThis.navigator?.clipboard?.writeText?.(code.value);

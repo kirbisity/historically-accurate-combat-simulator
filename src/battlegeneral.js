@@ -48,15 +48,18 @@ const spotOf = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2
 /**
  * The man the player wakes as when `fallen` dies: the nearest of his side still on his feet (not fled, not crawling), or null.
  * An ordinary soldier: never the side's living general (a man played who began as an ordinary fighter does not wake into
- * the command by dying beside him).
+ * the command by dying beside him), nor the AI successor leading the side after its commander fell.
  */
 export function handOffTarget(world, fallen) {
   const at = spotOf(fallen);
   const general = world.commanders?.[fallen.corner] ?? null;
+  // Nor the AI's general (ai.js keepGenerals): once the commander falls nobody commands, but a successor leads the side,
+  // and waking as him would make the "ordinary soldier" the man the loose guards close round, whose death falls twice.
+  const leader = world.generals?.[fallen.corner]?.id ?? null;
   let best = null;
   let least = Infinity;
   for (const fighter of world.fighters) {
-    if (fighter === fallen || fighter.id === general || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
+    if (fighter === fallen || fighter.id === general || fighter.id === leader || fighter.corner !== fallen.corner || fighter.state !== 'up' || fighter.fled || fighter.crawling) continue;
     const apart = Math.hypot(fighter.x[P.pelvis * 3] - at[0], fighter.x[P.pelvis * 3 + 2] - at[1]);
     if (apart < least) {
       least = apart;
@@ -142,9 +145,10 @@ function addGuards(world, general, count, retainer) {
  * Battle Mode, once, as the world is made (sim.js createSim): each side's commander (`world.commanders`: the man played,
  * the `playerIndex`th of `playerCorner`, on his side; its standard leader on the other, or none where it is too small to
  * raise one), his bump, and his guards (`fighter.guardOf`: the commander's id), `guardCount` of his side's men: added on top
- * of them in a custom battle (`custom`; each made by `retainer`, as guardInputs'), drawn from them in a set battle.
+ * of them in a custom battle (`custom`; each made by `retainer`, as guardInputs'), drawn from them in a set battle; or,
+ * where `guards[corner]` is set, that many.
  */
-export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false, retainer = null } = {}) {
+export function armGenerals(world, { playerCorner = null, playerIndex = 0, custom = false, retainer = null, guards: counts = null } = {}) {
   world.battleMode = true;
   world.commanders = { red: null, blue: null };
   for (const corner of ['red', 'blue']) {
@@ -153,7 +157,8 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
     if (!general) continue;
     world.commanders[corner] = general.id;
     bump(general);
-    const count = guardCount(side.length);
+    // (`guards`: a level's own count for a side, the battle tutorial's two retainers, battletutorial.js; else one for every ten.)
+    const count = counts?.[corner] ?? guardCount(side.length);
     if (!count) continue;
     const guards = custom ? addGuards(world, general, count, retainer) : drawGuards(world, general, count);
     for (const guard of guards) guard.guardOf = general.id;

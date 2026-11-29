@@ -248,13 +248,15 @@ export function orderOver(world, corner, group = 'all') {
 }
 
 /**
- * The order's giver, if he commands his side, raises his weapon overhead a moment, rallying his men (`rally`, physics.js
+ * The order's giver, if he commands his side in Battle Mode, raises his weapon overhead a moment, rallying his men (`rally`, physics.js
  * rallyPose: WORLD.rally). Looks only: nothing the men do reads it. An order on the heels of another keeps his hand up (the
  * rise is not begun again, which would dip it, and an order under a rise's length apart would never get it up): the gesture
  * is lengthened; if the hand is already coming down it is eased up again from where it has got to.
  */
 function rally(world, by) {
-  if (!canCommand(world, by)) return;
+  // Battle Mode only (a set battle, the custom battle, the battle tutorial: battlegeneral.js armGenerals): there a general
+  // gives orders to an army; a Story or Level squad's leader keeps his guard and his hands as they were.
+  if (!world.battleMode || !canCommand(world, by)) return;
   const spec = WORLD.rally;
   const until = world.time + spec.seconds;
   const going = by.rally;

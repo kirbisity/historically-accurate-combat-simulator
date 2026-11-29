@@ -268,6 +268,8 @@ export function customLevel(battle) {
     sideNames,
     custom: true,
     fighters: [],
+    // (A battle's own count of guards for a side, kept on it by the battle tutorial: battletutorial.js, battlegeneral.js armGenerals.)
+    ...(battle.guards ? { guards: { ...battle.guards } } : null),
   };
   const men = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, battle.sides[corner].men.filter((man) => man.inputs || units[corner].some((unit) => unit.id === man.unit))]));
   // A man of a side who leads it (`leads`: a random army's general) bears its standard and commands it (physics.js

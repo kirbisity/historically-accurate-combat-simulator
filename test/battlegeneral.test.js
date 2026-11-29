@@ -363,6 +363,15 @@ test('the hand-off of a man who began as an ordinary fighter: the nearest the sa
   assert.equal(isCommander(world, next), false);
 });
 
+test('the hand-off after the commander fell: never the AI successor leading the side, though he stands nearest', () => {
+  const { world, fallen, near } = handOffField([1, 2, 3]);
+  // The commander (the man played) fell and is demoted; the AI appointed the man nearest him as its general (ai.js keepGenerals).
+  fallen.state = 'out';
+  demote(world, 'red');
+  world.generals = { red: { id: near[0].id, fellAt: null, fellWhere: null, threat: null, guards: [] } };
+  assert.equal(handOffTarget(world, fallen), near[1], 'the nearest who is not the AI general');
+});
+
 test('the order bar: barred (greyed) for a man of a side big enough for orders who is not its general; not for the general, nor outside Battle Mode', () => {
   const world = customWorld(20);
   const general = world.fighters[world.commanders.red];

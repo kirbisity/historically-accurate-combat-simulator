@@ -112,5 +112,8 @@ test('Settings reaches the sound, the face customizer, the controls, Level Mode 
     byId.home.all((node) => node.tag === 'button' && /Settings/.test(node.text))[0].onclick();
     buttons('Level Mode')[0].onclick();
     assert.equal(byId['stages-screen'].hidden, false, 'Level Mode opens the stage list');
+    // Its Back goes to Settings, where it was opened from, not home.
+    byId['stages-screen'].all((node) => node.tag === 'button' && node.className === 'back')[0].onclick();
+    assert.equal(byId['settings-screen'].hidden, false, 'Back from Level Mode lands on Settings');
   });
 });

@@ -13,14 +13,18 @@ const heightOf = (fighter, index) => fighter.x[index * 3 + 1];
 const overHead = (fighter, side) => heightOf(fighter, P[`${side}Hand`]) - (heightOf(fighter, P.head) + fighter.radius[P.head]);
 const weaponHand = (fighter) => (fighter.weapon?.held ? fighter.weapon.main : 'r');
 
-/** Four men of `preset` against four heavyweights, the first red man the one who gives the orders, the sides well apart. */
-function squad(preset, seed = 3) {
+/** Four men of `preset` against four heavyweights, the first red man the one who gives the orders, the sides well apart; in Battle Mode unless `battleMode` is false. */
+function squad(preset, seed = 3, battleMode = true) {
   const entries = [
     ...Array.from({ length: 4 }, () => ({ inputs: structuredClone(PRESETS[preset]), corner: 'red' })),
     ...Array.from({ length: 4 }, () => ({ inputs: structuredClone(PRESETS.heavy), corner: 'blue' })),
   ];
   // (No standards: the first man would bear his side's in his hands in place of his own weapon.)
   const world = createWorld(entries, { seed, arena: { halfX: 40, halfZ: 40 }, rules: { noStandards: true } });
+  // (Battle Mode: the gesture is a general's to his army, nowhere else.)
+  world.battleMode = battleMode;
+  // (Each side's first man its commander, as armGenerals would make him: in Battle Mode only he gives the gesture.)
+  if (battleMode) world.commanders = { red: world.fighters[0].id, blue: world.fighters[4].id };
   world.fighters.forEach((fighter, index) => placeFighter(fighter, fighter.corner === 'red' ? -14 : 14, (index % 4) * 2 - 3));
   // (Settled into his guard before anything is asked of him.)
   advance(world, 0.5);
@@ -47,6 +51,18 @@ test('an order given: the weapon hand up over his head within 0.4 s, back down b
   const after = watch(world, general, side, 1.2);
   assert.ok(after.end < 0, `back below his head by 1.6 s (${after.end.toFixed(2)} m)`);
   assert.equal(general.rally, null, 'the gesture over');
+});
+
+test('outside Battle Mode (a Story or Level squad) the order is given but no gesture: his hands stay as they were', () => {
+  const { world, general } = squad('maceShield', 3, false);
+  const twin = squad('maceShield', 3, false).world;
+  assert.ok(giveOrder(world, general, 'hold'), 'the order is given');
+  assert.ok(!general.rally, 'no gesture set on him');
+  for (let t = 0; t < 1; t += 0.1) {
+    advance(world, 0.1);
+    advance(twin, 0.1);
+  }
+  for (const index of [P.rHand, P.lHand]) assert.equal(heightOf(general, index), heightOf(twin.fighters[0], index), 'his hands as a man given no order');
 });
 
 test('a two-handed weapon goes up in both hands; Hold fire and Free raise it too', () => {

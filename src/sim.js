@@ -75,7 +75,7 @@ export function createSim(setup, level = simLevel(setup)) {
   // and his guards (battlegeneral.js), from the setup, so a replay makes them again. (Before the large-battle count: a
   // custom battle's guards are men on the field.)
   // (A custom battle's guards are their general's faction's retainers: randomarmy.js guardRetainer.)
-  if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom), retainer: guardRetainer });
+  if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom), retainer: guardRetainer, guards: level?.guards ?? null });
   world.largeBattle = setup.largeBattle ?? (Boolean(level?.custom) && world.fighters.length > CUSTOM_BATTLE.tableFrom);
   return world;
 }
