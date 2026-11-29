@@ -161,6 +161,11 @@ export const UI_SQUAD = {
   'muster.ed.women': { en: 'Men to women', zh: '男女比例' },
   'muster.ed.allMen': { en: 'all men', zh: '全是男子' },
   'muster.ed.allWomen': { en: 'all women', zh: '全是女子' },
+  // (One fighter, the Deadliest Warrior screen's editor: the same slider with two stops.)
+  'muster.ed.sex': { en: 'Man or woman', zh: '男或女' },
+  'muster.ed.man': { en: 'a man', zh: '男子' },
+  'muster.ed.woman': { en: 'a woman', zh: '女子' },
+  'muster.ed.was': { en: 'was {n}', zh: '原 {n}' },
   'muster.ed.share': { en: '{n}% women', zh: '女子占 {n}%' },
   'muster.ed.perMan': { en: 'a man · was {n}', zh: '每人 · 原 {n}' },
   'muster.ed.onField': { en: '{arm} · {n} on the field', zh: '{arm} · 场上 {n} 人' },
