@@ -26,14 +26,14 @@ export const HEAD_TUCK = {
   facing: 0.5,
 };
 
-/** The triangles of the visible meshes under `roots`, in `frame`'s space (flat [ax, ay, az, bx, ...], 9 a triangle). */
-export function headTuckTriangles(roots, frame) {
+/** The triangles of the visible meshes under `roots` (but those `skip` names), in `frame`'s space (flat [ax, ay, az, bx, ...], 9 a triangle). */
+export function headTuckTriangles(roots, frame, skip = null) {
   const toFrame = new THREE.Matrix4().copy(frame.matrixWorld).invert();
   const out = [];
   const p = new THREE.Vector3();
   for (const root of roots) {
     root.traverse((mesh) => {
-      if (!mesh.isMesh || mesh.userData.outline || !mesh.visible || !mesh.geometry?.attributes.position) return;
+      if (!mesh.isMesh || mesh.userData.outline || !mesh.visible || !mesh.geometry?.attributes.position || skip?.(mesh)) return;
       for (let node = mesh.parent; node && node !== root; node = node.parent) if (!node.visible) return;
       const matrix = new THREE.Matrix4().multiplyMatrices(toFrame, mesh.matrixWorld);
       const position = mesh.geometry.attributes.position;
@@ -82,9 +82,9 @@ export function headTuckRay(o, d, tris, t) {
  * The worn pieces' triangles in `frame`'s space sorted into cells of HEAD_TUCK.cell for looking up (`tris`, `cells`, `key`),
  * or null when there are none.
  */
-export function headTuckGrid(roots, frame) {
+export function headTuckGrid(roots, frame, skip = null) {
   const spec = HEAD_TUCK;
-  const tris = headTuckTriangles(roots, frame);
+  const tris = headTuckTriangles(roots, frame, skip);
   if (!tris.length) return null;
   const cells = new Map();
   const key = (x, y, z) => `${x}|${y}|${z}`;

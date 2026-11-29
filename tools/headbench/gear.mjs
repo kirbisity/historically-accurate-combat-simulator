@@ -58,7 +58,7 @@ for (const name of wanted) {
     const row = { key: `${name}/${face}`, ...result };
     appendFileSync(out, JSON.stringify(row) + '\n');
     const look = result.look ?? {};
-    console.log(row.key, result.error ?? `${result.head ? `head rest ${result.head.rest} mean ${result.head.mean} max ${result.head.max} | ` : ''}cut ${look.cut} dent ${look.dent} (${look.cutMax} mm) eye ${look.eye} brow ${look.brow}${look.closed ? " closed" : ""}${look.fit ? ' fit ' + JSON.stringify(look.fit) : ''}`);
+    console.log(row.key, result.error ?? `${result.head ? `head rest ${result.head.rest} mean ${result.head.mean} max ${result.head.max} | ` : ''}cut ${look.cut} dent ${look.dent} (${look.cutMax} mm) eye ${look.eye} brow ${look.brow}${look.closed ? " closed" : ""}${look.cut && process.env.WHERE ? ' at ' + JSON.stringify(look.cutAt) : ''}${look.fit ? ' fit ' + JSON.stringify(look.fit) : ''}`);
   }
 }
 console.log('errors:', JSON.stringify(page.errors.slice(0, 8)).slice(0, 800));

@@ -84,9 +84,11 @@ export const HEAD_FIT = {
   // A point seen through a piece whose normal leans up more than this (its cosine with the upright) is the crown standing up
   // through the piece's top: the piece is raised for it, not widened.
   crown: 0.6,
-  // A soft piece laid over the head: the head's outline seen from its middle, in cells of this many steps round and up and
-  // down; the cloth within `reach` (head radii) inside it laid out onto it, `gap` (m) over it.
-  cloth: { around: 48, up: 24, reach: 0.35, centre: 0.1 },
+  // A soft piece laid over the head: the head's outline seen from its middle (`centre` head radii up), in cells of this many
+  // steps round and up and down; the cloth within `reach` (head radii) inside it laid out onto it, `gap` (m) over it. The
+  // reach is a hood's wrap under a broad jaw, which lay as deep as 5 cm inside it seen from the middle; cloth deeper than
+  // that is no part of what lies on the head.
+  cloth: { around: 48, up: 24, reach: 0.6, centre: 0.1 },
   // Where a point drawn in under a piece is looked at from (the head's frame: x ahead, y up, z left): in front, at three
   // quarters, the sides, from over and under the front; seen if a look from any of these at it is not met by the piece.
   views: [[1, 0, 0], [0.7, 0, 0.7], [0.7, 0, -0.7], [0, 0, 1], [0, 0, -1], [0.8, 0.6, 0], [0.8, -0.6, 0]],
@@ -258,8 +260,11 @@ function headFitSeen(grid, points) {
 function headFitGrid(head, piece) {
   piece.updateMatrix();
   head.group.updateWorldMatrix(true, true);
-  return headTuckGrid([piece], head.group);
+  return headTuckGrid([piece], head.group, headFitHangs);
 }
+
+/** A piece's hanging part (a mail coif or aventail, a cloth hood under a hat: wardrobe.js `userData.hangs`): soft. */
+const headFitHangs = (mesh) => Boolean(mesh.userData.hangs);
 
 /**
  * Fit a worn piece (`piece`, a child of the head's group) of kind `kind` to the head (face.js buildHead's view) by
@@ -305,6 +310,8 @@ function headFitPiece(head, piece, kind, r) {
     done.laid = layHeadgear(head, piece, points, r);
     return done;
   }
+  // (A rigid piece's hanging parts, its coif, aventail or hood, are cloth or mail: laid over the head after it is sized.)
+  const laid = () => { done.laid = layHeadgear(head, piece, points, r, headFitHangs); };
   // (Each pass made larger by what the points seen ask, and raised where the crown stands up through its top (a flat cap's,
   // a beret's: widening does nothing there); a pass that leaves as many seen as before, none less deep, is undone and the
   // fitting stops: what is left does not go by widening, a part of the piece that lies across the face.)
@@ -359,15 +366,16 @@ function headFitPiece(head, piece, kind, r) {
     };
     grid = headFitGrid(head, piece);
   }
+  laid();
   return done;
 }
 
 /**
- * A soft piece laid over the head: every point of its cloth that lies within HEAD_FIT.cloth.reach inside the head's
- * outline (seen from the head's middle) is laid out onto it, HEAD_FIT.gap over it. Each mesh's geometry is its own first.
- * Returns how many points were moved.
+ * A soft piece laid over the head (or only its meshes `only` names): every point of its cloth that lies within
+ * HEAD_FIT.cloth.reach inside the head's outline (seen from the head's middle) is laid out onto it, HEAD_FIT.gap over it.
+ * Each mesh's geometry is its own first. Returns how many points were moved.
  */
-function layHeadgear(head, piece, points, r) {
+function layHeadgear(head, piece, points, r, only = null) {
   const spec = HEAD_FIT.cloth;
   const centre = new THREE.Vector3(0, spec.centre * r, 0);
   const cell = (x, y, z) => {
@@ -399,7 +407,7 @@ function layHeadgear(head, piece, points, r) {
   const p = new THREE.Vector3();
   let moved = 0;
   piece.traverse((mesh) => {
-    if (!mesh.isMesh || mesh.userData.outline || !mesh.geometry?.attributes.position) return;
+    if (!mesh.isMesh || mesh.userData.outline || !mesh.geometry?.attributes.position || (only && !only(mesh))) return;
     const matrix = new THREE.Matrix4().multiplyMatrices(toHead, mesh.matrixWorld);
     const back = new THREE.Matrix4().copy(matrix).invert();
     const position = mesh.geometry.attributes.position;

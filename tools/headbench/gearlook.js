@@ -31,7 +31,7 @@ window.__gearLook = {
     const blocked = (from, direction, far) => { caster.set(from, direction); caster.far = far; return caster.intersectObjects(meshes, false)[0] ?? null; };
     // The viewers: in front, at three-quarters each side, the sides, from above and below the front (head frame: x ahead, z left).
     const views = [[1, 0, 0], [0.7, 0, 0.7], [0.7, 0, -0.7], [0, 0, 1], [0, 0, -1], [0.8, 0.6, 0], [0.8, -0.6, 0]].map((v) => new THREE.Vector3(...v).transformDirection(toWorld));
-    let cut = 0; let dent = 0; let cutMax = 0; const p = new THREE.Vector3(); const n = new THREE.Vector3(); const o = new THREE.Vector3();
+    let cut = 0; let dent = 0; let cutMax = 0; const cutAt = []; const p = new THREE.Vector3(); const n = new THREE.Vector3(); const o = new THREE.Vector3();
     for (let i = 0; i < free.length / 3; i += 1) {
       const moved = Math.hypot(tucked[3 * i] - free[3 * i], tucked[3 * i + 1] - free[3 * i + 1], tucked[3 * i + 2] - free[3 * i + 2]) * scale;
       if (moved < 0.001) continue;
@@ -40,7 +40,7 @@ window.__gearLook = {
       const seen = views.some((v) => v.dot(n) > 0.2 && !blocked(o.copy(p).addScaledVector(v, 0.0005), v, 0.5));
       if (!seen) continue;
       dent += 1; cutMax = Math.max(cutMax, moved * 1000);
-      if (moved >= 0.005) cut += 1;
+      if (moved >= 0.005) { cut += 1; const local = p.clone().applyMatrix4(new THREE.Matrix4().copy(toWorld).invert()).divideScalar(r / scale); cutAt.push([...local.toArray().map((v) => +v.toFixed(2)), +(moved * 1000).toFixed(0)]); }
     }
     // The eyes and the brows (the atlas rows headfit.js reads), in the head frame.
     const back = new THREE.Matrix4().copy(toWorld).invert().multiply(world);
@@ -66,6 +66,6 @@ window.__gearLook = {
     const rims = [rimOver(Math.abs(eye.z)), rimOver(-Math.abs(eye.z))].filter((y) => y !== null);
     const rim = rims.length ? Math.min(...rims) : null;
     const cm = (value) => (value === null ? null : +((value * scale) * 100).toFixed(2));
-    return { cut, dent, cutMax: +cutMax.toFixed(1), eye: rim === null ? null : cm(rim - eye.y), brow: rim === null ? null : cm(rim - brow.y), closed: rim !== null && rim <= eye.y + 0.001 * r / scale, hit: this.hits, eyeAt: eye.clone().divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) };
+    return { cut, dent, cutMax: +cutMax.toFixed(1), cutAt: cutAt.filter((_, k) => k % Math.max(1, Math.floor(cutAt.length / 8)) === 0), eye: rim === null ? null : cm(rim - eye.y), brow: rim === null ? null : cm(rim - brow.y), closed: rim !== null && rim <= eye.y + 0.001 * r / scale, hit: this.hits, eyeAt: eye.clone().divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) };
   },
 };
