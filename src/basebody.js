@@ -143,9 +143,11 @@ export const BASE_BODY = {
   // line's lowest point read; its top `rise` above the line all round, its points from `band` under the line up spread over
   // that height; out or in to the head's wall run on below the line (to the scan's neck's ring at row `throat` where the skin
   // between them is a floor, under the jaw) less `margin`, and above the line drawn in, `inward` times `rise` at its top; what
-  // stands past `reach` of the line's outline (the trapezius' slope) left where it is. Its normals from `shade` head radii under the
+  // stands past `reach` of the line's outline (the trapezius' slope) left where it is. (`margin` is 3 mm: the head's own skin
+  // runs down from its jaw line onto the neck and into it, headlattice.js HEAD_LATTICE.skirt, and the neck's top is kept clear
+  // inside the head's wall for it; at half a millimetre the two lay in one another's surface and came through in patches.) Its normals from `shade` head radii under the
   // line up blended into the head's wall's (loftbody.js): lit as the head is where it meets it.
-  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.005, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3 },
+  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3 },
   // The head as it is drawn on its joint (render.js HEAD_SCALE, HEAD_SEAT), in head radii (body.js headRadius, 0.055 of
   // stature: 96 mm on a man of 1.75 m). `size` and `seat`: 1.12 of the radius and 0.18 of a radius under the joint, as the
   // helmets and the neck's top were fitted. `lift`: how far above that seat it is drawn, and `smaller`: the share taken off

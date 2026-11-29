@@ -136,7 +136,10 @@ test('the skull proportions and atlas marks repeated here are the source\'s', as
   assert.deepEqual(HEAD_SKULL, SKULL);
 });
 
-test('the head is closed by a lid along its jaw line: every point past the line on the height of its column\'s point of it, drawn in towards the line\'s middle', () => {
+test('under its jaw line the head\'s skin runs down into the neck (the skirt): each row lower and no further out than the wall run on, the last ring inside the neck\'s course, the closing row one point; no triangle of it turned over, on the head of no face and on reference faces\' own', async () => {
+  const { BASE_BODY, headJawLine } = await import('../src/basebody.js');
+  const { baseWeightsFor } = await import('../src/facebases.js');
+  const { faceHeadResidual } = await import('../src/faceheads.js');
   for (const female of [false, true]) {
     const lattice = headLattice(HEAD_GRID_DATA, female ? 'female' : 'male');
     const open = build(female, { lid: false });
@@ -144,23 +147,46 @@ test('the head is closed by a lid along its jaw line: every point past the line 
     const stride = closed.positions.length / 3 / lattice.rows.length;
     const lidRow = lattice.rows.reduce((best, row, index) => (Math.abs(row - HEAD_LATTICE.lid) < Math.abs(lattice.rows[best] - HEAD_LATTICE.lid) ? index : best), 0);
     const at = (head, row, column) => head.positions.slice((row * stride + column) * 3, (row * stride + column) * 3 + 3);
-    // (Above the line and on it, the head as it was.)
-    for (let row = 0; row <= lidRow; row += 1) for (let column = 0; column < stride; column += 7) assert.deepEqual(at(closed, row, column), at(open, row, column));
-    const middle = [0, 2].map((axis) => Array.from({ length: stride }, (_, column) => at(closed, lidRow, column)[axis]).reduce((a, b) => a + b, 0) / stride);
-    for (let row = lidRow + 1; row < lattice.rows.length; row += 1) {
-      for (let column = 0; column < stride; column += 1) {
-        const [line, p] = [at(closed, lidRow, column), at(closed, row, column)];
-        assert.ok(Math.abs(p[1] - line[1]) < 1e-9, 'on the line\'s height');
-        assert.ok(Math.hypot(p[0] - middle[0], p[2] - middle[1]) <= Math.hypot(line[0] - middle[0], line[2] - middle[1]) + 1e-9, 'no further out than the line');
+    // (Above the line and on it, the head as it was, but for its wall kept clear of the neck's top: a millimetre or two.)
+    for (let row = 0; row <= lidRow; row += 1) for (let column = 0; column < stride; column += 7) at(closed, row, column).forEach((value, axis) => assert.ok(Math.abs(value - at(open, row, column)[axis]) < 0.03, `row ${row}: ${Math.abs(value - at(open, row, column)[axis]).toFixed(3)} from the open head`));
+    const line = headJawLine(female, null);
+    const { margin } = BASE_BODY.neckUnder;
+    const last = lattice.rows.length - 2;
+    const sexes = female ? ['british-w3', 'thai-w1', 'japanese-w4'] : ['japanese-m2', 'uzbek-m2', 'westAfrican-m1'];
+    const heads = [closed, ...sexes.map((face) => build(female, { weights: baseWeightsFor(face.replace(/-[mw][1-4]$/, ''), female ? 'female' : 'male'), residual: faceHeadResidual(face) })), build(female, { coarse: true })];
+    heads.forEach((head, which) => {
+      const { rowCount, stride: wide, lidRow: rim } = head.grid;
+      const point = (row, column) => head.positions.slice((row * wide + column) * 3, (row * wide + column) * 3 + 3);
+      const ring = rowCount - 2;
+      for (let column = 0; column < wide; column += 1) {
+        for (let row = rim + 1; row <= ring; row += 1) assert.ok(point(row, column)[1] < point(row - 1, column)[1] + 1e-9, `head ${which}: the skirt goes down, row by row`);
+        const end = point(ring, column);
+        const here = line(Math.atan2(Math.abs(end[2]), end[0]));
+        const course = here.fill + here.slope * (end[1] - here.y) - margin;
+        assert.ok(Math.hypot(end[0], end[2]) < course - HEAD_LATTICE.skirt.inset * 0.5, `head ${which}: the skirt's last ring ${(course - Math.hypot(end[0], end[2])).toFixed(3)} inside the neck's course`);
+        assert.deepEqual(point(rowCount - 1, column), point(rowCount - 1, 0), 'the closing row is one point');
       }
-    }
-    // (The scan's neck stood well under the line: a man's chin's underside is at about 1.2 head radii under its middle.)
+      // (No triangle of the jaw's last rows or the skirt turned over: each faces the way its corners' normals do.)
+      let turned = 0;
+      for (let k = 0; k < head.indices.length; k += 3) {
+        const corners = [head.indices[k], head.indices[k + 1], head.indices[k + 2]];
+        if (corners.some((index) => Math.floor(index / wide) < rim - 2 || Math.floor(index / wide) > ring)) continue;
+        const [a, b, c] = corners.map((index) => head.positions.slice(index * 3, index * 3 + 3));
+        const [e1, e2] = [[b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]];
+        const face = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const mean = [0, 1, 2].map((axis) => corners.reduce((sum, index) => sum + head.normals[index * 3 + axis], 0));
+        if (Math.hypot(...face) > 1e-12 && face[0] * mean[0] + face[1] * mean[1] + face[2] * mean[2] < 0) turned += 1;
+      }
+      assert.equal(turned, 0, `head ${which}: ${turned} triangles of the skirt turned over`);
+    });
+    void last;
+    // (The scan's neck stood well under the line; the skirt ends a centimetre or so under it.)
     const lowest = (head) => Math.min(...head.positions.filter((_, index) => index % 3 === 1));
-    assert.ok(lowest(open) < lowest(closed) - 0.2, `${female ? 'female' : 'male'}: the lid takes up the scan's neck`);
+    assert.ok(lowest(open) < lowest(closed) - 0.1, `${female ? 'female' : 'male'}: the skirt takes up the scan's neck`);
     // (No ink outline from the line down, a full one well above it; the line lit as the wall above it, near the scan's own neck's
     // (at least 0.68 of the way round; averaged with the lid's it fell to 0.2 on the man), not rounded into the lid.)
     const inkAt = (row) => closed.ink[row * stride];
-    for (let row = lidRow; row < lattice.rows.length; row += 1) assert.equal(inkAt(row), 0, 'no ink on the lid');
+    for (let row = lidRow; row < lattice.rows.length; row += 1) assert.equal(inkAt(row), 0, 'no ink on the skirt');
     assert.equal(inkAt(lidRow - 4), 1, 'ink above the line');
     for (let column = 0; column < stride; column += 5) {
       const [normal, scan] = [closed, open].map((head) => head.normals.slice((lidRow * stride + column) * 3, (lidRow * stride + column) * 3 + 3));

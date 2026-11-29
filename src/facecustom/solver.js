@@ -645,8 +645,9 @@ export function faceSculptor(face) {
 /**
  * A made head's expressions, ready to be mixed each frame: `head` the head model's mesh (buildLatticeHead's or
  * buildFallbackHead's, built with a sculptor), `scale` the mesh's units per unit radius (three axes). Returns
- * { offsets: Float32Array (three a point), set(weights): whether the offsets changed }. The lid under the jaw
- * (headlattice.js) follows its rim, so an open jaw does not tear it.
+ * { offsets: Float32Array (three a point), set(weights): whether the offsets changed }. The skin under the jaw
+ * (headlattice.js HEAD_LATTICE.skirt) follows its rim, less by the row down to its landing on the neck, which stays:
+ * an open jaw does not tear it or lift it off the neck.
  */
 export function headExpressions(head, scale) {
   const unit = new Float32Array(head.unit.length * 3);
@@ -661,7 +662,7 @@ export function headExpressions(head, scale) {
       shape.index.forEach((vertex, k) => { if (Math.floor(vertex / stride) <= lidRow) kept.push([vertex, shape.delta[k * 3], shape.delta[k * 3 + 1], shape.delta[k * 3 + 2]]); });
       for (let row = lidRow + 1; row < rowCount; row += 1) {
         const share = 1 - (rows[row] - rows[lidRow]) / (rows[rowCount - 1] - rows[lidRow]);
-        for (const [column, k] of rim) kept.push([row * stride + column, shape.delta[k * 3] * share, shape.delta[k * 3 + 1], shape.delta[k * 3 + 2] * share]);
+        for (const [column, k] of rim) kept.push([row * stride + column, shape.delta[k * 3] * share, shape.delta[k * 3 + 1] * share, shape.delta[k * 3 + 2] * share]);
       }
       shape.index = Uint32Array.from(kept.map((entry) => entry[0]));
       shape.delta = Float32Array.from(kept.flatMap((entry) => entry.slice(1)));

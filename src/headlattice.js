@@ -14,6 +14,7 @@
 
 import { FACE_MORPH, faceMarks, morphHeadPoint } from './facemorph.js';
 import { PHOTO_HEAD, faceStructure, headSmooth, photoLandmarks } from './photohead.js';
+import { BASE_BODY, headJawLine } from './basebody.js';
 
 export const HEAD_LATTICE = {
   // The face's shadow is painted only this far round from the face's middle (share of the way round), as on the drawn head.
@@ -35,6 +36,26 @@ export const HEAD_LATTICE = {
   // scan's neck is taken up into a lid: the body's own neck meets the head along it. The scan's neck stood out of the body's
   // in front and at the sides (by up to 40 mm under a man's chin) and the two crossed at a glancing angle in a ragged seam.
   lid: 0.88,
+  // The head's skin under that line (the `skirt`): the rows past it run from the head's own jaw line, in the wall's own
+  // direction there, round under the jaw and down onto the body's neck, which is drawn to the jaw line of the head of no
+  // particular face (basebody.js headJawLine, neckUnderHead) whoever's head it carries: a face's own jaw stands a few
+  // millimetres wider, narrower, higher or lower than that line (4 mm out and 5 mm down among the reference faces), and
+  // closed by a flat lid across its own line its rim stood proud of the neck as a shelf with a hard edge, or the neck's
+  // top stood out of it as a collar. In head radii:
+  //   `drop`   how far under the lower of the two lines the skirt ends: `steep` times what the head's own line stands
+  //            out of (or inside) the neck's course there, within these two (a wall a few millimetres proud comes in over
+  //            a centimetre and no steeper; the floor under the chin turns down within a centimetre and a quarter, where
+  //            the neck is still drawn to the head's course whatever the body's build);
+  //   `inset`  how far inside the neck's course its last ring ends, and `lean` how much of its direction there is inward
+  //            (against one part down the neck): the skirt goes into the neck at an angle, well inside it by its end.
+  //            The neck is a few hundred points and its flat triangles lie up to 2.5 mm inside their corners; a skirt
+  //            laid along it, half a millimetre inside, came through it in ragged patches;
+  //   `cover`  how far outside the neck's top (which runs up inside the head by neckUnder.rise) the head's wall is kept,
+  //            where a narrow jaw's would have let it through;
+  //   `lit`    how far outside the neck's course (head radii) the skirt's normals begin to turn into the neck's own
+  //            there (the head's wall run on: neckUnderHead lights the neck's top by it), all of it from the course in:
+  //            lit alike where the one goes into the other.
+  skirt: { drop: [0.08, 0.12], steep: 2, inset: 0.05, lean: 0.7, cover: 0.015, lit: 0.08 },
   // The ink outline (toon.js outlineFor) fades out from `ink` (row) down to the lid: the head's skin runs on into the neck's
   // there, and an outline along the lid's rim drew a dark line round the neck at the join.
   ink: 0.835,
@@ -275,28 +296,71 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
   const sculpted = sculpt ? sculpt({ points: formed, uvs: formed.flatMap((_, vertex) => [0.5 + dus[vertex % stride], 1 - rows[Math.floor(vertex / stride)]]), rowCount: rows.length, stride }) : null;
   const finalUnit = sculpted ? sculpted.points : formed;
   const final = finalUnit.map((p) => [p[0] * skull[0] * radius, p[1] * skull[1] * radius, p[2] * skull[2] * radius]);
-  // The scan's neck under the jaw line taken up into a lid across it (HEAD_LATTICE.lid): the body's neck is drawn to meet the
-  // head there (basebody.js neckUnderHead). Each column's points past the line on its point of the line, drawn in towards the
-  // line's middle by how far past it they were; the line's own points stay.
+  // The scan's neck under the jaw line is not drawn: the body's neck is drawn to meet the head there (basebody.js
+  // neckUnderHead), to the jaw line of the head of no particular face. This head's own skin is run onto that neck
+  // (HEAD_LATTICE.skirt): its wall kept outside the neck's top; each column's rows past the line on a curve that leaves
+  // the head's own line in the wall's direction and lands on the neck's course in the neck's, the last ring a little
+  // inside the neck; the very last row closes the ring inside the neck (an open jaw or a turned head shows no hole).
   const lidRow = nearestRow(HEAD_LATTICE.lid);
-  // (The wall's own surface run on past the lid's rim, for the normals there: the rim is lit as the wall above it is, and as
-  // the neck that carries on below it, not rounded off into the lid.)
-  const wall = final.slice();
-  for (let row = lidRow + 1; lid && row < rows.length; row += 1) {
+  const skirted = lid && lidRow > 0 && lidRow < rows.length - 2;
+  const landing = new Array(stride).fill(null);
+  if (skirted) {
+    const { drop, steep, inset, lean, cover } = HEAD_LATTICE.skirt;
+    const { rise, margin, inward } = BASE_BODY.neckUnder;
+    const line = headJawLine(female, morph ?? null);
+    // (The neck's course at a height, head radii from the head's upright axis: neckUnderHead's `edge`.)
+    const course = (at, y) => at.fill + at.slope * (y - at.y) - margin - (inward * Math.max(0, y - at.y) ** 2) / rise;
+    const polar = (p) => { const rho = Math.hypot(p[0], p[2]); return { rho, y: p[1] / radius, r: rho / radius, at: line(Math.atan2(Math.abs(p[2]), p[0])) }; };
+    for (let row = 0; row <= lidRow; row += 1) {
+      for (let column = 0; column < stride; column += 1) {
+        const p = final[row * stride + column];
+        const { rho, y, r, at } = polar(p);
+        if (y > at.y + rise || rho < 1e-9) continue;
+        const least = course(at, y) + cover;
+        if (r < least) final[row * stride + column] = [(p[0] * least) / r, p[1], (p[2] * least) / r];
+      }
+    }
+    const last = rows.length - 2;
     for (let column = 0; column < stride; column += 1) {
       const [rim, above] = [final[lidRow * stride + column], final[(lidRow - 1) * stride + column]];
-      const steps = (rows[row] - rows[lidRow]) / (rows[lidRow] - rows[lidRow - 1]);
-      wall[row * stride + column] = rim.map((value, axis) => value + (value - above[axis]) * steps);
+      const { rho, y, r, at } = polar(rim);
+      const out = rho > 1e-9 ? [rim[0] / rho, rim[2] / rho] : [1, 0];
+      const proud = Math.abs(r - (at.fill + at.slope * (y - at.y)));
+      const y1 = Math.min(at.y, y) - Math.min(drop[1], Math.max(drop[0], steep * proud));
+      const r1 = Math.max(0, at.fill + at.slope * (y1 - at.y) - margin - inset);
+      const end = [out[0] * r1 * radius, y1 * radius, out[1] * r1 * radius];
+      const chord = Math.hypot(end[0] - rim[0], end[1] - rim[1], end[2] - rim[2]);
+      const unitOf = (v) => { const length = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((value) => value / length); };
+      const leave = unitOf(rim.map((value, axis) => value - above[axis]));
+      const arrive = unitOf([(-at.slope - lean) * out[0], -1, (-at.slope - lean) * out[1]]);
+      landing[column] = { arrive, normal: unitOf([out[0], -at.slope, out[1]]), outside: (p) => Math.hypot(p[0], p[2]) / radius - course(at, p[1] / radius) };
+      for (let row = lidRow + 1; row <= last; row += 1) {
+        const s = (row - lidRow) / (last - lidRow);
+        const [h0, h1, h2, h3] = [2 * s ** 3 - 3 * s ** 2 + 1, s ** 3 - 2 * s ** 2 + s, -2 * s ** 3 + 3 * s ** 2, s ** 3 - s ** 2];
+        final[row * stride + column] = [0, 1, 2].map((axis) => h0 * rim[axis] + h1 * chord * leave[axis] + h2 * end[axis] + h3 * chord * arrive[axis]);
+      }
     }
   }
-  if (lid && lidRow < rows.length - 1) {
+  // (The skirt's own surface run on past its last ring in the neck's direction, for the normals there: not bent by the
+  // closing row.)
+  const wall = final.slice();
+  if (skirted) {
+    const [ringRow, closing] = [rows.length - 2, rows.length - 1];
+    const step = radius * 0.05;
+    const centre = [0, 1, 2].map((axis) => final.slice(ringRow * stride, closing * stride).reduce((sum, p) => sum + p[axis], 0) / stride);
+    for (let column = 0; column < stride; column += 1) {
+      wall[closing * stride + column] = final[ringRow * stride + column].map((value, axis) => value + landing[column].arrive[axis] * step);
+      final[closing * stride + column] = [centre[0], centre[1] + step, centre[2]];
+    }
+  } else if (lid && lidRow < rows.length - 1) {
+    // (A lattice with no rows to spare under the line: a flat lid across it, as before.)
     const ring = Array.from({ length: stride }, (_, column) => final[lidRow * stride + column]);
-    const middle = [0, 2].map((axis) => ring.reduce((sum, p) => sum + p[axis], 0) / stride);
+    const centre = [0, 2].map((axis) => ring.reduce((sum, p) => sum + p[axis], 0) / stride);
     for (let row = lidRow + 1; row < rows.length; row += 1) {
       const share = (rows[row] - rows[lidRow]) / (rows[rows.length - 1] - rows[lidRow]);
       for (let column = 0; column < stride; column += 1) {
         const p = ring[column];
-        final[row * stride + column] = [p[0] + (middle[0] - p[0]) * share, p[1], p[2] + (middle[1] - p[2]) * share];
+        final[row * stride + column] = [p[0] + (centre[0] - p[0]) * share, p[1], p[2] + (centre[1] - p[2]) * share];
       }
     }
   }
@@ -326,7 +390,20 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
     if (du >= band.round[0] && du <= band.round[1] && row >= band.rows[0] && row <= band.rows[1]) sides.push(vertex);
   });
   const normals = gridNormals(final, rows.length, stride);
-  if (lid) normals.set(gridNormals(wall, rows.length, stride).subarray(0, (lidRow + 1) * stride * 3));
+  if (skirted) {
+    // (The skirt lit as its own surface where it leaves the jaw and as the neck where it goes into it.)
+    const last = rows.length - 2;
+    normals.set(gridNormals(wall, rows.length, stride).subarray(0, (last + 1) * stride * 3));
+    for (let row = lidRow + 1; row <= last; row += 1) {
+      for (let column = 0; column < stride; column += 1) {
+        const at = (row * stride + column) * 3;
+        const share = 1 - headSmooth(0, HEAD_LATTICE.skirt.lit, landing[column].outside(final[row * stride + column]));
+        const mixed = [0, 1, 2].map((axis) => normals[at + axis] * (1 - share) + landing[column].normal[axis] * share);
+        const length = Math.hypot(mixed[0], mixed[1], mixed[2]) || 1;
+        for (let axis = 0; axis < 3; axis += 1) normals[at + axis] = mixed[axis] / length;
+      }
+    }
+  }
   const ink = rows.flatMap((row) => new Array(stride).fill(lid ? 1 - headSmooth(HEAD_LATTICE.ink, HEAD_LATTICE.lid, row) : 1));
   return {
     positions: final.flat(),
