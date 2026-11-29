@@ -219,7 +219,8 @@ export const HAIR_MASS = {
  *        (rad from the face) a blunt cut's sides run before the back's length begins (1.45: before the ear).
  *   parts: what else is drawn (see buildHairParts).
  *   texture: 'straight' (the default), 'wavy', 'curly', 'coily'; `wave` { wave, length }: its own waves' height and length
- *        in place of the texture's; `curl` { radius, pitch, from }: its own curls (hairlocks.js layCurl). colour: the style's own (a powdered wig), else the
+ *        in place of the texture's; `curl` { radius, pitch, from, calm }: its own curls (hairlocks.js layCurl;
+ *        `calm`, how much the combed hair under them waves, HAIR_LOCKS.curlCalm). colour: the style's own (a powdered wig), else the
  *        fighter's. length: the painted scalp's class (photohair.js); stubble: how dense the painted scalp is where it is
  *        shaved to stubble (an undercut's sides: the crop's density otherwise). scalp: what of the scalp is shaved bare ('pate': the
  *        front and crown; 'front': the forehead back to the crown; 'band': a band over the top). drawn: the nearest style of
@@ -305,8 +306,11 @@ export const HAIR_SHAPES = {
   renaissanceCurls: {
     cap: { crown: 0.16, edge: 0.09, round: [1.15, 1.25, 1.25, 1.25, 0.04] },
     hang: { fringe: 0.52, sides: -0.95, back: -1.35, flare: 0.1 },
-    // (Big soft curls, three fingers across, curling from near the root all over the head.)
-    curl: { radius: 0.15, pitch: 0.42, from: 0.2 },
+    // (Big soft curls, three fingers across, curling from the root all over the head: wound up over 0.08 r, the crown is
+    // curls as the reference's; over 0.2 the curls rooted on the crown lay flat across it before they turned, and the crown
+    // read as combed straight hair over a head of curls.)
+    // (`calm` 1: the hair under the curls over the crown waves as the texture does, not combed flat.)
+    curl: { radius: 0.15, pitch: 0.42, from: 0.08, calm: 1 },
     texture: 'curly', length: 'medium', drawn: 'midLong', sex: 'male',
   },
   // The 1920s finger-wave bob: set flat to the head in deep S-waves from a side parting, the ends in pin curls at the jaw.

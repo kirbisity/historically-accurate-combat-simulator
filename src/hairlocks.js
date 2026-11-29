@@ -72,7 +72,8 @@ export const HAIR_LOCKS = {
   // (A curl's points at most: a ringlet to the chest is a dozen turns.)
   curlPoints: 104,
   curlUnder: 1.6,
-  // (The combed hair under curls waves this share of its texture's wave: at all of it, it lay as zigzags over the crown.)
+  // (The combed hair under curls waves this share of its texture's wave: at all of it, it lay as zigzags over the crown. A
+  // style's curl may say its own, `calm`: hair curled from the root is not combed flat over the crown.)
   curlCalm: 0.35,
   cover: 0.6,
   // Off the mass at its root, and further at its tip by texture (of r, for a style as full as `fullAt`; a fuller style's
@@ -760,7 +761,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       return;
     }
     const path = trace(seed, want, own, Boolean(seed.flat));
-    if (lay(path, { wide: (seed.flat ? config.width[texture] * r : width) * (0.75 + 0.5 * random()), lift: lift * (0.5 + random()), shade: 1 + config.tone * (random() * 2 - 1), rooted: seed.row === undefined, calm: seed.flat ? config.curlCalm : 1, cut: blunt && want === Infinity && path.length > 0 && !columns[path[path.length - 1].column].curtain })) laid += 1;
+    if (lay(path, { wide: (seed.flat ? config.width[texture] * r : width) * (0.75 + 0.5 * random()), lift: lift * (0.5 + random()), shade: 1 + config.tone * (random() * 2 - 1), rooted: seed.row === undefined, calm: seed.flat ? curl?.calm ?? config.curlCalm : 1, cut: blunt && want === Infinity && path.length > 0 && !columns[path[path.length - 1].column].curtain })) laid += 1;
   };
   // Along the hairline (every column that does not hang: a lock rooted on it, or ending over it), so no stretch of the edge
   // is left as the mass's own line; and the rest by area. Laid in a shuffled order, so that any first part of them is
