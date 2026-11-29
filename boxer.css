@@ -924,19 +924,13 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
 .replay-intro { min-height: 44px; }
 .home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
-/* Home: Career on top across the whole row (to come: dimmed), then the two modes (Battle, Level) side by side, then Deadliest Warrior, Quick Battle, Sandbox. */
-.choices.home-choices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.choices.home-choices .choice { grid-column: span 2; }
-.choices.home-choices .choice:nth-child(2), .choices.home-choices .choice:nth-child(3) { grid-column: span 3; }
-.choices.home-choices .career { grid-column: 1 / -1; min-height: 0; grid-template-rows: none; grid-template-columns: auto 1fr; align-items: center; padding: 12px 18px; }
+/* Home: the four modes, two by two (one under another on a phone); Settings is the link below. */
+.choices.home-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .choice.soon { opacity: 0.55; cursor: default; border-style: dashed; }
 .choice.soon:hover, .choice.soon:focus-visible { transform: none; border-color: var(--line); background: rgba(30, 27, 22, 0.9); }
 @media (max-width: 760px) {
   .choices.home-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .choices.home-choices .choice:not(.career), .choices.home-choices .choice:nth-child(2), .choices.home-choices .choice:nth-child(3) { grid-column: span 1; }
-  .choices.home-choices .choice:last-child { grid-column: 1 / -1; }
-  .choices.home-choices .career { padding: 10px 12px; }
-}
+  }
 /* A short window (a laptop, a phone on its side): the home cards go flat, glyph beside words, so five fit with no scrolling. */
 @media (max-height: 760px) and (min-width: 761px) {
   .home .screen-head h1 { font-size: clamp(44px, 10vh, 80px); }
@@ -1175,6 +1169,7 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .arena .lv-team { right: calc(60px + env(safe-area-inset-right, 0px)); }
 @media (max-height: 480px) { .arena .lv-team { right: auto; } }
 .settings-panel { width: min(520px, 100%); display: grid; gap: 14px; }
+.more-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .audio-mixer { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-plate); background: var(--panel); border: 1px solid var(--line); }
 .audio-mixer h2 { margin: 0 0 2px; font: 700 18px var(--display); text-transform: uppercase; letter-spacing: 0.04em; }
 .mixer-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 48px; gap: 10px; align-items: center; min-height: 44px; }
@@ -1254,7 +1249,7 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
    its side) the tools and the strip in a rail at the right. The unit editor and the saved setups rise as a sheet. */
 .screen.muster.setup { overflow: hidden; align-content: stretch; justify-items: stretch; grid-template-rows: auto minmax(0, 1fr); gap: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: #0c0b09; }
 .screen.muster.setup > * { min-width: 0; }
-.setup-top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.setup-top { display: flex; align-items: center; gap: 8px; /* the right edge clears the page's sound button (44px, 8px in), so Fight is not under it */ padding: 8px calc(62px + env(safe-area-inset-right, 0px)) 8px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .setup-back { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 8px; font: 600 12px var(--display); letter-spacing: 0.08em; text-transform: uppercase; flex: none; }
 .setup-back .glyph { font-size: 16px; }
 .setup-back-words { display: none; }
@@ -1273,6 +1268,13 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .setup-start { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 14px; font: 600 13px var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
 .setup-start .glyph.drawn { color: inherit; }
 .setup-start:disabled { opacity: 0.5; }
+/* A phone upright: the top bar has the page's sound button at its right edge, so the side labels and Fight are set tighter to leave room for it. */
+@media (max-width: 430px) {
+  .setup-top { gap: 6px; padding-left: 6px; }
+  .setup-side { padding: 4px 6px; }
+  .setup-side b { font-size: 11px; letter-spacing: 0.02em; gap: 4px; }
+  .setup-start { padding: 0 10px; }
+}
 .setup-body { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
 .setup .muster-map { border: 0; border-radius: 0; box-shadow: none; }
 .muster-map { position: relative; min-height: 0; overflow: hidden; background: rgb(var(--pit)); }
@@ -1373,7 +1375,7 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 }
 @media (min-width: 900px) { .setup-back-words { display: inline; } }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .setup-top { padding: 4px 8px; }
+  .setup-top { padding: 4px calc(60px + env(safe-area-inset-right, 0px)) 4px 8px; }
   .setup-side, .setup-back, .setup-start { min-height: 40px; }
   .setup-tools { padding: 6px 8px; gap: 6px; }
   .setup-card { width: 46px; }
@@ -1755,14 +1757,8 @@ kbd { font: 500 10px var(--mono); color: var(--muted); border: 1px solid var(--l
 .choices.home-choices .choice .words { gap: 4px; padding-right: 22px; }
 .choices.home-choices .choice b { font-size: 25px; }
 .choices.home-choices .choice .note { display: block; font: 13px/1.4 var(--body); color: var(--muted); padding-right: 0; text-wrap: pretty; }
-.choices.home-choices .career { align-items: center; padding: 9px 16px; min-height: 46px; }
-.choices.home-choices .career .words { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.choices.home-choices .career .glyph { font-size: 20px; margin: 0; color: var(--muted); }
-.choices.home-choices .career b { font-size: 19px; order: -1; }
-.choices.home-choices .career .note { display: none; }
 .home-links { gap: 2px 6px; }
 .replay-intro { font: 600 12.5px var(--display); letter-spacing: 0.12em; text-transform: uppercase; }
-.choices.home-choices .choice:nth-child(n+7) { grid-column: span 3; }
 .label-glyph { display: inline-grid; vertical-align: -0.16em; margin-right: 0.42em; font-size: 1.15em; }
 .label-glyph.drawn { color: inherit; opacity: 0.85; }
 .glyph-only > .label-glyph { margin-right: 0; }
@@ -1772,7 +1768,7 @@ html:lang(zh) .replay-intro, html:lang(zh) .screen-head .back, html:lang(zh) .si
 @media (max-width: 760px) {
   /* A phone: the contents as one list, a plate a line. */
   .choices.home-choices { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .choices.home-choices .choice, .choices.home-choices .choice:not(.career), .choices.home-choices .choice:nth-child(2), .choices.home-choices .choice:nth-child(3), .choices.home-choices .choice:last-child { grid-column: 1 / -1; }
+  .choices.home-choices .choice { grid-column: 1 / -1; }
   .choices.home-choices .choice { align-items: center; padding: 10px 14px; gap: 12px; min-height: 58px; }
   .choices.home-choices .choice .glyph { font-size: 24px; margin: 0; }
   .choices.home-choices .choice b { font-size: 22px; }
@@ -2050,7 +2046,6 @@ html:lang(zh) .home .screen-head h1 { letter-spacing: 0.12em; text-indent: 0.12e
 .choices.home-choices .choice .glyph { width: 50px; height: 50px; margin: 0; font-size: 26px; border-radius: 50%; border: 1px solid rgba(var(--gilt), 0.7); background: rgb(var(--pit)); box-shadow: inset 0 0 0 3px rgb(var(--pit)), inset 0 0 0 4px rgba(var(--gilt), 0.3); transition: background var(--quick) var(--ease), color var(--quick) var(--ease); }
 .choices.home-choices .choice:hover .glyph, .choices.home-choices .choice:focus-visible .glyph { background: var(--gold); color: var(--on-gold); }
 .choices.home-choices .choice b { font-size: 28px; font-weight: 700; }
-.choices.home-choices .career .glyph { width: 30px; height: 30px; font-size: 17px; box-shadow: none; }
 .choices.home-choices .choice.soon .glyph { border-color: var(--line-strong); }
 @media (max-width: 760px) { .choices.home-choices .choice .glyph { width: 42px; height: 42px; font-size: 22px; } .choices.home-choices .choice b { font-size: 23px; } }
 @media (max-height: 760px) and (min-width: 761px) { .choices.home-choices .choice .glyph { width: 40px; height: 40px; font-size: 21px; } .choices.home-choices .choice b { font-size: 24px; } }
@@ -2109,7 +2104,7 @@ button.on, .card-choice.on { box-shadow: inset 0 -2px 0 var(--gold); }
   html:lang(zh) .event-icon b { font-size: 11.5px; }
 }
 
-/* ---- A phone's title page: the story a plate across, the rest two to a row, so the contents stand on the first screen ---- */
+/* ---- A phone's title page: the four modes two to a row, so the contents stand on the first screen ---- */
 @media (max-width: 760px) {
   .home .screen-head { padding-top: 0; }
   .home .screen-head .titles { padding: 6px 14px 8px; }
@@ -2117,19 +2112,15 @@ button.on, .card-choice.on { box-shadow: inset 0 -2px 0 var(--gold); }
   .home .screen-head h1 { font-size: clamp(30px, 9.4vw, 40px); line-height: 1.02; }
   .home .screen-head .lede { font-size: 15px; margin-top: 6px; }
   .choices.home-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-  .choices.home-choices .choice, .choices.home-choices .choice:not(.career), .choices.home-choices .choice:nth-child(3), .choices.home-choices .choice:last-child, .choices.home-choices .choice:nth-child(n+7) { grid-column: auto; }
-  .choices.home-choices .choice.career, .choices.home-choices .choice:nth-child(2) { grid-column: 1 / -1; }
-  .choices.home-choices .choice:not(.career):not(:nth-child(2)) { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 5px 8px; padding: 9px 10px 10px; min-height: 0; }
-  .choices.home-choices .choice:not(.career):not(:nth-child(2)) .words { display: contents; }
-  .choices.home-choices .choice:not(.career):not(:nth-child(2)) .glyph { width: 28px; height: 28px; font-size: 15px; box-shadow: none; }
-  .choices.home-choices .choice:not(.career):not(:nth-child(2)) em { padding-right: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .choices.home-choices .choice:not(.career):not(:nth-child(2)) b { grid-column: 1 / -1; font-size: 19.5px; line-height: 1.08; }
+  .choices.home-choices .choice { grid-column: auto; }
+  .choices.home-choices .choice { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 5px 8px; padding: 9px 10px 10px; min-height: 0; }
+  .choices.home-choices .choice .words { display: contents; }
+  .choices.home-choices .choice .glyph { width: 28px; height: 28px; font-size: 15px; box-shadow: none; }
+  .choices.home-choices .choice em { padding-right: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .choices.home-choices .choice b { grid-column: 1 / -1; font-size: 19.5px; line-height: 1.08; }
   .choices.home-choices .choice .note { display: none; }
-  .choices.home-choices .choice:nth-child(2) { padding: 9px 12px; min-height: 0; }
-  .choices.home-choices .choice:nth-child(2) .glyph { width: 38px; height: 38px; font-size: 20px; }
   .choices.home-choices .choice::after { top: 8px; right: 9px; font-size: 14px; }
-  .choices.home-choices .career { min-height: 38px; padding: 5px 12px; }
-  html:lang(zh) .choices.home-choices .choice:not(.career):not(:nth-child(2)) b { font-size: 19px; }
+  html:lang(zh) .choices.home-choices .choice b { font-size: 19px; }
 }
 
 /* ---- Drawn marks where pictures used to be (uiicons.js) ---- */
@@ -2182,7 +2173,7 @@ button.on, .card-choice.on { box-shadow: inset 0 -2px 0 var(--gold); }
 
 /* A phone's title page: a plate's kicker whole ("NEW · STAGE 1", "WHO WOULD WIN?") on up to two short lines, never cut. */
 @media (max-width: 760px) {
-  .choices.home-choices .choice:not(.career):not(:nth-child(2)) em { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; letter-spacing: 0.07em; text-wrap: balance; }
+  .choices.home-choices .choice em { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; letter-spacing: 0.07em; text-wrap: balance; }
 }
 
 /* ==== The third pass: the remaining screens take the catalogue's plate =================================================
@@ -2394,3 +2385,14 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
 .dw-editor .chips { flex-wrap: nowrap; }
 /* (On its side the sheet runs to the top: its cost kept clear of the sound button, which sits above every screen.) */
 @media (min-aspect-ratio: 1/1) { .dw-editor .head { padding-right: 52px; } }
+
+/* A phone on its side (about 390 high): the title page tightened so the four modes and Settings stand together without a scroll. */
+@media (max-height: 460px) and (min-width: 761px) {
+  .home { padding-top: 6px; padding-bottom: 6px; gap: 6px; }
+  .home .screen-head .titles { padding-top: 2px; padding-bottom: 6px; gap: 4px; }
+  .home .screen-head .titles::before { display: none; }
+  .home .screen-head h1 { font-size: clamp(28px, 7vh, 36px); }
+  .home .screen-body { gap: 6px; }
+  .choices.home-choices .choice { padding: 8px 14px; }
+  .home-links .replay-intro { min-height: 40px; }
+}

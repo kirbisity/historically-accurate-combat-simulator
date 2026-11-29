@@ -51,7 +51,7 @@ function faceUiRng(seed) {
  *   sex        the sex to start a new face as, when there is no face to start from
  *   onBack()   leave the screen (after it has been taken down)
  *   onUse(face) where the face is wanted (the creator's fighter): its button "Use this face"; without it the screen keeps the
- *              face in this browser and offers "Your fighter wears it" (the player's fighter in every quick fight)
+ *              face in this browser and offers "Your fighter wears it" (worn by the fighter made in Deadliest Warrior's "Make your own": menu.js wearKeptFace)
  *   storage    where the face is kept (localStorage by default)
  * Returns { face(), setFace(face), close() } (and the stage, for tests).
  */

@@ -50,7 +50,9 @@ test('Story mode holds both stories (no Level Mode card): the soldier\'s life an
     const menus = installMenus({ onMenu() {}, attract() {}, onStage: (key) => started.push(key), story: () => { lives += 1; }, level() {}, tutorial() {} });
     menus.home();
     const titles = cards(byId.home).map(titleOf);
-    assert.deepEqual(titles, ['Career', 'Story', 'Battle Mode', 'Last Stand Squad', 'Deadliest Warrior'], 'the sandbox is a link beside the tutorial, not a mode');
+    assert.deepEqual(titles, ['Story', 'Battle Mode', 'Deadliest Warrior', 'Last Stand Squad'], 'four modes; Career, the sandbox and the rest are not on the home screen');
+    const links = byId.home.all((node) => node.tag === 'button' && !cards(byId.home).includes(node)).map((node) => node.text.trim());
+    assert.deepEqual(links.filter((text) => /Settings/.test(text)), ['Settings'], 'Settings is the one link below the modes');
     cardTitled(byId.home, 'Story').onclick();
     assert.equal(byId['stages-screen'].hidden, false);
     assert.equal(byId.home.hidden, true);
@@ -88,5 +90,27 @@ test('an unwired stage hook breaks nothing', async () => {
     const stage1 = cardTitled(byId['stages-screen'], 'Memories of Dunnottar');
     assert.doesNotThrow(() => stage1.onclick());
     assert.equal(byId['stages-screen'].hidden, false, 'the stage list stays up when nothing can start the stage');
+  });
+});
+
+test('Settings reaches the sound, the face customizer, the controls, Level Mode and the Sandbox', async () => {
+  await withPage((installMenus, byId) => {
+    const calls = [];
+    const menus = installMenus({ onMenu() {}, attract() {}, tutorial() {}, sandbox: () => calls.push('sandbox'), audio: null });
+    menus.home();
+    const settings = byId.home.all((node) => node.tag === 'button' && /Settings/.test(node.text))[0];
+    settings.onclick();
+    const screen = byId['settings-screen'];
+    assert.equal(screen.hidden, false);
+    const buttons = (text) => screen.all((node) => node.tag === 'button' && node.text.trim() === text);
+    assert.ok(screen.all((node) => node.className?.includes?.('controls-seg')).length, 'the controls choice');
+    assert.equal(buttons('Body').length + buttons('Buttons').length, 2);
+    assert.equal(buttons('Face').length, 1, 'the face customizer');
+    buttons('Sandbox')[0].onclick();
+    assert.deepEqual(calls, ['sandbox']);
+    menus.home();
+    byId.home.all((node) => node.tag === 'button' && /Settings/.test(node.text))[0].onclick();
+    buttons('Level Mode')[0].onclick();
+    assert.equal(byId['stages-screen'].hidden, false, 'Level Mode opens the stage list');
   });
 });

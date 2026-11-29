@@ -24,7 +24,7 @@ import { randomPair } from './randomfight.js';
 import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadout.js';
 import { boltedOn, breedOf, canRide, mountOf } from './horses.js';
 import { shadeGradient, shadeTone, toneShade } from './skintones.js';
-import { fightUiHomeSwitch } from './fightui/toggle.js';
+import { FIGHT_UI_DESIGNS, fightUiChoose, fightUiPreferred } from './fightui/index.js';
 import { STAGE_LIST } from './levelmode/story.js';
 import { audioMixer } from './audio/controls.js';
 import { hitFeelPanel } from './hitfeelview.js';
@@ -38,7 +38,7 @@ import { unitEditor } from './musterpanel.js';
 import { portraitPrint } from './portraits.js';
 import { fighterCode, fighterFromCode } from './savedsetups.js';
 import { armOf, armourChoices, boutFighter, editFighter, soundInputs } from './unitedit.js';
-import { readFaceStore } from './faceui/state.js';
+import { readFaceStore, wearKeptFace } from './faceui/state.js';
 
 // What the character creator offers in each kind of fight.
 // Passive is the sandbox's: nobody makes a fighter who will not fight.
@@ -146,35 +146,26 @@ export function installMenus(game) {
   const close = () => show(null);
 
   // ---- Home ------------------------------------------------------------
-  // In order. Career is first and not open yet (it needs a store of its own, to come): when it is, it gets its onClick.
+  // The four ways to play, in order, and Settings below them. Everything else (the faces, the attack controls, the tutorial,
+  // the intro, Level Mode and the Sandbox) is a tool or a setting, not a way to play: it lives in Settings (settings(), below).
   function home() {
     game.attract();
     redraw = home;
     const body = screen('home', t('game.title'), t('menu.home.lede'), null);
     body.parentElement.classList.add('home');
     body.append(el('div', { className: 'choices home-choices' },
-      choice({ glyph: 'trophy', kicker: t('menu.home.career.kicker'), title: t('menu.home.career.title'), text: t('menu.home.career.text'), tone: 'career' }),
       // Story mode: the stories, each played its own way for now (stories(), below).
       choice({ glyph: 'book', kicker: t('menu.home.story.kicker'), title: t('menu.home.story.title'), text: t('menu.home.story.text'), onClick: stories, tone: 'gold' }),
       choice({ glyph: 'banner', kicker: t('menu.home.battle.kicker'), title: t('menu.home.battle.title'), text: t('menu.home.battle.text'), onClick: levels, tone: 'gold' }),
-      choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' }),
-      choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus })),
+      choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus }),
+      choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' })),
       el('div', { className: 'home-links' },
-        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
-        // The sandbox (every setting: teams, bodies, layers) is a tool, not a way to play: a link here, beside the tutorial.
-        el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
-        // The intro (intro.js) again: the legends, then back here.
-        el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }),
-        // How the player attacks (fightui/): tapping his man or the buttons; a tap flips it.
-        fightUiHomeSwitch((textContent, onclick) => el('button', { className: 'replay-intro', type: 'button', icon: 'pad', textContent, onclick })),
-        // The face customizer (faceui/): the face the player's fighter wears, kept in this browser.
-        el('button', { className: 'replay-intro', type: 'button', icon: 'palette', textContent: t('face.home'), title: t('face.homeTitle'), onclick: () => faceScreen({ onBack: home }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'cog', textContent: t('menu.home.settings'), onclick: settings })));
     show('home');
   }
 
   // ---- The face customizer (faceui/view.js) ------------------------------------------------------------------------
-  // Opened from home (the face kept and, if ticked, worn by the player's fighter) and from the creator's Look
+  // Opened from Settings (the face kept and, if ticked, worn by the Deadliest Warrior creator's fighter) and from the creator's Look
   // step (`onUse`: the face put on the fighter being made, as `look.faceCustom`). It redraws itself on a switch of language.
   function faceScreen(options) {
     redraw = null;
@@ -234,9 +225,34 @@ export function installMenus(game) {
       draw();
       panel.append(el('section', { className: 'audio-mixer quality-row dynres-row', ariaLabel: t('settings.dynres') }, el('h2', { textContent: t('settings.dynres') }), seg, note));
     }
+    // How the player attacks (fightui/): tapping his man or the buttons; kept in this browser, and the fight's footer flips it too.
+    const attackNames = { target: t('menu.controls.body'), buttons: t('menu.controls.buttons') };
+    const controlsSeg = el('div', { className: 'seg controls-seg', role: 'radiogroup' });
+    const drawControls = () => controlsSeg.replaceChildren(...Object.keys(FIGHT_UI_DESIGNS).map((id) => {
+      const on = id === fightUiPreferred();
+      const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: attackNames[id] ?? FIGHT_UI_DESIGNS[id].name, role: 'radio', ariaChecked: String(on) });
+      button.dataset.controls = id;
+      button.onclick = () => { fightUiChoose(id); drawControls(); };
+      return button;
+    }));
+    drawControls();
+    panel.append(el('section', { className: 'audio-mixer controls-row', ariaLabel: t('settings.controls') }, el('h2', { textContent: t('settings.controls') }), controlsSeg, el('p', { className: 'quality-note', textContent: t('menu.controls.title') })));
+    // The face customizer (faceui/): the face the Deadliest Warrior creator's fighter wears, kept in this browser.
+    panel.append(el('section', { className: 'audio-mixer faces-row', ariaLabel: t('face.home') }, el('h2', { textContent: t('face.home') }),
+      el('p', { className: 'quality-note', textContent: t('face.homeTitle') }),
+      el('button', { className: 'replay-intro', type: 'button', icon: 'palette', textContent: t('face.home'), onclick: () => faceScreen({ onBack: settings }) })));
     if (game.audio) panel.append(audioMixer(game.audio));
     if (game.hitFeel) panel.append(hitFeelPanel(game.hitFeel.settings, game.hitFeel.save));
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
+    // More: what is built but is not one of the four ways to play. Level Mode is the Dunnottar stage, which is listed with the
+    // stories, so it opens that list; the sandbox, the tutorial and the intro start as they always did.
+    panel.append(el('section', { className: 'audio-mixer more-row', ariaLabel: t('settings.more') }, el('h2', { textContent: t('settings.more') }),
+      el('div', { className: 'more-links' },
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: stories }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
+        // The intro (intro.js) again: the legends, then back to the menu.
+        el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }))));
     body.append(panel);
     show('settings-screen');
   }
@@ -405,7 +421,7 @@ export function installMenus(game) {
       const title = el('div', { className: 'dw-name' });
       const prev = el('button', { className: 'dw-arrow prev', type: 'button', ariaLabel: t('menu.versus.prev'), textContent: '‹', onclick: () => turn(corner, -1) });
       const next = el('button', { className: 'dw-arrow next', type: 'button', ariaLabel: t('menu.versus.next'), textContent: '›', onclick: () => turn(corner, 1) });
-      const own = el('button', { className: 'dw-own', type: 'button', icon: 'pencil', textContent: t('menu.versus.own'), onclick: () => wizard({ event: 'any', start: randomCharacter(), finish: () => t('menu.versus.use'), onDone: (inputs) => { custom[corner] = { key: `custom-${corner}-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }; game.attract(); show('versus'); redraw = () => versus({ faction, custom, mounted, at }); draw(corner); }, onBack: () => { show('versus'); redraw = () => versus({ faction, custom, mounted, at }); } }) });
+      const own = el('button', { className: 'dw-own', type: 'button', icon: 'pencil', textContent: t('menu.versus.own'), onclick: () => wizard({ event: 'any', start: wearKeptFace(randomCharacter()), finish: () => t('menu.versus.use'), onDone: (inputs) => { custom[corner] = { key: `custom-${corner}-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }; game.attract(); show('versus'); redraw = () => versus({ faction, custom, mounted, at }); draw(corner); }, onBack: () => { show('versus'); redraw = () => versus({ faction, custom, mounted, at }); } }) });
       const adjust = el('button', { className: 'dw-mount dw-adjust', type: 'button', icon: 'sliders', textContent: t('menu.versus.edit'), title: t('menu.versus.editTitle'), onclick: () => openAdjust(corner) });
       // An adjusted, pasted or self-made fighter stands in the middle on a card of his own, drawn live from his inputs
       // (his print is not the pre-drawn sheet's, portraits.js), over the roster's man he was made from.
