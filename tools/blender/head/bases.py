@@ -88,11 +88,10 @@ CORRECT = dict(
     # only (up and down is the front's), and nothing further than `side` from the middle line.
     over=0.12, reach=0.07, least=0.6, along=2.0, side=0.36, trim=0.9,
     standing=0.0,
-    # The front's correction is made this many times, each on what the one before left: it passes near its landmarks,
-    # not through them (`smoothing`), and what is small and sharp was left short after one (tools/headbench/stages.py:
-    # an eye's height over its length 0.29 on the fit where the photograph has 0.25, a mouth's corners' lift 0.052 of
-    # its width where the photograph has 0.072).
-    passes=2,
+    # The front's correction is made this many times, each on what the one before left. One: a second was tried
+    # (tools/headbench/stages.py) and moved a fit's mouth corners 0.004 of the mouth's width nearer the photograph's and
+    # its eye's height not at all: under what the detector's own reading of a face is worth.
+    passes=1,
 )
 FIELD = dict(
     coarse=4,             # the field is worked out at every fourth point of the fine picture (2 mm on the face) and read between
@@ -115,20 +114,27 @@ FIELD = dict(
 # The landmarks' last step (Atlas.closed): `share` of what each still lacks after the field is added (not all: the
 # detector's own jitter is a part of it), by a warp of this `smoothing`, with every `still`-th point outside the face
 # held, and the addition itself smoothed over `soft` of the field's points (2 mm: a third of the field's own).
-# `passes`: the step is made this many times, each on what the one before left (one left the lids two thirds short of
-# their opening where upper and lower lid, a centimetre apart, want opposite moves: stages.py).
-# `place`: across and up and down (what a face seen from the front shows) a landmark is taken to its place on the
-# person's own FaceBuilder head, laid in the template's frame; forward and back it is moved as that head's is from the
-# template's own FaceBuilder head. The template's own FaceBuilder head does not have the template's landmarks where the
-# template has them (the man's sculpt's eyes are shut, 0.16 of their length high, and its fit's stay 0.23 open; its
-# mouth's corners lie 0.038 of its width under the lip line and its fit's 0.058), and counted as a move from that head
-# every man's eyes were 0.07 of their length too shut and his mouth's corners 0.02 of its width too high. Forward and
-# back the two heads' frames differ by more than any fit says (the sculpts' own depth is theirs), so there the move.
-# (Taking the landmarks to their places was tried before and "lowered every mouth's corners": measured against the
-# photograph seen level, which it is not. A close-up's camera stands 60 cm off, and its perspective draws a mouth's
-# corners, 2 cm behind the lips' middle and 6 cm under the lens's axis, 0.015 to 0.02 of the mouth's width higher than
-# a level view from afar does; stages.py now measures the head through the photograph's own camera.)
-CLOSE = dict(share=0.8, smoothing=1e-3, still=37, soft=1.0, passes=3, place=3e-3, deep=0.62)
+# `passes`: how many times the step is made, each on what the one before left. `place`: None, a landmark is moved as
+# its place on the person's FaceBuilder head is from the template's own FaceBuilder head; a number, the broad part (a
+# warp of that smoothing) of where the template's own FaceBuilder head has its landmarks against where the template
+# has them is added, so across and up and down a landmark goes to its place on the person's head. `deep`: with `place`,
+# landmarks under this row are placed forward and back as well.
+# What was measured (stages.py, the head's landmarks seen through the photograph's own camera against the photograph's;
+# a mouth's corners under its lip line, of its width; r14-stages-*.txt in the evidence folder):
+#   - nothing is lost on the lattice or in the 24 components (0.004 of the mouth's width between them);
+#   - a close-up's camera stands 60 cm off, and its perspective draws a mouth's corners, 2 cm behind the lips' middle and
+#     6 cm under the lens's axis, 0.015 to 0.02 of the mouth's width higher than a level view from afar: a head measured
+#     level against its photograph "loses" that much lift and has lost nothing;
+#   - as a move, one pass (what is built): the men's corners 0.025 too high, the women's 0.015 too low, on average;
+#     three passes 0.03 and 0.01;
+#   - to its place: the men's right to 0.005, the women's 0.03 too low (their template's mouth is flatter from side to
+#     side than their FaceBuilder heads', and perspective lifts its corners less); placed forward and back too, 25 to 59
+#     triangles turn over round every mouth.
+# So no choice here takes both sexes' corners nearer than a millimetre and a half of a 50 mm mouth, which is what the
+# detector's reading of a bare drawing is good for, and the first is kept. The eyes are not this step's: the template's
+# lids are shut (the game paints the eye on them), and the photograph's eye is laid by its corners
+# (tools/photofaces/ft_build.py EYE_RINGS).
+CLOSE = dict(share=0.8, smoothing=1e-3, still=37, soft=1.0, passes=1, place=None, deep=None)
 SOCKET = dict(
     # How deep the eyes are set, which no landmark says and FaceBuilder's fits carry a third of: read from the socket's
     # light on the front (measure.py socket_light: under the soft light from above that the photographs share, the skin
