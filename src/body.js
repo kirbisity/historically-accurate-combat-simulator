@@ -297,7 +297,7 @@ export const PRESETS = {
   pike: {
     name: 'Ueli Stauffacher', style: 'pike', sex: 'male', heightCm: 171, frame: 'large', age: 29, exercise: 0.8, calories: 3945,
     outfit: { kind: 'footman', design: 3 }, accessories: [],
-    look: { skinTone: 'light', hairStyle: 'cleanShort', hairColor: '#8a6a3a', facialHair: 'beard', eyeColor: 'grey' },
+    look: { skinTone: 'light', hairStyle: 'pageboy', hairColor: '#8a6a3a', facialHair: 'beard', eyeColor: 'grey' },
   },
   // A teppō gunner of the Saika: an ashigaru's kit, the matchlock, a
   // wakizashi (the kit's sidearm) for when they close.
@@ -312,39 +312,39 @@ export const PRESETS = {
   mingSpear: {
     name: 'Wang Er', style: 'spear', sex: 'male', heightCm: PEOPLES.ming.heightCm + 2, frame: 'medium', age: 26, exercise: PEOPLES.ming.exercise, calories: PEOPLES.ming.calories,
     outfit: { kind: 'mingGarrison', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown' },
   },
   // A Ming garrison archer with the Ming composite bow (WEAPONS.chineseBow, STYLES.mingBow). Not dealt at random (`undealt`).
   mingBow: {
     name: 'Wang Wu', style: 'mingBow', sex: 'male', heightCm: PEOPLES.ming.heightCm + 2, frame: 'medium', age: 27, exercise: PEOPLES.ming.exercise + 0.05, calories: PEOPLES.ming.calories + 100, undealt: true,
     outfit: { kind: 'mingGarrison', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown' },
   },
   mingDao: {
     name: 'Zhang San', style: 'dao', sex: 'male', heightCm: PEOPLES.ming.heightCm + 3, frame: 'medium', age: 29, exercise: PEOPLES.ming.exercise + 0.05, calories: PEOPLES.ming.calories + 100,
     outfit: { kind: 'mingGarrison', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   swordShield: {
     name: 'Chen Bao', style: 'swordShield', sex: 'male', heightCm: PEOPLES.ming.heightCm + 5, frame: 'medium', age: 30, exercise: PEOPLES.ming.exercise + 0.12, calories: PEOPLES.ming.calories + 600,
     outfit: { kind: 'mingBrigandine', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   mingMatchlock: {
     name: 'Zhao Liu', style: 'matchlock', sex: 'male', heightCm: PEOPLES.ming.heightCm + 2, frame: 'medium', age: 33, exercise: PEOPLES.ming.exercise + 0.05, calories: PEOPLES.ming.calories + 100,
     outfit: { kind: 'mingBrigandine', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   // A wolf-brush man of Qi Jiguang's army: a Yiwu miner, drilled, in his elite infantry's kit, the photograph's olive (the langxian went to the strongest men of a squad).
   langxian: {
     name: 'Feng Da', style: 'langxian', sex: 'male', heightCm: PEOPLES.ming.heightCm + 3, frame: 'medium', age: 27, exercise: PEOPLES.ming.exercise + 0.18, calories: PEOPLES.ming.calories + 400,
     outfit: { kind: 'mingEliteInfantry', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'stubble', eyeColor: 'brown' },
   },
   guandao: {
     name: 'Liu Ting', style: 'guandao', sex: 'male', heightCm: PEOPLES.ming.heightCm + 12, frame: 'medium', age: 40, exercise: PEOPLES.ming.exercise + 0.1, calories: PEOPLES.ming.calories + 500,
     outfit: { kind: 'mingElite', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   // Li Rusong (1549–1598), the Liaodong general who led the Ming relief into Korea (1593) and its cavalry at Byeokjegwan,
   // at 44: a big man of a border family of generals, in his household men's harness on the pick of the border horses,
@@ -352,7 +352,7 @@ export const PRESETS = {
   liRusong: {
     name: 'Li Rusong', style: 'mingLance', sex: 'male', heightCm: PEOPLES.ming.heightCm + 8, frame: 'large', age: 44, exercise: PEOPLES.ming.exercise + 0.15, calories: PEOPLES.ming.calories + 700,
     outfit: { kind: 'mingElite', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   // The Eight Banners of the Later Jin (Sarhu, 1619): a banner archer of the Plain Yellow with the heavy Manchu bow
   // and the saber at his belt; a big man of the Bordered Red with the guandao; Yangguri, the commander of Nurhaci's
@@ -361,23 +361,23 @@ export const PRESETS = {
   bannerBow: {
     name: 'Hūsun', style: 'manchuBow', sex: 'male', heightCm: PEOPLES.jurchen.heightCm + 4, frame: 'medium', age: 28, exercise: PEOPLES.jurchen.exercise + 0.05, calories: PEOPLES.jurchen.calories + 500,
     outfit: { kind: 'bannerArmour', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   bannerGuandao: {
     name: 'Baturu', style: 'guandao', sex: 'male', heightCm: PEOPLES.jurchen.heightCm + 9, frame: 'large', age: 31, exercise: PEOPLES.jurchen.exercise + 0.07, calories: PEOPLES.jurchen.calories + 900,
     outfit: { kind: 'bannerArmour', design: 5 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   bayara: {
     name: 'Yangguri', style: 'bayaraLance', sex: 'male', heightCm: PEOPLES.jurchen.heightCm + 6, frame: 'large', age: 40, exercise: PEOPLES.jurchen.exercise + 0.1, calories: PEOPLES.jurchen.calories + 800,
     outfit: { kind: 'bayara', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   // A Bayara who keeps to the heavy Manchu bow (the guard's archers, the bow his before the spear: STYLES.bayaraBow).
   bayaraBow: {
     name: 'Darhan', style: 'bayaraBow', sex: 'male', heightCm: PEOPLES.jurchen.heightCm + 5, frame: 'large', age: 33, exercise: PEOPLES.jurchen.exercise + 0.1, calories: PEOPLES.jurchen.calories + 700,
     outfit: { kind: 'bayara', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   // Chen Fake, the Chen-style tai chi master: slight, old, rooted.
   taichi: {
@@ -425,18 +425,18 @@ export const PRESETS = {
   ironPagoda: {
     name: 'Wanyan Wuzhu', style: 'jinLance', hero: true, sex: 'male', heightCm: 173, frame: 'large', age: 38, exercise: 0.6, calories: 4550, skill: 0.6,
     outfit: { kind: 'ironPagoda', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   kheshig: {
     // The Khan's guard rode as heavy archers first: a quick volley, then in with the sabre (his own, carried with the leather lamellar).
     name: 'Subutai', style: 'kheshigBow', hero: true, sex: 'male', heightCm: 168, frame: 'large', age: 44, exercise: 0.65, calories: 4070,
     outfit: { kind: 'steppeMedium', design: 0 }, accessories: [], sidearm: 'saber',
-    look: { skinTone: 'lightTan', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'kegul', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   gaziAlp: {
     name: 'Turgut Alp', style: 'kilijShield', sex: 'male', heightCm: 180, frame: 'large', age: 36, exercise: 0.95, calories: 5250,
     outfit: { kind: 'gaziAlp', design: 0 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'cleanShort', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   // Crossbowmen. Ottone Doria led the Genoese crossbowmen at Crécy (1346);
   // Li Si, a Ming garrison crossbowman (the plain "John Doe" of Chinese
@@ -445,17 +445,17 @@ export const PRESETS = {
   crossbow: {
     name: 'Ottone Doria', style: 'crossbow', sex: 'male', heightCm: 171, frame: 'medium', age: 34, exercise: 0.6, calories: 3745,
     outfit: { kind: 'footman', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'cleanShort', hairColor: '#2a1a10', facialHair: 'stubble', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'pageboy', hairColor: '#2a1a10', facialHair: 'stubble', eyeColor: 'brown' },
   },
   mingCrossbow: {
     name: 'Li Si', style: 'nu', sex: 'male', heightCm: PEOPLES.ming.heightCm + 2, frame: 'medium', age: 29, exercise: PEOPLES.ming.exercise + 0.05, calories: PEOPLES.ming.calories,
     outfit: { kind: 'mingGarrison', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown' },
   },
   hanCrossbow: {
     name: 'Li Ling', style: 'nu', sex: 'male', heightCm: 170, frame: 'medium', age: 35, exercise: 0.7, calories: 3795,
     outfit: { kind: 'hanSoldier', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   // Pei Min (8th century), the Tang general called the Sword Saint: his
   // sword dance was one of the "three wonders" of Xuanzong's court (with Li
@@ -494,7 +494,7 @@ export const PRESETS = {
   guanYu: {
     name: 'Guan Yu', style: 'guanYu', hero: true, sex: 'male', heightCm: 187, frame: 'large', age: 45, exercise: 0.58, calories: 4200,
     outfit: { kind: 'guanYu', design: 0 }, accessories: [],
-    look: { skinTone: 'tan', faceColor: '#b06c48', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'longBeard', eyeColor: 'brown' },
+    look: { skinTone: 'tan', faceColor: '#b06c48', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'longBeard', eyeColor: 'brown' },
   },
   // The steppe of the 1400s: Esen Taishi of the Oirats, who captured the Ming
   // emperor at Tumu (1449); Mandukhai Khatun, who led the Mongols in armour in
@@ -502,22 +502,22 @@ export const PRESETS = {
   maceShield: {
     name: 'Esen Taishi', style: 'maceShield', sex: 'male', heightCm: 170, frame: 'large', age: 42, exercise: 0.6, calories: 4095,
     outfit: { kind: 'steppeMedium', design: 2 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'kegul', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   saber: {
     name: 'Mandukhai Khatun', style: 'saberShield', sex: 'female', heightCm: 159, frame: 'large', age: 30, exercise: 0.7, calories: 3290,
     outfit: { kind: 'kheshig', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'nativeBraids', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown' },
   },
   steppeBow: {
     name: 'Bayar', style: 'steppeBow', sex: 'male', heightCm: 168, frame: 'large', age: 26, exercise: 0.7, calories: 4145,
     outfit: { kind: 'steppeLight', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'kegul', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown' },
   },
   saberShield: {
     name: 'Ganbold', style: 'kheshigBow', sex: 'male', heightCm: 168, frame: 'large', age: 29, exercise: 0.65, calories: 4015,
     outfit: { kind: 'kheshig', design: 0 }, accessories: [], sidearm: 'mace',
-    look: { skinTone: 'lightTan', hairStyle: 'long', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'kegul', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   // Konchak (fl. 1170s-1200s), khan of the Don Cumans, who took Prince Igor of Novgorod-Seversky on the Kayala in
   // 1185 (the Igor Tale's 'Konchak's men'), at about forty, in his retinue's masked helmet and plated mail: a steppe
@@ -526,7 +526,7 @@ export const PRESETS = {
   cuman: {
     name: 'Konchak', style: 'cumanBow', sex: 'male', heightCm: 177, frame: 'large', age: 40, exercise: 0.92, calories: 5050,
     outfit: { kind: 'cumanHeavy', design: 0 }, accessories: [],
-    look: { skinTone: 'light', hairStyle: 'long', hairColor: '#4a3020', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'light', hairStyle: 'kegul', hairColor: '#4a3020', facialHair: 'mustache', eyeColor: 'brown' },
   },
   // Salah ad-Din Yusuf ibn Ayyub (1137–1193), Kurdish sultan of Egypt and
   // Syria, at fifty, the summer of Hattin (1187): of middle height, spare and
@@ -544,23 +544,23 @@ export const PRESETS = {
   yatagan: {
     name: 'Ulubatlı Hasan', style: 'yatagan', sex: 'male', heightCm: 183, frame: 'large', age: 25, exercise: 0.96, calories: 5450,
     outfit: { kind: 'janissary', design: 0 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'cleanShort', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   azap: {
     name: 'Ali the azap', style: 'steppeBow', sex: 'male', heightCm: 175, frame: 'large', age: 24, exercise: 0.89, calories: 4475,
     outfit: { kind: 'azap', design: 0 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'cleanShort', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   sipahi: {
     name: 'Davud the sipahi', style: 'maceShield', sex: 'male', heightCm: 181, frame: 'large', age: 34, exercise: 0.95, calories: 5350,
     outfit: { kind: 'ottomanHeavy', design: 0 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'cleanShort', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
   // A Ming elite with the three-eyed gun.
   threeEyed: {
     name: 'Ma Lin', style: 'threeEyed', sex: 'male', heightCm: PEOPLES.ming.heightCm + 4, frame: 'medium', age: 35, exercise: PEOPLES.ming.exercise + 0.18, calories: PEOPLES.ming.calories + 800,
     outfit: { kind: 'mingElite', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'bun', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown' },
   },
   // The conquest of Mexico: Hernán Cortés with the espada; Bernal Díaz,
   // rodelero and chronicler, with sword and buckler; and two of the Mexica,
@@ -590,13 +590,13 @@ export const PRESETS = {
   rapier: {
     name: 'Lord Ashford', style: 'rapier', sex: 'male', heightCm: 178, frame: 'medium', age: 41, exercise: 0.4, calories: 3175,
     outfit: { kind: 'victorianGent', design: 0 }, accessories: [],
-    look: { skinTone: 'light', hairStyle: 'cleanShort', hairColor: '#5a4a3a', facialHair: 'mustache', eyeColor: 'blue' },
+    look: { skinTone: 'light', hairStyle: 'sidePart', hairColor: '#5a4a3a', facialHair: 'mustache', eyeColor: 'blue' },
   },
   revolver: {
     // A duellist with her revolver in a lady's gown: practised at the mark, not her kit's civilian 0.1 (skill steadies a shot).
     name: 'Lady Ashford', style: 'revolver', sex: 'female', heightCm: 163, frame: 'small', age: 29, exercise: 0.6, calories: 2550, skill: 0.45,
     outfit: { kind: 'victorianLady', design: 0 }, accessories: ['hairDecor'],
-    look: { skinTone: 'light', hairStyle: 'bun', hairColor: '#4a2a1a', facialHair: 'none', eyeColor: 'green' },
+    look: { skinTone: 'light', hairStyle: 'victorianUpdo', hairColor: '#4a2a1a', facialHair: 'none', eyeColor: 'green' },
   },
   // Armed SWAT: an 80 kg officer with a service pistol, in the full kit.
   handgun: {
@@ -644,14 +644,14 @@ export const PRESETS = {
   greenStandard: {
     name: 'Huang Fu', style: 'matchlock', sex: 'male', heightCm: 168, frame: 'medium', age: 30, exercise: 0.13, calories: 1650, skill: 0.25,
     outfit: { kind: 'greenStandard', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown', faceRegion: 'china' },
+    look: { skinTone: 'lightTan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'mustache', eyeColor: 'brown', faceRegion: 'china' },
   },
   // One of Feng Zicai's Guangxi braves (萃军), 1885: a southern man of the hills (peoples.js qing1841 brave), fed and
   // paid by his general and drilled by him, the dao for the charge over the wall at Zhennan Pass.
   guangxiBrave: {
     name: 'Wei Ah-sheng', style: 'dao', sex: 'male', heightCm: 167, frame: 'medium', age: 27, exercise: 0.47, calories: 2370, skill: 0.4,
     outfit: { kind: 'greenStandard', design: 4 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'buzz', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceRegion: 'china' },
+    look: { skinTone: 'tan', hairStyle: 'queue', hairColor: '#120d0a', facialHair: 'none', eyeColor: 'brown', faceRegion: 'china' },
   },
   infantry: {
     name: 'Spc. Luis Herrera', style: 'rifle', sex: 'male', heightCm: 176, frame: 'medium', age: 23, exercise: 0.62, calories: 3600,
@@ -724,12 +724,12 @@ export const PRESETS = {
   legionary: {
     name: 'Gaius Valerius Crispus', style: 'legionary', sex: 'male', heightCm: 171, frame: 'medium', age: 28, exercise: 0.75, calories: 4100,
     outfit: { kind: 'legionary', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#2a1a10', facialHair: 'none', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'caesar', hairColor: '#2a1a10', facialHair: 'none', eyeColor: 'brown' },
   },
   centurion: {
     name: 'Marcus Caelius', style: 'centurion', sex: 'male', heightCm: 172, frame: 'medium', age: 53, exercise: 0.75, calories: 4150,
     outfit: { kind: 'centurion', design: 0 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'buzz', hairColor: '#5a4a3a', facialHair: 'none', eyeColor: 'brown' },
+    look: { skinTone: 'lightTan', hairStyle: 'caesar', hairColor: '#5a4a3a', facialHair: 'none', eyeColor: 'brown' },
   },
   // Joan of Arc (1412–31): about 1.58 m, nineteen at Orléans; in a full
   // white harness, bareheaded in the portraits, her hair cropped round; an
@@ -738,7 +738,7 @@ export const PRESETS = {
   joan: {
     name: 'Joan of Arc', style: 'joan', hero: true, sex: 'female', heightCm: 159, frame: 'medium', age: 18, exercise: 0.75, calories: 2735, leads: true, standardColour: '#f1ece0',
     outfit: { kind: 'joan', design: 0 }, accessories: [],
-    look: { skinTone: 'light', hairStyle: 'cleanShort', hairColor: '#3a2416', facialHair: 'none', eyeColor: 'brown' },
+    look: { skinTone: 'light', hairStyle: 'pageboy', hairColor: '#3a2416', facialHair: 'none', eyeColor: 'brown' },
   },
   // Odo de Saint-Amand (d. 1179), Marshal of the Kingdom of Jerusalem and
   // Grand Master of the Temple, taken at Marj Ayyun and dead in Saladin's
@@ -818,7 +818,7 @@ export const PRESETS = {
   yari: {
     name: 'Gonbei', style: 'yari', sex: 'male', heightCm: 164, frame: 'medium', age: 30, exercise: 0.5, calories: 2730,
     outfit: { kind: 'ashigaru', design: 0 }, accessories: [],
-    look: { skinTone: 'tan', hairStyle: 'cleanShort', hairColor: '#2a1a10', facialHair: 'stubble', eyeColor: 'hazel' },
+    look: { skinTone: 'tan', hairStyle: 'sakayaki', hairColor: '#2a1a10', facialHair: 'stubble', eyeColor: 'hazel' },
   },
   // A gladiator armed as a Greek hoplite: spear, parma, a gladius in reserve
   // (all the arena's men squat and heavy: see below).
