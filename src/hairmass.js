@@ -116,7 +116,8 @@ export const HAIR_MASS = {
   // the paint is `full`, at most `most` (further, the paint is not this style's: a shaved pate, an ear), and `behind` more
   // (half a centimetre: the painted hairs thin out over about a centimetre before the mass's edge).
   // `away`: only where the hair's way at the hairline is less than this along the way down over it (its cosine).
-  hairlineIn: { step: 0.02, most: 0.5, full: 0.85, behind: 0.05, away: 0.35 },
+  // `ease`: columns either way each column's draw-back is averaged over (three: 20 degrees, a temple's turn).
+  hairlineIn: { step: 0.02, most: 0.5, full: 0.85, behind: 0.04, away: 0.35, ease: 3 },
   // The inner side of the mass and of a lock keeps this much of its light (sheenMaterial `inner`).
   inner: 0.4,
   // A cap standing off the scalp by more than this (of r) has a volume that springs: a few short chains rooted in the head
@@ -595,23 +596,35 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
   const phases = Array.from({ length: lockCount }, () => random() * Math.PI * 2);
   const lockOut = Array.from({ length: lockCount }, () => random() - 0.5);
   const lockCut = Array.from({ length: lockCount }, () => random());
+  // How far each column's hairline is drawn back to the painted one (HAIR_MASS.hairlineIn): only where the hair is combed
+  // away from its hairline, so that its roots are what is seen there (off the brow, up from the nape to a knot; hair that
+  // falls over its hairline ends there in its own tips, over the paint), and eased round the head over `ease` columns
+  // either way, so the line turns the temple in a curve and not in a step.
+  const insets = new Array(columns).fill(0);
+  if (painted && !cap.hairline && flow.kind !== 'out') {
+    const { step, most, full, behind, away, ease } = HAIR_MASS.hairlineIn;
+    const raw = insets.map((_, column) => {
+      const azimuth = -Math.PI + ((column + 0.5) / columns) * Math.PI * 2;
+      const leave = Math.min(hairLeavePolar(azimuth), cap.top ?? Infinity);
+      const at = (polar) => new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth));
+      const downRim = new THREE.Vector3(Math.cos(leave) * Math.cos(azimuth), -Math.sin(leave), Math.cos(leave) * Math.sin(azimuth));
+      if (hairHeading(flow, at(leave), at(leave)).dot(downRim) >= away) return 0;
+      let back = 0;
+      while (back < most && painted(at(leave - back)) < full) back += step;
+      return back > 0 && back < most ? back + behind : 0;
+    });
+    for (let column = 0; column < columns; column += 1) {
+      let sum = 0;
+      for (let k = -ease; k <= ease; k += 1) sum += raw[(column + k + columns) % columns];
+      insets[column] = sum / (2 * ease + 1);
+    }
+  }
   for (let column = 0; column < columns; column += 1) {
     const azimuth = -Math.PI + ((column + 0.5) / columns) * Math.PI * 2;
     // (A wig's hairline sits forward of the head's own: `hairline` rad further down in front, fading to nothing behind.)
     const forward = (cap.hairline ?? 0) * Math.max(0, Math.cos(azimuth));
     let leave = Math.min(hairLeavePolar(azimuth) + forward, cap.top ?? Infinity);
-    // (Only where the hair is combed away from its hairline, so that its roots are what is seen there: off the brow, up from
-    // the nape to a knot. Hair that falls over its hairline ends there in its own tips, over the paint.)
-    const rim = new THREE.Vector3(Math.sin(leave) * Math.cos(azimuth), Math.cos(leave), Math.sin(leave) * Math.sin(azimuth));
-    const downRim = new THREE.Vector3(Math.cos(leave) * Math.cos(azimuth), -Math.sin(leave), Math.cos(leave) * Math.sin(azimuth));
-    const rooted = flow.kind !== 'out' && hairHeading(flow, rim, rim).dot(downRim) < HAIR_MASS.hairlineIn.away;
-    if (painted && !cap.hairline && rooted) {
-      // Back up the column to where the scalp is painted full, and a little behind it.
-      const { step, most, full, behind } = HAIR_MASS.hairlineIn;
-      let back = 0;
-      while (back < most && painted(new THREE.Vector3(Math.sin(leave - back) * Math.cos(azimuth), Math.cos(leave - back), Math.sin(leave - back) * Math.sin(azimuth))) < full) back += step;
-      if (back > 0 && back < most) leave -= back + behind;
-    }
+    leave -= insets[column];
     // (A shaved crown, `shaved`: the hair begins lower, and in front not at all: a bare column lies on the skin, sunk under it.)
     const start = cap.shaved ? hairShavedFrom(cap.shaved, azimuth) : 0.03;
     const bare = start >= leave - 0.04;
@@ -795,6 +808,9 @@ function hairStrandSheet() {
 // ---- The material: a lit hair surface with a sheen along its strands (Kajiya-Kay, two lobes) --------------------------------
 
 // (`gloss`: the hair texture's share of the sheen, HAIR_MASS.textures.)
+// (With `inner` the surface's own highlight is left out and the strands' sheen is all its shine: a smooth surface's
+// highlight goes white at a glancing light whatever its colour, and the locks standing at the back of a dark crown came out
+// pale grey against a light behind.)
 // (`inner`: how much of its light a surface's inner side keeps, where that side is seen: under a fringe, inside a hang
 // beside the face, the underside of a lifted lock. The hair over it shades it; lit as the outside is, a fringe's underside
 // showed as a pale band over the brow. For the sheets wound outer side front: the mass and its locks.)
@@ -811,7 +827,8 @@ export function sheenMaterial(colour, map, { alphaTest = 0, vertexColors = false
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHairTangent;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-${inner < 1 ? `if ( ! gl_FrontFacing ) { reflectedLight.directDiffuse *= ${inner.toFixed(3)}; reflectedLight.indirectDiffuse *= ${inner.toFixed(3)}; }` : ''}
+${inner < 1 ? `reflectedLight.directSpecular = vec3( 0.0 );
+if ( ! gl_FrontFacing ) { reflectedLight.directDiffuse *= ${inner.toFixed(3)}; reflectedLight.indirectDiffuse *= ${inner.toFixed(3)}; }` : ''}
 #if NUM_DIR_LIGHTS > 0
 {
 	vec3 strandT = normalize( vHairTangent );
@@ -1551,6 +1568,46 @@ function addHairCoil(sheet, centre, normal, { radius, height, r }) {
 }
 
 /**
+ * How much hair the head's scalp is painted with in a direction from `centre` (0..1): `painted(u, v)` read at the head's
+ * own vertices (`head.positions`, `head.uvs`: its mesh, the radius applied) and kept by direction, a cell each 4 degrees
+ * (the mean of the vertices in it; an empty cell takes its nearest filled neighbour's, and counts as painted where there
+ * is none within two cells).
+ */
+function hairPaintOver(head, centre, painted) {
+  const [around, down] = [90, 45];
+  const sum = new Float32Array(around * down);
+  const count = new Uint16Array(around * down);
+  const cell = (x, y, z) => {
+    const length = Math.hypot(x, y, z) || 1;
+    const a = Math.min(around - 1, Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * around));
+    const b = Math.min(down - 1, Math.floor((Math.acos(Math.max(-1, Math.min(1, y / length))) / Math.PI) * down));
+    return [a, b];
+  };
+  for (let i = 0; i < head.positions.length / 3; i += 1) {
+    const [a, b] = cell(head.positions[i * 3] - centre.x, head.positions[i * 3 + 1] - centre.y, head.positions[i * 3 + 2] - centre.z);
+    sum[b * around + a] += painted(head.uvs[i * 2], head.uvs[i * 2 + 1]);
+    count[b * around + a] += 1;
+  }
+  return (direction) => {
+    const [a, b] = cell(direction.x, direction.y, direction.z);
+    for (let reach = 0; reach <= 2; reach += 1) {
+      let total = 0;
+      let found = 0;
+      for (let db = -reach; db <= reach; db += 1) {
+        for (let da = -reach; da <= reach; da += 1) {
+          if (Math.max(Math.abs(da), Math.abs(db)) !== reach) continue;
+          const at = Math.max(0, Math.min(down - 1, b + db)) * around + ((a + da + around) % around);
+          total += sum[at];
+          found += count[at];
+        }
+      }
+      if (found) return total / found;
+    }
+    return 1;
+  };
+}
+
+/**
  * Build a style's hair into `group` (meshes tagged userData.photoHair). `head` gives the surface (photohead.js `point`); `r` the
  * head's radius. Returns the triangles drawn, the meshes, and the chains their hanging parts swing on (hairswing.js). The
  * hair's colour is the fighter's, or the style's own (a powdered wig's white). `painted(u, v)`: how much hair the head's
@@ -1575,10 +1632,7 @@ export function buildHairMass({ group, head, r, style, colour, random, painted =
     result.meshes.push(mesh);
     result.triangles += sheet.indices.length / 3;
   };
-  const paintedAt = painted && head.uvAt ? (direction) => {
-    const point = head.point(direction.x, direction.y, direction.z);
-    return painted(...head.uvAt(point[0] * r, point[1] * r, point[2] * r));
-  } : null;
+  const paintedAt = painted && head.positions && head.uvs ? hairPaintOver(head, centre, painted) : null;
   const profile = hairProfile({ style, surface, r, random, painted: paintedAt });
   if (profile) {
     // The mass, and the locks over it (hairlocks.js): the mass drawn darker under them, as the hair between the locks is.

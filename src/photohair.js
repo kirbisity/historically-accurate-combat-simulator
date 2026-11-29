@@ -101,17 +101,20 @@ float faceScalp(vec2 uv) {
   float front = faceHairline + faceTemple * smoothstep(0.03, 0.1, du) * (1.0 - smoothstep(0.12, 0.16, du));
   float side = mix(front, faceSideburn, smoothstep(0.13, 0.2, du));
   float line = mix(side, faceHairNape, smoothstep(0.24, 0.32, du));
-  line += (faceNoise(vec2(uv.x * 140.0, faceHairSeed)) - 0.5) * 0.022 + (faceNoise(vec2(uv.x * 600.0, faceHairSeed + 7.0)) - 0.5) * 0.008;
+  // (And a slow wander of a few millimetres over each few centimetres: no hairline or nape is ruled.)
+  line += (faceNoise(vec2(uv.x * 140.0, faceHairSeed)) - 0.5) * 0.022 + (faceNoise(vec2(uv.x * 600.0, faceHairSeed + 7.0)) - 0.5) * 0.008 + (faceNoise(vec2(uv.x * 34.0, faceHairSeed + 3.0)) - 0.5) * 0.026;
   float ear = smoothstep(1.0, 0.6, length(vec2((du - 0.258) / 0.035, (row - 0.48) / 0.09)));
   float crown = 1.0 - faceCrown * smoothstep(0.16, 0.0, row) * (0.6 + 0.4 * faceNoise(uv * vec2(300.0, 150.0)));
   // At the edge the hairs thin out one by one, not as a soft wash.
-  float edge = smoothstep(line + 0.014, line - 0.02, row);
+  // (Over some 8 mm: the edge of a head of hair is a centimetre of thinning hairs, and the hair's mass begins behind it,
+  // hairmass.js hairlineIn. It was 5 mm.)
+  float edge = smoothstep(line + 0.02, line - 0.034, row);
   // Each hair's cell is a fraction of a millimetre (1400 round the head): where cells come smaller than a pixel, the pixel takes
   // their share covered (the step's expected value) rather than one cell's all or nothing, which drew the edge as pixel noise.
   vec2 hairCell = uv * vec2(1400.0, 700.0);
   float perPixel = max(fwidth(hairCell.x), fwidth(hairCell.y));
   float hairs = mix(step(faceHash(floor(hairCell) * 0.37 + faceHairSeed), edge * 1.15), min(1.0, edge * 1.15), smoothstep(0.35, 1.0, perPixel)) * step(0.002, edge);
-  return mix(hairs, 1.0, smoothstep(line - 0.01, line - 0.04, row)) * (1.0 - ear) * crown * faceHairDensity;
+  return mix(hairs, 1.0, smoothstep(line - 0.02, line - 0.06, row)) * (1.0 - ear) * crown * faceHairDensity;
 }`;
 
 let strandAtlas = null;
