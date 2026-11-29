@@ -149,10 +149,14 @@ export const BASE_BODY = {
   // line up blended into the head's wall's (loftbody.js): lit as the head is where it meets it.
   // `tuck`: where the neck is wider than the head's wall at the sides and the nape it keeps its width to the line and is
   // inside the wall by this share of `rise` above it.
+  // `wallMargin`: the margin where the line is the head's wall itself (the jaw's angle round the nape: neckMarginAt), 2 mm:
+  // there the neck's top turns with the head (`carry`) and cannot slide into its surface, and at 3 mm the head's lower
+  // edge stood over the neck as a lip; nearer still, the heads narrower than the head of no face were widened to cover it
+  // by more than 3 mm (headlattice.js `cover`).
   // `carry`: the neck's skin turns with the head's bone where it meets the head, none of it this far (head radii) under
   // the line and all of it from the second up: the bend between head and neck is the 4 cm of neck under the join, and the
   // join itself does not open or slide when the head pitches or turns.
-  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, clear: 0.08, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3, carry: [0.5, 0.1], tuck: 0.6, wallMargin: 0.012 },
+  neckUnder: { throat: 0.914, from: 0.8, rise: 0.12, margin: 0.03, clear: 0.08, band: 0.4, inward: 1, reach: [1.4, 2], shade: 0.3, carry: [0.5, 0.1], tuck: 0.6, wallMargin: 0.02 },
   // The head as it is drawn on its joint (render.js HEAD_SCALE, HEAD_SEAT), in head radii (body.js headRadius, 0.055 of
   // stature: 96 mm on a man of 1.75 m). `size` and `seat`: 1.12 of the radius and 0.18 of a radius under the joint, as the
   // helmets and the neck's top were fitted. `lift`: how far above that seat it is drawn, and `smaller`: the share taken off
