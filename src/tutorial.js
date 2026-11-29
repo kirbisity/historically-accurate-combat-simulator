@@ -26,6 +26,17 @@ export const TUTORIAL = {
   finishSeconds: 7,
   // s between the partner's swings at the guard step.
   swingEvery: 2.2,
+  // m run (the run held, on his feet) to finish the jump and run.
+  runFor: 3,
+  // Arrows loosed, if none has gone into Edric, to finish shooting.
+  arrows: 3,
+  // Blows landed bare-handed (or a hold taken) to finish the brawl.
+  brawlHits: 2,
+  // The step the yard starts again from when the player dies (or the knight dies other than by the execution): the knight's first.
+  restartFrom: 'deflect',
+  // s of world time an execution's blow and his going out may lie apart and still be one thing (the blow is counted a sim step
+  // or two after it has gone in: finisher.js), and the time the yard waits on a death before calling it something else.
+  executionGrace: 0.25,
   // Where a visitor's having been through the yard (finished, skipped or left) is kept.
   storageKey: 'gladiator.tutorialDone',
 };
@@ -117,6 +128,14 @@ export const TUTORIAL_STEPS = [
     stage: 'swing',
   },
   {
+    // (Step out, not the Guard tap: with a sword in hand a tap of Guard is the deflect, physics/deflect.js.)
+    key: 'evade', title: 'Evade',
+    touch: 'Edric swings again. Tap <b>Step out</b> (right edge) as the blow comes: your whole body goes out of its way. Then <b>run at him</b> (the stick to its edge) and tap Step out: going forward that fast, you <b>dive into a roll</b>.',
+    mouse: 'Edric swings again. Press <b>E</b> (Step out) as the blow comes: your whole body goes out of its way. Then <b>run at him</b> (Shift and W) and press E: going forward that fast, you <b>dive into a roll</b>.',
+    done: (progress) => progress.evaded >= 1 && progress.rolled >= 1,
+    stage: 'swing',
+  },
+  {
     key: 'pickUp', title: 'The special button',
     touch: 'Your sword is knocked from your hands. The <b>special button</b> (top of the right edge) changes with the moment: now it says <b>Pick up {icon:hand}</b>. Tap it.',
     mouse: 'Your sword is knocked from your hands. The <b>special action</b> changes with the moment: now it is <b>Pick up {icon:hand}</b>. Press <b>F</b>.',
@@ -130,16 +149,68 @@ export const TUTORIAL_STEPS = [
     done: (progress) => !progress.locked,
   },
   {
-    key: 'jump', title: 'Jump',
-    touch: 'Tap <b>Jump</b> (right edge, over Guard). How high you go is your body: legs, weight, armour, how tired. Jumps get you onto low ledges and over gaps.',
-    mouse: 'Press <b>Space</b> to jump. How high you go is your body: legs, weight, armour, how tired. Jumps get you onto low ledges and over gaps.',
-    done: (progress) => progress.landed >= 1,
+    key: 'jumpRun', title: 'Jump and run',
+    touch: 'Push the <b>stick</b> to its edge and hold it there to <b>run</b> a few strides, and tap <b>Jump</b> (right edge, over Guard). How high you go is your body: legs, weight, armour, how tired.',
+    mouse: 'Hold <b>Shift</b> as you walk to <b>run</b> a few strides, and press <b>Space</b> to jump. How high you go is your body: legs, weight, armour, how tired.',
+    done: (progress) => progress.ran >= TUTORIAL.runFor && progress.landed >= 1,
   },
   {
-    key: 'crawl', title: 'Crawl',
-    touch: 'Tap <b>Crawl</b> (bottom of the right edge) to go down on your hands and knees: low, slow, hard to spot. Tap it again (<b>Stand</b>) to get up. Not while locked on.',
-    mouse: 'Press <b>C</b> to go down on your hands and knees: low, slow, hard to spot. Press it again to get up. Not while locked on.',
-    done: (progress) => progress.crawled && progress.stood,
+    key: 'bow', title: 'The bow',
+    touch: 'A <b>bow</b> lies on the sand, lit in gold. Walk to it: the special button says <b>Pick up {icon:hand}</b>. Tap it (your sword is left on the sand).',
+    mouse: 'A <b>bow</b> lies on the sand, lit in gold. Walk to it: the special action is <b>Pick up {icon:hand}</b>. Press <b>F</b> (your sword is left on the sand).',
+    done: (progress) => progress.bow,
+    stage: 'bow',
+  },
+  {
+    key: 'shoot', title: 'Shoot',
+    touch: 'Face Edric (Lock helps) and tap the special button, now <b>Fire {icon:target}</b>: you draw and loose. Put an arrow into him, or loose three.',
+    mouse: 'Face Edric (Tab helps) and press <b>F</b>, now <b>Fire {icon:target}</b>: you draw and loose. Put an arrow into him, or loose three.',
+    done: (progress) => progress.arrowHits >= 1 || progress.loosed >= TUTORIAL.arrows,
+  },
+  {
+    key: 'sidearm', title: 'The sidearm',
+    touch: 'Up close a bow is no use. Tap <b>Sidearm {icon:blade}</b> (by the special button): the bow goes over your back and the short sword comes out. Tap it again later to take the bow up.',
+    mouse: 'Up close a bow is no use. Press <b>.</b> (Sidearm): the bow goes over your back and the short sword comes out. Press it again later to take the bow up.',
+    done: (progress) => progress.sidearm,
+  },
+  {
+    key: 'brawl', title: 'Brawl',
+    touch: 'Edric lets his staff fall and comes at you with his fists. Up close, the special button says <b>Wrestle {icon:hold}</b>: tap it to let your blade fall too, then <b>land two blows</b> on him, or take hold of him.',
+    mouse: 'Edric lets his staff fall and comes at you with his fists. Up close, the special action is <b>Wrestle {icon:hold}</b>: press <b>F</b> to let your blade fall too, then <b>land two blows</b> on him, or take hold of him.',
+    done: (progress) => progress.unarmed && progress.hits >= TUTORIAL.brawlHits,
+    stage: 'brawl',
+  },
+  {
+    key: 'armour', title: 'Armour',
+    touch: 'A samurai\'s <b>armour</b> stands on its frame in the yard, lit in gold: a tōsei gusoku, helmet and all. Walk to it and tap the special button, <b>Put on {icon:armour}</b>. Your swords come with it.',
+    mouse: 'A samurai\'s <b>armour</b> stands on its frame in the yard, lit in gold: a tōsei gusoku, helmet and all. Walk to it and press <b>F</b>, <b>Put on {icon:armour}</b>. Your swords come with it.',
+    done: (progress) => progress.armoured,
+    stage: 'armour',
+  },
+  // The knight: no lesson staged for him, he fights as any man does (the AI), and can kill the player; a death starts the
+  // yard again here (TUTORIAL.restartFrom). He dies only of what the player does to him.
+  {
+    key: 'deflect', title: 'Deflect',
+    touch: 'A knight comes at you with a sword, for real. As his blow comes, <b>tap Deflect {icon:shield}</b> (the Guard button, with a blade in hand): your blade meets it in the guard\'s first moment and turns it aside. <b>Deflect one blow.</b>',
+    mouse: 'A knight comes at you with a sword, for real. As his blow comes, <b>tap T</b>: your blade meets it in the guard\'s first moment and turns it aside. <b>Deflect one blow.</b>',
+    done: (progress) => progress.deflected >= 1,
+    stage: 'knight',
+  },
+  {
+    key: 'bigDeflect', title: 'The big deflect',
+    touch: 'Now wait for it: tap Deflect <b>at the very last moment</b>, just as his blow is about to land. Timed that late, the deflect throws him wide open: his guard gone, a red point on his helm.',
+    mouse: 'Now wait for it: tap <b>T at the very last moment</b>, just as his blow is about to land. Timed that late, the deflect throws him wide open: his guard gone, a red point on his helm.',
+    done: (progress) => progress.bigDeflected >= 1,
+  },
+  {
+    key: 'execute', title: 'Execute',
+    touch: 'While the <b>red point</b> shows on him, <b>tap him</b> (or the special button, <b>Finish him {icon:knife}</b>): your point goes in through the sights of his helm. If the moment passes, big-deflect him again.',
+    mouse: 'While the <b>red point</b> shows on him, <b>click him</b> (or press <b>F</b>, <b>Finish him</b>): your point goes in through the sights of his helm. If the moment passes, big-deflect him again.',
+    // Only his death by the execution ends it: a knight who lives through it fights on, and the step stays.
+    done: (progress) => progress.executed && progress.foeOut,
+    // (The knight executed in any of his steps ends the finale here: a first deflect can be a big one, and he can be executed
+    // before the big deflect's lesson has come: createTutorialRun.)
+    finale: true,
   },
 ];
 
@@ -190,15 +261,55 @@ export const TUTORIAL_STEPS_ZH = {
     touch: '再点一下亮着的<b>锁定</b>，放开埃德里克。镜头又回到你身后。',
     mouse: '再按一下 <b>Tab</b>，放开埃德里克。镜头又回到你身后。',
   },
-  jump: {
-    title: '跳跃',
-    touch: '点<b>跳跃</b>（右侧，格挡上方）。跳多高全看你这副身子：腿力、体重、盔甲、累不累。能跳上矮台，跃过沟坎。',
-    mouse: '按<b>空格</b>跳跃。跳多高全看你这副身子：腿力、体重、盔甲、累不累。能跳上矮台，跃过沟坎。',
+  evade: {
+    title: '闪避',
+    touch: '埃德里克又挥过来了。趁那一下打来时点<b>闪身</b>（右侧）：整个人让开这一击。然后<b>朝他跑过去</b>（摇杆推到边）再点闪身：冲得这么快，你会<b>扑地前滚</b>。',
+    mouse: '埃德里克又挥过来了。趁那一下打来时按 <b>E</b>（闪身）：整个人让开这一击。然后<b>朝他跑过去</b>（Shift 加 W）再按 E：冲得这么快，你会<b>扑地前滚</b>。',
   },
-  crawl: {
-    title: '爬行',
-    touch: '点<b>爬行</b>（右侧最下方），手脚着地：身子低，走得慢，不容易被发现。再点一下（<b>站起</b>）起身。锁定时不能爬。',
-    mouse: '按 <b>C</b> 手脚着地：身子低，走得慢，不容易被发现。再按一下起身。锁定时不能爬。',
+  jumpRun: {
+    title: '跑与跳',
+    touch: '把<b>摇杆</b>推到边上按住，<b>跑</b>上几步，再点<b>跳跃</b>（右侧，格挡上方）。跳多高全看你这副身子：腿力、体重、盔甲、累不累。',
+    mouse: '走的时候按住 <b>Shift</b>，<b>跑</b>上几步，再按<b>空格</b>跳跃。跳多高全看你这副身子：腿力、体重、盔甲、累不累。',
+  },
+  bow: {
+    title: '弓',
+    touch: '沙地上放着一张<b>弓</b>，金光闪闪。走过去：特殊键写着<b>捡起 {icon:hand}</b>。点它（你的刀就留在沙地上）。',
+    mouse: '沙地上放着一张<b>弓</b>，金光闪闪。走过去：特殊动作是<b>捡起 {icon:hand}</b>。按 <b>F</b>（你的刀就留在沙地上）。',
+  },
+  shoot: {
+    title: '射箭',
+    touch: '面朝埃德里克（锁定更方便），点特殊键，现在是<b>开火 {icon:target}</b>：开弓放箭。射中他一箭，或者射出三箭。',
+    mouse: '面朝埃德里克（按 Tab 更方便），按 <b>F</b>，现在是<b>开火 {icon:target}</b>：开弓放箭。射中他一箭，或者射出三箭。',
+  },
+  sidearm: {
+    title: '副武器',
+    touch: '贴身了，弓就没用了。点<b>副武器 {icon:blade}</b>（特殊键旁边）：弓背到身后，拔出短刀。以后再点一下，又把弓拿起来。',
+    mouse: '贴身了，弓就没用了。按 <b>.</b>（副武器）：弓背到身后，拔出短刀。以后再按一下，又把弓拿起来。',
+  },
+  brawl: {
+    title: '徒手搏斗',
+    touch: '埃德里克扔下棍子，挥拳朝你过来。贴近了，特殊键写着<b>弃械角力 {icon:hold}</b>：点它，你也扔下刀，然后<b>打中他两下</b>，或者抱住他。',
+    mouse: '埃德里克扔下棍子，挥拳朝你过来。贴近了，特殊动作是<b>弃械角力 {icon:hold}</b>：按 <b>F</b>，你也扔下刀，然后<b>打中他两下</b>，或者抱住他。',
+  },
+  armour: {
+    title: '披甲',
+    touch: '院子里的甲架上立着一副武士的<b>铠甲</b>，金光闪闪：当世具足，连头盔在内。走过去点特殊键，<b>穿上 {icon:armour}</b>。两口刀也一并佩上。',
+    mouse: '院子里的甲架上立着一副武士的<b>铠甲</b>，金光闪闪：当世具足，连头盔在内。走过去按 <b>F</b>，<b>穿上 {icon:armour}</b>。两口刀也一并佩上。',
+  },
+  deflect: {
+    title: '弹刀',
+    touch: '一名骑士提剑朝你杀来，动真格的。他那一剑打来时，<b>轻点弹反 {icon:shield}</b>（手里有刀时，格挡键就是弹反）：你的刀在架起的头一刹那迎上去，把它拨开。<b>弹开一剑。</b>',
+    mouse: '一名骑士提剑朝你杀来，动真格的。他那一剑打来时，<b>轻点 T</b>：你的刀在架起的头一刹那迎上去，把它拨开。<b>弹开一剑。</b>',
+  },
+  bigDeflect: {
+    title: '大弹刀',
+    touch: '这回要沉住气：在他那一剑<b>就要落下的最后一刻</b>才点弹反。时机卡得这么晚，弹刀会把他整个人震开：门户大开，头盔上亮起一个红点。',
+    mouse: '这回要沉住气：在他那一剑<b>就要落下的最后一刻</b>才按 <b>T</b>。时机卡得这么晚，弹刀会把他整个人震开：门户大开，头盔上亮起一个红点。',
+  },
+  execute: {
+    title: '处决',
+    touch: '他身上亮着<b>红点</b>时，<b>点他</b>（或点特殊键，<b>补刀 {icon:knife}</b>）：刀尖从他头盔的眼缝刺进去。时机错过了，就再大弹刀一次。',
+    mouse: '他身上亮着<b>红点</b>时，<b>点他</b>（或按 <b>F</b>，<b>补刀</b>）：刀尖从他头盔的眼缝刺进去。时机错过了，就再大弹刀一次。',
   },
 };
 
@@ -208,15 +319,22 @@ const withDrawnIcons = (html) => String(html).replace(/\{icon:(\w+)\}/g, (_, nam
 const tutorialWords = (step, field) => (getLang() === 'zh' && TUTORIAL_STEPS_ZH[step.key]?.[field]) || step[field];
 
 /** A step's progress, from nothing. */
-const freshProgress = () => ({ look: 0, walked: 0, near: false, locked: false, kinds: new Set(), combos: 0, holds: 0, blocked: 0, guarded: 0, armed: false, landed: 0, crawled: false, stood: false });
+const freshProgress = () => ({
+  look: 0, walked: 0, near: false, locked: false, kinds: new Set(), combos: 0, holds: 0, blocked: 0, guarded: 0, armed: false, landed: 0,
+  evaded: 0, rolled: 0, ran: 0, bow: false, loosed: 0, arrowHits: 0, sidearm: false, unarmed: false, hits: 0, armoured: false,
+  deflected: 0, bigDeflected: 0, executed: false, foeOut: false,
+});
 
 /**
  * One run through the steps. `signal(kind, detail)` takes what the controls
  * report ('look' rad, 'move', 'strike' move, 'combo', 'hold', 'action',
  * 'lock', 'unlock', 'evade'); `observe(state, dt)` the yard each frame
  * ({ walked m this frame, near, locked, guarding, blocked (blows met this frame), armed, landed (jumps landed this frame),
- * crawling, standing }).
- * Returns { step, index, finished, done, signal, observe, skip, progress }.
+ * evaded and rolled (steps out and forward rolls this frame), ran (m run this frame), bow (a bow in his hands), loosed and
+ * arrowHits (arrows loosed, and into the partner, this frame), sidearm (the bow slung, the sidearm out), unarmed, hits (blows
+ * landed or holds taken bare-handed this frame), armoured (the yard's harness on him), deflected and bigDeflected (the knight's
+ * blows turned this frame), executed (the knight given the execution's blow), foeOut (the knight out) }).
+ * Returns { step, index, finished, done, signal, observe, next, restartAt, progress }.
  */
 export function createTutorialRun(steps = TUTORIAL_STEPS) {
   const run = { index: 0, progress: freshProgress(), done: false, finished: false };
@@ -251,9 +369,25 @@ export function createTutorialRun(steps = TUTORIAL_STEPS) {
       progress.armed = Boolean(state.armed);
       progress.blocked += state.blocked ?? 0;
       progress.landed += state.landed ?? 0;
-      // Down on his knees, then up on his feet again.
-      if (state.crawling) progress.crawled = true;
-      if (progress.crawled && state.standing) progress.stood = true;
+      progress.evaded += state.evaded ?? 0;
+      progress.rolled += state.rolled ?? 0;
+      progress.ran += state.ran ?? 0;
+      progress.bow = Boolean(state.bow);
+      progress.loosed += state.loosed ?? 0;
+      progress.arrowHits += state.arrowHits ?? 0;
+      progress.sidearm = Boolean(state.sidearm);
+      progress.unarmed = Boolean(state.unarmed);
+      // (Blows count once his hands are empty: a cut with the short sword is not the brawl.)
+      if (state.unarmed) progress.hits += state.hits ?? 0;
+      progress.armoured = Boolean(state.armoured);
+      progress.deflected += state.deflected ?? 0;
+      progress.bigDeflected += state.bigDeflected ?? 0;
+      progress.executed = Boolean(state.executed);
+      progress.foeOut = Boolean(state.foeOut);
+      // The knight dead of the execution before his last step: on to it (its progress kept, so it is done at once).
+      const finale = steps.findIndex((each) => each.finale);
+      const from = steps.findIndex((each) => each.key === TUTORIAL.restartFrom);
+      if (progress.executed && progress.foeOut && finale > run.index && from >= 0 && run.index >= from) run.index = finale;
       if (state.guarding) progress.guarded += dt;
       check();
     },
@@ -265,6 +399,40 @@ export function createTutorialRun(steps = TUTORIAL_STEPS) {
       run.done = false;
       if (run.index >= steps.length) run.finished = true;
       return step();
+    },
+    /** Back (or on) to the step of `key`, its progress from nothing (the player died in the knight's steps). Returns it, or null if none. */
+    restartAt(key) {
+      const at = steps.findIndex((each) => each.key === key);
+      if (at < 0) return null;
+      Object.assign(run, { index: at, progress: freshProgress(), done: false, finished: false });
+      return step();
+    },
+  };
+}
+
+/**
+ * What the yard makes of the knight's end, frame by frame: `see({ time, blows, foeOut, foeUp, playerOut })` (world time s; the
+ * times of execution blows by the player on him seen this frame) returns 'executed' (he went out after an execution's blow
+ * without standing again in between, or within TUTORIAL.executionGrace before it was counted), 'restart' (the player out; or the knight out with no such blow, once the grace
+ * has passed with none) or null (nothing yet, or waiting out the grace). A blow he lives through (seen standing after the
+ * grace) is forgotten: a later death of something else is not the execution's.
+ */
+export function createKnightWatch(grace = TUTORIAL.executionGrace) {
+  let blowAt = null;
+  let outAt = null;
+  return {
+    see({ time, blows = [], foeOut = false, foeUp = false, playerOut = false }) {
+      if (playerOut) return 'restart';
+      for (const at of blows) blowAt = at;
+      if (blowAt !== null && foeUp && !foeOut && time - blowAt > grace) blowAt = null;
+      if (!foeOut) {
+        outAt = null;
+        return null;
+      }
+      outAt ??= time;
+      // (Out after the blow without having stood again since, or out a moment before it was counted home.)
+      if (blowAt !== null && outAt >= blowAt - grace) return 'executed';
+      return time - outAt > grace ? 'restart' : null;
     },
   };
 }
@@ -378,6 +546,14 @@ export function installTutorial(root, hooks) {
     },
     signal(kind, detail) {
       run?.signal(kind, detail);
+    },
+    /** The run back at the step of `key`, staged again as it begins (the yard begun again after a death). */
+    restartAt(key) {
+      if (!run) return;
+      doneAt = null;
+      finishedAt = null;
+      const step = run.restartAt(key);
+      if (step) begin(step);
     },
     setDevice(kind) {
       if (kind === device) return;

@@ -82,6 +82,20 @@ export const HAIR_SWING = {
   // The head's ellipsoid drawn in at its sides by this share at its foot (the jaw and the neck are narrower than the skull: a
   // bob's ends hanging in under the ears were held out from them).
   jaw: 0.22,
+  // A strand does not stretch: no moving vertex is drawn further from its root than the hair between them is long, but for
+  // this slack (3%: what a waved lock gains pulled straight).
+  slack: 1.03,
+  // The limbs (render.js hairBodyColliders' parts): what comes up through hanging hair parts it, it does not lift it. A node
+  // or a vertex over a limb's axis is put out of it sideways, at the height it is, where the other colliders put it out the
+  // nearest way (hair lies on the shoulders and the back; put out the nearest way of a glove raised under it, it was
+  // carried up on the glove and stood over the head). So a hand does not gather hair up: a limit of this rule.
+  aside: ['arm', 'forearm', 'hand'],
+  // Hair's friction on what it lies on (on skin and smooth cloth about 0.2; at 0.4 it lay where it was thrown, on a shoulder
+  // or across the back, and came to rest a hand apart from one time to the next). Pushed out of a collider, a node is moved, not
+  // thrown: it loses what speed it had into it, and of its speed along it as much as it is pressed times this. (It was
+  // thrown: put out of a glove or a shoulder in one substep it left at metres a second, hair stood up off the head and was
+  // still moving seconds after the head had stopped.)
+  friction: 0.2,
   // A moving vertex is laid this far (m) off a collider's surface past its clearance: off the skin, not in its plane (and over the
   // few points of a fitted capsule's body that stand out past it, render.js HAIR_FIT skinShare).
   skin: 0.006,
@@ -204,17 +218,50 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     }
     Object.assign(chain, { left: ring[(i + ring.length - 1) % ring.length], right, spacing });
   });
-  const entries = meshes.filter((mesh) => mesh.geometry.userData.swing).map((mesh) => ({
-    mesh,
-    rest: Float32Array.from(mesh.geometry.attributes.position.array),
-    binding: mesh.geometry.userData.swing,
-  }));
+  const entries = meshes.filter((mesh) => mesh.geometry.userData.swing).map((mesh) => {
+    const rest = Float32Array.from(mesh.geometry.attributes.position.array);
+    const binding = mesh.geometry.userData.swing;
+    // Each moving vertex's root (its chains' roots, by its share of each) and the hair between them: as far down its chain
+    // as it is bound and as far off the chain there as it was cut, or its straight distance where that is more.
+    const roots = new Float32Array(rest.length);
+    const reach = new Float32Array(rest.length / 3);
+    for (let vertex = 0; vertex < reach.length; vertex += 1) {
+      const down = binding[vertex * 4 + 3];
+      if (down <= 0) continue;
+      const share = binding[vertex * 4 + 2];
+      let off = 0;
+      for (let axis = 0; axis < 3; axis += 1) {
+        let root = 0;
+        let onChain = 0;
+        for (let pick = 0; pick < 2; pick += 1) {
+          const chain = chains[binding[vertex * 4 + pick]];
+          const weight = pick ? share : 1 - share;
+          const last = chain.count - 1;
+          const along = Math.min(last, (down / (chain.length || 1)) * last);
+          const k = Math.min(last - 1, Math.floor(along));
+          root += weight * chain.rest[axis];
+          onChain += weight * (chain.rest[k * 3 + axis] + (chain.rest[k * 3 + 3 + axis] - chain.rest[k * 3 + axis]) * (along - k));
+        }
+        roots[vertex * 3 + axis] = root;
+        off += (rest[vertex * 3 + axis] - onChain) ** 2;
+      }
+      const straight = Math.hypot(rest[vertex * 3] - roots[vertex * 3], rest[vertex * 3 + 1] - roots[vertex * 3 + 1], rest[vertex * 3 + 2] - roots[vertex * 3 + 2]);
+      reach[vertex] = Math.max(down + Math.sqrt(off), straight);
+    }
+    return { mesh, rest, binding, roots, reach };
+  });
   const matrix = new THREE.Matrix4();
   const inverse = new THREE.Matrix4();
   const e = matrix.elements;
   const v = new THREE.Vector3();
   const w = new THREE.Vector3();
   const q = new THREE.Vector3();
+  const came = new THREE.Vector3();
+  const before = new THREE.Vector3();
+  const upLocal = new THREE.Vector3();
+  const onHead = new THREE.Vector3();
+  const pressed = new THREE.Vector3();
+  const was = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const turnMatrix = new THREE.Matrix4();
   const neck = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0 };
@@ -257,7 +304,10 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   // A capsule from `a` to `b`, `radius` at `a` and `radiusB` at `b` (a taper: its radius runs evenly between). `open`: 'top',
   // nothing past `b` (the trunk's capsules, which end flat at the shoulders: render.js hairBodyColliders gives them a taper
   // from there up to the neck's root in place of a round end), 'bottom', nothing before `a` (that taper).
-  function pushOutOfCapsule(position, a, b, radius, radiusB = radius, open = null) {
+  // `from`: where the point was the substep before: one that has gone through past the capsule's axis is put out on the
+  // side it came from (it slides on the collider; put out the nearest way it came out of the far side of a glove or an arm).
+  // `aside`: a limb's (HAIR_SWING.aside): a point over its axis is put out sideways at its own height, not lifted.
+  function pushOutOfCapsule(position, a, b, radius, radiusB = radius, open = null, from = null, aside = false) {
     w.subVectors(b, a);
     const span = w.lengthSq();
     const along = span > 1e-12 ? q.subVectors(position, a).dot(w) / span : 0;
@@ -267,16 +317,45 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     v.subVectors(position, q);
     const distance = v.length();
     const wanted = (radius + (radiusB - radius) * t) * config.clearance;
-    if (distance < wanted && distance > 1e-6) position.copy(q).addScaledVector(v, wanted / distance);
+    if (distance >= wanted) return;
+    if (aside && v.y > 0) {
+      // (Level with where it is, as far from the axis as clears it at that height; straight over the axis, the way it
+      // lies from the head.)
+      const up = v.y;
+      v.y = 0;
+      if (v.lengthSq() < 1e-10) v.set(position.x - matrix.elements[12], 0, position.z - matrix.elements[14]);
+      if (v.lengthSq() < 1e-10) v.set(1, 0, 0);
+      v.setLength(Math.sqrt(Math.max(0, wanted * wanted - up * up)));
+      return void position.set(q.x + v.x, q.y + up, q.z + v.z);
+    }
+    if (from) {
+      came.subVectors(from, q);
+      if (came.dot(v) < 0 && came.lengthSq() > 1e-10) return void position.copy(q).addScaledVector(came.normalize(), wanted);
+    }
+    if (distance > 1e-6) position.copy(q).addScaledVector(v, wanted / distance);
   }
   // The body's capsules a point is kept out of: each, and the taper over a trunk capsule's end (`top`: the neck's root,
   // `topShare` times as wide there as the neck's capsule).
-  function keepOffBody(position, colliders) {
+  // (`limbs`: the limbs alone, HAIR_SWING.aside, or all but them.)
+  function keepOffBody(position, colliders, from = null, limbs = false) {
     for (const collider of colliders) {
-      if (collider.a === collider.b || collider.part === 'leg') continue;
-      pushOutOfCapsule(position, collider.a, collider.b, collider.radius, collider.radius, collider.top ? 'top' : null);
-      if (collider.top && neck.radius) pushOutOfCapsule(position, collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), 'bottom');
+      if (collider.a === collider.b || collider.part === 'leg' || config.aside.includes(collider.part) !== limbs) continue;
+      pushOutOfCapsule(position, collider.a, collider.b, collider.radius, collider.radius, collider.top ? 'top' : null, from, config.aside.includes(collider.part));
+      if (collider.top && neck.radius) pushOutOfCapsule(position, collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), 'bottom', from);
     }
+  }
+
+  // How far in the head's ellipsoid (keepOffHead's) a point of the head's space lies: under 1 inside it (the square of its
+  // share of the way out from the centre).
+  function inHead(px, py, pz) {
+    const [front, back, ay, az] = head.radii;
+    const c = config.clearance;
+    const hx = px - head.centre.x;
+    const hy = py - head.centre.y;
+    const hz = pz - head.centre.z;
+    const ax = hx > 0 ? front : back;
+    const azAt = hy < 0 ? az * (1 - config.jaw * Math.min(1, -hy / ay)) : az;
+    return (hx / (ax * c)) ** 2 + (hy / (ay * c)) ** 2 + (hz / (azAt * c)) ** 2;
   }
 
   // Wet hair drawn onto the nearest of what it hangs by (the head's ellipsoid, the neck, the body's capsules), if within reach.
@@ -385,9 +464,45 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           x.copy(q).addScaledVector(v, (segments[k] * scale) / span);
           // (A volume's shell chains lie inside the hair over the head: they spring, they do not collide.)
           if (!chain.shell) {
+            before.copy(x);
+            was.fromArray(previous, i);
             keepOffHead(x, chain.behind[k], chain.ahead === undefined ? Infinity : chain.rest[i] + chain.ahead);
-            if (neck.radius) pushOutOfCapsule(x, neck.a, neck.b, neck.radius);
-            keepOffBody(x, colliders);
+            if (neck.radius) pushOutOfCapsule(x, neck.a, neck.b, neck.radius, neck.radius, null, was);
+            keepOffBody(x, colliders, was);
+            onHead.copy(x);
+            keepOffBody(x, colliders, was, true);
+            // Pressed by a limb against the head or the neck (a glove held by the cheek): hair stays where it is pressed. Put
+            // out of the one into the other and back, it climbed the head to the only way out, up, and stood over the crown.
+            let pinned = false;
+            if (x.distanceToSquared(onHead) > 1e-14) {
+              pressed.copy(x);
+              keepOffHead(pressed, false, Infinity);
+              if (neck.radius) pushOutOfCapsule(pressed, neck.a, neck.b, neck.radius);
+              if (pressed.distanceToSquared(x) > 1e-12) {
+                x.copy(onHead);
+                pinned = true;
+              }
+            }
+            // Moved, not thrown: what speed it had into the collider is lost (it does not bounce, nor leave at the speed it was
+            // put out), and along the collider it is rubbed by as much as it is pressed, `friction` of it (Coulomb's: pressed
+            // harder than it slides, it stays where it lies; so hair comes to rest on a shoulder, it does not creep down it).
+            if (pinned) {
+              x.toArray(previous, i);
+            } else if (x.distanceToSquared(before) > 1e-14) {
+              came.subVectors(x, before).normalize();
+              v.subVectors(before, was);
+              const into = v.dot(came);
+              if (into < 0) {
+                v.addScaledVector(came, -into);
+                const along = v.length();
+                const rubbed = -into * config.friction;
+                if (along <= rubbed) v.set(0, 0, 0);
+                else v.multiplyScalar(1 - rubbed / along);
+              }
+              previous[i] = x.x - v.x;
+              previous[i + 1] = x.y - v.y;
+              previous[i + 2] = x.z - v.z;
+            }
           }
           if (wet > 0.05 && pass === config.passes - 1) clingTo(x, previous, i, colliders, config.wet.cling * wet);
           x.toArray(world, i);
@@ -478,8 +593,9 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       for (let s = 0; s < steps; s += 1) step(h, colliders);
       // The colliders in the head's space, for the vertices (the neck's and the body's capsules but the legs).
       localColliders.length = 0;
-      const local = (a, b, radius, radiusB = radius, open = 0) => {
-        const entry = localPool[localColliders.length] ?? (localPool[localColliders.length] = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0, radiusB: 0, open: 0 });
+      const local = (a, b, radius, radiusB = radius, open = 0, aside = false) => {
+        const entry = localPool[localColliders.length] ?? (localPool[localColliders.length] = { a: new THREE.Vector3(), b: new THREE.Vector3(), radius: 0, radiusB: 0, open: 0, aside: false });
+        entry.aside = aside;
         entry.a.copy(a).applyMatrix4(inverse);
         entry.b.copy(b).applyMatrix4(inverse);
         entry.radius = (radius * config.clearance + config.skin) / scale;
@@ -491,9 +607,11 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       if (neck.radius) local(neck.a, neck.b, neck.radius);
       for (const collider of colliders) {
         if (collider.a === collider.b || collider.part === 'leg') continue;
-        local(collider.a, collider.b, collider.radius, collider.radius, collider.top ? 1 : 0);
+        local(collider.a, collider.b, collider.radius, collider.radius, collider.top ? 1 : 0, config.aside.includes(collider.part));
         if (collider.top && neck.radius) local(collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), -1);
       }
+      // (The world's up in the head's space, for the limbs' `aside`.)
+      upLocal.set(0, 1, 0).transformDirection(inverse);
       // Each node's swing, in the head's space (its world place brought back, less its rest), eased towards its neighbours'
       // on a hang; a piece's link turns.
       for (const chain of chains) {
@@ -513,7 +631,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         const { left, right } = chain;
         for (let i = 0; i < raw.length; i += 1) offsets[i] = raw[i] * (1 - 2 * share) + share * (left.raw[i] + right.raw[i]);
       }
-      for (const { mesh, rest, binding } of entries) {
+      for (const { mesh, rest, binding, roots, reach } of entries) {
         const position = mesh.geometry.attributes.position;
         const array = position.array;
         for (let vertex = 0, i = 0; i < rest.length; vertex += 1, i += 3) {
@@ -555,8 +673,44 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           }
           // Kept out of the neck and the body (each vertex itself: the surface between two chains' nodes would cut a
           // shoulder they lie either side of).
+          // Kept out of the head itself, as its chain's nodes are (a vertex moves by its chains' swing added to where it was
+          // cut: swung far, the sheet between two chains went through the skull and out over the crown).
+          // (Put out level, round the head at the height it is, not up over it: the hair between two chains that have swung
+          // to one side lies round the back of the head.)
+          const deep = inHead(px, py, pz);
+          if (deep < 1 && deep > 1e-9) {
+            const [front, back, ay, az] = head.radii;
+            const c = config.clearance;
+            const ox = px - head.centre.x;
+            const oy = py - head.centre.y;
+            const oz = pz - head.centre.z;
+            const ax = ox > 0 ? front : back;
+            const azAt = oy < 0 ? az * (1 - config.jaw * Math.min(1, -oy / ay)) : az;
+            const level = (ox / (ax * c)) ** 2 + (oz / (azAt * c)) ** 2;
+            const room = 1 - (oy / (ay * c)) ** 2;
+            if (level > 1e-6 && room > 0) {
+              const out = Math.sqrt(room / level);
+              px = head.centre.x + ox * out;
+              pz = head.centre.z + oz * out;
+            } else {
+              const out = 1 / Math.sqrt(deep);
+              px = head.centre.x + ox * out;
+              py = head.centre.y + oy * out;
+              pz = head.centre.z + oz * out;
+            }
+          }
+          // (Where it lay before the first limb put it out, and whether one did: `pressedBy`.)
+          let hx = px;
+          let hy = py;
+          let hz = pz;
+          let pressedBy = false;
           for (let c = 0; c < localColliders.length; c += 1) {
-            const { a, b, radius, radiusB, open } = localColliders[c];
+            const { a, b, radius, radiusB, open, aside } = localColliders[c];
+            if (aside && !pressedBy) {
+              hx = px;
+              hy = py;
+              hz = pz;
+            }
             const wx = b.x - a.x;
             const wy = b.y - a.y;
             const wz = b.z - a.z;
@@ -564,16 +718,49 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             const along = span > 1e-12 ? ((px - a.x) * wx + (py - a.y) * wy + (pz - a.z) * wz) / span : 0;
             if ((open > 0 && along > 1) || (open < 0 && along < 0)) continue;
             const t = Math.max(0, Math.min(1, along));
-            const reach = radius + (radiusB - radius) * t;
-            const dx = px - (a.x + wx * t);
-            const dy = py - (a.y + wy * t);
-            const dz = pz - (a.z + wz * t);
-            const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance >= reach || distance < 1e-6) continue;
-            const out = reach / distance;
+            const girth = radius + (radiusB - radius) * t;
+            let dx = px - (a.x + wx * t);
+            let dy = py - (a.y + wy * t);
+            let dz = pz - (a.z + wz * t);
+            let distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance >= girth) continue;
+            const lift = aside ? dx * upLocal.x + dy * upLocal.y + dz * upLocal.z : 0;
+            if (lift > 0) {
+              // (A limb: out sideways at its own height, pushOutOfCapsule's `aside`.)
+              dx -= lift * upLocal.x;
+              dy -= lift * upLocal.y;
+              dz -= lift * upLocal.z;
+              const level = Math.sqrt(dx * dx + dy * dy + dz * dz);
+              if (level < 1e-6) continue;
+              const want = Math.sqrt(Math.max(0, girth * girth - lift * lift)) / level;
+              px = a.x + wx * t + dx * want + lift * upLocal.x;
+              py = a.y + wy * t + dy * want + lift * upLocal.y;
+              pz = a.z + wz * t + dz * want + lift * upLocal.z;
+              pressedBy = true;
+              continue;
+            }
+            // (Gone through past the axis: out on the side it was drawn the frame before, pushOutOfCapsule's `from`.)
+            const lx = array[i] - (a.x + wx * t);
+            const ly = array[i + 1] - (a.y + wy * t);
+            const lz = array[i + 2] - (a.z + wz * t);
+            if (lx * dx + ly * dy + lz * dz < 0) {
+              dx = lx;
+              dy = ly;
+              dz = lz;
+              distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            }
+            if (distance < 1e-6) continue;
+            const out = girth / distance;
+            if (aside) pressedBy = true;
             px = a.x + wx * t + dx * out;
             py = a.y + wy * t + dy * out;
             pz = a.z + wz * t + dz * out;
+          }
+          // (Pressed between the head and what pushed it: it stays where it was, as its chain's nodes do.)
+          if (pressedBy && inHead(px, py, pz) < 1) {
+            px = hx;
+            py = hy;
+            pz = hz;
           }
           // Kept off the face as the chains' nodes are (keepOffHead): a vertex cut behind the face's box is put out of it by
           // the shorter way, back or sideways (the nodes alone left the tips of the sheet and of the locks between them to
@@ -584,6 +771,17 @@ export function buildHairSwing(meshes, chainSpecs, head) {
               if (px - face.x < beside) px = face.x;
               else pz = pz < 0 ? -face.side : face.side;
             }
+          }
+          // A strand does not stretch (HAIR_SWING.slack): no further from its root than the hair between them is long.
+          const rx = px - roots[i];
+          const ry = py - roots[i + 1];
+          const rz = pz - roots[i + 2];
+          const far = Math.sqrt(rx * rx + ry * ry + rz * rz);
+          const most = reach[vertex] * config.slack;
+          if (far > most) {
+            px = roots[i] + (rx * most) / far;
+            py = roots[i + 1] + (ry * most) / far;
+            pz = roots[i + 2] + (rz * most) / far;
           }
           array[i] = px;
           array[i + 1] = py;

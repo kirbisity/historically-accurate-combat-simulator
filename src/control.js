@@ -1214,6 +1214,8 @@ export const ACTIONS = {
   clinch: { label: 'Clinch', icon: 'hold' },
   // His weapon let fall to wrestle a man it cannot hurt (physics.js goToGrips, STYLES.ringen).
   wrestle: { label: 'Wrestle', icon: 'hold' },
+  // A harness laid out on its frame put on (kitStandNear: the training yard's samurai armour).
+  putOn: { label: 'Put on', icon: 'armour' },
   finish: { label: 'Finish him', icon: 'knife' },
   // His weapon's art (weaponarts.js): not the special button's (it has its own, shown while the art is charged), but asked
   // for the same way, in `orders.actions`; its button names it (weaponarts.js artLabel).
@@ -1242,13 +1244,15 @@ function looseNearby(world, fighter) {
   // An empty hand wants any weapon; a hand with a lesser one (the dagger or wakizashi drawn when his own was lost) a deadlier one (WEAPONS threat).
   const held = fighter.weapon?.held && !fighter.weapon.spec.mounted ? fighter.weapon : null;
   const wantsWeapon = (kind) => !fighter.weapon?.held || (held && (WEAPONS[kind]?.threat ?? 0) > (held.spec.threat ?? 0));
+  // (One laid out to be taken, the yard's bow, physics.js layWeapon: wanted whatever is in his hands; he puts that down for it.)
+  const wanted = (debris) => debris.offered ? !(held && held.kind === debris.weapon) : wantsWeapon(debris.weapon);
   const wantsShield = Boolean(STYLES[fighter.style]?.shield) && !fighter.shield;
   const at = point(fighter.x, P.pelvis);
   let best = null;
   let bestDistance = CONTROL.pickupFrom;
   for (const debris of world.debris ?? []) {
     if (debris.taken || !debris.resting) continue;
-    if (debris.kind === 'weapon' ? !wantsWeapon(debris.weapon) || WEAPONS[debris.weapon]?.flag || !handling(fighter.body, WEAPONS[debris.weapon]).canHold : debris.kind !== 'shield' || !wantsShield) continue;
+    if (debris.kind === 'weapon' ? !wanted(debris) || WEAPONS[debris.weapon]?.flag || !handling(fighter.body, WEAPONS[debris.weapon]).canHold : debris.kind !== 'shield' || !wantsShield) continue;
     const distance = Math.hypot(debris.x[0] - at[0], debris.x[2] - at[2]);
     if (distance < bestDistance) {
       best = debris;
@@ -1261,6 +1265,19 @@ function looseNearby(world, fighter) {
 /** The style's clinch move (a two-hand tie or a collar tie), if it has one. */
 function clinchMove(style) {
   return Object.keys(style?.attacks ?? {}).find((name) => MOVES[name]?.kind === 'clinch') ?? null;
+}
+
+/**
+ * A harness laid out to be put on (`world.kitStands`: [{ x: [x, y, z], taken }], the training yard's samurai armour on its
+ * frame) within his reach, or null.
+ */
+export function kitStandNear(world, fighter) {
+  const at = point(fighter.x, P.pelvis);
+  for (const stand of world.kitStands ?? []) {
+    if (stand.taken) continue;
+    if (Math.hypot(stand.x[0] - at[0], stand.x[2] - at[2]) < CONTROL.pickupFrom) return stand;
+  }
+  return null;
 }
 
 /** What the special button does now, by the situation: the first that applies, or null. */
@@ -1284,6 +1301,11 @@ export function contextAction(world, fighter) {
     if (weapon.spec.shot && !weapon.loaded) return fighter.reloading ? null : 'reload';
     return 'fire';
   }
+  // A lesson that asks him to let his weapon fall and fight bare-handed (the yard's brawl: `offerWrestle`), with a man before him:
+  // before a weapon lying near (the partner's staff at his feet) is offered.
+  if (fighter.offerWrestle && weapon && !weapon.spec.mounted && opponent?.state === 'up' && distance < reachOf(fighter) + reachOf(opponent) + CONTROL.wrestleWithin) return 'wrestle';
+  // (A harness laid out to put on is the lesson in hand: before a weapon lying near.)
+  if (kitStandNear(world, fighter)) return 'putOn';
   if (looseNearby(world, fighter)) return 'pickUp';
   // His weapon in hand doing little against the armour of the man before him (ai.js bestHarmThrough): let it fall and wrestle him.
   if (weapon && !weapon.spec.mounted && opponent?.state === 'up' && distance < reachOf(fighter) + reachOf(opponent) + CONTROL.wrestleWithin && bestHarmThrough(fighter, opponent) < CONTROL.wrestleBelow) return 'wrestle';
@@ -1398,6 +1420,15 @@ export function doAction(world, fighter, name) {
   if (name === 'pickUp') {
     fighter.orderPickup = looseNearby(world, fighter)?.id ?? null;
     return fighter.orderPickup !== null;
+  }
+  if (name === 'putOn') {
+    // The harness is his: the page dresses him in it (main.js, the yard: his body made over in it, his swords with it).
+    const stand = kitStandNear(world, fighter);
+    if (!stand) return false;
+    stand.taken = true;
+    stand.wearer = fighter.id;
+    world.events.push({ time: world.time, kind: 'putOn', fighter: fighter.id, stand: stand.id ?? 0, effects: ['puts on the harness'] });
+    return true;
   }
   if (name === 'clinch') {
     fighter.orderClinchUntil = world.time + CONTROL.clinchSeconds;
