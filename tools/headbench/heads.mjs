@@ -30,9 +30,12 @@ const result = await page.evaluate(`(async () => {
   const info = [];
   for (let row = 0; row < faces.length; row += 1) {
     const sex = /-w[1-4]$/.test(faces[row]) ? 'female' : 'male';
-    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: 'none', faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3, paused: true });
+    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: 'none', faceRegion: faces[row].replace(/-[mw][1-4]$/, ''), faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
     boxer.finishBuilding?.(); boxer.finishSkins?.();
-    await new Promise((resolve) => setTimeout(resolve, 2600));
+    // (Not paused from the start: the body is painted in the face's skin over the fight's first frames, and a fight
+    // paused at once shows a head on a body still in its kit's skin.)
+    await new Promise((resolve) => setTimeout(resolve, 4500));
+    boxer.state.paused = true;
     // (On the body first, while the head is still the fight's: the game's scene through this camera.)
     {
       const head = boxer.state.views[0].head; head.group.updateWorldMatrix(true, false);
