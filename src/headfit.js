@@ -43,10 +43,11 @@ export const HEAD_FIT = {
   },
   // The type of each kind of piece (outfits.js head kinds and the props an unarmoured man wears: wardrobe.js buildHeadProp),
   // and whether it is soft (cloth, laid over the head) or rigid (scaled as a whole). A kind not here keeps its height but
-  // for the clearance over the eyes, and is rigid.
+  // for the clearance over the eyes, and is rigid: the hats perched on the crown or tilted on the head (a beret, a tilt hat,
+  // a lady's small hats), whose band is not worn round the brow, and the animal-head helmets, whose jaw frames the face.
   kinds: {
-    shako: 'band', topHat: 'band', miniTopHat: 'band', furHat: 'band', loovuuz: 'band', bork: 'band', qingHat: 'band', policeCap: 'band',
-    feltHat: 'band', barett: 'band', tiltHat: 'band', plumeHat: 'band', guanYuCap: 'band', cuirassierHelm: 'band', beanie: 'band',
+    shako: 'band', topHat: 'band', furHat: 'band', loovuuz: 'band', bork: 'band', qingHat: 'band', policeCap: 'band',
+    feltHat: 'band', guanYuCap: 'band', cuirassierHelm: 'band', beanie: 'band',
     turban: 'band', mingHat: 'band', jingasa: 'band', kasa: 'band', widowCap: 'band', cap: 'band', hat: 'band', boonie: 'band',
     hachimaki: 'band', llautu: 'band', featherBand: 'band',
     kettleHat: 'edge', morion: 'edge', cabasset: 'edge', potHelmet: 'edge', kabuto: 'edge', mingHelm: 'edge', qingHelm: 'edge',
@@ -80,6 +81,9 @@ export const HEAD_FIT = {
   slight: 0.002,
   // How far out past the head (head radii) a rigid piece's wall is looked for, to widen it by: a hat's band, a bowl's side.
   wall: 0.5,
+  // A point seen through a piece whose normal leans up more than this (its cosine with the upright) is the crown standing up
+  // through the piece's top: the piece is raised for it, not widened.
+  crown: 0.6,
   // A soft piece laid over the head: the head's outline seen from its middle, in cells of this many steps round and up and
   // down; the cloth within `reach` (head radii) inside it laid out onto it, `gap` (m) over it.
   cloth: { around: 48, up: 24, reach: 0.35, centre: 0.1 },
@@ -245,7 +249,7 @@ function headFitSeen(grid, points) {
       for (let k = 0; k < 3; k += 1) o[k] = under[k] + d[k] * 0.0005;
       return !headTuckBlocked(grid, o, d, spec.far, blocked);
     });
-    if (visible) seen.push({ p: [p[0], p[1], p[2]], surface: [0, 1, 2].map((k) => p[k] - n[k] * depth), depth });
+    if (visible) seen.push({ p: [p[0], p[1], p[2]], n: [n[0], n[1], n[2]], surface: [0, 1, 2].map((k) => p[k] - n[k] * depth), depth });
   }
   return seen;
 }
@@ -267,7 +271,6 @@ export function fitHeadgear(head, piece, kind, r) {
   const done = headFitPiece(head, piece, kind, r);
   if (done) {
     done.ms = Math.round(performance.now() - started);
-    delete done.undo;
   }
   return done;
 }
@@ -302,18 +305,16 @@ function headFitPiece(head, piece, kind, r) {
     done.laid = layHeadgear(head, piece, points, r);
     return done;
   }
-  // (Each pass made larger by what the points seen ask; a pass that leaves as many seen as before, none less deep, is undone
-  // and the fitting stops: what is left does not go by widening, a part of the piece that lies across the face.)
+  // (Each pass made larger by what the points seen ask, and raised where the crown stands up through its top (a flat cap's,
+  // a beret's: widening does nothing there); a pass that leaves as many seen as before, none less deep, is undone and the
+  // fitting stops: what is left does not go by widening, a part of the piece that lies across the face.)
   let before = [Infinity, Infinity];
+  let undo = null;
   for (let pass = 0; pass <= spec.passes && grid; pass += 1) {
     const seen = headFitSeen(grid, points);
-    (done.seenAt ??= []).push(seen.filter((_, k) => k % Math.max(1, Math.floor(seen.length / 6)) === 0).map(({ p, surface }) => [...p, ...surface].map((v) => +(v / r).toFixed(2))));
-    (done.scales ??= []).push([piece.scale.x, piece.scale.z].map((v) => +v.toFixed(3)));
     const deepest = seen.reduce((most, point) => Math.max(most, point.depth), 0);
     if (pass > 0 && seen.length >= before[0] && deepest >= before[1]) {
-      piece.scale.x *= done.undo[0];
-      piece.scale.z *= done.undo[1];
-      done.widen = [done.widen[0] * done.undo[0], done.widen[1] * done.undo[1]];
+      undo();
       break;
     }
     before = [seen.length, deepest];
@@ -321,8 +322,13 @@ function headFitPiece(head, piece, kind, r) {
     if (!seen.length || pass === spec.passes) break;
     let wantX = 1;
     let wantZ = 1;
+    let wantUp = 0;
     const look = new Set();
-    for (const { p, surface } of seen) {
+    for (const { p, n, surface, depth } of seen) {
+      if (n[1] > spec.crown) {
+        wantUp = Math.max(wantUp, depth / n[1] + spec.gap);
+        continue;
+      }
       // (The piece's own wall at the point's height and bearing, looked for out from the head's axis past the head's inner
       // reach: what the piece is made larger by; where it has none there, the surface under the point.)
       const to = Math.hypot(p[0], p[2]) + spec.gap;
@@ -334,13 +340,23 @@ function headFitPiece(head, piece, kind, r) {
       if (Math.abs(p[0]) >= 0.5 * Math.hypot(p[0], p[2])) wantX = Math.max(wantX, share);
       if (Math.abs(p[2]) >= 0.5 * Math.hypot(p[0], p[2])) wantZ = Math.max(wantZ, share);
     }
+    const was = { widen: [...done.widen], lift: done.lift, scale: [piece.scale.x, piece.scale.z], y: piece.position.y };
     const nextX = Math.min(spec.most, done.widen[0] * wantX);
     const nextZ = Math.min(spec.most, done.widen[1] * wantZ);
-    if (nextX === done.widen[0] && nextZ === done.widen[1]) break;
+    const up = Math.max(0, Math.min(wantUp, spec.rise * r - done.lift));
+    if (nextX === done.widen[0] && nextZ === done.widen[1] && up < 1e-5) break;
     piece.scale.x *= nextX / done.widen[0];
     piece.scale.z *= nextZ / done.widen[1];
-    done.undo = [done.widen[0] / nextX, done.widen[1] / nextZ];
+    piece.position.y += up;
     done.widen = [nextX, nextZ];
+    done.lift += up;
+    undo = () => {
+      piece.scale.x = was.scale[0];
+      piece.scale.z = was.scale[1];
+      piece.position.y = was.y;
+      done.widen = was.widen;
+      done.lift = was.lift;
+    };
     grid = headFitGrid(head, piece);
   }
   return done;
