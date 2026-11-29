@@ -14,6 +14,7 @@ import { dualQuaternionSkinning } from './dqskin.js';
 import { CLOTH_SWAY, ClothSwing, swayCloth } from './clothsway.js';
 import { hairStyleFor } from './haircustoms.js';
 import { tuckHead } from './headtuck.js';
+import { fitHeadgear } from './headfit.js';
 import { BASE_BODY, NECK_JOIN } from './basebody.js';
 import { buildLoftBody, runSteps, TOPS } from './loftbody.js';
 import { BODY_STYLE_KEYS, DEFAULT_BODY_STYLE, buildSkinMesh, buildSkinMeshSteps, cachedSkinMesh, readySkinTextures, skinTextureKey, skinTexturesNow, skinTexturesSteps, storeSkinMesh, styleSpec } from './bodystyles.js';
@@ -2617,6 +2618,8 @@ function detailedView(view, fighter, simple) {
     const widen = headgear.fitted && headView.breadth > HELM_HEAD_BREADTH ? headView.breadth / HELM_HEAD_BREADTH : 1;
     headgear.group.scale.set(spanX, spanY, spanZ * widen);
     headView.group.add(headgear.group);
+    // (Set on this head: at its worn height over his brows, larger where his head would show through it: headfit.js.)
+    if (!simple && !faceHidden) fitHeadgear(headView, headgear.group, dress.head.kind, body.lengths.headRadius);
     // (What hangs below it shows: below the foot of its back, a neck guard's or a kabuto's flaring shikoro, not through it.)
     const hidden = headgear.hidesHair ? headView.hideHair({ beard: headgear.showsBeard, below: helmetBackFoot(headgear.group, headView.group) }) : [];
     fitMasksToFace(headgear.group, headView.group);
@@ -2637,6 +2640,7 @@ function detailedView(view, fighter, simple) {
     const worn = make();
     if (!worn) return null;
     headView.group.add(worn);
+    if (!simple && kind !== 'headset') fitHeadgear(headView, worn, kind, body.lengths.headRadius);
     // (A prop that encloses the hair, HEADGEAR `hidesHair`, hides it as a helmet does, till it comes off: updateProps.)
     const hid = HEADGEAR[kind]?.hidesHair && !headgear?.hidesHair && !simple ? headView.hideHair({ beard: true }) : null;
     return { kind, worn, loose: make(), hid };

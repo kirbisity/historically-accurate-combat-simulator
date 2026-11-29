@@ -22,7 +22,7 @@ export const HEAD_TUCK = {
 };
 
 /** The triangles of the visible meshes under `roots`, in `frame`'s space (flat [ax, ay, az, bx, ...], 9 a triangle). */
-function headTuckTriangles(roots, frame) {
+export function headTuckTriangles(roots, frame) {
   const toFrame = new THREE.Matrix4().copy(frame.matrixWorld).invert();
   const out = [];
   const p = new THREE.Vector3();
@@ -46,7 +46,7 @@ function headTuckTriangles(roots, frame) {
 }
 
 /** Where a ray from `o` along `d` meets the triangle at `t` (index into `tris`), or Infinity (Möller-Trumbore, both faces). */
-function headTuckRay(o, d, tris, t) {
+export function headTuckRay(o, d, tris, t) {
   const ax = tris[t], ay = tris[t + 1], az = tris[t + 2];
   const e1x = tris[t + 3] - ax, e1y = tris[t + 4] - ay, e1z = tris[t + 5] - az;
   const e2x = tris[t + 6] - ax, e2y = tris[t + 7] - ay, e2z = tris[t + 8] - az;
@@ -65,16 +65,12 @@ function headTuckRay(o, d, tris, t) {
 }
 
 /**
- * Draw the head's points (and its hair's) out through what is worn on it in under it (HEAD_TUCK). `head` is the head's view
- * (face.js: `group`, `shell` its soft skull), `covers` the worn pieces' groups (children of the head's group). Returns the
- * undoing, or null when nothing stood out.
+ * The worn pieces' triangles in `frame`'s space sorted into cells of HEAD_TUCK.cell for looking up (`tris`, `cells`, `key`),
+ * or null when there are none.
  */
-export function tuckHead(head, covers) {
+export function headTuckGrid(roots, frame) {
   const spec = HEAD_TUCK;
-  const roots = covers.filter(Boolean);
-  if (!roots.length) return null;
-  head.group.updateWorldMatrix(true, true);
-  const tris = headTuckTriangles(roots, head.group);
+  const tris = headTuckTriangles(roots, frame);
   if (!tris.length) return null;
   const cells = new Map();
   const key = (x, y, z) => `${x}|${y}|${z}`;
@@ -87,6 +83,59 @@ export function tuckHead(head, covers) {
       (cells.get(k) ?? cells.set(k, []).get(k)).push(t);
     }
   }
+  return { tris, cells, key };
+}
+
+/** How far along `d` from `o` the nearest of the grid's triangles in the cells round `o` lies (Infinity if none): a short look. */
+export function headTuckNearest(grid, o, d, seen = new Set()) {
+  const { tris, cells, key } = grid;
+  let nearest = Infinity;
+  seen.clear();
+  const [cx, cy, cz] = o.map((value) => Math.floor(value / HEAD_TUCK.cell));
+  for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
+    for (const t of cells.get(key(cx + dx, cy + dy, cz + dz)) ?? []) {
+      if (seen.has(t)) continue;
+      seen.add(t);
+      nearest = Math.min(nearest, headTuckRay(o, d, tris, t));
+    }
+  }
+  return nearest;
+}
+
+/** Whether a ray from `o` along `d` (a unit vector) meets any of the grid's triangles within `far`: the cells it crosses, looked through. */
+export function headTuckBlocked(grid, o, d, far, seen = new Set()) {
+  const { tris, cells, key } = grid;
+  const step = HEAD_TUCK.cell * 0.5;
+  seen.clear();
+  let last = '';
+  for (let along = 0; along <= far + step; along += step) {
+    const at = [0, 1, 2].map((k) => Math.floor((o[k] + d[k] * Math.min(along, far)) / HEAD_TUCK.cell));
+    const here = key(...at);
+    if (here === last) continue;
+    last = here;
+    for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
+      for (const t of cells.get(key(at[0] + dx, at[1] + dy, at[2] + dz)) ?? []) {
+        if (seen.has(t)) continue;
+        seen.add(t);
+        if (headTuckRay(o, d, tris, t) <= far) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Draw the head's points (and its hair's) out through what is worn on it in under it (HEAD_TUCK). `head` is the head's view
+ * (face.js: `group`, `shell` its soft skull), `covers` the worn pieces' groups (children of the head's group). Returns the
+ * undoing, or null when nothing stood out.
+ */
+export function tuckHead(head, covers) {
+  const spec = HEAD_TUCK;
+  const roots = covers.filter(Boolean);
+  if (!roots.length) return null;
+  head.group.updateWorldMatrix(true, true);
+  const grid = headTuckGrid(roots, head.group);
+  if (!grid) return null;
   const inCovers = (object) => {
     for (let node = object; node && node !== head.group; node = node.parent) if (roots.includes(node)) return true;
     return false;
@@ -113,18 +162,7 @@ export function tuckHead(head, covers) {
       n.fromBufferAttribute(normal, vertex).applyMatrix3(turn);
       if (n.lengthSq() < 1e-12) continue;
       n.normalize();
-      const o = [p.x, p.y, p.z];
-      const d = [-n.x, -n.y, -n.z];
-      let nearest = Infinity;
-      seen.clear();
-      const [cx, cy, cz] = o.map((value) => Math.floor(value / spec.cell));
-      for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
-        for (const t of cells.get(key(cx + dx, cy + dy, cz + dz)) ?? []) {
-          if (seen.has(t)) continue;
-          seen.add(t);
-          nearest = Math.min(nearest, headTuckRay(o, d, tris, t));
-        }
-      }
+      const nearest = headTuckNearest(grid, [p.x, p.y, p.z], [-n.x, -n.y, -n.z], seen);
       if (nearest > spec.reach) continue;
       p.addScaledVector(n, -(nearest + spec.margin)).applyMatrix4(back);
       moved.set(vertex, [p.x, p.y, p.z]);
