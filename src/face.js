@@ -771,7 +771,9 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
       rigged.browDown = RIG_ON_SKIN.brow * Math.max(0, face.brow);
       rigged.browUp = RIG_ON_SKIN.brow * Math.max(0, -face.brow);
       // (The photo's eyes wander as the drawn ones do: the iris slid inside the eye's opening, photoface.js PHOTO_MOUTH.gaze.)
-      skinMaterial.userData.mouth?.gaze.value.set(face.gaze[0] * PHOTO_MOUTH.gaze, face.gaze[1] * PHOTO_MOUTH.gaze);
+      // (No further than `gazeMost`: a dazed man's wander is three times a steady one's, and the photo's iris slid that far would leave its eye.)
+      const slide = (value) => Math.max(-PHOTO_MOUTH.gazeMost, Math.min(PHOTO_MOUTH.gazeMost, value * PHOTO_MOUTH.gaze));
+      skinMaterial.userData.mouth?.gaze.value.set(slide(face.gaze[0]), slide(face.gaze[1]));
     }
     assignColour(skinMaterial, 'color', baseSkin.clone().lerp(new THREE.Color(0x9c3b48), damage * FACE.bruiseShare));
   }

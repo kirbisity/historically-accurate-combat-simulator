@@ -584,8 +584,9 @@ function makeupLidGLSL() {
  *             before they show at all (`from`, `full`: a shout bares them, a parted mouth does not).
  *
  * The gaze: the photo's eye is looked up a little to one side inside the eye's opening (`gaze`: the rig's wander,
- * face.js `face.gaze`, times this, as a share of the eye's half-width and half-height on the atlas, at the opening's
- * middle, none at its rim: the iris slides, the lids stay), so a face's eyes wander as the drawn head's do.
+ * face.js `face.gaze`, times this, as a share of the eye's half-width and half-height on the atlas: the whole of the
+ * opening alike, as the map has it, so the iris slides whole under the lids, which stay; fading only well outside the
+ * eye's place on the atlas), so a face's eyes wander as the drawn head's do; `gazeMost` the furthest it is slid.
  *
  * The blink (`lid`): the lid comes down over the eye's opening as the face's own map has it (its -normal.jpg's blue),
  * in the face's own skin: the photo read from the cheek under the eye (`from`, atlas rows above the eye's middle, so
@@ -599,7 +600,7 @@ function makeupLidGLSL() {
 export const PHOTO_MOUTH = {
   colour: [0.035, 0.008, 0.008], from: 0.6, full: 3, edge: 0.8, rough: 0.7,
   teeth: { show: 4.5, span: 0.7, colour: [0.42, 0.38, 0.31], breadth: 0.0165, gap: 0.3, from: 6, full: 11 },
-  gaze: 2,
+  gaze: 3, gazeMost: 0.2,
   lid: { from: -0.042, squeeze: 0.4, tone: 0.96, lash: 0.2, lashDark: 0.7, over: 0.8 },
 };
 
@@ -737,8 +738,8 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
 float faceEyeOpen = (1.0 - texture2D(faceFine, vUv).b) * faceFineOn;
 // The gaze (PHOTO_MOUTH.gaze): inside the opening the photo is read a little to one side, most at the eye's middle.
 vec2 faceEyeAt = (vec2(abs(vUv.x - 0.5), vUv.y) - vec2(${PHOTO_ATLAS.eyeU.toFixed(4)}, ${(1 - PHOTO_ATLAS.eyeRow).toFixed(4)})) / vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)});
-float faceEyeIn = max(0.0, 1.0 - dot(faceEyeAt, faceEyeAt));
-vec4 texelColor = texture2D(map, vUv - faceGaze * vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)}) * faceEyeIn * faceEyeIn * faceEyeOpen);
+float faceEyeIn = smoothstep(0.0, 0.4, 1.0 - dot(faceEyeAt, faceEyeAt) / 1.7);
+vec4 texelColor = texture2D(map, vUv - faceGaze * vec2(${eyeHalfU.toFixed(4)}, ${eyeHalfV.toFixed(4)}) * faceEyeIn * faceEyeOpen);
 texelColor.rgb *= 1.0 - ${PHOTO_FACES.eye.lidShade.toFixed(3)} * faceEyeOpen * texture2D(faceFine, vUv + vec2(0.0, ${PHOTO_FACES.eye.lidReach.toFixed(4)})).b;
 #ifdef FACE_MAKEUP
 float faceMkRough = 1.0;

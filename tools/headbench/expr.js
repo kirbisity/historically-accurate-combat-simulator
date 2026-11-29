@@ -1,7 +1,7 @@
 // Page side (tools/headbench/run.mjs SCRIPT OUT.jpg): the fight's expressions on dealt photo faces (no made face: the
 // heads every fighter is given). Each face of window.EXPR_FACES (default three men and three women of different
 // origins) in each state of window.EXPR_STATES (default calm, fury, fear, shout, pain at the most the game's driver
-// asks, faceexpr.js FACE_EXPRESSION.most, and a blink), from the front and from three quarters; one row a face. The
+// asks, faceexpr.js FACE_EXPRESSION.most, and a blink; a state is [name, weights, lid 0..1, gaze [x, y]]), from the front and from three quarters; one row a face. The
 // weights are forced as jaw.js forces them (the view's `expression` held to ours, the frame's own driver handing them
 // to the head). Measured on the head's own mesh for each state: whether the head took the weights, the most any point
 // moved (mm), how far the lips parted at the middle (mm) and what the head's `mouthOpen` came to; and the cost of one
@@ -48,11 +48,12 @@
     const count = mesh.geometry.attributes.position.count;
     const grid = head.grid ?? null;
     const entry = { face, made: Boolean(head.faceCustom), states: {} };
-    states.forEach(([name, weights, blink = 0], n) => {
+    states.forEach(([name, weights, blink = 0, gaze = [0, 0]], n) => {
       // (The frame's own driver hands the head its weights every frame, render.js: the view's `expression` held to ours.
-      // The page is paused, so nothing eases: a blink is the lid put down itself.)
+      // The page is paused, so nothing eases: a blink is the lid put down itself, and the rig's own brow and
+      // mouth, whatever the fight's first second left them at, are put at rest.)
       Object.defineProperty(view, 'expression', { get: () => weights, set() {}, configurable: true });
-      if (head.face) { head.face.blinking = blink ? 9 : 0; head.face.lid = blink; head.face.blinkIn = 99; }
+      if (head.face) { head.face.blinking = blink ? 9 : 0; head.face.lid = blink; head.face.blinkIn = 99; head.face.gaze = gaze; head.face.gazeIn = 99; head.face.brow = 0; head.face.mouth = 0; }
       boxer.playFrames(3);
       const extra = head.shell.extra; let far = 0;
       if (extra) for (let i = 0; i < count; i += 1) far = Math.max(far, Math.hypot(extra[i * 3], extra[i * 3 + 1], extra[i * 3 + 2]) * 1000);
