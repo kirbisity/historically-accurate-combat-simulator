@@ -121,7 +121,7 @@ export const UI_MENU = {
   'menu.versus.editTitle': { en: 'His food, armour and sex, his cost, and his code to copy', zh: '伙食、甲胄、男女，身价，还有可复制的代码' },
   'menu.versus.edited': { en: 'Adjusted', zh: '已调整' },
   'menu.versus.editSub': { en: '{arm} · {faction}', zh: '{arm} · {faction}' },
-  'menu.versus.editNote': { en: 'Copy him, or paste a fighter\'s code onto this side.', zh: '复制他，或把别的战士代码贴到这一方。' },
+  'menu.versus.editNote': { en: 'Copies the fighter as set here, applied or not; or paste a fighter\'s code onto this side.', zh: '复制的是这里设好的战士（应用与否都一样）；或把别的战士代码贴到这一方。' },
   'menu.versus.badCode': { en: 'That code is not a fighter.', zh: '这串代码不是战士。' },
   'menu.versus.fight': { en: 'Fight', zh: '开战' },
   'menu.versus.vs': { en: 'VS', zh: 'VS' },

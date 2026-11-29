@@ -37,8 +37,8 @@ import { hairStyleKey, hairStylesFor } from './hairmass.js';
 import { faceCustomScreen } from './faceui/view.js';
 import { unitEditor } from './musterpanel.js';
 import { portraitPrint } from './portraits.js';
-import { fighterCode, fighterFromCode } from './savedsetups.js';
-import { armOf, armourChoices, boutFighter, editFighter, soundInputs } from './unitedit.js';
+import { fighterFromCode } from './savedsetups.js';
+import { armOf, armourChoices, boutFighter, draftCode, editFighter, soundInputs } from './unitedit.js';
 import { readFaceStore, wearKeptFace } from './faceui/state.js';
 
 // What the character creator offers in each kind of fight.
@@ -539,9 +539,10 @@ export function installMenus(game) {
       const words = el('p', { className: 'note', ariaLive: 'polite', textContent: t('menu.versus.editNote') });
       const code = el('textarea', { readOnly: true, rows: 2, className: 'setup-code', hidden: true, ariaLabel: t('muster.set.code') });
       const paste = el('textarea', { rows: 2, placeholder: t('muster.set.paste'), ariaLabel: t('muster.set.paste') });
-      const codeRow = (current) => {
+      const codeRow = (_current, draft) => {
+        // (The fighter as set here, Apply or not: what the player sees in the editor is what he copies.)
         const copy = () => {
-          code.value = fighterCode({ inputs: current(), title: shown.title, faction: own, mounted: mounted[corner] });
+          code.value = draftCode(sample, draft, { title: shown.title, faction: own, mounted: mounted[corner] });
           code.hidden = false;
           code.select();
           const written = globalThis.navigator?.clipboard?.writeText?.(code.value);

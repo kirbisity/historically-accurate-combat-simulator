@@ -266,7 +266,8 @@ function openSheet(ctx, className, ...children) {
  * faction's, cheapest to best, each with what it adds to a man's cost) and sex: for a unit the share of women (a slider,
  * none by default), for one man (`single`) the same slider with two stops, a man or a woman. `sample` is one man as he
  * stands, `edit` the edit he was given before (the draft starts from it); `paint(pic)` draws his picture; `noteOf(draft)`
- * the line by the buttons; `extra(current)` more rows above them (`current()`: the man as the draft would make him).
+ * the line by the buttons; `extra(current, draft)` more rows above them (`current()`: the man as the draft would make him;
+ * `draft`: the edit as it now stands).
  * Nothing changes until Apply hands `onApply` the draft. Returns the sheet's children.
  */
 export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, single = false, edit = {}, noteOf = null, extra = null, onApply, onCancel }) {
@@ -328,7 +329,7 @@ export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, singl
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.fed') }), fedWords), fed),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.armour') })), chips),
     panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: sexLabel }), womenWords), women),
-    ...(extra?.(current) ?? []),
+    ...(extra?.(current, draft) ?? []),
     panelEl('div', { className: 'foot' }, note,
       panelEl('button', { type: 'button', textContent: t('muster.ed.cancel'), onclick: () => onCancel?.() }),
       panelEl('button', { type: 'button', className: 'primary', textContent: t('muster.ed.apply'), onclick: () => onApply({ ...draft }) })),
