@@ -20,9 +20,11 @@ export const NEAR_FACES = {
   demote: 9,
   // At most this many at once. Measured (tools/headbench/promote.js, a 200-man battle from the front rank, 2026-11-29):
   // some 40 men stand within 6 m there, about 24 of them in front of the camera with a face to show (the rest behind it
-  // or in closed helms); 24 heads cost 0.3 ms of a frame's 6 ms of posing and some 5 MB of the page's heap each, and each
-  // head's build stalls its one frame 30 to 45 ms. 16 is the nearest two ranks. With the cap full, a nearer man takes the
-  // place of the furthest only if he is `swap` m nearer: the front rank facing the camera is kept, not shuffled.
+  // or in closed helms). 16 heads: the frame's posing 6.1 to 6.3 ms, the whole frame within its noise (70 and 74 ms in
+  // the test's browser), the page's heap 417 to 440 MB; each head's build (14 ms, 19 with hair) and first drawing make
+  // its one frame some 35 ms longer (80 ms against 46, the worst 131). At 24 heads the posing was 0.3 ms more than at
+  // none. 16 is the nearest two ranks. With the cap full, a nearer man takes the place of the furthest only if he is
+  // `swap` m nearer: the front rank facing the camera is kept, not shuffled.
   most: 16,
   swap: 2,
   // No sooner than this (s, real time) after the last build: the builds of a rank walked into are spread over a second or

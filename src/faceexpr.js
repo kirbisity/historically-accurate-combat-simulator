@@ -22,7 +22,8 @@
 // All slight: each situation's weight is capped (FACE_EXPRESSION.most) well short of the full, and the stock rig's offsets are
 // small. A photo head on the head model, a made face's or a dealt one's (face.js `moulded`: facecustom/solver.js headExpressions),
 // takes the weights as they are and moves its own skin (`setExpression`); a drawn head (face.js buildHead) takes them as offsets
-// to its rig (`stockOffsets`); a crowd's painted head shows none. Only the men near the camera are worth it (`expressionNear`): past that a brow moved
+// to its rig (`stockOffsets`); a crowd's painted head shows none,
+// so a crowd man near the camera is given a photo head of his own while he is (nearfaces.js, render.js faceCrowdMan). Only the men near the camera are worth it (`expressionNear`): past that a brow moved
 // a few hundredths of a head is under a pixel.
 //
 // No three.js and no DOM: main.js steps it for each near man (render.js and face.js draw it); tests drive it directly.
