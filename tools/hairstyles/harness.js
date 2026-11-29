@@ -139,12 +139,8 @@
       }
     };
     step(60, -1);
-    aimAtHead(0, { turn: 0.9, distance: size, pitch: 0.08, drop: 0.14 });
-    // (In the wind the camera looks across it, the wind blowing along +z, so the hair streams in the picture's plane.)
-    if (mode === 'wind') {
-      window.boxer.scene.orbit.yaw = 0.25;
-      window.boxer.playFrames(1);
-    }
+    // (In the wind the camera is behind him, the wind blowing across his back, so the hair streams in the picture's plane.)
+    aimAtHead(0, { turn: mode === 'wind' ? Math.PI - 0.35 : 0.9, distance: size, pitch: 0.08, drop: 0.14 });
     lightHead();
     const x = window.boxer.state.views[0].fighter.x;
     const rest = Float32Array.from(x);
