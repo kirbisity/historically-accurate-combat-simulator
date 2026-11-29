@@ -454,6 +454,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     const phase = random() * Math.PI * 2;
     const lean = tufts ? 0 : (random() * 2 - 1) * config.lean * wide;
     const base = sheet.positions.length / 3;
+    let lockChain = -1;
     const lengths = [0];
     for (let k = 1; k < path.length; k += 1) lengths.push(lengths[k - 1] + path[k].point.distanceTo(path[k - 1].point));
     const total = lengths.at(-1);
@@ -475,7 +476,11 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       const off = config.root * r + lift * t * t + (wave.wave ? Math.max(0, Math.cos(turns)) * wave.wave * r * 0.35 * grown : 0);
       const middle = node.point.clone().addScaledVector(node.normal, off).addScaledVector(across, swayed + lean * t);
       const half = wide * 0.5 * (1 - 0.2 * t);
-      const bind = bindAt(node.column, node.row);
+      // (A lock is one chain's: where the hang parts between two chains it goes whole with the one its first hanging
+      // point lies nearer, hairswing.js; bound point by point, it was torn along its length.)
+      const bound = bindAt(node.column, node.row);
+      if (lockChain < 0 && bound[3] > 0) lockChain = bound[2] <= 0.5 ? bound[0] : bound[1];
+      const bind = bound[3] > 0 ? [bound[0], bound[1], bound[2], bound[3], bound[0] === lockChain ? 1 : bound[1] === lockChain ? 2 : 0] : bound;
       const tone = shade * (rooted ? config.rootShade + (1 - config.rootShade) * lockSmooth(0, config.lightFrom * r, lengths[k]) : 1);
       sheet.paint.setScalar(tone);
       for (const edge of [-1, 0, 1]) {

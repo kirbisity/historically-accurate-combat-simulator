@@ -51,10 +51,13 @@ export const HAIR_MASS = {
   columns: 56,
   scalpRows: 12,
   hangRows: 16,
-  // Chains for the hang: one each 4 columns (14 round the head, 26° apart, some 5 cm over the shoulders: the drawn sheet is
-  // what lies between them and nothing else keeps it out of the body, hairswing.js, so two neighbours lying on a shoulder
-  // must leave no more than a few millimetres of it sagging in between).
-  chainEvery: 4,
+  // Chains for the hang: one each 2 columns (28 round the head, 13° apart, some 2.5 cm over the shoulders: the drawn sheet
+  // is what lies between them and nothing else keeps it out of the body, hairswing.js, so two neighbours lying on a
+  // shoulder must leave no more than a millimetre or two of it sagging in between). The column between two chains is
+  // drawn twice, once joined to each side, with no surface across: where the body parts the two chains the sheet opens
+  // there into two, each going with its own chain (at 4 columns to a chain and one sheet across, the strip between two
+  // parted chains was drawn through the shoulder).
+  chainEvery: 2,
   // A hang's chain has a node each `link` (of r, some 4.5 cm: a link lying over a shoulder's round sags under half a
   // centimetre into it), between `ringNodes` in all.
   link: 0.45,
@@ -875,13 +878,16 @@ function ornamentMaterial() {
 function hairSheet({ coloured = false, lit = false } = {}) {
   // (`lit`: the sheet gives each vertex its normal, `normal` now, where the surface's own would light it wrongly: a lock's
   // card is lit as the mass under it.)
-  const sheet = { positions: [], uvs: [], tangents: [], swing: [], indices: [], colours: coloured ? [] : null, paint: new THREE.Color(1, 1, 1), normals: lit ? [] : null, normal: new THREE.Vector3(0, 1, 0) };
+  const sheet = { positions: [], uvs: [], tangents: [], swing: [], side: [], indices: [], colours: coloured ? [] : null, paint: new THREE.Color(1, 1, 1), normals: lit ? [] : null, normal: new THREE.Vector3(0, 1, 0) };
   sheet.vertex = (point, u, v, tangent, bind = HAIR_STILL) => {
     sheet.positions.push(point.x, point.y, point.z);
     if (sheet.normals) sheet.normals.push(sheet.normal.x, sheet.normal.y, sheet.normal.z);
     sheet.uvs.push(u, v);
     sheet.tangents.push(tangent.x, tangent.y, tangent.z);
-    sheet.swing.push(...bind);
+    // (Its binding's four, and which of its two chains it goes with where the hang is parted between them, hairswing.js: 1
+    // the first, 2 the second, 0 the nearer.)
+    sheet.swing.push(bind[0], bind[1], bind[2], bind[3]);
+    sheet.side.push(bind[4] ?? 0);
     if (sheet.colours) sheet.colours.push(sheet.paint.r, sheet.paint.g, sheet.paint.b);
     return sheet.positions.length / 3 - 1;
   };
@@ -895,6 +901,7 @@ function hairSheet({ coloured = false, lit = false } = {}) {
     if (sheet.normals) geometry.setAttribute('normal', new THREE.Float32BufferAttribute(sheet.normals, 3));
     else geometry.computeVertexNormals();
     geometry.userData.swing = Float32Array.from(sheet.swing);
+    geometry.userData.swingSide = Int8Array.from(sheet.side);
     if (sheet.lockEnds) geometry.userData.lockEnds = Uint32Array.from(sheet.lockEnds);
     return geometry;
   };
@@ -986,6 +993,8 @@ function hairCapAndHang(profile, chains, r) {
   const repeat = 6;
   // Each place's swing binding (column, row), for what is laid on the mass (hairlocks.js).
   const binds = [];
+  // Each column's first vertex: as the column before it is joined to, and as the column after it.
+  const starts = [];
   columns.forEach((column, c) => {
     const { points, tangents, below } = columnRows(column, rows);
     // The two chains either side of this column and the far one's share (a missing one: the near one alone).
@@ -1006,11 +1015,17 @@ function hairCapAndHang(profile, chains, r) {
       shellBind = (stand) => [sa, sb, place - first, Math.max(1e-4, (stand / most) * length)];
     }
     binds.push([]);
-    points.forEach((point, k) => {
+    // (Midway between two chains: drawn twice, the first joined to the column before it and going with the first chain
+    // where the hang is parted, the second to the column after it and going with the second.)
+    const twice = a >= 0 && b >= 0 && a !== b && share === 0.5;
+    starts.push([sheet.positions.length / 3, 0]);
+    for (let copy = 0; copy < (twice ? 2 : 1); copy += 1) {
+     starts[c][1] = sheet.positions.length / 3;
+     points.forEach((point, k) => {
       let bind = HAIR_STILL;
-      if (a >= 0 && below[k] > 0) bind = [a, b, share, below[k]];
+      if (a >= 0 && below[k] > 0) bind = [a, b, share, below[k], twice ? copy + 1 : 0];
       else if (shellBind && k <= HAIR_MASS.scalpRows && column.stand[k] > 0.02) bind = shellBind(column.stand[k]);
-      binds[c].push(bind);
+      if (copy === 0) binds[c].push(bind);
       // (Coiled hair's strands do not run down the lock: its sheen is not a band along it but at its rim, the strands standing
       // out from the head.)
       const tangent = texture === 'coily' ? point.clone().sub(profile.centre).normalize() : tangents[k];
@@ -1018,7 +1033,8 @@ function hairCapAndHang(profile, chains, r) {
       // texture's whole length to its cut.)
       const v = column.hangs ? 1 - k / (rows - 1) : 1 - (1 - HAIR_MASS.capEdgeV) * Math.min(1, k / HAIR_MASS.scalpRows);
       sheet.vertex(point, (c / columns.length) * repeat, v, tangent, bind);
-    });
+     });
+    }
   });
   for (let c = 0; c < columns.length; c += 1) {
     const next = (c + 1) % columns.length;
@@ -1026,8 +1042,8 @@ function hairCapAndHang(profile, chains, r) {
       // (Below the hairline only between two columns that hang: beside one that does not, the strip is a fan from its
       // hairline point, the whole texture's length drawn across a finger's width, its tips as blocks beside the face.)
       if (k >= HAIR_MASS.scalpRows && !(columns[c].hangs && columns[next].hangs)) continue;
-      const a = c * rows + k;
-      const b = next * rows + k;
+      const a = starts[c][1] + k;
+      const b = starts[next][0] + k;
       // (Wound so that the mass's front is its outer side: its inner side is shaded, sheenMaterial.)
       sheet.indices.push(a, b, a + 1, b, b + 1, a + 1);
     }
