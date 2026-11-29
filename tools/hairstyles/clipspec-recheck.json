@@ -1,0 +1,42 @@
+{
+ "styles": [
+  "long",
+  "hime",
+  "midLong",
+  "ponytail",
+  "dreads",
+  "ringlets",
+  "ringletPigtails",
+  "ringletUpdo",
+  "cleanShort",
+  "sakayaki"
+ ],
+ "bodies": [
+  {
+   "key": "man",
+   "preset": "amateur",
+   "sex": "male"
+  },
+  {
+   "key": "woman",
+   "preset": "contender",
+   "sex": "female"
+  },
+  {
+   "key": "line",
+   "preset": "lineInfantry",
+   "sex": "male",
+   "accessories": []
+  },
+  {
+   "key": "samuraiF",
+   "preset": "naginata",
+   "sex": "female",
+   "accessories": []
+  }
+ ],
+ "duel": {
+  "samples": 8,
+  "every": 12
+ }
+}
