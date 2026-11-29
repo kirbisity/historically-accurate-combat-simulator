@@ -111,8 +111,9 @@ SHADE_LIFT = {'sigma': 5, 'range': (0.8, 1.6), 'share': 0.85, 'socket': (0.055, 
 # film look, a black-and-white photo); a skin outside is brought to the nearest edge (skin_in_range), its brightness kept.
 SKIN_HUE = (8, 24)
 SKIN_SAT = (0.25, 0.55)
-# How shaded a texel may be (of the cheeks' brightness) and still count as the face's skin when its tone is taken.
-TONE_FLOOR = 0.35
+# A face's tone (build): the discs' size, and how much darker than the cheeks the forehead's may be.
+TONE_DISC = 0.07
+TONE_FOREHEAD = 0.25
 # The rest of the head, away from the face: its filled colour eased to the skin's own by this blur's reach (texels), all
 # the way at the back, the scalp and under the jaw, so the neck (the body, in the same skin) meets it without a seam.
 EASE_SIGMA = 40
@@ -416,13 +417,15 @@ def build(fid, entry, closeup, out):
         dc = np.linalg.norm(chroma(np.clip(image, 1e-3, 1)) - c0, axis=-1)
         level = lum(image) / ref
         return smoothstep(SKIN_CHROMA * 1.3, SKIN_CHROMA * 0.8, dc) * smoothstep(floor - 0.08, floor + 0.05, level) * smoothstep(SKIN_LEVEL[1] + 0.2, SKIN_LEVEL[1], level)
-    # The person's own tone: the middle of all the face's skin in the photo as it is (TONE_FLOOR: its shaded skin too), which
-    # is what the head and the body are in the end. Not the cheeks' patches above, which are the face's lit top (they
-    # are only what the light is flattened to): a head in their colour was lighter than its photograph, a woman's by
-    # a clear step.
-    # (A man's from the nostrils up: below is where a beard or its shadow is, and that is not his skin's colour.)
-    whole = ((skin_of(face, TONE_FLOOR) * oval) > 0.5) & ((entry['sex'] != 'male') | (YY < R_NOSE * H))
-    own_tone = np.median(face[whole], axis=0) if whole.sum() > 500 else skin
+    # The person's own tone, which is what the head and the body are in the end: the photo's skin on the two cheeks and the
+    # forehead's middle (landmarks 205, 425 and 151, a disc of TONE_DISC of the eyes' span each; the forehead unless it is
+    # darker than the cheeks by TONE_FOREHEAD: a fringe). Not the patches above, which take in the nose's bridge
+    # and the cheeks' lit tops and are only what the light is flattened to: a head in their colour was lighter than its
+    # photograph, a woman's by a clear step.
+    reach = max(2, int(np.hypot(*(pts[263, :2] - pts[33, :2])) * TONE_DISC))
+    discs = [np.median(img[int(y) - reach:int(y) + reach + 1, int(x) - reach:int(x) + reach + 1].reshape(-1, 3), axis=0) for x, y in pts[[205, 425, 151], :2]]
+    cheeks = np.mean(discs[:2], axis=0)
+    own_tone = np.mean(discs, axis=0) if float(lum(discs[2][None])[0]) / max(float(lum(cheeks[None])[0]), 1e-3) > 1 - TONE_FOREHEAD else cheeks
     # The light flattened over the skin alone (a first, loose reading of it on the photo as it is: RAW_FLOOR), so hair or a
     # beard is not lifted by its own darkness into reading as skin.
     raw_skin = skin_of(face, RAW_FLOOR) * cover
