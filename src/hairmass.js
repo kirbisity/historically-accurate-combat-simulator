@@ -43,6 +43,8 @@
 
 /* global THREE */
 
+import { HAIR_LOCKS, buildHairLocks, lockTexture } from './hairlocks.js';
+
 export const HAIR_MASS = {
   // Columns round the head (a column a 6.4° slice: enough for a smooth silhouette at a portrait's size) and rows over the
   // scalp and down the hang (a hang to the shoulder blades in 16 rows, 2.5 cm each: it bends smoothly as it swings).
@@ -105,9 +107,11 @@ export const HAIR_MASS = {
   // Where a cap ends without hanging, it thins to this share of its thickness over the last fifth of the way to the
   // hairline (the hairs there are fewer and lie flat: it meets the painted scalp softly, not as a ledge).
   edgeThin: 0.15,
-  // A cap with nothing hanging ends at its hairline this far up its texture (v): at the ragged tips' start (below 0.18 of it), so a
-  // drawn-back cap's edge is strands lying flat, not a fringe of tips.
-  capEdgeV: 0.2,
+  // A cap with nothing hanging ends at its hairline this far up its texture (v): in among the ragged tips (which begin below
+  // 0.18 of it), so the mass's own edge is broken strand by strand under the locks that lie over it (hairlocks.js), not a line.
+  capEdgeV: 0.13,
+  // The inner side of the mass and of a lock keeps this much of its light (sheenMaterial `inner`).
+  inner: 0.4,
   // A cap standing off the scalp by more than this (of r) has a volume that springs: a few short chains rooted in the head
   // (`shellChains` round it, hairswing.js `shell`), the cap's points following them by how far out they stand.
   volumeFrom: 0.2,
@@ -672,7 +676,7 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     }
     const lengths = hairLengthsOf(points);
     const total = lengths.at(-1) || 1;
-    out.push({ azimuth, points, stand, along: lengths.map((l) => l / total), total, scalpLength, tangents: hairTangentsOf(points), hangs: points.length > HAIR_MASS.scalpRows + 1 });
+    out.push({ azimuth, start, leave, bare, points, stand, along: lengths.map((l) => l / total), total, scalpLength, tangents: hairTangentsOf(points), hangs: points.length > HAIR_MASS.scalpRows + 1 });
   }
   return { shape, columns: out, centre };
 }
@@ -766,8 +770,11 @@ function hairStrandSheet() {
 
 // ---- The material: a lit hair surface with a sheen along its strands (Kajiya-Kay, two lobes) --------------------------------
 
-export function sheenMaterial(colour, map, { alphaTest = 0 } = {}) {
-  const material = new THREE.MeshStandardMaterial({ color: colour, map, alphaTest, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 });
+// (`inner`: how much of its light a surface's inner side keeps, where that side is seen: under a fringe, inside a hang
+// beside the face, the underside of a lifted lock. The hair over it shades it; lit as the outside is, a fringe's underside
+// showed as a pale band over the brow. For the sheets wound outer side front: the mass and its locks.)
+export function sheenMaterial(colour, map, { alphaTest = 0, vertexColors = false, inner = 1 } = {}) {
+  const material = new THREE.MeshStandardMaterial({ color: colour, map, alphaTest, vertexColors, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 });
   const { primary, secondary, width } = HAIR_MASS.sheen;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -776,6 +783,7 @@ export function sheenMaterial(colour, map, { alphaTest = 0 } = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vHairTangent;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+${inner < 1 ? `if ( ! gl_FrontFacing ) { reflectedLight.directDiffuse *= ${inner.toFixed(3)}; reflectedLight.indirectDiffuse *= ${inner.toFixed(3)}; }` : ''}
 #if NUM_DIR_LIGHTS > 0
 {
 	vec3 strandT = normalize( vHairTangent );
@@ -783,11 +791,11 @@ export function sheenMaterial(colour, map, { alphaTest = 0 } = {}) {
 	float c1 = dot( strandT, halfway );
 	float c2 = dot( normalize( strandT + geometry.normal * 0.2 ), halfway );
 	float lit = clamp( dot( geometry.normal, directionalLights[ 0 ].direction ) * 0.5 + 0.5, 0.0, 1.0 );
-	reflectedLight.directSpecular += directionalLights[ 0 ].color * lit * ( ${primary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c1 * c1 ) ), ${width[0].toFixed(1)} ) + ${secondary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c2 * c2 ) ), ${width[1].toFixed(1)} ) * diffuseColor.rgb );
+	reflectedLight.directSpecular += ${inner < 1 ? `( gl_FrontFacing ? 1.0 : ${inner.toFixed(3)} ) * ` : ''}directionalLights[ 0 ].color * lit * ( ${primary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c1 * c1 ) ), ${width[0].toFixed(1)} ) + ${secondary.toFixed(3)} * pow( sqrt( max( 0.0, 1.0 - c2 * c2 ) ), ${width[1].toFixed(1)} ) * diffuseColor.rgb );
 }
 #endif`);
   };
-  material.customProgramCacheKey = () => 'photohair-sheen';
+  material.customProgramCacheKey = () => `photohair-sheen-${inner}`;
   // (Hair: it takes water as cloth does, wetview.js.)
   material.userData.wetKind = 'hair';
   return material;
@@ -806,10 +814,13 @@ function ornamentMaterial() {
  * A mesh being built: positions, uvs, strand tangents, indices, and for each vertex its swing (chain a, chain b, b's share,
  * how far down the chain: below 0, it does not move); an ornament sheet also a colour per vertex (`paint`: the colour now).
  */
-function hairSheet({ coloured = false } = {}) {
-  const sheet = { positions: [], uvs: [], tangents: [], swing: [], indices: [], colours: coloured ? [] : null, paint: new THREE.Color(1, 1, 1) };
+function hairSheet({ coloured = false, lit = false } = {}) {
+  // (`lit`: the sheet gives each vertex its normal, `normal` now, where the surface's own would light it wrongly: a lock's
+  // card is lit as the mass under it.)
+  const sheet = { positions: [], uvs: [], tangents: [], swing: [], indices: [], colours: coloured ? [] : null, paint: new THREE.Color(1, 1, 1), normals: lit ? [] : null, normal: new THREE.Vector3(0, 1, 0) };
   sheet.vertex = (point, u, v, tangent, bind = HAIR_STILL) => {
     sheet.positions.push(point.x, point.y, point.z);
+    if (sheet.normals) sheet.normals.push(sheet.normal.x, sheet.normal.y, sheet.normal.z);
     sheet.uvs.push(u, v);
     sheet.tangents.push(tangent.x, tangent.y, tangent.z);
     sheet.swing.push(...bind);
@@ -823,7 +834,8 @@ function hairSheet({ coloured = false } = {}) {
     geometry.setAttribute('hairTangent', new THREE.Float32BufferAttribute(sheet.tangents, 3));
     if (sheet.colours) geometry.setAttribute('color', new THREE.Float32BufferAttribute(sheet.colours, 3));
     geometry.setIndex(sheet.indices);
-    geometry.computeVertexNormals();
+    if (sheet.normals) geometry.setAttribute('normal', new THREE.Float32BufferAttribute(sheet.normals, 3));
+    else geometry.computeVertexNormals();
     geometry.userData.swing = Float32Array.from(sheet.swing);
     return geometry;
   };
@@ -909,6 +921,8 @@ function hairCapAndHang(profile, chains, r) {
     }
   }
   const repeat = 6;
+  // Each place's swing binding (column, row), for what is laid on the mass (hairlocks.js).
+  const binds = [];
   columns.forEach((column, c) => {
     const { points, tangents, below } = columnRows(column, rows);
     // The two chains either side of this column and the far one's share (a missing one: the near one alone).
@@ -928,24 +942,45 @@ function hairCapAndHang(profile, chains, r) {
       const length = chains[sa].rest[0].distanceTo(chains[sa].rest[2]);
       shellBind = (stand) => [sa, sb, place - first, Math.max(1e-4, (stand / most) * length)];
     }
+    binds.push([]);
     points.forEach((point, k) => {
       let bind = HAIR_STILL;
       if (a >= 0 && below[k] > 0) bind = [a, b, share, below[k]];
       else if (shellBind && k <= HAIR_MASS.scalpRows && column.stand[k] > 0.02) bind = shellBind(column.stand[k]);
+      binds[c].push(bind);
       // (Coiled hair's strands do not run down the lock: its sheen is not a band along it but at its rim, the strands standing
       // out from the head.)
       const tangent = texture === 'coily' ? point.clone().sub(profile.centre).normalize() : tangents[k];
-      sheet.vertex(point, (c / columns.length) * repeat, rows === HAIR_MASS.scalpRows + 1 ? 1 - (1 - HAIR_MASS.capEdgeV) * (k / (rows - 1)) : 1 - k / (rows - 1), tangent, bind);
+      // (A column that ends at its hairline ends in the texture's ragged tips, HAIR_MASS.capEdgeV; one that hangs runs the
+      // texture's whole length to its cut.)
+      const v = column.hangs ? 1 - k / (rows - 1) : 1 - (1 - HAIR_MASS.capEdgeV) * Math.min(1, k / HAIR_MASS.scalpRows);
+      sheet.vertex(point, (c / columns.length) * repeat, v, tangent, bind);
     });
   });
   for (let c = 0; c < columns.length; c += 1) {
     const next = (c + 1) % columns.length;
     for (let k = 0; k < rows - 1; k += 1) {
+      // (Below the hairline only between two columns that hang: beside one that does not, the strip is a fan from its
+      // hairline point, the whole texture's length drawn across a finger's width, its tips as blocks beside the face.)
+      if (k >= HAIR_MASS.scalpRows && !(columns[c].hangs && columns[next].hangs)) continue;
       const a = c * rows + k;
       const b = next * rows + k;
+      // (Wound so that the mass's front is its outer side: its inner side is shaded, sheenMaterial.)
       sheet.indices.push(a, b, a + 1, b, b + 1, a + 1);
     }
   }
+  // The binding of a place between two rows of a column: the rows' own chains, as far down as the place lies between them
+  // (still where both rows are).
+  sheet.bindAt = (c, row) => {
+    const column = binds[c];
+    const k = Math.max(0, Math.min(column.length - 2, Math.floor(row)));
+    const f = Math.max(0, Math.min(1, row - k));
+    const [upper, lower] = [column[k], column[k + 1]];
+    const moving = lower[3] > 0 ? lower : upper;
+    if (moving[3] <= 0) return HAIR_STILL;
+    const down = Math.max(0, upper[3]) * (1 - f) + Math.max(0, lower[3]) * f;
+    return down > 0 ? [moving[0], moving[1], moving[2], down] : HAIR_STILL;
+  };
   return sheet;
 }
 
@@ -1511,7 +1546,14 @@ export function buildHairMass({ group, head, r, style, colour, random }) {
     result.triangles += sheet.indices.length / 3;
   };
   const profile = hairProfile({ style, surface, r, random });
-  if (profile) add(hairCapAndHang(profile, result.chains, r), sheenMaterial(tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5 }));
+  if (profile) {
+    // The mass, and the locks over it (hairlocks.js): the mass drawn darker under them, as the hair between the locks is.
+    const mass = hairCapAndHang(profile, result.chains, r);
+    const locks = hairSheet({ coloured: true, lit: true });
+    const laid = buildHairLocks(locks, { profile, shape, r, random, bindAt: mass.bindAt, textures: HAIR_MASS.textures, scalpRows: HAIR_MASS.scalpRows });
+    add(mass, sheenMaterial(laid ? tone.clone().multiplyScalar(HAIR_LOCKS.under) : tone, massSheet(Boolean(shape.hang?.blunt), shape.texture), { alphaTest: 0.5, inner: HAIR_MASS.inner }));
+    add(locks, sheenMaterial(tone, lockTexture(shape.texture), { alphaTest: 0.5, vertexColors: true, inner: HAIR_MASS.inner }));
+  }
   const parts = hairSheet();
   const worn = hairSheet({ coloured: true });
   buildHairParts(shape, parts, worn, result.chains, { surface, centre, r, random });
