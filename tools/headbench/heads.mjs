@@ -1,0 +1,62 @@
+// Reference faces in the game itself (the bundled page), for likeness and for finding faults: each named face (a
+// catalogue id) worn by a contender, its head drawn by a second renderer from the head the fight built, at a portrait
+// lens (24 cm of head from 1.5 m; the photographs are portraits; the game's own close-up, the customiser's stage, is
+// 30 degrees from about a metre) under a soft light from the camera's side, the lids as the photograph has them.
+//
+//   node tools/headbench/heads.mjs OUT.png SIZE KINDS faceId [faceId ...]
+//
+// KINDS, comma separated, a tile each: front, quarter, profile (as the game draws the head, hair and all);
+// plain (the bare shape from the front); quarter-fine0 (three quarters without the face's own normal map),
+// quarter-relief0 (without the base's relief map either), quarter-plain (the bare shape); gain0, gain1, gain2
+// (the front with the face's own normal map at that strength). The answer printed: each head's lid at rest, and the
+// page's errors.
+import { writeFileSync } from 'node:fs';
+import { openPage } from './cdp.mjs';
+const [out, sizeText, kindsText, ...faces] = process.argv.slice(2);
+const page = await openPage();
+if (!(await page.game())) { console.log('the game did not come up; errors:', JSON.stringify(page.errors.slice(0, 6))); await page.close(); process.exit(1); }
+const result = await page.evaluate(`(async () => {
+  boxer.skipIntro?.(); boxer.closeMenus?.();
+  const base = boxer.presets.contender.look ?? {};
+  const faces = ${JSON.stringify(faces)}; const kinds = ${JSON.stringify(kindsText.split(','))}; const size = ${Number(sizeText)};
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(size * kinds.length, size * faces.length); renderer.setScissorTest(true);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x6a7078);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 0.9));
+  const sun = new THREE.DirectionalLight(0xfff2e0, 0.7); scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(9.15, 1, 0.01, 10);
+  const plain = new THREE.MeshStandardMaterial({ color: 0xb9a79a, roughness: 0.85 });
+  const info = [];
+  for (let row = 0; row < faces.length; row += 1) {
+    const sex = /-w[1-4]$/.test(faces[row]) ? 'female' : 'male';
+    boxer.fight([{ preset: 'contender', name: 'Face ' + faces[row], sex, look: { ...base, hairStyle: sex === 'female' ? 'bun' : 'cleanShort', facialHair: 'none', faceId: faces[row] } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3, paused: true });
+    boxer.finishBuilding?.();
+    await new Promise((resolve) => setTimeout(resolve, 2600));
+    const head = boxer.state.views[0].head; const mesh = head.shell.mesh; const painted = mesh.material; const uniforms = painted.userData.scalp;
+    info.push({ face: faces[row], worn: painted.userData.photoFace ?? null, lid: painted.userData.lid?.value ?? null });
+    if (painted.userData.lid) painted.userData.lid.value = 0;
+    if (mesh.geometry.userData.headLod) mesh.geometry.setIndex(mesh.geometry.userData.headLod.near);
+    mesh.onBeforeRender = () => {};
+    scene.add(head.group); head.group.matrixAutoUpdate = false; head.group.matrix.identity(); head.group.matrixWorldNeedsUpdate = true;
+    const fine = uniforms.faceFineGain.value; const relief = painted.normalScale.x;
+    kinds.forEach((kind, tile) => {
+      const [view, how = ''] = kind.split('-');
+      const [x, z] = view === 'quarter' ? [0.8, 0.6] : view === 'profile' ? [0.02, 1] : [1, 0];
+      const bare = view === 'plain' || how === 'plain';
+      head.group.traverse((node) => { if (node.isMesh && node !== mesh) { if (!('shown' in node.userData)) node.userData.shown = node.visible; node.visible = !bare && node.userData.shown; } });
+      mesh.material = bare ? plain : painted;
+      uniforms.faceFineGain.value = /^gain/.test(view) ? Number(view.slice(4)) : how === 'fine0' || how === 'relief0' ? 0 : fine;
+      painted.normalScale.set(how === 'relief0' ? 0 : relief, how === 'relief0' ? 0 : relief);
+      camera.position.set(x * 1.5, -0.012, z * 1.5); camera.lookAt(0, -0.017, 0); sun.position.set(x * 2 + 0.5, 1.2, z * 2);
+      const left = tile * size; const bottom = (faces.length - 1 - row) * size;
+      renderer.setViewport(left, bottom, size, size); renderer.setScissor(left, bottom, size, size);
+      renderer.render(scene, camera);
+    });
+    mesh.material = painted; uniforms.faceFineGain.value = fine; painted.normalScale.set(relief, relief); scene.remove(head.group);
+  }
+  return JSON.stringify({ info, url: renderer.domElement.toDataURL('image/png') });
+})()`);
+const { info, url } = JSON.parse(result);
+writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
+console.log(JSON.stringify(info), 'errors:', JSON.stringify(page.errors.slice(0, 8)));
+await page.close();

@@ -2,7 +2,7 @@
 # be run on them as on the reference people (facebuilder.py ... picks, on <work>/sculpts) and bases.py knows which of
 # FaceBuilder's heads each sculpt is. Writes <work>/sculpts/master/sculpt-<m|w>-front.jpg and -profile.jpg (each sculpt
 # drawn with the average face's colours, 95 mm, from the front and in left profile as the reference sheets show their
-# people) and <work>/sculpts.json (the face detector's landmarks on each front, and each profile's outline: for each row
+# people) and <work>/sculpts.json (the face detector's landmarks on each sculpt drawn bare from the front, and each profile's outline: for each row
 # the first column the head covers, read off the drawing itself).
 import sys, os, json, numpy as np
 from PIL import Image
@@ -23,7 +23,11 @@ def main(work, repo):
         name = f'sculpt-{code}'
         front, _, _ = draw(fine, normals_of(ground), albedo, skin=SCULPTS['skin'], size=SCULPTS['size'], keep=keep)
         Image.fromarray(front).save(f'{work}/sculpts/master/{name}-front.jpg', quality=95)
-        found = mesh.process(front)
+        # (The landmarks are read off the bare sculpt, not off this painted drawing, which is FaceBuilder's to find a face in:
+        # painted, the detector reads the paint's mouth and eyes, laid level and open on a sculpt whose mouth turns down and
+        # whose eyes are shut, and every head kept the sculpt's mouth and lids.)
+        bare, _, _ = draw(fine, normals_of(ground), None, skin=SCULPTS['skin'], size=SCULPTS['size'], keep=keep)
+        found = mesh.process(bare)
         if not found.multi_face_landmarks: raise RuntimeError(f'no face found on the {sex} sculpt')
         out['fronts'][name] = dict(size=[SCULPTS['size']] * 2, points=[[round(p.x * SCULPTS['size'], 2), round(p.y * SCULPTS['size'], 2), round(p.z * SCULPTS['size'], 2)] for p in found.multi_face_landmarks[0].landmark[:468]])
         side, index, _ = draw(fine, normals_of(ground), albedo, skin=SCULPTS['skin'], view='side', size=SCULPTS['size'], keep=keep)

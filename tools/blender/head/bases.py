@@ -599,7 +599,6 @@ def main(work, repo):
         ', brow forward', round(float(marks_of(sex_part['m'] - sex_part['w'])[[105, 334], 2].mean() * 100), 1), ', nose tip forward', round(float(marks_of(sex_part['m'] - sex_part['w'])[4, 2] * 100), 1), ', chin down', round(float(-marks_of(sex_part['m'] - sex_part['w'])[152, 1] * 100), 1))
     # 4. the templates (a sculpt a sex), which of FaceBuilder's heads each is, and the moves carried to them
     sculpt_fits = load_fits(f'{work}/fb-sculpts'); sculpt_measures = json.load(open(f'{work}/sculpts.json'))
-    albedos = sorted(p for p in os.listdir(f'{repo}/assets/faces') if p.endswith('-albedo.jpg'))
     columns, rows = grids['male']['columns'], grids['male']['rows']; node_row, node_du = np.meshgrid(rows, columns, indexing='ij')
     templates, own, sculpted, atlases, plain_nodes, plane_y = {}, {}, {}, {}, {}, {}
     for sex, code in SEXES.items():
@@ -613,8 +612,9 @@ def main(work, repo):
     for sex, code in SEXES.items():
         # (which of FaceBuilder's heads a template is: the same mix of the sculpts' own heads as the template is of the sculpts)
         other = 'female' if sex == 'male' else 'male'; share = (1 + TEMPLATE['own'][sex]) / 2; own[sex] = sculpted[sex] * share + sculpted[other] * (1 - share)
-        albedo = np.mean([atlas_colours(f'{repo}/assets/faces/{p}', templates[sex].fine.shape) for p in albedos], 0) / json.load(open(f'{repo}/assets/faces/manifest.json'))['neutral']
-        atlases[sex] = Atlas(templates[sex], landmarks_on(templates[sex], albedo), topology, own[sex], log)
+        # (the template's landmarks from a drawing of it bare: with a face painted on it the detector reads the paint's mouth and
+        # eyes, which are wherever the paint was laid, and not the template's own)
+        atlases[sex] = Atlas(templates[sex], landmarks_on(templates[sex], None), topology, own[sex], log)
         plane_y[sex] = (float(grids['male']['planeY']) + float(grids['female']['planeY'])) / 2; plain_nodes[sex] = lattice_of(templates[sex], columns, rows, plane_y[sex])
         log(f'the {sex} sculpt\'s own lattice:', folded(plain_nodes[sex], rows=rows), 'triangles turned over')
     def flat_of(light): return float(np.clip((np.log(max(light, 1e-4)) - np.log(SOCKET['deep'])) / (np.log(SOCKET['flat']) - np.log(SOCKET['deep'])), 0, 1))

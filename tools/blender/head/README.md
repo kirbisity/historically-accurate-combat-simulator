@@ -78,7 +78,11 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
   FaceBuilder's preset pins put on and its head's shape solved for them. Runs without a window. Every head has the same
   18 024 points in one space, and each photograph's camera is kept. `texture:<person>` writes FaceBuilder's own texture
   of one person, for comparison (not used).
-- `bases.py`: the heart of it (its header and its config say how, value by value). A head is its sex's template (0.8 of
+- `bases.py`: the heart of it (its header and its config say how, value by value). The template's and the sculpts'
+  landmarks are the face detector's on drawings of them bare (with a face painted on, the detector reads the paint: the
+  sculpts' down-turned mouths and shut eyes were taken for level and open, and stayed in every head); the outline's
+  landmarks are left out (a view's silhouette, not points of the skin) and the two heads' ears are tied by their
+  outermost points. A head is its sex's template (0.8 of
   that sex's sculpt, 0.2 of the other's) moved by a smooth field: the difference between the person's FaceBuilder head
   and the template's own FaceBuilder head, carried over the atlas, trusted over the face, held at nothing over the back
   of the skull, the crown and the cut neck, and the smoothest field between. Nothing is laid on another surface, so no

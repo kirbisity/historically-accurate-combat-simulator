@@ -551,7 +551,9 @@ def build(fid, entry, closeup, out):
     lr = lum(rel) / NEUTRAL
     unit = 2 * TEXEL_MM
     brows_flat = 1 - np.clip(blur(sample(polygon_mask(img.shape, [P[BROWS[0]], P[BROWS[1]]]), sx, sy), 1.5) * 1.5, 0, 1)
-    height = sum((lr - blur(lr, sigma)) * gain for sigma, gain in zip(RELIEF_FINE, RELIEF_GAIN)) * keep * brows_flat
+    # (Over the front photograph alone: at the join with the profile's side and over the ear the two photographs' edges, a
+    # beard's stubble and the ear's own shade came out as ridges and folds from the cheekbone to the jaw.)
+    height = sum((lr - blur(lr, sigma)) * gain for sigma, gain in zip(RELIEF_FINE, RELIEF_GAIN)) * np.minimum(keep, oval) * brows_flat
     height = np.tanh(height * unit / RELIEF_DEEP) * RELIEF_DEEP / unit
     opening = np.clip(blur(eyes, 1.0) * 1.5, 0, 1)
     height = height * (1 - opening) - RELIEF_SET / unit * opening
