@@ -20,7 +20,7 @@ import { jogSpeed, preferredWalk, runSpeed } from './physics/gait.js';
 import { soundEvent } from './audio/log.js';
 import { executable, executionOffered, FINISHER, finishTarget, startExecution, startFinisher, updateFinisher } from './finisher.js';
 import { lowTarget, startLowStrike, updateLowStrike } from './lowstrike.js';
-import { chargeAt, ringHeading } from './riding.js';
+import { chargeAt, ringHeading, saddleBlowAt } from './riding.js';
 import { ARTS, artBlocked, feelAdrenaline, startArt } from './weaponarts.js';
 
 export const CONTROL = {
@@ -927,6 +927,12 @@ export function swingAt(world, fighter, orders, name, zone) {
 export function chargeOrder(world, fighter, orders, man, move, zone) {
   const spec = MOVES[move];
   if (!fighter.mount || !man || man.state !== 'up' || !hostile(man, fighter) || spec?.kind !== 'strike' || spec.path === 'aim') return false;
+  // A man already within the blow's reach in a mêlée (the horse at a walk by him, or standing): the blow at once, no charge
+  // (riding.js saddleBlowAt); kept as a charge struck, the reins his, so that it is steered on to him as it goes (chargeAt).
+  if (saddleBlowAt(world, fighter, man, move, zone)) {
+    orders.charge = { target: man.id, move, zone, reins: false, phase: 'charge', struck: true, struckAt: world.time, at: world.time, end: null };
+    return true;
+  }
   // (Steering him himself, the stick or the keys held, he keeps the reins: only the blow is readied for the pass.)
   const held = orders.stick ?? orders.keyStick;
   const reins = !(held && held.amount >= CONTROL.stick.deadZone);
@@ -953,7 +959,8 @@ function autoCharge(world, fighter, orders) {
     if (man.state !== 'up' || !hostile(man, fighter) || man.crawling) continue;
     const at = man.mount ? [man.mount.at[0], 0, man.mount.at[1]] : point(man.x, P.pelvis);
     const apart = Math.hypot(at[0] - horse.at[0], at[2] - horse.at[1]);
-    if (apart > reach || apart >= bestApart || !inRiderArc(fighter, at)) continue;
+    // (Before him, as he rides: not the man he is already abreast of on his sword side.)
+    if (apart > reach || apart >= bestApart || !inRiderArc(fighter, at, null)) continue;
     best = man;
     bestApart = apart;
   }

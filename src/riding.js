@@ -358,6 +358,46 @@ export function steerBlow(fighter, opponent) {
 }
 
 /**
+ * Where a blow begun now meets its man (`markOf(target)`, carried on as he goes for the time it takes to land, `t`), and
+ * whether it reaches him then: from his striking shoulder (carried on as he goes), from the saddle as far out as he leans
+ * to the mark (physics/mounted.js saddleReach), within `share` of the arm and blade's length (RIDING.reachShare: a pass's
+ * blow is made with some to spare, the moment going by). `gap`: from the shoulder to the mark.
+ */
+export function blowReach(fighter, target, spec, markOf, t = contactTime(fighter, spec), share = RIDING.reachShare) {
+  const mine = groundVelocity(fighter);
+  const mark = vec.add(markOf(target), vec.scale(groundVelocity(target), t));
+  const sitting = point(fighter.x, P[`${spec.limb[0]}Shoulder`]);
+  const leaning = fighter.mount && spec.path === 'blade' && !spec.couched;
+  const shoulder = vec.add(leaning ? leanedShoulder(fighter, sitting, vec.sub(mark, vec.scale(mine, t))) : sitting, vec.scale(mine, t));
+  const gap = vec.sub(mark, shoulder);
+  return { mark, gap, reaches: vec.length(gap) <= reachFromShoulder(fighter, spec) * share };
+}
+
+/**
+ * A blow asked for from the saddle at a man already within its reach, in a mêlée (the two of them closing or passing no
+ * faster than RIDING.passing): made at once, at him (`zone`), aimed where he will be when it lands and steered on from
+ * there (steerBlow), the rider leaning out to him as far as it needs (physics/mounted.js saddleReach). Not a couched point
+ * (that is the charge's), nor a shot. True if thrown.
+ */
+export function saddleBlowAt(world, fighter, man, move, zone) {
+  const spec = MOVES[move];
+  if (!fighter.mount || !man || spec?.kind !== 'strike' || spec.path === 'aim' || spec.couched || fighter.punch) return false;
+  if (vec.length(vec.sub(groundVelocity(man), groundVelocity(fighter))) > RIDING.passing) return false;
+  const aimZone = spec.zones.includes(zone) ? zone : spec.zones[0];
+  const t = contactTime(fighter, spec);
+  // (Asked for, at a man standing by him: as far as the arm and blade go, the lean's whole reach. RIDING.reachShare is the
+  // pass's, a moment chosen with room to spare.)
+  if (!blowReach(fighter, man, spec, (who) => aimPoint(who, aimZone), t, 1).reaches) return false;
+  // (His man for the blow: throwPunch strikes at the man he fights.)
+  fighter.focus = man.id;
+  if (!throwPunch(world, fighter, move, zone) || fighter.punch.target !== man.id) return false;
+  const { mark } = blowReach(fighter, man, spec, (who) => aimPoint(who, fighter.punch.zone), t);
+  fighter.punch.aim = toLocal(fighter, vec.add(vec.sub(mark, vec.scale(groundVelocity(fighter), t)), fighter.punch.miss ?? [0, 0, 0]));
+  fighter.punch.rideOffset = fighter.yaw - fighter.mount.yaw;
+  return true;
+}
+
+/**
  * A blow that will land as the two of them pass: for each move of his
  * style, where his shoulder and his mark will be when it lands (both
  * carried on as they go now), and whether it reaches then, in front of or
@@ -383,14 +423,8 @@ function strikeInPassing(world, fighter, target, attacks, markOf, zoneOf, forwar
     const t = contactTime(fighter, spec);
     if (t > RIDING.lookAhead) continue;
     usable[name] = weight;
-    const mark = vec.add(markOf(target), vec.scale(theirs, t));
-    // (From the saddle, from where his shoulder goes leaning out to the mark: physics/mounted.js saddleReach.)
-    const sitting = point(fighter.x, P[`${spec.limb[0]}Shoulder`]);
-    const leaning = fighter.mount && spec.path === 'blade' && !spec.couched;
-    const shoulder = vec.add(leaning ? leanedShoulder(fighter, sitting, vec.sub(mark, vec.scale(mine, t))) : sitting, vec.scale(mine, t));
-    const gap = vec.sub(mark, shoulder);
-    const reach = reachFromShoulder(fighter, spec) * RIDING.reachShare;
-    if (vec.length(gap) > reach) continue;
+    const { mark, gap, reaches } = blowReach(fighter, target, spec, markOf, t);
+    if (!reaches) continue;
     // Passing fast, the blow is timed to land as they pass nearest (abreast), not at the first moment it could reach.
     const relative = vec.sub(theirs, mine);
     const pace = vec.length(relative);

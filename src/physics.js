@@ -2687,9 +2687,11 @@ function couchedNear(world, fighter, punch) {
  */
 /**
  * Whether a place ([x, y, z]) is before a man in the saddle: within WORLD.mount.arc of his horse's line, where he can
- * strike and guard (behind him, or square beside him, his arm and eye cannot come round). A man on foot: anywhere.
+ * strike and guard (behind him, or square beside him, his arm and eye cannot come round); on the side of the arm he
+ * strikes or guards with (`hand`, 'r' or 'l': his weapon's, by default; null: neither, what is before him), out to
+ * WORLD.mount.armSide, square beside him and a little past. A man on foot: anywhere.
  */
-export function inRiderArc(fighter, at) {
+export function inRiderArc(fighter, at, hand = fighter.weapon?.held ? fighter.weapon.main : 'r') {
   const horse = fighter.mount;
   if (!horse) return true;
   const dx = at[0] - horse.at[0];
@@ -2697,7 +2699,10 @@ export function inRiderArc(fighter, at) {
   const length = Math.hypot(dx, dz);
   // (So near the horse's middle he is over it, not beside it: let be.)
   if (length < 0.3) return true;
-  return (Math.cos(horse.yaw) * dx - Math.sin(horse.yaw) * dz) / length >= Math.cos(WORLD.mount.arc);
+  // (His right: the horse's yawRotate of [0, 0, -1].)
+  const right = -Math.sin(horse.yaw) * dx - Math.cos(horse.yaw) * dz;
+  const armSide = hand === 'l' ? right < 0 : hand === 'r' ? right > 0 : false;
+  return (Math.cos(horse.yaw) * dx - Math.sin(horse.yaw) * dz) / length >= Math.cos(armSide ? WORLD.mount.armSide : WORLD.mount.arc);
 }
 
 export function throwPunch(world, fighter, type, zone = null, { heavy = false, at = null, riposte = false, coil = 0, gap = false } = {}) {
@@ -2733,7 +2738,7 @@ export function throwPunch(world, fighter, type, zone = null, { heavy = false, a
   if (spec?.path === 'aim' && (fighter.holdFire || world.time < (world.openingHoldUntil ?? 0)) && !fighter.player) return false;
   if (!spec || spec.kind !== 'strike' || (!target && !at) || fighter.punch || fighter.committed > 0 || fighter.throwing || fighter.state !== 'up' || (fighter.crawling && !fromKnees) || fighter.netted || fighter.pain || (fighter.stamina < drain && !overdraws(fighter)) || (spec.bash && !fighter.shield)) return false;
   // From the saddle only what is before him (WORLD.mount.arc: inRiderArc): nothing behind, nor square beside him.
-  if (fighter.mount && !inRiderArc(fighter, at ?? point(target.x, P.pelvis))) return false;
+  if (fighter.mount && !inRiderArc(fighter, at ?? point(target.x, P.pelvis), spec.limb?.[0])) return false;
   // A blade caught in a wolf-brush's branches strikes nothing until it is free (physics/brush.js).
   if (blade && fighter.caught && blade === caughtBlade(fighter)) return false;
   const aimZone = fromKnees ? 'legs' : spec.zones.includes(zone) ? zone : spec.zones[0];

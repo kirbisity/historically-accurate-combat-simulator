@@ -189,7 +189,7 @@ test('an AI rider whose horse is failing reins in and gets down before it falls 
 
 // ---- The horse under the player, a momentum fight (2026-11-13) ----------------
 
-test('a rider strikes and guards only before him: over the horse\'s neck, not behind him nor square beside him', async () => {
+test('a rider strikes and guards only before him: over the horse\'s neck, and on his sword arm\'s side out to square beside him; not behind him nor square on his bridle side', async () => {
   const { inRiderArc } = await import('../src/physics.js');
   const w = createWorld([{ inputs: { ...structuredClone(PRESETS.knight), mounted: true }, corner: 'red' }, { inputs: structuredClone(PRESETS.knight), corner: 'blue' }], { seed: 1, arena: FIELD });
   const me = w.fighters[0];
@@ -198,7 +198,12 @@ test('a rider strikes and guards only before him: over the horse\'s neck, not be
   const at = (angle, distance = 3) => [x + Math.cos(yaw + angle) * distance, 1, z - Math.sin(yaw + angle) * distance];
   assert.equal(inRiderArc(me, at(0)), true, 'ahead');
   assert.equal(inRiderArc(me, at(0.9)), true, 'ahead and to the side');
-  assert.equal(inRiderArc(me, at(Math.PI / 2)), false, 'square beside him (the T-bone)');
+  // (at(+angle) goes round to his right, his sword arm's side: 2026-11-29, leaning out he cuts at the man at his stirrup.)
+  assert.equal(me.weapon.main, 'r');
+  assert.equal(inRiderArc(me, at(Math.PI / 2)), true, 'square beside him on his sword side');
+  assert.equal(inRiderArc(me, at(-Math.PI / 2)), false, 'square beside him on his bridle side (the T-bone)');
+  assert.equal(inRiderArc(me, at(Math.PI / 2), null), false, 'square beside him, no arm named: what is before him only');
+  assert.equal(inRiderArc(me, at(2.2)), false, 'behind his sword shoulder');
   assert.equal(inRiderArc(me, at(Math.PI)), false, 'behind');
   assert.equal(inRiderArc(w.fighters[1], at(Math.PI)), true, 'a man on foot turns to anything');
 });
