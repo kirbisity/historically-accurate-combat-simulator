@@ -398,7 +398,7 @@ export function installMenus(game) {
   function customBattle() {
     show('custom-screen');
     redraw = null;
-    customBattleScreen(document.getElementById('custom-screen'), { onBack: levels, onFight: (setup) => { close(); game.level(CUSTOM_BATTLE.key, setup); } });
+    customBattleScreen(document.getElementById('custom-screen'), { onBack: levels, onFight: (setup) => { close(); game.level(CUSTOM_BATTLE.key, setup); }, portrait: game.portrait ?? null });
   }
 
   // ---- Deadliest Warrior -------------------------------------------------------

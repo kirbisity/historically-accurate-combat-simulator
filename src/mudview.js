@@ -102,9 +102,17 @@ export function mudShape(x, z) {
   return y;
 }
 
+/** How far the drawn mud stands over the field's level at (x, z) in `area` (m): the lift and the furrows, down to 0 at its rim. */
+export function mudRaise(area, x, z) {
+  // (Down to the field's level at the rim, where the mud meets the ground round it.)
+  const inside = Math.min(x - area.x[0], area.x[1] - x, z - area.z[0], area.z[1] - z);
+  const rim = Math.min(1, Math.max(0, inside / 0.6));
+  return rim * (MUD_VIEW.lift + mudShape(x, z));
+}
+
 /** A mesh of the soft place's mud (`area` its rectangle) at `over` m over the field's level, shaped and mapped. */
 export function mudSurface(area, over, maps) {
-  const { cell, lift } = MUD_VIEW;
+  const { cell } = MUD_VIEW;
   const width = area.x[1] - area.x[0];
   const depth = area.z[1] - area.z[0];
   const nx = Math.max(2, Math.round(width / cell));
@@ -117,10 +125,7 @@ export function mudSurface(area, over, maps) {
   for (let index = 0; index < position.count; index += 1) {
     const x = position.getX(index) + centre[0];
     const z = position.getZ(index) + centre[1];
-    // (Down to the field's level at the rim, where the mud meets the ground round it.)
-    const inside = Math.min(x - area.x[0], area.x[1] - x, z - area.z[0], area.z[1] - z);
-    const rim = Math.min(1, Math.max(0, inside / 0.6));
-    position.setY(index, over + rim * (lift + mudShape(x, z)));
+    position.setY(index, over + mudRaise(area, x, z));
     // The maps tile in world metres.
     uv.setXY(index, x / MUD_VIEW.tile, z / MUD_VIEW.tile);
   }

@@ -1,0 +1,142 @@
+// The setup screen's unit editor (spec goal 9; musterpanel.js is its sheet): a small set of changes made to every man of
+// one unit on a side at once, not the full character builder. How well they are fed (a slider from starved to well fed),
+// their armour (one of their faction's kits, cheapest to best) and the share of them who are women (a slider, none by
+// default, as the armies were). A unit is its weapon, so the weapon is not offered. Every change moves the man's cost
+// (armycost.js manCost): feeding better costs more food, better armour more kit.
+//
+// Nothing here draws. An edit is plain data ({ fed, armour, women }, each left out where it is not changed), kept per unit
+// on a side (custombattle.js `edits`) and applied whenever the side's men are made, so it holds for men added later too.
+
+import { FRAMES, normaliseInputs } from './body.js';
+import { boltedOn, isMounted } from './horses.js';
+import { manCost } from './armycost.js';
+import { STYLES } from './moves.js';
+import { defaultHeadgear, firstDesignOf, OUTFITS, pickableSets, setOfDesign } from './outfits.js';
+import { caloriesForWeight } from './physiology.js';
+import { WEAPONS } from './weapons.js';
+
+export const UNIT_EDIT = {
+  // The fed slider's ends, as the body mass index the man's daily calories would settle him at: 16.5 starved (the hungry
+  // levy, ribs showing), 25 well fed (a well-provisioned soldier at the top of a healthy weight, not a fat one).
+  starvedBmi: 16.5,
+  fedBmi: 25,
+  // Calories are given to the nearest ten, as the builder's are read.
+  calorieStep: 10,
+};
+
+/**
+ * A man's unit, as a custom battle's units know him (custombattle.js customUnitsOf ids): a rank's man by his `rankUnit`, a
+ * named fighter by his roster key, with ".horse" on his horse (a robot bolted to its legs is the one unit). Null for a man
+ * of neither (a set battle's: muster.js unitOf tells those).
+ */
+export function manUnitKeyOf(inputs) {
+  if (inputs?.rankUnit) return inputs.rankUnit;
+  if (!inputs?.rosterKey) return null;
+  return isMounted(inputs) && !boltedOn(inputs) ? `${inputs.rosterKey}.horse` : inputs.rosterKey;
+}
+
+/** The daily calories that settle this man at the fed slider's `fed` (0 starved .. 1 well fed): his own body's, by his height, frame, age and work. */
+export function fedCalories(inputs, fed) {
+  const body = normaliseInputs(structuredClone(inputs));
+  const height = body.heightCm / 100;
+  const share = Math.max(0, Math.min(1, fed));
+  const bmi = UNIT_EDIT.starvedBmi + share * (UNIT_EDIT.fedBmi - UNIT_EDIT.starvedBmi);
+  const calories = caloriesForWeight(body, bmi * height * height, (FRAMES[body.frame] ?? FRAMES.medium).lean);
+  return Math.round(calories / UNIT_EDIT.calorieStep) * UNIT_EDIT.calorieStep;
+}
+
+/** Where a man's calories put him on the fed slider (0..1; a man fed past either end is held at it). */
+export function fedOf(inputs) {
+  const starved = fedCalories(inputs, 0);
+  const fed = fedCalories(inputs, 1);
+  const calories = normaliseInputs(structuredClone(inputs)).calories;
+  return Math.max(0, Math.min(1, (calories - starved) / Math.max(1, fed - starved)));
+}
+
+/** A man in another kit (`armour`: an armour set, { kind, key }): its first design and its own headgear; his colours come again from his side's theme. */
+function wearKit(inputs, armour) {
+  const banner = inputs.outfit?.banner;
+  inputs.outfit = { kind: armour.kind, design: firstDesignOf(armour.kind, armour.key), ...(banner ? { banner } : {}) };
+  inputs.accessories = defaultHeadgear(armour.kind);
+}
+
+/** A man made a woman or a man: a woman's face is shaved of the beard a man's kit gave it. */
+function setSex(inputs, woman) {
+  if (woman === (inputs.sex === 'female')) return;
+  inputs.sex = woman ? 'female' : 'male';
+  if (woman && inputs.look) inputs.look = { ...inputs.look, facialHair: 'none' };
+}
+
+// A man's place in the queue to be made a woman: a hash of his unit and his place in it, so a bigger share takes the same
+// women as a smaller one and more (the slider moved up never turns one back into a man), and the pick is the same each time.
+const womanRank = (unitKey, at) => [...`${unitKey}:${at}`].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
+
+/**
+ * A side's men with one unit edited (`unitKey`, as `keyOf` tells each man's: manUnitKeyOf by default): `fed` (0..1) sets his
+ * calories (fedCalories), `armour` ({ kind, key }) puts him in that kit, `women` (0..1) makes that share of the unit's men
+ * women, picked the same way each time, the rest men; an edit left out leaves that alone. Every other man is the same
+ * object as before; the edited are new ones (the list is not changed). Applied twice, the same edit gives the same men.
+ */
+export function applyUnitEdit(men, unitKey, { fed, armour, women } = {}, keyOf = manUnitKeyOf) {
+  const ours = men.map((inputs, index) => index).filter((index) => keyOf(men[index]) === unitKey);
+  let womenAt = null;
+  if (Number.isFinite(women)) {
+    const queue = ours.map((index, at) => ({ index, rank: womanRank(unitKey, at) })).sort((a, b) => a.rank - b.rank);
+    womenAt = new Set(queue.slice(0, Math.round(Math.max(0, Math.min(1, women)) * ours.length)).map((each) => each.index));
+  }
+  const edited = new Set(ours);
+  const kit = armour && OUTFITS[armour.kind] ? armour : null;
+  return men.map((inputs, index) => {
+    if (!edited.has(index)) return inputs;
+    const next = structuredClone(inputs);
+    // (Sex first: a woman's body settles at other calories.)
+    if (womenAt) setSex(next, womenAt.has(index));
+    if (kit) wearKit(next, kit);
+    if (Number.isFinite(fed)) next.calories = fedCalories(next, fed);
+    return next;
+  });
+}
+
+/** The share of a unit's men who are women (0 for a unit with none on the field). */
+export function womenOf(men) {
+  return men.length ? men.filter((inputs) => inputs.sex === 'female').length / men.length : 0;
+}
+
+/** The armour set a man wears ({ kind, key }). */
+export function kitArmourOf(inputs) {
+  const kind = OUTFITS[inputs.outfit?.kind] ? inputs.outfit.kind : 'boxing';
+  return { kind, key: setOfDesign(kind, inputs.outfit?.design ?? 0).key };
+}
+
+/**
+ * The kits a unit of `faction` may be put in, cheapest to best by what each costs this man (`sample`: his kit's share of
+ * manCost): { kind, key, name, kit } for each armour set of the faction (outfits.js pickableSets), no machine's; his own
+ * kit first among them if it is another faction's.
+ */
+export function armourChoices(faction, sample) {
+  const own = kitArmourOf(sample);
+  const sets = pickableSets().filter((set) => set.faction === faction && !OUTFITS[set.kind].machine);
+  if (!sets.some((set) => set.kind === own.kind && set.key === own.key)) sets.unshift({ ...own, name: OUTFITS[own.kind].label });
+  const costed = sets.map((set) => {
+    const man = structuredClone(sample);
+    wearKit(man, set);
+    return { kind: set.kind, key: set.key, name: set.name, kit: manCost(man).kit };
+  });
+  return costed.sort((a, b) => a.kit - b.kit);
+}
+
+/**
+ * What a man fights with, for his unit card's icon: 'bow', 'crossbow', 'gun', 'spear' (a spear or a polearm: a long haft,
+ * or a thrown javelin), 'blade' (any other weapon in hand) or 'glove' (none).
+ */
+export function armOf(inputs) {
+  const key = STYLES[inputs.style]?.weapon;
+  const weapon = WEAPONS[key];
+  if (!weapon) return 'glove';
+  if (weapon.bow) return 'bow';
+  if (weapon.ranged) {
+    if (!weapon.shot?.bolt) return 'gun';
+    return weapon.shot.thrown || weapon.shot.dart ? 'spear' : 'crossbow';
+  }
+  return weapon.pointFrom !== undefined || (weapon.length ?? 0) >= 1.4 ? 'spear' : 'blade';
+}

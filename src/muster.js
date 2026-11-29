@@ -46,6 +46,9 @@ export const MUSTER = {
     wedge: { label: 'Wedge', glyph: 'wedge', spacing: 1.2, rowSpacing: 1.3, shooters: 'rear', wedge: true },
     skirmish: { label: 'Skirmish', glyph: 'skirmish', spacing: 2.2, rowSpacing: 2.4, shooters: 'front', ranks: 3, stagger: true },
   },
+  // A box dragged on the setup screen is filled at a block's close order: men 1 m apart in a rank, ranks 1.2 m apart (the
+  // custom battle's caps reckon a man at that 1.2 m²); riders as a random army's horse stand (randomarmy.js), 2.6 m by 3.2.
+  box: { spacing: 1, rowSpacing: 1.2, riderSpacing: 2.6, riderRowSpacing: 3.2 },
 };
 
 const MUSTER_SIGN = { red: -1, blue: 1 };
@@ -119,6 +122,35 @@ export function roomFor(level, sizes, corner, count) {
   const caps = capsOf(level);
   const left = Math.min(caps.side - sizes[corner], caps.total - sizes.red - sizes.blue);
   return Math.max(0, Math.min(count, left));
+}
+
+/**
+ * The places a box dragged on a side's ground holds for men of `unit` (`from` and `to` its corners, [x, z] m): the box cut to
+ * the side's zone, filled at MUSTER.box's close order (a rider's wider), as many files and ranks as it holds to the nearest
+ * whole man (a box barely bigger than a man holds one), the grid centred in it, the front rank (nearest the enemy) first.
+ * No more than the level's caps let in beside each side's men now (`sizes`); none for a box wholly off the side's ground.
+ */
+export function boxFill(level, corner, from, to, unit, sizes = { red: 0, blue: 0 }) {
+  const zone = zoneOf(level, corner);
+  const xs = [Math.max(zone.x[0], Math.min(from[0], to[0])), Math.min(zone.x[1], Math.max(from[0], to[0]))];
+  const zs = [Math.max(zone.z[0], Math.min(from[1], to[1])), Math.min(zone.z[1], Math.max(from[1], to[1]))];
+  if (xs[0] > xs[1] || zs[0] > zs[1]) return [];
+  const { box } = MUSTER;
+  const step = unit?.mounted ? box.riderSpacing : box.spacing;
+  const rowStep = unit?.mounted ? box.riderRowSpacing : box.rowSpacing;
+  // (Rounded, not floored: a 4 m frontage at 1 m is four files, as a drawn box reads, not the three gaps between five men.)
+  const files = Math.max(1, Math.round((zs[1] - zs[0]) / step));
+  const ranks = Math.max(1, Math.round((xs[1] - xs[0]) / rowStep));
+  const fits = roomFor(level, sizes, corner, files * ranks);
+  const sign = MUSTER_SIGN[corner];
+  const middle = [(xs[0] + xs[1]) / 2, (zs[0] + zs[1]) / 2];
+  const spots = [];
+  for (let rank = 0; rank < ranks && spots.length < fits; rank += 1) {
+    // Rank 0 the front: toward the enemy (red's front is its highest x, blue's its lowest).
+    const x = middle[0] - sign * ((ranks - 1) / 2 - rank) * rowStep;
+    for (let file = 0; file < files && spots.length < fits; file += 1) spots.push(intoZone(level, corner, [x, middle[1] + (file - (files - 1) / 2) * step]));
+  }
+  return spots;
 }
 
 /** A side's deployment zone on the floor: x from `x[0]` to `x[1]`, z from `z[0]` to `z[1]` (m); a level's own (`level.zones`: Last Stand Squad's ground before the gate) if it has one. */

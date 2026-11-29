@@ -5,7 +5,7 @@ import { canRide, isMounted } from '../src/horses.js';
 import { createWorld } from '../src/physics.js';
 import { WARRIORS } from '../src/roster.js';
 import { inZone, MUSTER, musterLevel, roomFor, unitOf } from '../src/muster.js';
-import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, matchEnemy, readCustomBattle, settleBattle, sideCost, writeCustomBattle } from '../src/custombattle.js';
+import { changeBattle, CUSTOM_BATTLE, customFactions, customLevel, customSetup, customUnitsOf, firstBattle, groundCaps, matchEnemy, readCustomBattle, rollSide, settleBattle, sideCost, writeCustomBattle } from '../src/custombattle.js';
 import { manCost } from '../src/armycost.js';
 
 const memoryStorage = () => {
@@ -213,4 +213,62 @@ test('a first visit: the player\'s side a random army under its general, played;
   const again = changeBattle(changeBattle(first, { factions: { blue: 'chinese' } }), { factions: { blue: 'japanese' } });
   assert.notDeepEqual(again.sides.blue.men, first.sides.blue.men);
   assert.ok(again.rolls > first.rolls);
+});
+
+test('a side\'s unit edits are kept and made into its men: only that unit\'s men change, and the cost moves with them', () => {
+  const battle = firstBattle();
+  const unit = battle.sides.red.men[1].unit;
+  const edited = settleBattle({ ...battle, sides: { ...battle.sides, red: { ...battle.sides.red, edits: { [unit]: { fed: 1, women: 1, bogus: 3 }, nobody: { fed: 'lots' } } } } });
+  assert.deepEqual(edited.sides.red.edits, { [unit]: { fed: 1, women: 1 } });
+  const before = customLevel(battle).cast().red;
+  const after = customLevel(edited).cast().red;
+  edited.sides.red.men.forEach((man, index) => {
+    if (man.unit === unit) assert.equal(after[index].sex, 'female');
+    else assert.deepEqual(after[index], before[index]);
+  });
+  const fed = (share) => sideCost(settleBattle({ ...battle, sides: { ...battle.sides, red: { ...battle.sides.red, edits: { [unit]: { fed: share } } } } }), 'red');
+  assert.ok(fed(0) < fed(1), `${fed(0)} < ${fed(1)}`);
+});
+
+test('a man loaded from a saved setup fights as he was saved, even of a unit his faction lacks', () => {
+  const battle = firstBattle();
+  const stranger = { ...structuredClone(WARRIORS.find((warrior) => warrior.faction === 'romans').inputs), rosterKey: 'nobodyKnows', heightCm: 201, saved: true };
+  const own = { ...battle.sides.red.men[0], inputs: { ...customLevel(battle).cast().red[0], heightCm: 150, saved: true } };
+  const loaded = settleBattle({ ...battle, sides: { ...battle.sides, red: { ...battle.sides.red, men: [own, { unit: 'nobodyKnows', at: [-10, 0], inputs: stranger }] } } });
+  assert.equal(loaded.sides.red.men.length, 2);
+  const level = customLevel(loaded);
+  const cast = level.cast().red;
+  assert.equal(cast[0].heightCm, 150);
+  assert.equal(cast[1].heightCm, 201);
+  assert.ok(level.units.red.some((unit) => unit.id === 'nobodyKnows' && unit.saved));
+  // (A man of an unknown unit with no inputs of his own is still dropped.)
+  assert.equal(settleBattle({ ...battle, sides: { ...battle.sides, red: { men: [{ unit: 'nobodyKnows', at: [-10, 0] }] } } }).sides.red.men.length, 0);
+});
+
+test('the sliders are kept: the tier, and the enemy budget as a scale held to its bounds', () => {
+  const battle = settleBattle({ ...firstBattle(), tier: 0.9, budgetScale: 99 });
+  assert.equal(battle.tier, 0.9);
+  assert.equal(battle.budgetScale, CUSTOM_BATTLE.budget[1]);
+  assert.equal(settleBattle({ ...battle, tier: 'x', budgetScale: null }).budgetScale, 1);
+});
+
+test('Random rolls a side at the tier: the player\'s keeps its size and its general played, the enemy costs the player\'s cost times the budget', () => {
+  const battle = settleBattle({ ...firstBattle(), tier: 0.2, budgetScale: 2 });
+  const mine = rollSide(battle, 'red');
+  assert.equal(mine.sides.red.men.length, battle.sides.red.men.length);
+  assert.equal(mine.sides.red.generated, undefined);
+  assert.equal(mine.lead?.corner, 'red');
+  assert.ok(mine.sides.red.men[mine.lead.index].leads);
+  const enemy = rollSide(battle, 'blue');
+  assert.equal(enemy.sides.blue.generated, true);
+  const target = 2 * sideCost(battle, 'red');
+  assert.ok(sideCost(enemy, 'blue') <= target && sideCost(enemy, 'blue') > target * 0.8, `${sideCost(enemy, 'blue')} for ${target}`);
+});
+
+test('the enemy is matched to the budget scale, and left alone while the player\'s side has nobody', () => {
+  const battle = settleBattle({ ...firstBattle(), budgetScale: 0.5 });
+  const matched = matchEnemy(battle);
+  assert.ok(sideCost(matched, 'blue') <= sideCost(battle, 'red') * 0.5 + 1);
+  const empty = settleBattle({ ...battle, lead: null, sides: { ...battle.sides, red: { men: [] } } });
+  assert.equal(matchEnemy(empty), empty);
 });

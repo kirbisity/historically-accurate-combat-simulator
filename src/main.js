@@ -47,6 +47,9 @@ import { ARMIES, battleOf, crewFighter, SCENARIOS, scenarioFighters } from './sc
 import { battleTally, clock, howBeaten, notableFacts, tallyRows } from './battletally.js';
 import { judgeBattle } from './battleend.js';
 import { createGeneralMarks } from './generalmark.js';
+import { createSideRings, installRingToggle, ringsBelong, SIDE_RINGS } from './siderings.js';
+import { reliefAt, softAt, worksOf } from './physics/fieldworks.js';
+import { mudRaise } from './mudview.js';
 import { createPerilMarks } from './perilmark.js';
 import { createExecuteMarks } from './executemark.js';
 import { leadOf, musterLevel } from './muster.js';
@@ -69,7 +72,7 @@ import { artilleryFired, artilleryHit, updateArtillery } from './artilleryview.j
 import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
 import { CROWD_BATCH, fillCrowdBodies } from './crowdbatch.js';
-import { bareCrowdHead, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
+import { bareCrowdHead, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
 import { placeMounted } from './physics/mounted.js';
@@ -287,6 +290,24 @@ const cameraRig = createCameraRig();
 const fightMarks = createFightUiMarks(scene);
 // The crown over each side's general in a battle (generalmark.js; ai.js AI.general).
 const generalMarks = createGeneralMarks(scene);
+// The side rings round each man's feet in Battle Mode (siderings.js), and the HUD's small toggle for them, by the sound button.
+const sideRings = createSideRings(scene);
+const ringToggle = installRingToggle($('.arena'));
+/** The floor the rings sit on, as drawn: the land, the field works' banks, a battle's mud (raised over the field, so it would hide a ring at the field's level) and a level's floors. */
+function ringFloor(world) {
+  const land = groundHeightAt(scene);
+  const terrain = world.arena?.terrain;
+  const works = worksOf(world.arena);
+  return (x, z, y) => {
+    let ground = Math.max(land(x, z), works ? reliefAt(works, x, z) : -Infinity);
+    const soft = works ? softAt(works, x, z) : null;
+    // (mudview.js draws only a rectangle of mud as a raised surface; an ellipse is painted flat.)
+    if (soft?.area.surface === 'mud' && soft.area.shape !== 'ellipse') ground += mudRaise(soft.area, x, z);
+    if (!terrain?.grid) return ground;
+    const top = floorAt(terrain, x, z, y);
+    return top > -Infinity ? Math.max(ground, top) : ground;
+  };
+}
 const perilMarks = createPerilMarks(scene);
 const executeMarks = createExecuteMarks(scene);
 // His place in the line in a story battle (story/placemark.js): a ring at his slot, an arrow to it while he is out of it.
@@ -1817,6 +1838,10 @@ function drawWorld(dt, drawIt = true) {
   fightMarks.update(state.mode === 'play' ? world : null, fightMarksClock);
   // (Not over a story scene's figures: nobody there leads a side.)
   generalMarks.update(story.filming ? null : world);
+  // (The toggle only where the rings belong; the rings only when it is on.)
+  const battleRings = ringsBelong(world, { filming: story.filming });
+  ringToggle.show(battleRings);
+  sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt });
   // The red "!" over a man whose blow at the man played cannot be deflected (perilmark.js).
   perilMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
   // The red dot on the face of a man broken open by the player's big deflect: his to execute (executemark.js).

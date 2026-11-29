@@ -88,6 +88,8 @@ export const UI_FIGHT = {
 
   // ---- The HUD, the banner and the footer (main.js) ----
   'fight.pause': { en: 'Pause', zh: '暂停' },
+  'fight.rings.show': { en: 'Show side rings', zh: '显示阵营圈' },
+  'fight.rings.hide': { en: 'Hide side rings', zh: '隐藏阵营圈' },
   'fight.play': { en: 'Play', zh: '继续' },
   'fight.restart': { en: 'Restart', zh: '重来' },
   'fight.lastRest': { en: 'Last rest', zh: '回歇脚处' },

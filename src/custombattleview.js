@@ -4,7 +4,8 @@
 // kept in the browser at once, so the last battle is there to change and fight again.
 
 import { addBattleThumb } from './battlethumbs.js';
-import { changeBattle, CUSTOM_BATTLE, customCounts, customSetup, customFactions, customLevel, customWeathersOf, readCustomBattle, settleBattle, writeCustomBattle } from './custombattle.js';
+import { changeBattle, CUSTOM_BATTLE, customCounts, customSetup, customFactions, customLevel, customWeathersOf, matchEnemy, playerCorner, readCustomBattle, rollSide, settleBattle, writeCustomBattle } from './custombattle.js';
+import { manUnitKeyOf } from './unitedit.js';
 import { uiIcon } from './uiicons.js';
 import { unitOf } from './muster.js';
 import { musterScreen } from './musterview.js';
@@ -29,11 +30,22 @@ function sideLine(battle, corner) {
 
 /**
  * Open the custom battle in `root`: `onBack()` to Battle Mode's list, `onFight(setup)` to fight it (muster.js
- * musterLevel's setup, with the battle itself as `setup.battle`: main.js makes its level of it), `storage` where it is kept.
+ * musterLevel's setup, with the battle itself as `setup.battle`: main.js makes its level of it), `storage` where it is kept
+ * (and its saved setups), `portrait(key, inputs)` a man drawn live where the pre-drawn sheet has none (main.js).
  */
-export function customBattleScreen(root, { onBack, onFight, storage = globalThis.localStorage }) {
+export function customBattleScreen(root, { onBack, onFight, storage = globalThis.localStorage, portrait = null }) {
   let battle = readCustomBattle(storage);
-  const keep = () => writeCustomBattle(battle, storage);
+  let keepTimer = null;
+  const keep = () => {
+    clearTimeout(keepTimer);
+    keepTimer = null;
+    writeCustomBattle(battle, storage);
+  };
+  // (While men are dragged the battle changes at every move: written a moment after the last, not at each.)
+  const keepSoon = () => {
+    clearTimeout(keepTimer);
+    keepTimer = setTimeout(keep, 300);
+  };
 
   // On a switch of language while the first screen is open, it is drawn again (the setup screen redraws itself: musterview.js).
   let pickerHead = null;
@@ -84,30 +96,99 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
     root.querySelector('.custom-map.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
-  /** The setup screen: each side's fighters counted in (− / +) and placed; every change kept. */
-  function placing() {
+  /**
+   * The setup screen (musterview.js): one side at a time, its men placed from the unit strip, rolled at random, edited by
+   * unit and saved; every change kept. `start` where it opens ({ corner }: after a setup is loaded, the side it went onto).
+   */
+  function placing(start = null) {
     const level = customLevel(battle);
     const formations = { red: battle.sides.red.formation, blue: battle.sides.blue.formation };
+    /** A side of the battle as the screen hands it back: each man by his unit (a man loaded from a saved setup with his own inputs), the general, the edits, whether the game rolled it. */
+    const battleSide = (sides, corner) => ({
+      men: sides[corner].men.map((inputs, index) => {
+        const { leads, ...own } = inputs;
+        return {
+          unit: unitOf(level.units[corner], inputs)?.id ?? manUnitKeyOf(inputs),
+          at: sides[corner].places[index],
+          ...(inputs === sides[corner].leader ? { leads: true } : {}),
+          ...(inputs.saved ? { inputs: own } : {}),
+        };
+      }),
+      formation: sides[corner].formation,
+      ...(sides[corner].generated ? { generated: true } : {}),
+      edits: sides[corner].edits,
+    });
+    /** A side of the battle as the screen shows it: its men made, their places, its general (his index), whether the game rolled it, its edits. */
+    const screenSide = (corner) => {
+      const made = customLevel(battle);
+      return { men: made.cast()[corner], places: made.places[corner], leader: made.leaders[corner], generated: made.generated[corner], edits: made.edits[corner] };
+    };
+    const enemyOf = () => (playerCorner(battle) === 'red' ? 'blue' : 'red');
+    // The custom battle's part of the screen: random armies, the enemy matched to the player's cost, setups loaded.
+    const army = {
+      tier: battle.tier,
+      budgetScale: battle.budgetScale,
+      budget: CUSTOM_BATTLE.budget,
+      storage,
+      faction: (corner) => battle.factions[corner],
+      /** A side rolled afresh at the tier (the player's own: the enemy matched to it again). */
+      roll: (corner, options) => {
+        battle = rollSide({ ...battle, ...options }, corner);
+        keep();
+        if (corner === enemyOf()) return { sides: { [corner]: screenSide(corner) } };
+        return { sides: { red: screenSide('red'), blue: screenSide('blue') }, lead: battle.lead };
+      },
+      /** The enemy, if the game rolled it, rolled again to cost what the player's side costs now; null if it is his. */
+      match: () => {
+        const next = matchEnemy(battle);
+        if (next === battle) return null;
+        battle = next;
+        keep();
+        return { sides: { [enemyOf()]: screenSide(enemyOf()) } };
+      },
+      /**
+       * A saved setup put onto a side (savedsetups.js): its faction, its men with their own inputs where they stood (turned to
+       * face the way this side faces), its edits; the player's own side's general played if he was playing on it, and the enemy
+       * matched to it. The screen opened again on that side: another faction is other units.
+       */
+      load: (corner, setup) => {
+        const sign = corner === 'red' ? -1 : 1;
+        const faction = customFactions().some((each) => each.key === setup.faction) ? setup.faction : battle.factions[corner];
+        const men = setup.men.map((man) => ({ unit: man.unit, at: [sign * man.at[0], sign * man.at[1]], ...(man.leads ? { leads: true } : {}), inputs: { ...man.inputs, saved: true } }));
+        const general = men.findIndex((man) => man.leads);
+        // (Onto the player's side when he plays on it or plays nobody: its general is the man played.)
+        const ownSide = battle.lead ? battle.lead.corner === corner : corner === playerCorner(battle);
+        const lead = ownSide ? (general >= 0 ? { corner, index: general } : null) : battle.lead;
+        battle = settleBattle({ ...battle, lead, factions: { ...battle.factions, [corner]: faction }, sides: { ...battle.sides, [corner]: { men, formation: 'hand', edits: setup.edits } } });
+        if (corner === playerCorner(battle)) battle = matchEnemy(battle);
+        keep();
+        placing({ corner });
+      },
+    };
     musterScreen(root, {
       key: CUSTOM_BATTLE.key,
       level,
       formations,
       lead: battle.lead,
+      army,
+      portrait,
+      start,
       backLabel: () => t('battle.backGround'),
       resetLabel: () => t('battle.resetCustom'),
-      onBack: picker,
-      onChange: (sides, lead) => {
+      onBack: () => { keep(); picker(); },
+      onChange: (sides, lead, options) => {
         battle = settleBattle({
           ...battle,
-          sides: Object.fromEntries(['red', 'blue'].map((corner) => [corner, {
-            men: sides[corner].men.map((inputs, index) => ({ unit: unitOf(level.units[corner], inputs)?.id, at: sides[corner].places[index] })),
-            formation: sides[corner].formation,
-          }])),
+          ...options,
+          sides: { red: battleSide(sides, 'red'), blue: battleSide(sides, 'blue') },
           lead: lead && lead.index >= 0 ? lead : null,
         });
-        keep();
+        keepSoon();
       },
-      onStart: (setup) => onFight({ ...setup, battle }),
+      onStart: (setup) => {
+        keep();
+        onFight({ ...setup, battle });
+      },
     });
   }
 

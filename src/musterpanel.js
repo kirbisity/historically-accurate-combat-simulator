@@ -1,0 +1,398 @@
+// The setup screen's panel (musterview.js is the screen and its map): the tools under the map, the strip of unit
+// pictures under them, and the two sheets that rise over the screen, the unit editor (unitedit.js) and the saved setups
+// (savedsetups.js). Mock-up A (spec goal 11), with the editor of mock-up C changed as the user asked: fed and the share
+// of women are sliders, armour a choice among the faction's kits.
+//
+// A unit card is the unit's pre-drawn portrait (portraits.js: the same guard pose and full kit as the Deadliest Warrior
+// cards, so who he is, his tier and his weapon read at a glance), with small line icons over it: his arm (bow, crossbow,
+// firearm, spear or polearm, other hand weapon), a horse for cavalry, how many of him are on the field, and a crown on the
+// general's unit; what one man costs (armycost.js, silver oz) under it.
+//
+// Everything here works on the screen's state handed in as `ctx` (musterview.js): its sides, its view, and the changes it
+// may make (own, replaceMen, adopt, clearSide...). Nothing here touches the map.
+
+import { manCost } from './armycost.js';
+import { formationsOf } from './muster.js';
+import { FACTIONS } from './outfits.js';
+import { PORTRAIT_INDEX } from './portraits-data.js';
+import { portraitFor } from './portraits.js';
+import { getLang, SEP, t, tname } from './i18n.js';
+import { uiIcon } from './uiicons.js';
+import { applyUnitEdit, armOf, armourChoices, kitArmourOf, fedOf, womenOf } from './unitedit.js';
+import { deleteSetup, loadSavedSetup, savedSetups, saveSetup, setupCode, setupFromCode } from './savedsetups.js';
+
+const panelEl = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((child) => child !== null && child !== undefined));
+  return node;
+};
+/** A label kept English in the data, each part in the language in force. */
+const panelWords = (line) => String(line ?? '').split(SEP).map(tname).join(SEP);
+const ounces = (value) => Math.round(value).toLocaleString();
+
+// ---- Costs -----------------------------------------------------------------------------------
+
+// A man's cost, reckoned once for each man (his inputs object): the switch's totals are summed at every change.
+const panelCosts = new WeakMap();
+/** What one man costs to field (silver oz: armycost.js manCost's total). */
+export function manTotal(inputs) {
+  if (!panelCosts.has(inputs)) panelCosts.set(inputs, manCost(inputs).total);
+  return panelCosts.get(inputs);
+}
+/** What a side's men cost to field (silver oz). */
+export const sideCostOf = (men) => men.reduce((sum, inputs) => sum + manTotal(inputs), 0);
+
+/** A man of a unit as the side has him: the first on the field, else one made (kept) with the unit's edits. */
+function unitSample(ctx, corner, unit) {
+  const found = ctx.sides[corner].men.find((inputs) => ctx.unitIdOf(corner, inputs) === unit.id);
+  if (found) return found;
+  const edit = ctx.sides[corner].edits?.[unit.id];
+  const key = `${corner}|${unit.id}|${JSON.stringify(edit ?? {})}`;
+  ctx.samples ??= new Map();
+  if (!ctx.samples.has(key)) {
+    const made = ctx.makeMan(unit, 0);
+    ctx.samples.set(key, edit ? applyUnitEdit([made], unit.id, edit, () => unit.id)[0] : made);
+  }
+  return ctx.samples.get(key);
+}
+
+/** How many of each unit a side has on the field: { [unit id]: count }. */
+function unitCounts(ctx, corner) {
+  const counts = {};
+  for (const inputs of ctx.sides[corner].men) {
+    const id = ctx.unitIdOf(corner, inputs);
+    counts[id] = (counts[id] ?? 0) + 1;
+  }
+  return counts;
+}
+
+// ---- The unit strip --------------------------------------------------------------------------
+
+/** A unit's pre-drawn portrait key (portraits.js): a named fighter's roster key, a rank's "rank:army/rank". */
+const portraitKeyOf = (unit) => unit.warrior ?? (unit.army && unit.rank ? `rank:${unit.army}/${unit.rank}` : null);
+
+/**
+ * A unit's picture painted into `pic`: cut from the small sheet (a CSS sprite, sized by percentages so any card size shows
+ * the whole cell); a unit not in the sheet, or put in another kit by the editor, drawn live where the screen can (main.js
+ * portrait), else left plain.
+ */
+function paintPortrait(ctx, pic, unit, sample, corner) {
+  const armour = ctx.sides[corner].edits?.[unit.id]?.armour;
+  const key = portraitKeyOf(unit);
+  const cell = key && !armour ? portraitFor(key, 'small') : null;
+  if (cell) {
+    const sheet = PORTRAIT_INDEX.small;
+    pic.style.backgroundImage = `url("${cell.url}")`;
+    pic.style.backgroundSize = `${(sheet.width / cell.w) * 100}% ${(sheet.height / cell.h) * 100}%`;
+    pic.style.backgroundPosition = `${(cell.x / Math.max(1, sheet.width - cell.w)) * 100}% ${(cell.y / Math.max(1, sheet.height - cell.h)) * 100}%`;
+    return;
+  }
+  const drawn = ctx.portrait?.(`setup:${unit.id}:${armour ? `${armour.kind}/${armour.key}` : 'own'}`, sample);
+  drawn?.then?.((url) => {
+    if (!url) return;
+    pic.style.backgroundImage = `url("${url}")`;
+    pic.style.backgroundSize = 'cover';
+    pic.style.backgroundPosition = 'center 20%';
+  }).catch?.(() => {});
+}
+
+/** The strip's units for a side, in the order kept while it is set up: those on the field first, then the rest, each group as the faction lists them. */
+function stripUnits(ctx, corner, counts) {
+  const units = ctx.units[corner];
+  if (!ctx.view.order[corner]) ctx.view.order[corner] = [...units.filter((unit) => counts[unit.id]), ...units.filter((unit) => !counts[unit.id])].map((unit) => unit.id);
+  const placed = new Set(ctx.view.order[corner]);
+  return [...ctx.view.order[corner].map((id) => units.find((unit) => unit.id === id)).filter(Boolean), ...units.filter((unit) => !placed.has(unit.id))];
+}
+
+/** The strip of unit cards under the tools (Last Stand Squad's placing has none: its men are chosen). Drawn again only when what it shows changes. */
+export function drawStrip(ctx) {
+  const { view, strip } = ctx;
+  const corner = view.corner;
+  strip.hidden = ctx.locked;
+  if (ctx.locked) return;
+  const counts = unitCounts(ctx, corner);
+  const general = ctx.generalOf(corner);
+  const generalUnit = general ? ctx.unitIdOf(corner, general) : null;
+  const signature = JSON.stringify([corner, view.brush[corner], counts, ctx.sides[corner].edits, generalUnit, view.order[corner], getLang()]);
+  if (strip.dataset.signature === signature) return;
+  strip.dataset.signature = signature;
+  const scrolled = strip.dataset.corner === corner ? strip.scrollLeft : 0;
+  const scrolledDown = strip.dataset.corner === corner ? strip.scrollTop : 0;
+  strip.dataset.corner = corner;
+  strip.replaceChildren(...stripUnits(ctx, corner, counts).map((unit) => {
+    const on = view.brush[corner] === unit.id;
+    const sample = unitSample(ctx, corner, unit);
+    const name = panelWords(unit.label);
+    const cost = ounces(manTotal(sample));
+    const count = counts[unit.id] ?? 0;
+    const arm = armOf(sample);
+    const pic = panelEl('span', { className: 'pic' },
+      count ? panelEl('span', { className: 'n', textContent: String(count) }) : null,
+      panelEl('span', { className: 'arm', title: t(`muster.arm.${arm}`) }, uiIcon(arm)),
+      unit.mounted ? panelEl('span', { className: 'horse', title: t('muster.horse') }, uiIcon('horse')) : null,
+      generalUnit === unit.id ? panelEl('span', { className: 'crown', title: t('muster.isGeneral') }, uiIcon('crown')) : null);
+    paintPortrait(ctx, pic, unit, sample, corner);
+    const card = panelEl('div', { className: `setup-card${on ? ' on' : ''}${count ? '' : ' none'}` },
+      panelEl('button', {
+        type: 'button', className: 'setup-card-pick', title: name, ariaPressed: String(on),
+        ariaLabel: t('muster.unitCard', { unit: name, n: count, cost }),
+        // (Tapped again, the unit is put down: with none picked, a tap on a man takes him out.)
+        onclick: () => { view.brush[corner] = on ? null : unit.id; ctx.refresh(); },
+      }, pic, panelEl('span', { className: 'c' }, panelEl('b', { textContent: cost }), ' oz')));
+    if (on && ctx.army) card.append(panelEl('button', { type: 'button', className: 'setup-card-edit', title: t('muster.editUnit', { unit: name }), ariaLabel: t('muster.editUnit', { unit: name }), onclick: () => openEditor(ctx, corner, unit) }, uiIcon('pencil')));
+    return card;
+  }));
+  strip.scrollLeft = scrolled;
+  strip.scrollTop = scrolledDown;
+}
+
+// ---- The tools -------------------------------------------------------------------------------
+
+/** A slider with words at its ends and in its middle (the tier's levies / tier / elite). */
+function panelSlider({ className, min, max, step, value, words, label, oninput, onchange }) {
+  const input = panelEl('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value), ariaLabel: label });
+  input.addEventListener('input', () => oninput?.(Number(input.value)));
+  input.addEventListener('change', () => onchange?.(Number(input.value)));
+  return panelEl('label', { className: `setup-slider ${className}` }, panelEl('span', { className: 'lab' }, ...words.map((word) => (word instanceof Node ? word : panelEl('span', { textContent: word })))), input);
+}
+
+/**
+ * The tools under the map: Clear all, and in a custom battle Random, the tier slider and the enemy budget slider (the
+ * enemy rolled to cost what the player's side costs times it) and the saved setups; in a set battle the side as history
+ * had it again; locked (Last Stand Squad), its formations. Drawn again only when what it shows changes, so a slider held
+ * is never pulled from under the finger.
+ */
+export function drawTools(ctx) {
+  const { view, tools, army } = ctx;
+  const corner = view.corner;
+  const own = ctx.playerCorner();
+  const ownCost = sideCostOf(ctx.sides[own].men);
+  const signature = JSON.stringify([corner, ctx.locked, Boolean(army), Math.round(ownCost), ctx.sides[corner].formation, getLang()]);
+  if (tools.dataset.signature === signature) return;
+  tools.dataset.signature = signature;
+  const toolButton = (icon, words, onclick, props = {}) => panelEl('button', { type: 'button', onclick, ...props }, uiIcon(icon), words ? panelEl('span', { textContent: words }) : null);
+  if (ctx.locked) {
+    tools.replaceChildren(...formationsOf().map((shape) => panelEl('button', {
+      type: 'button', className: `muster-formation${ctx.sides[corner].formation === shape.key ? ' on' : ''}`, title: tname(shape.key === 'level' ? ctx.level.formationLabel ?? shape.label : shape.label),
+      onclick: () => { ctx.drawUpSide(corner, shape.key); ctx.refresh(); },
+    }, uiIcon(shape.glyph), panelEl('span', { textContent: tname(shape.key === 'level' ? ctx.level.formationLabel ?? shape.label : shape.label) }))),
+    toolButton('reload', ctx.resetLabel().replace(/^↺\s*/, ''), () => { ctx.resetSide(corner); ctx.refresh(); }));
+    return;
+  }
+  const clear = toolButton('trash', t('muster.clearAll'), () => { ctx.clearSide(corner); ctx.refresh(); }, { className: 'setup-clear' });
+  if (!army) {
+    // A set battle: placing only (its armies are history's), and its side as the level has it again.
+    tools.replaceChildren(clear, toolButton('reload', ctx.resetLabel().replace(/^↺\s*/, ''), () => { ctx.resetSide(corner); ctx.refresh(); }, { className: 'setup-reset' }), panelEl('span', { className: 'setup-tools-note', textContent: t('muster.hintSetBattle') }));
+    return;
+  }
+  const random = toolButton('die', t('muster.random'), () => {
+    view.tierCue = false;
+    ctx.adopt(army.roll(corner, { tier: view.tier, budgetScale: view.budgetScale }));
+    view.brush[corner] = ctx.units[corner].find((unit) => ctx.sides[corner].men.some((inputs) => ctx.unitIdOf(corner, inputs) === unit.id))?.id ?? null;
+    ctx.matched();
+    ctx.refresh();
+  }, { className: `setup-random${view.tierCue ? ' cue' : ''}`, title: t('muster.randomTitle') });
+  const tier = panelSlider({
+    className: 'tier', min: 0, max: 1, step: 0.05, value: view.tier, label: t('muster.tier'),
+    words: [t('muster.levies'), t('muster.tier'), t('muster.elite')],
+    oninput: (value) => { view.tier = value; },
+    // (Moving it changes nothing on the field until the next Random or enemy roll: said, and the Random button lit to show where it acts.)
+    onchange: (value) => {
+      view.tier = value;
+      // (Kept in the view until the next Random, so the row drawn again keeps it lit.)
+      view.tierCue = true;
+      ctx.say(t('muster.tierNext'));
+      ctx.refresh();
+      tools.querySelector('.setup-random')?.classList.add('cue');
+    },
+  });
+  // The enemy's budget: the player's cost times 2^value, a quarter of it to four times it (custombattle.js CUSTOM_BATTLE.budget).
+  const [least, most] = army.budget ?? [0.25, 4];
+  const budgetWords = panelEl('b');
+  const showBudget = (scale) => { budgetWords.textContent = t('muster.oz', { n: ounces(ownCost * scale) }); };
+  showBudget(view.budgetScale);
+  const budget = panelSlider({
+    className: 'budget', min: Math.log2(least), max: Math.log2(most), step: 0.1, value: Math.log2(view.budgetScale), label: t('muster.budget'),
+    words: [t('muster.budget'), budgetWords],
+    oninput: (value) => showBudget(2 ** value),
+    onchange: (value) => {
+      view.budgetScale = 2 ** value;
+      // (The game's enemy is rolled at the new budget now; an enemy the player built by hand is his, kept: the budget waits for a Random.)
+      if (ctx.sides[ctx.other(own)].generated) {
+        ctx.adopt(army.roll(ctx.other(own), { tier: view.tier, budgetScale: view.budgetScale }));
+        ctx.matched();
+      } else ctx.say(t('muster.budgetNext'));
+      ctx.refresh();
+    },
+  });
+  const save = toolButton('save', null, () => openSetups(ctx), { className: 'setup-save', title: t('muster.setups'), ariaLabel: t('muster.setups') });
+  tools.replaceChildren(clear, random, panelEl('div', { className: 'setup-sliders' }, tier, budget), save);
+}
+
+// ---- The sheets ------------------------------------------------------------------------------
+
+/** Put away whichever sheet is up. */
+export function closeSheet(ctx) {
+  ctx.sheet.hidden = true;
+  ctx.sheet.replaceChildren();
+}
+
+function openSheet(ctx, className, ...children) {
+  ctx.sheet.className = `setup-sheet ${className}`;
+  ctx.sheet.replaceChildren(...children);
+  ctx.sheet.hidden = false;
+}
+
+/**
+ * The unit editor: every man of `unit` on the side changed at once (unitedit.js applyUnitEdit): fed (a slider, starved to
+ * well fed, his calories and cost shown as it moves), armour (the faction's kits, cheapest to best, each with what it adds
+ * to a man's cost), and the share of women (a slider, none by default). Nothing changes until Apply.
+ */
+export function openEditor(ctx, corner, unit) {
+  const mine = ctx.sides[corner];
+  const keyOf = (inputs) => ctx.unitIdOf(corner, inputs);
+  const sample = unitSample(ctx, corner, unit);
+  const theirs = mine.men.filter((inputs) => keyOf(inputs) === unit.id);
+  const draft = { ...(mine.edits?.[unit.id] ?? {}) };
+  const was = manTotal(sample);
+  const kits = armourChoices(ctx.army.faction(corner), sample);
+  const kitNow = kitArmourOf(sample);
+  const kitBase = kits.find((kit) => kit.kind === kitNow.kind && kit.key === kitNow.key)?.kit ?? 0;
+  const name = panelWords(unit.label);
+
+  const perMan = panelEl('b');
+  const perWas = panelEl('span');
+  const fedWords = panelEl('b');
+  const womenWords = panelEl('b');
+  const note = panelEl('span', { className: 'note' });
+  const pic = panelEl('span', { className: 'pic' });
+  paintPortrait(ctx, pic, unit, sample, corner);
+  /** The costs and words as the draft now stands. */
+  const show = () => {
+    const one = applyUnitEdit([sample], unit.id, draft, () => unit.id)[0];
+    perMan.textContent = t('muster.oz', { n: ounces(manCost(one).total) });
+    perWas.textContent = t('muster.ed.perMan', { n: ounces(was) });
+    fedWords.textContent = `${t('muster.ed.kcal', { n: one.calories.toLocaleString() })} · ${t('muster.oz', { n: ounces(manCost(one).food) })}`;
+    womenWords.textContent = t('muster.ed.share', { n: Math.round((draft.women ?? womenOf(theirs)) * 100) });
+    note.textContent = t('muster.ed.note', { n: theirs.length, cost: ounces(sideCostOf(applyUnitEdit(mine.men, unit.id, draft, keyOf))) });
+  };
+  const fed = panelSlider({
+    className: 'fed', min: 0, max: 1, step: 0.05, value: draft.fed ?? fedOf(sample), label: t('muster.ed.fed'),
+    words: [t('muster.ed.starved'), t('muster.ed.wellFed')],
+    oninput: (value) => { draft.fed = value; show(); },
+  });
+  const women = panelSlider({
+    className: 'women', min: 0, max: 1, step: 0.05, value: draft.women ?? womenOf(theirs), label: t('muster.ed.women'),
+    words: [t('muster.ed.allMen'), t('muster.ed.allWomen')],
+    oninput: (value) => { draft.women = value; show(); },
+  });
+  const chips = panelEl('div', { className: 'chips', role: 'radiogroup', ariaLabel: t('muster.ed.armour') });
+  const drawChips = () => {
+    const chosen = draft.armour ?? kitNow;
+    chips.replaceChildren(...kits.map((kit) => {
+      const on = kit.kind === chosen.kind && kit.key === chosen.key;
+      const more = Math.round(kit.kit - kitBase);
+      return panelEl('button', {
+        type: 'button', role: 'radio', className: `chip${on ? ' on' : ''}`, ariaChecked: String(on),
+        onclick: () => { draft.armour = { kind: kit.kind, key: kit.key }; drawChips(); show(); },
+      }, panelEl('span', { textContent: tname(kit.name) }), panelEl('small', { textContent: `${more >= 0 ? '+' : '−'}${Math.abs(more)}` }));
+    }));
+  };
+  drawChips();
+  // (The kit he wears brought into view in the row.)
+  requestAnimationFrame(() => chips.querySelector('.chip.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
+  const apply = () => {
+    const keep = ctx.own(corner);
+    keep.edits = { ...(keep.edits ?? {}), [unit.id]: { ...draft } };
+    ctx.replaceMen(corner, applyUnitEdit(keep.men, unit.id, draft, keyOf));
+    ctx.samples?.clear();
+    ctx.changed(corner);
+    closeSheet(ctx);
+    ctx.refresh();
+  };
+  openSheet(ctx, 'setup-editor',
+    panelEl('div', { className: 'head' }, pic,
+      panelEl('div', { className: 'who' }, panelEl('h3', { textContent: name }), panelEl('span', { className: 'sub', textContent: t('muster.ed.onField', { arm: t(`muster.arm.${armOf(sample)}`), n: theirs.length }) })),
+      panelEl('div', { className: 'per' }, perMan, perWas)),
+    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.fed') }), fedWords), fed),
+    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.armour') })), chips),
+    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.ed.women') }), womenWords), women),
+    panelEl('div', { className: 'foot' }, note,
+      panelEl('button', { type: 'button', textContent: t('muster.ed.cancel'), onclick: () => closeSheet(ctx) }),
+      panelEl('button', { type: 'button', className: 'primary', textContent: t('muster.ed.apply'), onclick: apply })));
+  show();
+}
+
+/** The side being set up as a setup (savedsetups.js): each man's full inputs (without the battle's own tags), his unit, his place as his side sees it, the general. */
+function setupOf(ctx, corner) {
+  const sign = corner === 'red' ? -1 : 1;
+  const mine = ctx.sides[corner];
+  const general = ctx.generalOf(corner);
+  return {
+    faction: ctx.army.faction(corner),
+    edits: structuredClone(mine.edits ?? {}),
+    men: mine.men.map((inputs, index) => {
+      const { leads, saved, ...own } = inputs;
+      return { unit: ctx.unitIdOf(corner, inputs) ?? 'unit', inputs: own, at: [sign * mine.places[index][0], sign * mine.places[index][1]], ...(inputs === general ? { leads: true } : {}) };
+    }),
+  };
+}
+
+/**
+ * The saved setups: the side being set up kept under a name, the setups kept in this browser to load onto it (or forget),
+ * and its code to copy, or a code pasted to load.
+ */
+export function openSetups(ctx) {
+  const corner = ctx.view.corner;
+  const storage = ctx.army.storage;
+  const note = panelEl('p', { className: 'note', ariaLive: 'polite' });
+  const name = panelEl('input', { type: 'text', placeholder: t('muster.set.name'), ariaLabel: t('muster.set.name'), maxLength: 40 });
+  const list = panelEl('div', { className: 'setup-list' });
+  const code = panelEl('textarea', { readOnly: true, rows: 2, className: 'setup-code', hidden: true, ariaLabel: t('muster.set.code') });
+  const paste = panelEl('textarea', { rows: 2, placeholder: t('muster.set.paste'), ariaLabel: t('muster.set.paste') });
+  const load = (setup) => {
+    if (!setup) {
+      note.textContent = t('muster.set.bad');
+      return;
+    }
+    closeSheet(ctx);
+    ctx.army.load(corner, setup);
+  };
+  const drawList = () => {
+    const kept = Object.entries(savedSetups(storage)).sort((a, b) => (b[1].saved ?? 0) - (a[1].saved ?? 0));
+    list.replaceChildren(...(kept.length ? kept.map(([key, entry]) => panelEl('div', { className: 'setup-kept' },
+      panelEl('div', { className: 'words' }, panelEl('b', { textContent: key }), panelEl('span', { textContent: t('muster.set.line', { n: entry.men ?? 0, faction: tname(FACTIONS[entry.faction]?.label ?? '') }) })),
+      panelEl('button', { type: 'button', textContent: t('muster.set.load'), onclick: () => load(loadSavedSetup(key, storage)) }),
+      panelEl('button', { type: 'button', className: 'icon', title: t('muster.set.delete', { name: key }), ariaLabel: t('muster.set.delete', { name: key }), onclick: () => { deleteSetup(key, storage); drawList(); } }, uiIcon('trash'))))
+      : [panelEl('p', { className: 'note', textContent: t('muster.set.none') })]));
+  };
+  const save = () => {
+    const key = name.value.trim();
+    if (!key) {
+      name.focus();
+      return;
+    }
+    note.textContent = saveSetup(key, setupOf(ctx, corner), storage) ? t('muster.set.saved', { name: key }) : t('muster.set.cantSave');
+    drawList();
+  };
+  name.addEventListener('keydown', (event) => { if (event.key === 'Enter') save(); });
+  const copy = () => {
+    code.value = setupCode(setupOf(ctx, corner));
+    code.hidden = false;
+    code.select();
+    const written = globalThis.navigator?.clipboard?.writeText?.(code.value);
+    if (written) written.then(() => { note.textContent = t('muster.set.copied'); }, () => { note.textContent = t('muster.set.copyBy'); });
+    else note.textContent = t('muster.set.copyBy');
+  };
+  const sideName = corner === ctx.playerCorner() ? t('muster.yourSide') : t('muster.enemy');
+  openSheet(ctx, 'setup-setups',
+    panelEl('div', { className: 'head' }, panelEl('div', { className: 'who' }, panelEl('h3', { textContent: t('muster.set.title') }), panelEl('span', { className: 'sub', textContent: t('muster.set.onto', { side: sideName }) })),
+      panelEl('button', { type: 'button', className: 'icon', title: t('muster.set.close'), ariaLabel: t('muster.set.close'), onclick: () => closeSheet(ctx) }, uiIcon('back'))),
+    panelEl('div', { className: 'setup-name' }, name, panelEl('button', { type: 'button', className: 'primary', onclick: save }, uiIcon('save'), panelEl('span', { textContent: t('muster.set.save') }))),
+    list,
+    panelEl('div', { className: 'row' }, panelEl('div', { className: 'row-head' }, panelEl('span', { textContent: t('muster.set.code') })),
+      panelEl('div', { className: 'setup-codes' }, panelEl('button', { type: 'button', onclick: copy }, uiIcon('copy'), panelEl('span', { textContent: t('muster.set.copy') })), code),
+      panelEl('div', { className: 'setup-codes' }, paste, panelEl('button', { type: 'button', textContent: t('muster.set.loadCode'), onclick: () => load(setupFromCode(paste.value)) }))),
+    note);
+  drawList();
+}
