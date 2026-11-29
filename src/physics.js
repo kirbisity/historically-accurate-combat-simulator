@@ -2545,6 +2545,23 @@ export function shedStandard(world, fighter) {
   return debris;
 }
 
+/**
+ * A weapon laid on the floor by no one (the training yard's bow): dropped from a little above `at` = [x, z] (m) so that it
+ * settles as any loose weapon does, to be taken up. `offered`: it is there to be taken, so the special button offers it
+ * whatever is in his hands (control.js looseNearby). Returns the debris.
+ */
+export function layWeapon(world, kind, at, { offered = false, height = 0.25, yaw = 0 } = {}) {
+  const spec = WEAPONS[kind];
+  const floor = world.arena?.terrain ? floorAt(world.arena.terrain, at[0], at[1], 5) : 0;
+  const debris = {
+    id: world.debris.length, kind: 'weapon', weapon: kind, owner: null, x: [at[0], (Number.isFinite(floor) ? floor : 0) + height, at[1]],
+    v: [0, 0, 0], q: quatFromTo([0, 1, 0], [Math.cos(yaw), 0, -Math.sin(yaw)]), spin: [0, 0, 0], radius: spec.radius * 1.6, axis: [0, 1, 0],
+    half: (spec.length + spec.handle) / 2, resting: false, offered: offered || undefined,
+  };
+  world.debris.push(debris);
+  return debris;
+}
+
 // ---- Frames -------------------------------------------------------------
 
 export function point(array, index) {

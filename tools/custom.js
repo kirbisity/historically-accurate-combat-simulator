@@ -271,6 +271,7 @@ export const tutorialDone = () => true;
 export const tutorialWanted = () => false;
 export const markTutorialDone = () => {};
 export const forgetTutorial = () => {};
+export const createKnightWatch = () => ({ see: () => null });
 export function installTutorial() {
   return { start() { throw new Error('the tutorial: not in the custom build (tools/custom.js)'); }, stop() {}, update() {}, signal() {}, setDevice() {}, run: null, active: false };
 }

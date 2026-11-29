@@ -33,13 +33,12 @@ test('the keys: Space jumps, C crawls, T guards (Space no longer does), and noth
 });
 
 test('the tutorial teaches both (a finger\'s words and the keys\'), and guarding is on T now', () => {
-  const jump = TUTORIAL_STEPS.find((step) => step.key === 'jump');
-  const crawl = TUTORIAL_STEPS.find((step) => step.key === 'crawl');
-  assert.ok(jump && crawl);
+  // (The crawl is no longer a lesson: spec goal 17 took it out; the jump is taught with the run.)
+  const jump = TUTORIAL_STEPS.find((step) => step.key === 'jumpRun');
+  assert.ok(jump);
+  assert.ok(!TUTORIAL_STEPS.some((step) => step.key === 'crawl'));
   assert.match(jump.mouse, /Space/);
-  assert.match(crawl.mouse, /\bC\b/);
   assert.match(jump.touch, /Jump/);
-  assert.match(crawl.touch, /Crawl/);
   assert.match(TUTORIAL_STEPS.find((step) => step.key === 'guard').mouse, /Hold T/);
   assert.match(read('README.md'), /\*\*Space\*\* jumps, \*\*C\*\* crawls/);
 });
