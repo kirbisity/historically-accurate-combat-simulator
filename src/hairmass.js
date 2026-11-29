@@ -403,9 +403,14 @@ export const HAIR_SHAPES = {
   // The Gibson girl (1890s-1900s): the hair puffed up and out all round the face over a pad in a soft roll, the rest twisted
   // into a knot on the top of the head.
   gibson: {
-    cap: { crown: 0.16, edge: 0.06, front: 0.12, round: [1.2, 1.18, 1.5, 1.22, 0.36] },
+    cap: { crown: 0.1, edge: 0.06, front: 0.06 },
     parts: [
-      { kind: 'knot', at: [0.5, Math.PI], size: [0.32, 0.42, 0.46], lift: 0.14, coil: true },
+      // (The swell round the face: puffs over a pad, overlapping from brow to temples, standing up and out as the hair rolls back.)
+      { kind: 'knot', at: [0.62, 0], size: [0.2, 0.3, 0.5], lift: -0.04 },
+      { kind: 'knot', at: [0.72, 0.7], size: [0.2, 0.3, 0.46], lift: -0.04, mirror: true },
+      { kind: 'knot', at: [0.88, 1.4], size: [0.2, 0.32, 0.44], lift: -0.04, mirror: true },
+      { kind: 'knot', at: [1.0, 2.1], size: [0.2, 0.32, 0.42], lift: -0.04, mirror: true },
+      { kind: 'knot', at: [0.42, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.12, coil: true },
     ],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
   },
