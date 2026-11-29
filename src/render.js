@@ -3833,7 +3833,9 @@ function helmetBackFoot(helmet, headGroup) {
 // `refit`: frames between fits; `margin`: m either side of the band its vertices are taken from in the bind pose.
 // `skinShare`: the share of an axis's skinned points its capsule holds (hairFit).
 // `facing`: the cosine within which a point must lie of the way the back, the chest or the trapezius faces to fit it.
-export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6 };
+// `backTop`: how far up the trunk the back's and the chest's capsules run (a capsule's round end stands as far above its axis
+// as behind it: run to 0.88 of the way to the neck, the back's stood a hand behind the nape and long hair lay out on it).
+export const HAIR_FIT = { depth: 0.3, across: 0.5, region: [0.3, 0.45], refit: 12, margin: 0.08, skinShare: 0.995, facing: 0.6, backTop: 0.66 };
 
 /** The capsules' axes (world points) for a pose, each [a, b, part, kept]: kept false for the ones that only take points. */
 function hairFitAxes(points) {
@@ -3850,7 +3852,7 @@ function hairFitAxes(points) {
   return { neck, pelvis, head, left, right, up, side, forward, axes: (trunkRadius) => {
     const ahead = forward.clone().multiplyScalar(depth * trunkRadius);
     const low = pelvis.clone().lerp(neck, 0.35);
-    const high = pelvis.clone().lerp(neck, 0.88);
+    const high = pelvis.clone().lerp(neck, HAIR_FIT.backTop);
     const quarter = (sign, way) => [low.clone().addScaledVector(side, sign * across * 0.8).addScaledVector(ahead, way), high.clone().addScaledVector(side, sign * across).addScaledVector(ahead, way), way > 0 ? 'chest' : 'back', true];
     return [
       // (The neck takes its points but is not fitted: the body's skin runs on from it up under the jaw and out into the
