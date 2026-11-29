@@ -47,6 +47,7 @@ import { gatheredPast, guardCatch, guardShelters } from './physics/hilt.js';
 import { jumpBlocked, jumpLanding, jumpOf } from './physics/jump.js';
 import { bendShare, BLUNT, bluntPart, faceThrough, guardGives, guardMeets } from './physics/blunt.js';
 import { formUp, placeWings, WINGS } from './formation.js';
+import { recordStartPlaces } from './command.js';
 import { handling } from './handling.js';
 import { ARM_CUTS, brokenLevel, feelShock, LEG_CUTS, MAIMING, openArtery, playerStun, shockOf, stepVessels } from './maiming.js';
 import { painShare, stepWhips, whipDrive } from './physics/whip.js';
@@ -213,6 +214,8 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     // On a scaling ladder (physics/ladders.js: { ladder (its index), up (m climbed), top (his hands free over the walk's
     // edge) }), and the place at a lying ladder's foot he is sent to raise it from ({ ladder, at: [x, z] }).
     climbing: undefined, ladderPost: undefined,
+    // An order just given (command.js giveOrder: { since, until }, s): his weapon raised overhead till then (rallyPose).
+    rally: undefined,
     aiRetargetAt: undefined, aiCombo: undefined, aiComboStep: undefined, aiComboZone: undefined, aiStrategy: undefined, aiStrategyFor: undefined,
     aiStrategySince: undefined, aiPressure: undefined, aiCadence: undefined, aiBreather: undefined, aiLastGap: undefined, aiLastHit: undefined, aiBurst: undefined, aiRoom: null, aiGuardSeen: undefined, aiPunished: undefined,
     aiFelt: undefined, aiDealt: undefined, aiCrawlAge: undefined, aiCrawlTo: undefined, aiEscapeAge: undefined, aiEscape: undefined,
@@ -2136,6 +2139,29 @@ export function reviveFighter(world, fighter, inputs, { at, yaw = fighter.yaw, s
   refreshProps(world, fighter);
 }
 
+/**
+ * A man added to a world already made (Battle Mode's guards, battlegeneral.js armGenerals): built from `inputs` as
+ * createWorld builds its men (the saddle weapon for a rider, his horse under him, his headgear on his head), the next id
+ * on `corner`, standing at `at` = [x, z] facing `yaw`: on the relief where the field has some, on open ground where it has
+ * buildings, hidden with his side if it lies in ambush. Returns him.
+ */
+export function joinWorld(world, inputs, { corner, at, yaw }) {
+  const arena = world.arena;
+  const riding = isMounted(inputs);
+  const fighter = createFighter(riding ? ridingInputs(inputs) : inputs, { id: world.fighters.length, corner, x: at[0], facing: yaw, random: world.random });
+  placeFighter(fighter, Math.max(-(arena.halfX - 0.4), Math.min(arena.halfX - 0.4, at[0])), Math.max(-(arena.halfZ - 0.4), Math.min(arena.halfZ - 0.4, at[1])));
+  fighter.arena = arena;
+  world.fighters.push(fighter);
+  if (arena.terrain) onOpenGround([fighter], arena, isMounted);
+  const works = worksOf(arena);
+  const ground = works?.relief ? reliefAt(works, fighter.root[0], fighter.root[1]) : 0;
+  if (ground !== 0 && !riding) placeOnFloor(fighter, fighter.root[0], fighter.root[1], ground, fighter.yaw);
+  if (riding) world.horses.push(createHorse(fighter, world.horses.length, world.random));
+  if (world.ambush?.corner === corner && !world.ambush.sprung) fighter.hidden = true;
+  refreshProps(world, fighter);
+  return fighter;
+}
+
 function addConstraint(fighter, a, b, compliance) {
   const i = P[a];
   const j = P[b];
@@ -2339,6 +2365,8 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   // A battle's own length (s) before it is judged on the strength each side has left (battleend.js BATTLE_END.timeLimit):
   // one fought after a long approach across the field has that walk and the fight's own time.
   world.timeLimit = timeLimit;
+  // Each side's starting formation, kept for the Original order (command.js).
+  recordStartPlaces(world);
   return world;
 }
 
@@ -2683,8 +2711,9 @@ export function throwPunch(world, fighter, type, zone = null, { heavy = false, a
   if (spec?.kind === 'strike' && limbGone(fighter, spec.limb)) return false;
   // On a ladder his hands are on its rungs: he strikes only from its head, over the walk's edge (physics/ladders.js).
   if (fighter.climbing && !fighter.climbing.top) return false;
-  // (Told to hold his fire, command.js giveFireOrder: no arrow, bolt or ball loosed; the man played is his own master.)
-  if (spec?.path === 'aim' && fighter.holdFire && !fighter.player) return false;
+  // (Told to hold his fire, command.js giveFireOrder, or the fight's first seconds, command.js keepOrders `openingHoldUntil`: no arrow, bolt or ball
+  // loosed; the man played is his own master.)
+  if (spec?.path === 'aim' && (fighter.holdFire || world.time < (world.openingHoldUntil ?? 0)) && !fighter.player) return false;
   if (!spec || spec.kind !== 'strike' || (!target && !at) || fighter.punch || fighter.committed > 0 || fighter.throwing || fighter.state !== 'up' || (fighter.crawling && !fromKnees) || fighter.netted || fighter.pain || (fighter.stamina < drain && !overdraws(fighter)) || (spec.bash && !fighter.shield)) return false;
   // From the saddle only what is before him (WORLD.mount.arc: inRiderArc): nothing behind, nor square beside him.
   if (fighter.mount && !inRiderArc(fighter, at ?? point(target.x, P.pelvis))) return false;
@@ -3346,6 +3375,8 @@ function updateIntent(world, fighter, dt) {
     }
   }
   if (fighter.ease && fighter.state === 'up' && !fighter.punch && !fighter.kneel) easePose(fighter, intent);
+  // An order given: his weapon raised overhead a moment, rallying his men (command.js giveOrder).
+  if (fighter.rally) rallyPose(world, fighter, intent);
   if (fighter.slip > 0) {
     // Aimed past where the head ends up: the muscles drive harder towards a
     // far target, and a slip must clear head and glove (~18 cm) in ~0.1 s.
@@ -3394,6 +3425,46 @@ function easePose(fighter, intent) {
     intent.offArm = null;
     intent.guardTight = false;
   }
+}
+
+/**
+ * The rallying gesture (`fighter.rally`, set as he gives an order: command.js giveOrder): his weapon raised overhead, the hand
+ * over his shoulder near the arm's full length and a little before it, the blade pointed up (WORLD.rally); a two-hander in
+ * both hands, the grip over the middle of his head where both arms reach it and the off hand on it as at his guard; with no
+ * weapon, his fist. Eased up from his guard and back down to it. Not made at all while he strikes, defends, holds or is held,
+ * stoops, crawls, reloads or is down: the order goes out the same, the gesture only is not seen. From the saddle the same: the
+ * hand goes from where his shoulder is (`desired`, the pose he was last given), whatever the horse lifts him to.
+ */
+function rallyPose(world, fighter, intent) {
+  const spec = WORLD.rally;
+  const rally = fighter.rally;
+  if (world.time >= rally.until) {
+    fighter.rally = null;
+    return;
+  }
+  const busy = fighter.punch || fighter.defence || fighter.crawling || fighter.clinch || fighter.pickup || fighter.pin || fighter.throwing || fighter.netted || fighter.caught || fighter.climbing || fighter.kneel || fighter.reloading || fighter.finisher;
+  if (fighter.state !== 'up' || busy || !fighter.desired) return;
+  const rising = (world.time - rally.since) / spec.rise;
+  const falling = (rally.until - world.time) / spec.fall;
+  const linear = Math.max(0, Math.min(1, rising, falling));
+  const share = linear * linear * (3 - 2 * linear);
+  const weapon = fighter.weapon?.held ? fighter.weapon : null;
+  const side = weapon?.main ?? 'r';
+  const both = Boolean(weapon) && intent.twoHanded;
+  const L = fighter.body.lengths;
+  const arm = (L.upperArm + L.forearmToFist) * spec.reach;
+  const shoulder = fighter.desired[P[`${side}Shoulder`]];
+  const ahead = spec.ahead * arm;
+  const across = both ? -shoulder[2] : 0;
+  const raised = [shoulder[0] + ahead, shoulder[1] + Math.sqrt(Math.max(0, arm * arm - ahead * ahead - across * across)), shoulder[2] + across];
+  const key = `${side}Hand`;
+  intent[key] = intent[key] ? vec.lerp(intent[key], raised, share) : raised;
+  if (!weapon) return;
+  const up = vec.normalize(spec.dir);
+  intent.bladeDir = intent.bladeDir ? vec.normalize(vec.lerp(intent.bladeDir, up, share)) : up;
+  // (A polearm's rear hand is not pushed out before him: that is for its guard and its thrust.)
+  intent.polearmRear = null;
+  if (both) intent[`${weapon.off}Hand`] = vec.add(intent[key], vec.scale(intent.bladeDir, offHandAlong(weapon.spec, weapon.half) * offHandSide(weapon)));
 }
 
 /**

@@ -40,6 +40,9 @@
 //     Each man goes to his place and keeps it shoulder to shoulder (the room a man keeps out of the ranks, ai.js
 //     AI.elbowRoom, is not kept in them), fighting only a man who comes within reach. It stays where it was drawn up
 //     till another order.
+//   Original (`original`, the last of the shapes): the formation the side began the battle in, as its level or the setup
+//     screen drew it up (`world.startPlaces`, recorded as the world is made): each man goes back to the place he started in,
+//     laid out as the other shapes are, where he stands and faced the way he looks, he himself in his own starting place.
 //   Hold fire, Fire at will (giveFireOrder): his bows, crossbows and guns do not loose till he gives the word, or do;
 //     a side apart from its other orders. Every battle begins at will.
 //   Formation (`form`), where the side has places of its own to keep
@@ -61,6 +64,7 @@
 // reins them in where they are (holding as a wing does, formation.js moveWings, till an enemy is on them), Free gives them
 // back to their wing's own time to go.
 
+import { isCommander } from './battlegeneral.js';
 import { P } from './body.js';
 import { slotAt } from './formation.js';
 import { reachOf, throwPunch, WORLD } from './physics.js';
@@ -111,10 +115,10 @@ export const COMMAND = {
     dressed: 0.8,
     // How fast (rad/s) the way to the enemy is turned to as they move: the line wheels slowly, it does not swing.
     turn: 0.3,
-    // An advance turns into a charge with its front this near (m) the enemy's nearest man: the run-in at the end of an
-    // advance on foot, about a javelin's cast (the legion threw its pila and ran in from there); a man in kit cannot run
-    // much further and arrive fit to fight, so not more (a kit's own `drill.charge`, 5 to 8 m, is the last of the run).
-    chargeAt: 15,
+    // An advance turns into a charge with its front this near (m) the enemy's nearest man: the last of the run-in, as a kit's
+    // own `drill.charge` (5 to 8 m) is; a man in kit arrives fit to fight. (It was 15 m, a javelin's cast: the line broke into
+    // a run too far out. The user's call, 2026-11-28.)
+    chargeAt: 7,
     // Falling back: halted when any man's place `look` m further back is off the floor (within `edge` m of its side),
     // shut to a man (a house: physics/groundplan.js), or a longer walk than that (a wall or a ditch across it:
     // physics/fieldworks.js walkingDistance, more than `slack` m over).
@@ -125,7 +129,7 @@ export const COMMAND = {
 };
 
 // The shapes a side may be drawn up in, each its places ([x, z] in the frame of the way it faces: x ahead, z to the left).
-export const ORDER_SHAPES = ['line', 'wedge', 'square'];
+export const ORDER_SHAPES = ['line', 'wedge', 'square', 'original'];
 
 // The arms, in the order the player steps through them ([ and ]): `orders`, where given, the only ones an arm takes.
 export const COMMAND_GROUPS = [
@@ -150,6 +154,8 @@ export const COMMAND_ORDERS = [
   { kind: 'line', label: 'Line', key: 'z' },
   { kind: 'wedge', label: 'Wedge', key: 'x' },
   { kind: 'square', label: 'Square', key: 'b' },
+  // Back to the formation the side began in: only where the world kept it (startPlaces).
+  { kind: 'original', label: 'Original', key: '=', start: true },
 ];
 
 // The orders that march the formation (COMMAND.march): every man's place moved by one offset the order shares.
@@ -161,7 +167,7 @@ export const FIRE_ORDER_KEY = 'h';
 /** The orders this side (or one arm of it, `group`) may be given: all but Formation where it has no places of its own, and the horse's own few. */
 export function ordersFor(world, corner, group = 'all') {
   const allowed = COMMAND_GROUPS.find((entry) => entry.key === group)?.orders;
-  return COMMAND_ORDERS.filter((entry) => (!entry.places || Boolean(world?.formPlaces?.[corner])) && (!allowed || allowed.includes(entry.kind)));
+  return COMMAND_ORDERS.filter((entry) => (!entry.places || Boolean(world?.formPlaces?.[corner])) && (!entry.start || Boolean(world?.startPlaces?.[corner])) && (!allowed || allowed.includes(entry.kind)));
 }
 
 /** The arm a man fights in: the horse while mounted, the shot if he went out with a bow or gun (kept: a gunner with his sword out is still of the shot), else the foot. */
@@ -201,8 +207,24 @@ export function chooseGroup(world, by, step) {
 const commandAt = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 const commandApart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** Whether this man can command his side: in a fight his side has enough men for it, and not out of it himself. */
+/**
+ * Whether this man can command his side: in a fight his side has enough men for it, and not out of it himself; in Battle
+ * Mode, only while he is its commander (battlegeneral.js: the general, not a man the player plays after him).
+ */
 export function canCommand(world, fighter) {
+  return sideTakesOrders(world, fighter) && isCommander(world, fighter);
+}
+
+/**
+ * Battle Mode: a man of a side big enough for orders who is not its commander (the man woken as after his general fell, or
+ * an ordinary fighter chosen at setup). His order bar is shown greyed, saying why, rather than not at all (fightui/command.js).
+ */
+export function ordersBarred(world, fighter) {
+  return Boolean(world?.battleMode) && sideTakesOrders(world, fighter) && !isCommander(world, fighter);
+}
+
+/** Whether this man's side is one orders could be given to: enough men for it, and he not out of the fight. */
+function sideTakesOrders(world, fighter) {
   if (!world || !fighter || fighter.state === 'out') return false;
   // (A squad with places of its own takes orders however small: two men are enough to be told back to them.)
   const least = world.formPlaces?.[fighter.corner] ? 2 : COMMAND.minSide;
@@ -226,6 +248,23 @@ export function orderOver(world, corner, group = 'all') {
 }
 
 /**
+ * The order's giver, if he commands his side, raises his weapon overhead a moment, rallying his men (`rally`, physics.js
+ * rallyPose: WORLD.rally). Looks only: nothing the men do reads it. An order on the heels of another keeps his hand up (the
+ * rise is not begun again, which would dip it, and an order under a rise's length apart would never get it up): the gesture
+ * is lengthened; if the hand is already coming down it is eased up again from where it has got to.
+ */
+function rally(world, by) {
+  if (!canCommand(world, by)) return;
+  const spec = WORLD.rally;
+  const until = world.time + spec.seconds;
+  const going = by.rally;
+  if (!going || world.time >= going.until) by.rally = { since: world.time, until };
+  else if (going.until - world.time > spec.fall) going.until = until;
+  // (In its fall: begun again at the share the hand has now, as the rise's ease reads it back from `since`.)
+  else by.rally = { since: world.time - ((going.until - world.time) / spec.fall) * spec.rise, until };
+}
+
+/**
  * Give his side an order: `kind` one of COMMAND_ORDERS, `by` the man giving
  * it, `dir` ([x, z], for a charge) the way to go, `group` the arm it goes to
  * (COMMAND_GROUPS: 'all', the default, his whole side). 'free' takes the order back.
@@ -233,8 +272,11 @@ export function orderOver(world, corner, group = 'all') {
 export function giveOrder(world, by, kind, { dir = null, group = 'all' } = {}) {
   world.commands ??= {};
   world.groupCommands ??= {};
+  // Only his side's commander gives it orders (Battle Mode: not the ordinary soldier the player plays once his general has fallen).
+  if (!isCommander(world, by)) return null;
   if (kind === 'form' && !world.formPlaces?.[by.corner]) return null;
   if (!ordersFor(world, by.corner, group).some((entry) => entry.kind === kind)) return null;
+  rally(world, by);
   const arms = (world.groupCommands[by.corner] ??= {});
   if (group === 'horse') orderHorse(world, by.corner, kind);
   if (kind === 'free') {
@@ -296,6 +338,10 @@ function orderHorse(world, corner, kind) {
 function shapePlaces(world, by, kind, way, group = 'all') {
   const spec = COMMAND.shape;
   const men = world.fighters.filter((fighter) => fighter.corner === by.corner && fighter !== by && fighter.state !== 'out' && !fighter.mount && hearsOrders(world, fighter) && (group === 'all' || groupOf(fighter) === group));
+  const at = commandAt(by);
+  const left = [-way[1], way[0]];
+  // The formation the side began in: each man his own starting place, he himself standing in his (a man it did not begin with has none).
+  if (kind === 'original') return startPlaces(world, by, way, men);
   const count = men.length;
   const local = [];
   if (kind === 'line') {
@@ -333,8 +379,6 @@ function shapePlaces(world, by, kind, way, group = 'all') {
     ring.sort((a, b) => b[0] - a[0]);
     local.push(...ring.slice(0, count));
   }
-  const at = commandAt(by);
-  const left = [-way[1], way[0]];
   const places = local.map(([x, z]) => [at[0] + way[0] * x + left[0] * z, at[1] + way[1] * x + left[1] * z]);
   // The front places first; a line's shooters to its front rank.
   const order = places.map((place, index) => ({ place, ahead: local[index][0] })).sort((a, b) => b.ahead - a.ahead);
@@ -362,12 +406,57 @@ function shapePlaces(world, by, kind, way, group = 'all') {
 }
 
 /**
+ * Record each side's starting formation as its battle begins (`world.startPlaces[corner]`: man id -> [ahead, across] from the
+ * middle of his side, in the frame of the way it faces, toward the enemy's middle: formation.js formUp's frame), as the level
+ * or the setup screen drew it up. The Original order lays it out again about the man who gives it (startPlaces).
+ */
+export function recordStartPlaces(world) {
+  world.startPlaces = {};
+  for (const corner of ['red', 'blue']) {
+    const men = world.fighters.filter((fighter) => fighter.corner === corner);
+    const foes = world.fighters.filter((fighter) => fighter.corner !== corner);
+    if (!men.length) continue;
+    const middle = (list) => [list.reduce((sum, fighter) => sum + commandAt(fighter)[0], 0) / list.length, list.reduce((sum, fighter) => sum + commandAt(fighter)[1], 0) / list.length];
+    const here = middle(men);
+    const toward = foes.length ? middle(foes) : [here[0] + 1, here[1]];
+    const length = Math.hypot(toward[0] - here[0], toward[1] - here[1]) || 1;
+    const ahead = [(toward[0] - here[0]) / length, (toward[1] - here[1]) / length];
+    const left = [-ahead[1], ahead[0]];
+    world.startPlaces[corner] = Object.fromEntries(men.map((fighter) => {
+      const at = commandAt(fighter);
+      const offset = [at[0] - here[0], at[1] - here[1]];
+      return [fighter.id, [offset[0] * ahead[0] + offset[1] * ahead[1], offset[0] * left[0] + offset[1] * left[1]]];
+    }));
+  }
+}
+
+/**
+ * The Original order's places for `men` ([x, z] in the world, by id): the side's starting layout turned to face `way` and set
+ * down so that the man who gives the order stands in his own starting place in it (about the middle of his side's layout, if he
+ * was not in it at the start), as the other shapes are laid about him.
+ */
+function startPlaces(world, by, way, men) {
+  const layout = world.startPlaces?.[by.corner] ?? {};
+  const own = layout[by.id] ?? [0, 0];
+  const at = commandAt(by);
+  const left = [-way[1], way[0]];
+  const places = {};
+  for (const fighter of men) {
+    const start = layout[fighter.id];
+    if (!start) continue;
+    places[fighter.id] = [at[0] + way[0] * (start[0] - own[0]) + left[0] * (start[1] - own[1]), at[1] + way[1] * (start[0] - own[0]) + left[1] * (start[1] - own[1])];
+  }
+  return places;
+}
+
+/**
  * Hold fire (`hold` true) or Fire at will, to every man of his side who hears him: a man told to hold looses nothing (no
  * arrow, no bolt, no ball: physics.js throwPunch) till told he may; the man played looses as he likes. Kept on the side
  * (`world.holdFire[corner]`) for the button and for men who come into the fight after it; its serial (`world.fireSerial`)
  * and its giver (`world.fireBy`) for the call heard as the shot is let go (audio/firecall.js).
  */
 export function giveFireOrder(world, by, hold) {
+  rally(world, by);
   world.holdFire ??= {};
   world.holdFire[by.corner] = Boolean(hold);
   for (const fighter of world.fighters) if (fighter.corner === by.corner && fighter !== by && hearsOrders(world, fighter)) fighter.holdFire = Boolean(hold);
@@ -680,6 +769,12 @@ const inStateToHear = (fighter) => fighter.state === 'up' && !fighter.panicked &
  * in the ranks out of them on an order is in the fight, not a pose behind it.
  */
 export function keepOrders(world, dt = 0) {
+  // The fight's first seconds, the first time orders are kept: no man not played shoots till `openingHoldUntil` where the man
+  // played gives a side with shot its orders (WORLD.openingHold: time to call Hold fire before the first volley).
+  if (world.openingHoldUntil === undefined) {
+    const giver = world.fighters.find((fighter) => fighter.player && canCommand(world, fighter) && hasShot(world, fighter));
+    world.openingHoldUntil = giver ? world.time + WORLD.openingHold : world.time;
+  }
   for (const arms of Object.values(world.groupCommands ?? {})) {
     for (const [group, command] of Object.entries(arms)) {
       const giver = world.fighters[command.by];

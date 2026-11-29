@@ -9,6 +9,7 @@ import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
 import { aheadOfSlot, DRILL, fallIn, fromSlot, moveFormations, moveWings, volleyCalled, volleyDue, walkToSlot, WINGS } from './formation.js';
 import { keepOrders, obeyOrder, orderedFocus, orderKeepsPlace } from './command.js';
+import { BATTLE_GENERAL, isCommander, keepCommanders } from './battlegeneral.js';
 import { P } from './body.js';
 import { MOVES, pointRoomOf, STRATEGIES, STYLES, moveRange } from './moves.js';
 import { MAIMING, maimFear } from './maiming.js';
@@ -1044,11 +1045,13 @@ function appointGeneral(world, entry, fighter, how) {
 
 /**
  * The man who takes command where the general fell (AI.general): the
- * strongest still fighting within `successorWithin` m, else the nearest.
+ * strongest still fighting within `successorWithin` m, else the nearest;
+ * never one of `passed` (ids: in Battle Mode, the man played, who wakes as an
+ * ordinary soldier).
  */
-export function successorOf(world, corner, where) {
+export function successorOf(world, corner, where, passed = null) {
   const spec = AI.general;
-  const able = world.fighters.filter((fighter) => fighter.corner === corner && stillFighting(fighter));
+  const able = world.fighters.filter((fighter) => fighter.corner === corner && stillFighting(fighter) && !passed?.has(fighter.id));
   const apart = (fighter) => Math.hypot(fighter.x[P.pelvis * 3] - where[0], fighter.x[P.pelvis * 3 + 2] - where[1]);
   const near = able.filter((fighter) => apart(fighter) <= spec.successorWithin);
   if (near.length) return near.reduce((best, fighter) => (strengthNow(fighter) > strengthNow(best) ? fighter : best));
@@ -1058,31 +1061,37 @@ export function successorOf(world, corner, where) {
 /**
  * Each side's general (world.generals: { corner: { id, fellAt, fellWhere,
  * threat, guards } }), on the sides with a standard (world.standards) of
- * AI.general `minSide` men or more: the man played while he fights; else its leader at the
- * start; fallen, the strongest near where he fell (successorOf). And while
- * an enemy is upon him, the men nearest him who guard him (AI.general).
+ * AI.general `minSide` men or more: the man played while he fights (in Battle Mode, while he is its commander); else
+ * its leader at the start (in Battle Mode, its commander); fallen, the strongest near where he fell (successorOf). And
+ * while an enemy is upon him, the men who guard him (AI.general): his own guards in Battle Mode, and the men nearest him.
  */
 function keepGenerals(world, playerIds) {
   const spec = AI.general;
+  // Battle Mode: a commander fallen is demoted for good, his guards let go (battlegeneral.js); and his command passes to an
+  // AI successor, never to the man played (he wakes as an ordinary soldier).
+  keepCommanders(world);
+  const passed = world.battleMode ? playerIds : null;
   for (const corner of Object.keys(world.standards ?? {})) {
     if ((world.sides?.[corner]?.men ?? world.fighters.filter((fighter) => fighter.corner === corner).length) < spec.minSide) continue;
     const generals = (world.generals ??= {});
-    const entry = (generals[corner] ??= { id: world.standards[corner].leader, fellAt: null, fellWhere: null, threat: null, guards: [] });
+    // (In Battle Mode the side's commander leads it from the start, played or watched: battlegeneral.js armGenerals.)
+    const entry = (generals[corner] ??= { id: world.commanders?.[corner] ?? world.standards[corner].leader, fellAt: null, fellWhere: null, threat: null, guards: [] });
     const general = entry.id === null ? null : world.fighters[entry.id];
     if (general && fallenFromCommand(general)) {
       // Fallen: felt by his side (generalFear), and command passes.
       entry.fellAt = world.time;
       entry.fellWhere = [general.x[P.pelvis * 3], general.x[P.pelvis * 3 + 2]];
       world.events.push({ time: world.time, kind: 'generalFell', fighter: general.id, effects: ['the general has fallen'] });
-      appointGeneral(world, entry, successorOf(world, corner, entry.fellWhere), 'takes command');
+      appointGeneral(world, entry, successorOf(world, corner, entry.fellWhere, passed), 'takes command');
     } else if (!general) {
       // Nobody was left to take it the last time; someone may be on his feet again.
-      const successor = successorOf(world, corner, entry.fellWhere ?? [0, 0]);
+      const successor = successorOf(world, corner, entry.fellWhere ?? [0, 0], passed);
       if (successor) appointGeneral(world, entry, successor, 'takes command');
     }
-    // The man played leads his side while he is in the fight.
+    // The man played leads his side while he is in the fight; in Battle Mode only while he is its commander (battlegeneral.js:
+    // not a man he plays after his general fell, nor one he chose to play in the ranks).
     const played = world.fighters.find((fighter) => fighter.corner === corner && playerIds.has(fighter.id) && inFight(fighter) && !fighter.crawling);
-    if (played && entry.id !== played.id) appointGeneral(world, entry, played, 'takes command');
+    if (played && entry.id !== played.id && isCommander(world, played)) appointGeneral(world, entry, played, 'takes command');
     // His guard: the nearest enemy still fighting within `threat` m of him, and the men nearest him to meet that man.
     entry.threat = null;
     entry.guards = [];
@@ -1096,12 +1105,14 @@ function keepGenerals(world, playerIds) {
     }
     if (!threat) continue;
     entry.threat = threat.id;
-    // (Loose men only: a man in his place in a drilled body keeps it.)
-    entry.guards = world.fighters
-      .filter((fighter) => fighter.corner === corner && fighter !== now && !playerIds.has(fighter.id) && !fighter.slot && stillFighting(fighter) && apart(fighter) < spec.guardFrom)
+    // His own guards first (Battle Mode's, battlegeneral.js: `guardOf` him), wherever they are; then the loose men nearest
+    // him. (Loose men only: a man in his place in a drilled body keeps it.)
+    const retinue = world.battleMode ? world.fighters.filter((fighter) => fighter.guardOf === now.id && !playerIds.has(fighter.id) && stillFighting(fighter)).map((fighter) => fighter.id) : [];
+    entry.guards = [...retinue, ...world.fighters
+      .filter((fighter) => fighter.corner === corner && fighter !== now && !playerIds.has(fighter.id) && !fighter.slot && stillFighting(fighter) && apart(fighter) < spec.guardFrom && !retinue.includes(fighter.id))
       .sort((a, b) => apart(a) - apart(b))
       .slice(0, spec.guards)
-      .map((fighter) => fighter.id);
+      .map((fighter) => fighter.id)];
   }
 }
 
@@ -1185,6 +1196,8 @@ function takeUpStandard(world, fighter) {
  * past his leash after a blow); anyone else keeps near his side's standard.
  */
 function keepPlace(world, fighter) {
+  // One of a general's standing guard (Battle Mode): by him, before any order or place in the ranks (keepByGeneral).
+  if (keepByGeneral(world, fighter)) return;
   // Under an order (command.js), the order says where he stands; at his gun, his post there (physics/artillery.js).
   if (orderKeepsPlace(world, fighter)) return;
   if (fighter.gunCrew !== undefined && !fighter.panicked && atGun(world, fighter)) return;
@@ -1205,6 +1218,67 @@ function keepPlace(world, fighter) {
     walkToSlot(fighter, formation, opponent);
     fighter.running = false;
   }
+}
+
+/**
+ * One of a general's standing guard (Battle Mode: `guardOf`, battlegeneral.js), after his own decision, while that general
+ * fights: he keeps by him, in no rank and under no order. An enemy upon the general (AI.general `threat`) is his first
+ * (guardingAgainst: his think went for that man), wherever that takes him. When the general charges, or a man is already on
+ * the guard, he fights as he chose, but no further than BATTLE_GENERAL `keep` m from the general. With nothing to do he
+ * closes to `follow` m of him and stands there, on foot or on his horse; further than `keep`, he goes back at a run.
+ * Returns whether he is on that duty (false for anyone else, and for a guard whose general has fallen).
+ */
+function keepByGeneral(world, fighter) {
+  // (The way back to him given last time is dropped: given again below if he still needs it.)
+  if (fighter.guardWay) {
+    if (fighter.goTo === fighter.guardWay) fighter.goTo = null;
+    fighter.guardWay = undefined;
+  }
+  if (fighter.guardOf === undefined || fighter.guardOf === null) return false;
+  const general = world.fighters[fighter.guardOf];
+  if (!general || !(general.player ? inFight(general) : stillFighting(general))) return false;
+  if (fighter.state !== 'up' || fighter.clinch || fighter.pin || fighter.pickup || fighter.panicked || fighter.crawling) return true;
+  const spec = BATTLE_GENERAL;
+  const where = (man) => (man.mount ? man.mount.at : [man.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2]]);
+  const at = where(general);
+  const me = where(fighter);
+  const apart = Math.hypot(at[0] - me[0], at[1] - me[1]);
+  if (guardingAgainst(world, fighter)) return true;
+  const foe = fighter.focus === undefined ? null : world.fighters[fighter.focus];
+  const onMe = Boolean(foe) && foe.state === 'up' && Math.hypot(foe.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], foe.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]) < reachOf(fighter) + reachOf(foe) + AI.general.engaged;
+  if ((onMe || generalCharging(world, general)) && apart <= spec.keep) return true;
+  const horse = fighter.mount;
+  if (apart <= spec.follow) {
+    // By him with nothing to do: he stands (still facing whoever he would fight).
+    fighter.goTo = null;
+    fighter.move = 0;
+    fighter.strafe = 0;
+    fighter.running = false;
+    if (horse) {
+      horse.goalAt = world.time;
+      horse.goal = { heading: horse.yaw, speed: 0 };
+    }
+    return true;
+  }
+  if (horse) {
+    horse.goalAt = world.time;
+    horse.goal = { heading: Math.atan2(-(at[1] - me[1]), at[0] - me[0]), speed: apart > spec.keep ? horse.paces.canter : horse.paces.trot };
+    return true;
+  }
+  fighter.guardWay = [at[0], 0, at[1]];
+  fighter.goTo = fighter.guardWay;
+  fighter.move = 1;
+  fighter.strafe = 0;
+  fighter.running = apart > spec.keep;
+  return true;
+}
+
+/** Whether a general is charging: at a run (or his horse past a trot), or his own Charge standing over his side. */
+function generalCharging(world, general) {
+  const order = world.commands?.[general.corner];
+  if (order?.kind === 'charge' && order.by === general.id) return true;
+  if (general.mount) return general.mount.speed > general.mount.paces.trot;
+  return Boolean(general.running) && general.move > 0;
 }
 
 /**

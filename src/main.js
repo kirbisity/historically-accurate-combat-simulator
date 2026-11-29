@@ -27,6 +27,9 @@ import { introPlaying, playIntro, skipIntro, stepIntro } from './intro.js';
 import { breakRun, contextAction, keyThrottle, MOVE_KEYS, moveName, newOrders, swingAt } from './control.js';
 import { installFightControls, TOUCH } from './touch.js';
 import { nextScreenFrame, screenBox } from './screenbox.js';
+import { armedFor, handOffTarget, isCommander } from './battlegeneral.js';
+import { battleCounts } from './battlebar.js';
+import { installBattleBar } from './battlebarview.js';
 import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
@@ -55,6 +58,7 @@ import { createLoadScreen } from './loadscreen.js';
 import { tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, factionOf, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
+import { sheetPortrait } from './portraits.js';
 import { withInfo } from './infopop.js';
 import { addIcon, dramaCamera, momentFor, momentPlaying, resetDrama, startMoment, timeScale, updateIcons } from './drama.js';
 import { beginCrowdBatches, CROWD_VIEW, endCrowdBatches } from './crowdview.js';
@@ -178,6 +182,16 @@ const state = {
   muster: null,
   // The man played on each side: which of its fighters (the first, unless a setup chose another).
   lead: { red: 0, blue: 0 },
+  // Battle Mode: the last hand-off of the man played (keepHandOff): when he fell (`at`, real seconds), the man he woke as
+  // (`to`, an id, or null: nobody left, or not yet), when he woke (`woke`, real seconds, null while he is dying), and the
+  // fade it began from (`from`: a death in the last wake's fade-out goes on from there). Null until his first fall in the fight.
+  handOff: null,
+  // The men played as the bout was set up (newBoutSteps): a hand-off changes `lead`, and Restart or Retry go back to these,
+  // so the general of the bout begun again is the man the player began as, not the man he last woke as.
+  boutLead: null,
+  // Battle Mode: every man the player has played this bout (ids: the general he began as and each man he woke as after a fall,
+  // keepHandOff), whose kills are his on the strength bar ("by your hand"). Emptied with each new bout and on Restart.
+  played: new Set(),
   // How many on each side: 1 to 8, not necessarily the same.
   teamSizes: { red: 1, blue: 1 },
   // The sandbox's place: the ring, the Colosseum, or the subway platform.
@@ -314,6 +328,9 @@ const fightControls = installFightControls($('#fight-ui'), {
   order: (kind) => orderSide(kind),
   group: (step) => chooseOrderGroup(step),
   fire: () => toggleFire(),
+  // Why the man played has no orders, shown on the greyed bar (command.js ordersBarred): his general has fallen (so after a
+  // hand-off from him), or he lives and is someone else (an ordinary fighter chosen, or woken as after one).
+  barredLine: () => (state.world?.commanders?.[state.playSide] == null ? 'fight.generalFallen' : 'fight.onlyGeneral'),
   // In a stage the man he is on is one near or aware of him, not the nearest of the garrison.
   opponent: (world, me) => (world.stage?.level ? levelOpponent(world, me) : opponentFor(world, me)),
 });
@@ -521,8 +538,11 @@ function* newBoutSteps() {
   const arena = scenario?.arena ?? PLACE_ARENAS[place];
   // In a battle the man played is his side's general, drawn up in the middle of his arm (physics.js centreGeneral); the sandbox already stands its lead in the middle.
   const general = scenario && state.game !== 'tutorial' ? { corner: state.playSide, index: state.lead[state.playSide] ?? 0 } : null;
+  state.boutLead = { ...state.lead };
   yield 'world';
-  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general });
+  // Battle Mode (a set battle or the custom battle, not a level-mode stage): the generals' bump and their guards (battlegeneral.js).
+  const battleMode = state.game === 'level' && Boolean(scenario) && !scenario.stage;
+  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode });
   // (A custom battle of more than CUSTOM_BATTLE tableFrom men is fought as a large one, tableduel.js tableOn: createSim.)
   state.world = createSim(setup, scenario);
   // (boxer.record: the bout's setup and everything that reaches it, step by step, for a replay headless: sim.js createRecorder.)
@@ -564,6 +584,10 @@ function* presentWorldSteps(place, arena, scenario) {
   renderHud();
   state.orders = newOrders();
   fightControls.reset();
+  // (A new fight: no hand-off in it yet; controls a death had put away are back if he plays.)
+  if (state.handOff) fightControls.setActive(state.mode === 'play');
+  state.handOff = null;
+  state.played = new Set();
 }
 
 /** Rebuild the fighters' models, for a new bout or a new shading style. */
@@ -594,6 +618,8 @@ function rebuildViews({ progressive = false } = {}) {
   const crowd = state.world.fighters.length > CROWD_DRAWING;
   // (In a stage the man played is the one lead: the first man met on the other side is no better drawn than the rest of his garrison.)
   const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id));
+  // (Kept: a man the player wakes as after a death joins them, drawn again in full: keepHandOff.)
+  state.viewLeads = leads;
   const build = (fighter) => {
     const view = buildFighterView(scene, fighter, { simple: crowd && !leads.has(fighter.id) });
     setLayer(view, state.layer);
@@ -1198,6 +1224,7 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   if (steps && tableOn(state.world)) state.detailShareFor = { world: state.world, share: detailPinned ?? keepDetailLoad(detailLoad, (now - started) / steps, Math.min(0.25, (now - (detailLoad.at ?? now)) / 1000)) };
   detailLoad.at = now;
   consumeEvents();
+  keepHandOff(state.world);
   if (state.world.stage?.level) drainLevel();
   // Last Stand Squad ends when the hero falls or the squad is down (lastgate.js), not as a battle does.
   if (state.world.lastGate) return lastGateFrame(state.world);
@@ -1229,6 +1256,72 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
     };
     bannerRedraw();
   }
+}
+
+// ---- Battle Mode: the man played falls, and wakes as another (the user's call, 2026-11-28) -------------------------------
+// His death is seen for `faint` s with no input, the picture closing in as in a faint (the overdraft's .fade, eased to
+// black); then he is the nearest man of his side still on his feet (battlegeneral.js handOffTarget), an ordinary soldier,
+// not one the player chose, with no orders (his bar greyed: fightui/command.js), the picture coming back over `wake` s.
+// Each later death the same. The general's fall itself, the demotion and the AI successor, are the world's (ai.js
+// keepGenerals); here is only who the page plays, which reaches the world as the step's command (boutCommand), recorded.
+// With nobody left to wake as, the fight is over for him: the battle ends its own way, the camera where he lies.
+const HAND_OFF = { faint: 5, wake: 0.6 };
+
+/** Once a tick, between steps: the man played fallen starts his faint; the faint over, he wakes as the next man. */
+function keepHandOff(world) {
+  if (!world.battleMode || state.mode !== 'play') return;
+  const me = player();
+  if (!me) return;
+  state.played.add(me.id);
+  const handOff = state.handOff;
+  // (A fall before any hand-off, or of the man woken as last time.)
+  if (!handOff || (handOff.woke !== null && handOff.to === me.id)) {
+    if (me.state !== 'out' && !me.fled) return;
+    state.handOff = { at: realSeconds(), to: null, woke: null, from: handOffFade() };
+    // No input while he dies: the controls away, the keys (and the run held on Shift) and orders let go.
+    fightKeys.clear();
+    walkHeld.clear();
+    state.walkRunning = false;
+    state.orders = newOrders();
+    fightControls.setActive(false);
+    return;
+  }
+  if (handOff.woke !== null || realSeconds() - handOff.at < HAND_OFF.faint) return;
+  handOff.woke = realSeconds();
+  const next = handOffTarget(world, me);
+  if (!next) return;
+  handOff.to = next.id;
+  state.lead[state.playSide] = world.fighters.filter((fighter) => fighter.corner === state.playSide).indexOf(next);
+  state.orders = newOrders();
+  followCam.reset();
+  fightControls.setActive(true);
+  // In a crowd he was drawn as one of it: now the man played, he is drawn in full.
+  if (state.viewLeads && !state.viewLeads.has(next.id)) {
+    state.viewLeads.add(next.id);
+    rebuildFighterView(next.id);
+  }
+}
+
+/** The men played as the bout was set up, back in `lead` (Restart, Retry: keepHandOff may have moved the player's side on). */
+function leadAsBegun() {
+  if (state.boutLead) state.lead = { ...state.boutLead };
+}
+
+/** Whether the player's input is off for a death: while he dies, and for good once there is nobody left to wake as. */
+function handOffHolds() {
+  return Boolean(state.handOff) && (state.handOff.woke === null || state.handOff.to === null);
+}
+
+/** The faint's share of the fade (0 clear to 1 dark): eased in over `faint` s (from where it stood), back out over `wake` s once he wakes. */
+function handOffFade() {
+  const handOff = state.handOff;
+  if (!handOff || state.mode !== 'play') return 0;
+  if (handOff.woke === null) {
+    const share = Math.min(1, (realSeconds() - handOff.at) / HAND_OFF.faint);
+    const from = handOff.from ?? 0;
+    return from + (1 - from) * share * share * (3 - 2 * share);
+  }
+  return Math.max(0, 1 - (realSeconds() - handOff.woke) / HAND_OFF.wake);
 }
 
 // ---- The end of a battle: what it came to --------------------------------------------------------
@@ -1736,7 +1829,9 @@ function drawWorld(dt, drawIt = true) {
   renderHud();
   fightControls.update();
   levelHud.update();
-  fade.update(state.mode === 'play' && state.world ? player() : null, dt);
+  // (Paused, a death's faint waits with the fight: keepHandOff wakes him only between steps.)
+  if (state.paused && state.handOff?.woke === null) state.handOff.at += dt;
+  fade.update(state.mode === 'play' && state.world ? player() : null, dt, handOffFade());
   afflictionView.update(state.mode === 'play' && state.world ? player() : null, state.world?.time ?? 0);
   cutsceneDirector.frame(state.paused ? 0 : dt);
   twistDirector.frame(state.world);
@@ -1831,13 +1926,29 @@ function consumeEvents() {
 
 // ---- HUD and log ----------------------------------------------------------
 
+// Battle Mode's strength bar across the top (battlebarview.js), in place of the cards' lists of men.
+const battleBar = installBattleBar($('#strength'));
+
 function renderHud() {
+  const world = state.world;
+  // Battle Mode: the strength bar instead of the lists of men, and only the player's own side's card, on the left whichever
+  // colour he plays (boxer.css .hud.battle); the man on it the one he plays now, the GENERAL crown while he commands.
+  const battle = Boolean(world?.battleMode);
+  $('.hud').classList.toggle('battle', battle);
+  document.body.classList.toggle('battle-bar', battle);
   for (const corner of ['red', 'blue']) {
-    const team = (state.world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
+    const team = (world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
     if (!team.length) continue;
-    // The card follows the lead; a team fight lists everyone under it.
-    const fighter = team[0];
+    const mine = battle && corner === state.playSide;
     const card = $(`#hud-${corner}`);
+    card.classList.toggle('mine', mine);
+    // (The enemy's card is hidden in a battle: not painted.)
+    if (battle && !mine) continue;
+    // The card follows the lead; a team fight lists everyone under it.
+    const fighter = mine ? player() : team[0];
+    const general = card.querySelector('.gen');
+    const commands = mine && isCommander(world, fighter);
+    if (general.hidden === commands) general.hidden = !commands;
     // The sandbox shows each lead's fighting rating (roster.js: ∝ inferred K/D; Maximus is 100).
     const rating = state.game === 'sandbox' ? ratingOf(fighter.body.inputs) : null;
     hudText(card.querySelector('.name'), rating ? `${tname(fighter.body.inputs.name)} · ${rating}` : tname(fighter.body.inputs.name));
@@ -1861,7 +1972,8 @@ function renderHud() {
     card.querySelector('.health').classList.toggle('bleeding', bleedingFast(fighter));
     let roster = card.querySelector('.roster');
     if (!roster) roster = card.appendChild(Object.assign(document.createElement('div'), { className: 'roster' }));
-    roster.hidden = team.length < 2;
+    roster.hidden = team.length < 2 || battle;
+    if (battle) continue;
     // (Parsed again only when a man's state has changed: a battle's side of 250 names was parsed every frame.)
     const html = team.map((member) => {
       const status = member.state === 'out' ? 'out' : member.state === 'up' ? 'up' : 'down';
@@ -1872,6 +1984,15 @@ function renderHud() {
       roster.drawnHtml = html;
     }
   }
+  if (battle) {
+    const theirs = state.playSide === 'red' ? 'blue' : 'red';
+    battleBar.update({
+      counts: battleCounts(world, state.playSide, state.played),
+      mineCorner: state.playSide,
+      names: { mine: sideName(state.playSide), theirs: sideName(theirs) },
+      playing: state.mode === 'play',
+    });
+  } else battleBar.hide();
   const time = state.world?.time ?? 0;
   hudText($('#clock'), `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`);
 }
@@ -2158,6 +2279,7 @@ $('#restart').addEventListener('click', () => {
     return;
   }
   loadInto(nextLoadInfo(), function* restart() {
+    leadAsBegun();
     yield* newBoutSteps();
     state.paused = false;
     labelKeyed($('#pause'), 'fight.pause');
@@ -2170,7 +2292,10 @@ $('#banner').addEventListener('click', (event) => {
 });
 $('#banner-again').addEventListener('click', () => loadInto(nextLoadInfo(), () => (state.next ? state.next.run() : newBoutSteps())));
 $('#banner-menu').addEventListener('click', () => goHome());
-$('#banner-retry').addEventListener('click', () => loadInto(nextLoadInfo(), newBoutSteps));
+$('#banner-retry').addEventListener('click', () => loadInto(nextLoadInfo(), function* retry() {
+  leadAsBegun();
+  yield* newBoutSteps();
+}));
 $('#open-menu').addEventListener('click', () => goHome());
 
 // The sandbox's tools sit in a panel behind the Sandbox button at the top: a tap opens it, another (or Esc, or a tap outside, or the choice of Watch / Play / Build) closes it.
@@ -2467,7 +2592,7 @@ function command(name) {
 
 const typing = (target) => Boolean(target.closest?.('input, select, textarea, [contenteditable]'));
 window.addEventListener('keydown', (press) => {
-  if (state.mode !== 'play' || typing(press.target) || press.repeat) return;
+  if (state.mode !== 'play' || typing(press.target) || press.repeat || handOffHolds()) return;
   const key = press.key.toLowerCase();
   fightControls.setDevice('mouse');
   if (key === 'v') return setWalking(!player().walking);
@@ -2520,7 +2645,7 @@ window.addEventListener('keydown', (press) => {
     press.preventDefault();
     fightControls.art();
   } else if (key === 'g') {
-    // G: the formations opened or closed on the order bar (Line, Wedge, Square: their own keys Z, X, B).
+    // G: the formations opened or closed on the order bar (Line, Wedge, Square, Original: their own keys Z, X, B, =).
     press.preventDefault();
     fightControls.toggleFormation();
   } else if (key === FIRE_ORDER_KEY) {
@@ -2609,6 +2734,11 @@ canvas.addEventListener('pointerdown', (press) => {
 canvas.addEventListener('pointermove', (move) => {
   if (!pointers.has(move.pointerId)) return;
   const [x, y] = pointers.get(move.pointerId);
+  // (While he dies the camera is held on him: no turn, no zoom.)
+  if (state.mode === 'play' && handOffHolds()) {
+    pointers.set(move.pointerId, [move.clientX, move.clientY]);
+    return;
+  }
   if (pointers.size === 1) {
     tapper.move(move.clientX, move.clientY);
     scene.orbit.yaw -= (move.clientX - x) * 0.008;
@@ -2633,6 +2763,7 @@ canvas.addEventListener('pointercancel', (up) => {
 });
 canvas.addEventListener('wheel', (wheel) => {
   wheel.preventDefault();
+  if (state.mode === 'play' && handOffHolds()) return;
   // A trackpad's pinch arrives as a wheel with ctrl held, in small steps.
   zoomView(Math.exp(wheel.deltaY * (wheel.ctrlKey ? 0.015 : 0.002)));
 }, { passive: false });
@@ -3332,6 +3463,16 @@ function takeSide(side) {
   // The footer's own buttons do the switching (hidden in a battle, there in the sandbox).
   const button = side === 'watch' ? $('#modes button[data-value="watch"]') : $(`#modes button[data-value="play"]${side === 'blue' ? '[data-side="blue"]' : ':not([data-side])'}`);
   button.click();
+  // Battle Mode: the world was made, behind the picker, with the general of the side played before (newBoutSteps: `general`
+  // is state.playSide's lead). Taking the other side, it is made again for this one, so the man he plays is its general,
+  // bumped and guarded, through the bout's own setup (a recording of it replays the same).
+  const world = state.world;
+  if (side !== 'watch' && world?.battleMode && !armedFor(world, side, state.lead[side] ?? 0)) {
+    loadInto(nextLoadInfo(), function* rearm() {
+      yield* newBoutSteps();
+      state.paused = false;
+    });
+  }
 }
 
 /** The fight behind the menus: two random gladiators in the Colosseum, one after another. */
@@ -3355,6 +3496,8 @@ function enterLevel(key, setup = null) {
 
 function* enterLevelSteps(key, setup = null) {
   setGame('level', { text: t('fight.retry'), textKey: 'fight.retry', retry: true, run: () => chooseLevel(key, setup) });
+  // (A setup that chose the man played: his side's general from the first, not a world made again once his side is taken.)
+  if (setup?.lead) state.playSide = setup.lead.corner;
   yield* chooseLevelSteps(key, setup);
   if (!setup?.lead) {
     askSide();
@@ -4028,10 +4171,12 @@ function setModel(kind, key) {
 let portraitView = null;
 let portraitQueue = Promise.resolve();
 
-/** A picture of a fighter in his guard, drawn off-screen once and kept (a data URL). */
+/** A picture of a fighter in his guard, kept (a data URL): cut from the pre-drawn sheets where he is in them (portraits.js), else drawn off-screen once. */
 function portrait(key, inputs) {
   if (portraits.has(key)) return portraits.get(key);
-  const made = (portraitQueue = portraitQueue.then(() => new Promise((done) => setTimeout(() => done(drawPortrait(inputs)), 0))));
+  const drawn = () => (portraitQueue = portraitQueue.then(() => new Promise((done) => setTimeout(() => done(drawPortrait(inputs)), 0))));
+  // (A sheet that will not load: drawn live, as a man not in it is.)
+  const made = sheetPortrait(key, inputs)?.catch(drawn) ?? drawn();
   portraits.set(key, made);
   return made;
 }
@@ -4603,6 +4748,9 @@ const boxer = window.boxer = {
   },
   // The intro: end it now (true if it was playing), as Skip does; or play it again.
   skipIntro,
+  // A fighter's portrait drawn live (never from the sheets), and the man an armour set's portrait shows: tools/portraits.mjs draws the sheets with them.
+  drawPortrait: (inputs) => drawPortrait(inputs),
+  setModel,
   playIntro: () => playIntro(introStage, () => goHome()),
   // Cheaper scenery (scenerylod.js) on or off, to compare in the same page; no argument: whether it is on. `sceneryLodStats` says what was swapped in the place shown.
   sceneryLod: (on) => {

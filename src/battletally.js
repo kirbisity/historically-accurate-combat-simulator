@@ -26,11 +26,30 @@ export const WOUNDED_AT = 0.25;
 const DEATHS = new Set(['killed', 'bledOut', 'died', 'drowned']);
 
 /** A death among the events, or his head off (a severed neck goes down as 'out', but no man lives through it). */
-const isDeath = (event) => DEATHS.has(event.kind) || (event.kind === 'severed' && event.joint === 'neck');
+export const isDeath = (event) => DEATHS.has(event.kind) || (event.kind === 'severed' && event.joint === 'neck');
 
 /** Killed: a death among the events. */
 function killedIds(events) {
   return new Set(events.filter(isDeath).map((event) => event.fighter));
+}
+
+/** Still in the fight and not broken: the summary's still standing, the strength bar's fit (battlebar.js). */
+export function stillStanding(fighter) {
+  return inFight(fighter) && !fighter.panicked;
+}
+
+/** Down on the field and not off it: knocked cold, or past going on (killed, as far as a battle goes). */
+export const lyingDown = (fighter) => fighter.state === 'out' && !fighter.fled;
+
+/**
+ * Who finished each man, one event at a time: the blow that put him down for good, a knockout as much as a death, each man
+ * counted once, to the first such event. Folds `event` into `finisher` (Map: the man's id → his finisher's id, or null where
+ * he finished himself: bled out of his own wound, drowned with nobody near). The summary's most kills (notableFacts) and
+ * the strength bar's kills by the player's hand (battlebar.js) both count from it.
+ */
+export function noteFinisher(finisher, event, fighters) {
+  if ((!isDeath(event) && event.kind !== 'knockout') || finisher.has(event.fighter)) return;
+  finisher.set(event.fighter, fighters[event.attacker] && event.attacker !== event.fighter ? event.attacker : null);
 }
 
 /** Wounded: lived, and hurt past WOUNDED_AT, or a bone broken or a limb lost. */
@@ -62,7 +81,7 @@ export function battleTally(world) {
   for (const corner of ['red', 'blue']) {
     const men = world.fighters.filter((fighter) => fighter.corner === corner);
     const count = (test) => men.filter(test).length;
-    const down = (fighter) => fighter.state === 'out' && !fighter.fled;
+    const down = lyingDown;
     tally[corner] = {
       men: men.length,
       killed: count((fighter) => killed.has(fighter.id) || down(fighter)),
@@ -73,7 +92,7 @@ export function battleTally(world) {
       crawling: count((fighter) => fighter.crawling && fighter.state !== 'out' && !fighter.fled),
       fled: count((fighter) => fighter.fled),
       rallied: rallies.filter((id) => world.fighters[id].corner === corner).length,
-      standing: count((fighter) => inFight(fighter) && !fighter.panicked),
+      standing: count(stillStanding),
     };
   }
   return tally;
@@ -112,21 +131,22 @@ export function tallyRows(tally) {
  */
 export function notableFacts(world, nameOf = (fighter) => fighter.body.inputs.name) {
   const facts = [];
+  const best = (counts, least) => {
+    let most = null;
+    for (const [id, count] of counts) if (count >= least && (!most || count > most.count)) most = { id, count };
+    return most && { fighter: world.fighters[most.id], count: most.count };
+  };
   const top = (kinds, least) => {
     const counts = new Map();
     for (const event of world.events) if (kinds(event) && world.fighters[event.attacker] && event.attacker !== event.fighter) counts.set(event.attacker, (counts.get(event.attacker) ?? 0) + 1);
-    let best = null;
-    for (const [id, count] of counts) if (count >= least && (!best || count > best.count)) best = { id, count };
-    return best && { fighter: world.fighters[best.id], count: best.count };
+    return best(counts, least);
   };
-  // A kill: the blow that put a man down for good, a knockout as much as a death; each man counted once, to the first.
-  const decided = new Set();
-  const kills = top((event) => {
-    if (!isDeath(event) && event.kind !== 'knockout') return false;
-    if (decided.has(event.fighter)) return false;
-    decided.add(event.fighter);
-    return true;
-  }, 2);
+  // A kill: the blow that put a man down for good (noteFinisher), each man counted once, to the first.
+  const finisher = new Map();
+  for (const event of world.events) noteFinisher(finisher, event, world.fighters);
+  const killCounts = new Map();
+  for (const id of finisher.values()) if (id !== null) killCounts.set(id, (killCounts.get(id) ?? 0) + 1);
+  const kills = best(killCounts, 2);
   const blows = kills ? null : top((event) => event.kind === 'landed', 3);
   if (kills) facts.push({ label: t('tally.mostKills'), who: kills.fighter, name: nameOf(kills.fighter), count: kills.count });
   else if (blows) facts.push({ label: t('tally.mostBlows'), who: blows.fighter, name: nameOf(blows.fighter), count: blows.count });

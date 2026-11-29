@@ -115,6 +115,16 @@ export const UI_FIGHT = {
   'fight.timeUp': { en: 'time', zh: '时间到' },
   'fight.neitherBroke': { en: 'Neither side broke: at the end of the day both drew off', zh: '谁也没垮：天一黑，两边各自收兵' },
   'fight.aNote': { en: 'A note', zh: '一张字条' },
+  // ---- Battle Mode: the order bar greyed for a man who is not his side's general (fightui/command.js) ----
+  'fight.generalFallen': { en: 'Your general has fallen', zh: '主将阵亡' },
+  'fight.onlyGeneral': { en: 'Only the general commands', zh: '只有主将能下令' },
+  // ---- Battle Mode: the strength bar across the top (battlebarview.js) and the crown on the player's own card ----
+  'bar.you': { en: 'You', zh: '我方' },
+  'bar.enemy': { en: 'Enemy', zh: '敌方' },
+  'bar.fit': { en: 'fit', zh: '能战' },
+  'bar.lost': { en: 'lost', zh: '折损' },
+  'bar.byHand': { en: '{n} by your hand', zh: '亲手斩 {n}' },
+  'bar.general': { en: 'General', zh: '主将' },
   'fight.overdrawn': { en: 'Stamina overdrawn: {share}% of the way to a faint', zh: '体力透支：昏厥的路已走了 {share}%' },
   'fight.helmOff': { en: 'The helm comes off', zh: '头盔被打掉了' },
   'fight.mustering': { en: 'Mustering the armies… {done} / {total}', zh: '大军集结中… {done} / {total}' },
@@ -232,6 +242,7 @@ export const UI_FIGHT = {
   'order.line': { en: 'Line', zh: '横阵' },
   'order.wedge': { en: 'Wedge', zh: '锥形阵' },
   'order.square': { en: 'Square', zh: '方阵' },
+  'order.original': { en: 'Original', zh: '原阵' },
   'order.holdFire': { en: 'Hold fire', zh: '停止射击' },
   'order.fireAtWill': { en: 'Fire at will', zh: '自由射击' },
   'order.call.rally': { en: 'To me!', zh: '向我靠拢！' },
@@ -244,6 +255,7 @@ export const UI_FIGHT = {
   'order.call.line': { en: 'Form line!', zh: '列横阵！' },
   'order.call.wedge': { en: 'Form wedge!', zh: '列锥形阵！' },
   'order.call.square': { en: 'Form square!', zh: '列方阵！' },
+  'order.call.original': { en: 'Back to the first formation!', zh: '回原阵！' },
   'order.call.holdFire': { en: 'Hold your fire!', zh: '停止射击！' },
   'order.call.fireAtWill': { en: 'Fire at will!', zh: '自由射击！' },
   // The arms an order may go to (command.js COMMAND_GROUPS).
