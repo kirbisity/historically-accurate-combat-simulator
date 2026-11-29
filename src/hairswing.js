@@ -495,6 +495,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
   const before = new Float64Array(HAIR_COLLIDER_MOST * 9);
   const F = new Float64Array(HAIR_COLLIDER_MOST * HAIR_COLLIDER_STRIDE);
   const profiles = new Array(HAIR_COLLIDER_MOST).fill(null);
+  const colliderParts = new Array(HAIR_COLLIDER_MOST).fill('');
   let colliderCount = 0;
   let colliderKey = '';
   const limbs = ['arm', 'forearm', 'hand'];
@@ -518,6 +519,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         given[o + 7] = u ? u.y : 1;
         given[o + 8] = u ? u.z : 0;
         profiles[count] = collider.table ? collider : null;
+        colliderParts[count] = collider.part;
         F[count * HAIR_COLLIDER_STRIDE + 25] = collider.radius;
         key += collider.part;
         count += 1;
@@ -1342,6 +1344,19 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     chains,
     /** Each swinging mesh with its rest positions and its vertices' bindings (for the tools that measure the hair). */
     entries,
+    /**
+     * For the tools that measure the hair (tools/hairstyles/limbwatch.js): how deep a world point lies in each of the body's
+     * colliders as they stood at the last substep, [its place in the solving order (the limbs first), its part, depth in m]
+     * for each it is inside.
+     */
+    depthsAt(x, y, z) {
+      const found = [];
+      px = x;
+      py = y;
+      pz = z;
+      for (let n = 0; n < colliderCount; n += 1) if (probe(n, 0) && probeReach > probeDistance) found.push([n, colliderParts[n], probeReach - probeDistance]);
+      return found;
+    },
     /** How wet the hair is, 0..1 (HAIR_SWING.wet). */
     get wet() {
       return wet;
