@@ -94,6 +94,9 @@ export const HAIR_LOCKS = {
   // A lock runs on past a free edge by up to this (of r), each by its own share of it: a centimetre or so of tips over the
   // hairline, the cut or the hem, no two ending level.
   over: 0.14,
+  // Each cut edge's own locks (buildHairLocks): rooted these shares of a lock's length above the cut, one of each to a
+  // lock's half width along it.
+  hem: [0.45, 0.9],
   // The roots are in the shade of the hair over them: a lock rooted on the scalp is this dark at its root, light from
   // `lightFrom` (of r) along it; and each lock a little lighter or darker than its neighbours by `tone`.
   rootShade: 0.72,
@@ -532,7 +535,7 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
       // A tuft lies its own way along the mass.
       const round = random() * Math.PI * 2;
       own = new THREE.Vector3(Math.cos(round), 0.7 * Math.sin(round * 2), Math.sin(round));
-    } else if (random() < through) want = Infinity;
+    } else if (seed.through || random() < through) want = Infinity;
     if (lay(trace(seed, want, own), { wide: width * (0.75 + 0.5 * random()), lift: lift * (0.5 + random()), shade: 1 + config.tone * (random() * 2 - 1), rooted: seed.row === undefined })) laid += 1;
   };
   // Along the hairline (every column that does not hang: a lock rooted on it, or ending over it), so no stretch of the edge
@@ -544,6 +547,19 @@ export function buildHairLocks(sheet, { profile, shape, r, random, bindAt, textu
     const column = columns[c];
     if (column.bare || column.hangs) continue;
     for (const back of [0.02, 0.5]) seeds.push(seedOn(c, scalpRows * (1 - back * random() * Math.min(1, length / Math.max(1e-6, column.scalpLength)))));
+  }
+  // Along every cut the same (a fringe's, a bob's, a hem's): locks that run through to it from `hem` of a lock's length
+  // above, so the cut is a row of tips lying over one another whatever the locks by area left there.
+  for (let c = 0; c < columns.length && !tufts; c += edgeEvery) {
+    const column = columns[c];
+    if (column.bare || !column.hangs) continue;
+    const rows = column.points.length - 1;
+    for (const reach of config.hem) {
+      const above = reach * length * (0.6 + 0.8 * random());
+      const hung = column.total - column.scalpLength;
+      const seed = above < hung ? seedOn(c, scalpRows + (1 - above / hung) * (rows - scalpRows)) : seedOn(c, scalpRows * Math.max(0, 1 - (above - hung) / Math.max(1e-6, column.scalpLength)));
+      seeds.push({ ...seed, through: true });
+    }
   }
   for (let k = seeds.length; k < count; k += 1) {
     const c = pickColumn();

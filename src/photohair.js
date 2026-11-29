@@ -39,6 +39,10 @@ export const PHOTO_HAIR = {
   hairline: { crop: 0.225, short: 0.215, medium: 0.205, long: 0.2, tied: 0.205 },
   nape: 0.64,
   sideburn: 0.5,
+  // The hairline's turn at the temple down to the sideburn: between these atlas columns off the middle (the brow's
+  // corner, the front of the ear), by this power of the way across: it leaves the brow on a slant and steepens to the
+  // sideburn's point before the ear (at 0.13 to 0.2 and evenly, the sideburn was a square block under a square corner).
+  temple: [0.115, 0.235, 1.7],
   // A shaved pate's painted scalp: the front hairline (atlas row; 0 none: the forehead bare to the crown) and how much of the
   // crown is bare (1 all). The sakayaki and the queue shave the front and the crown; the kegül's band takes the crown, leaving
   // the hairline's forelock.
@@ -80,7 +84,7 @@ export function scalpCover(u, v, scalp) {
   const du = Math.abs(u - 0.5);
   const row = 1 - v;
   const front = scalp.hairline + scalp.temple * hairSmooth(0.03, 0.1, du) * (1 - hairSmooth(0.12, 0.16, du));
-  const side = front + (scalp.sideburn - front) * hairSmooth(0.13, 0.2, du);
+  const side = front + (scalp.sideburn - front) * hairSmooth(PHOTO_HAIR.temple[0], PHOTO_HAIR.temple[1], du) ** PHOTO_HAIR.temple[2];
   const line = side + (scalp.nape - side) * hairSmooth(0.24, 0.32, du);
   const ear = hairSmooth(1, 0.6, Math.hypot((du - 0.258) / 0.035, (row - 0.48) / 0.09));
   const crown = 1 - scalp.crown * hairSmooth(0.16, 0, row);
@@ -99,7 +103,7 @@ float faceScalp(vec2 uv) {
   float du = abs(uv.x - 0.5);
   float row = 1.0 - uv.y;
   float front = faceHairline + faceTemple * smoothstep(0.03, 0.1, du) * (1.0 - smoothstep(0.12, 0.16, du));
-  float side = mix(front, faceSideburn, smoothstep(0.13, 0.2, du));
+  float side = mix(front, faceSideburn, pow(smoothstep(${PHOTO_HAIR.temple[0].toFixed(3)}, ${PHOTO_HAIR.temple[1].toFixed(3)}, du), ${PHOTO_HAIR.temple[2].toFixed(2)}));
   float line = mix(side, faceHairNape, smoothstep(0.24, 0.32, du));
   // (And a slow wander of a few millimetres over each few centimetres: no hairline or nape is ruled.)
   line += (faceNoise(vec2(uv.x * 140.0, faceHairSeed)) - 0.5) * 0.022 + (faceNoise(vec2(uv.x * 600.0, faceHairSeed + 7.0)) - 0.5) * 0.008 + (faceNoise(vec2(uv.x * 34.0, faceHairSeed + 3.0)) - 0.5) * 0.026;
