@@ -67,6 +67,7 @@ export const HAIR_MASS = {
   clump: 0.05,
   // Uncut (not blunt) hair ends unevenly: each column's length varies by this share of how far it hangs.
   ragged: 0.08,
+  bluntShare: 0.3,
   // The sheen along the strands (Kajiya-Kay, two lobes): a white primary, a tinted secondary, their widths (higher: tighter).
   sheen: { primary: 0.18, secondary: 0.12, width: [90, 24] },
   // Pieces hung beside the face (ropes, ringlets) start no nearer the face than this (rad from it: behind the cheekbone, in
@@ -438,7 +439,7 @@ export const HAIR_SHAPES = {
   gibson: {
     // (The swell round the face is the hair itself, rolled back over a pad: one full rounded volume, widest over the
     // temples, its locks drawn up to the knot. It was a ring of separate puffs, which read as balls.)
-    cap: { crown: 0.14, edge: 0.09, front: 0.1, round: [1.3, 1.2, 1.28, 1.38, 0.12] },
+    cap: { crown: 0.16, edge: 0.07, front: 0.16, round: [1.26, 1.18, 1.3, 1.24, 0.18] },
     parts: [{ kind: 'knot', at: [0.42, Math.PI], size: [0.3, 0.4, 0.44], lift: 0.12, coil: true }],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
   },
@@ -446,7 +447,7 @@ export const HAIR_SHAPES = {
   // knot on top, the back swept up from the nape in a rounded tail, pins and a comb thrust through it with hanging strands.
   edoPinned: {
     // (The wings are the hair's own volume at the sides, the cap's `round`: they were a knot each side, which read as balls.)
-    cap: { crown: 0.12, edge: 0.07, front: 0.1, round: [1.16, 1.24, 1.24, 1.52, 0.05] },
+    cap: { crown: 0.12, edge: 0.06, front: 0.12, round: [1.16, 1.22, 1.26, 1.36, 0.1] },
     parts: [
       { kind: 'knot', at: [0.38, Math.PI], size: [0.26, 0.28, 0.4], lift: 0.12, band: true },
       { kind: 'knot', at: [1.55, Math.PI], size: [0.3, 0.34, 0.5], lift: 0.06 },
@@ -662,7 +663,8 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
     const ridge = Math.sin(Math.PI * ((column % HAIR_MASS.lockColumns) + 0.5) / HAIR_MASS.lockColumns);
     let end = cut;
     const from = points[points.length - 1];
-    if (end !== null && end !== undefined) end = (end - (hang.blunt ? 0 : (HAIR_MASS.ragged * lockCut[lock] + HAIR_MASS.lockPoint * (1 - ridge)) * Math.abs(end))) * r;
+    // (A blunt cut is not ruled either: its locks end within `bluntShare` of what an uncut hang's do.)
+    if (end !== null && end !== undefined) end = (end - (hang.blunt ? HAIR_MASS.bluntShare : 1) * (HAIR_MASS.ragged * lockCut[lock] + HAIR_MASS.lockPoint * (1 - ridge)) * Math.abs(end)) * r;
     if (end !== null && end !== undefined && end < from.y - 0.05 * r) {
       // The clump this column falls in: pushed out or in, more towards the tips.
       const clump = (lockOut[lock] * 2 * HAIR_MASS.clump + texture.lock * (ridge - 0.5)) * r * (hang.blunt ? 0.4 : 1);
@@ -750,7 +752,7 @@ function hairCanvas(name, draw) {
  */
 function massSheet(blunt, texture = 'straight') {
   return hairCanvas(`mass-${blunt ? 'blunt' : 'ragged'}-${texture}`, (paint, random) => {
-    const tip = blunt ? 0.985 : 0.82;
+    const tip = blunt ? 0.95 : 0.82;
     for (let x = 0; x < 256; x += 1) {
       const end = 256 * (tip + (1 - tip) * random());
       const tone = Math.round(170 + 60 * random());
