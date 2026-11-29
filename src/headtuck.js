@@ -19,6 +19,11 @@ export const HEAD_TUCK = {
   margin: 0.003,
   // The cells (m) the pieces' triangles are sorted into to be looked up.
   cell: 0.03,
+  // Only a piece's surface that lies over the point, facing as the head does there (the cosine between the head's normal and
+  // the surface's at least this), covers it: a wall, a bowl, a band, a cloth. A brim's or a peak's flat plate, or a hat's
+  // closed foot, that runs across the head (edge on to its surface) covers nothing: the head is drawn over the part of it
+  // inside, and drawn in to it the brow was cut along the brim.
+  facing: 0.5,
 };
 
 /** The triangles of the visible meshes under `roots`, in `frame`'s space (flat [ax, ay, az, bx, ...], 9 a triangle). */
@@ -43,6 +48,15 @@ export function headTuckTriangles(roots, frame) {
     });
   }
   return out;
+}
+
+/** The cosine between `d` (a unit vector) and the normal of the triangle at `t` (index into `tris`). */
+function headTuckFacing(tris, t, d) {
+  const e1x = tris[t + 3] - tris[t], e1y = tris[t + 4] - tris[t + 1], e1z = tris[t + 5] - tris[t + 2];
+  const e2x = tris[t + 6] - tris[t], e2y = tris[t + 7] - tris[t + 1], e2z = tris[t + 8] - tris[t + 2];
+  const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+  const length = Math.hypot(nx, ny, nz);
+  return length < 1e-18 ? 0 : (nx * d[0] + ny * d[1] + nz * d[2]) / length;
 }
 
 /** Where a ray from `o` along `d` meets the triangle at `t` (index into `tris`), or Infinity (Möller-Trumbore, both faces). */
@@ -88,9 +102,10 @@ export function headTuckGrid(roots, frame) {
 
 /**
  * How far along `d` (a unit vector) from `o` the nearest of the grid's triangles lies between `near` and `far` (HEAD_TUCK.reach),
- * or Infinity: the cells the ray crosses in that reach, looked through.
+ * or Infinity: the cells the ray crosses in that reach, looked through. With `facing`, only triangles that face along the
+ * ray at least that much (the cosine between the ray and the triangle's normal, either way round) are met.
  */
-export function headTuckNearest(grid, o, d, seen = new Set(), far = HEAD_TUCK.reach, near = 0) {
+export function headTuckNearest(grid, o, d, seen = new Set(), far = HEAD_TUCK.reach, near = 0, facing = 0) {
   const { tris, cells, key } = grid;
   const step = HEAD_TUCK.cell * 0.25;
   let nearest = Infinity;
@@ -103,6 +118,7 @@ export function headTuckNearest(grid, o, d, seen = new Set(), far = HEAD_TUCK.re
     for (const t of cells.get(here) ?? []) {
       if (seen.has(t)) continue;
       seen.add(t);
+      if (facing > 0 && Math.abs(headTuckFacing(tris, t, d)) < facing) continue;
       const hit = headTuckRay(o, d, tris, t);
       if (hit >= near && hit <= far) nearest = Math.min(nearest, hit);
     }
@@ -171,7 +187,7 @@ export function tuckHead(head, covers) {
       n.fromBufferAttribute(normal, vertex).applyMatrix3(turn);
       if (n.lengthSq() < 1e-12) continue;
       n.normalize();
-      const nearest = headTuckNearest(grid, [p.x, p.y, p.z], [-n.x, -n.y, -n.z], seen);
+      const nearest = headTuckNearest(grid, [p.x, p.y, p.z], [-n.x, -n.y, -n.z], seen, spec.reach, 0, spec.facing);
       if (nearest > spec.reach) continue;
       p.addScaledVector(n, -(nearest + spec.margin)).applyMatrix4(back);
       moved.set(vertex, [p.x, p.y, p.z]);

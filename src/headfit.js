@@ -230,7 +230,7 @@ function headFitSeen(grid, points) {
   for (let index = 0; index < points.count; index += 1) {
     const p = points.points.subarray(index * 3, index * 3 + 3);
     const n = points.normals.subarray(index * 3, index * 3 + 3);
-    const depth = headTuckNearest(grid, [p[0], p[1], p[2]], [-n[0], -n[1], -n[2]], near);
+    const depth = headTuckNearest(grid, [p[0], p[1], p[2]], [-n[0], -n[1], -n[2]], near, HEAD_TUCK.reach, 0, HEAD_TUCK.facing);
     if (depth > HEAD_TUCK.reach || depth < spec.slight) continue;
     const under = [0, 1, 2].map((k) => p[k] - n[k] * (depth + HEAD_TUCK.margin));
     const visible = spec.views.some((v) => {
@@ -322,7 +322,7 @@ function headFitPiece(head, piece, kind, r) {
       // reach: what the piece is made larger by; where it has none there, the surface under the point.)
       const to = Math.hypot(p[0], p[2]) + spec.gap;
       const bearing = [p[0] / Math.max(1e-6, to - spec.gap), 0, p[2] / Math.max(1e-6, to - spec.gap)];
-      const wall = headTuckNearest(grid, [0, p[1], 0], bearing, look, to + spec.wall * r, Math.max(0, to - HEAD_TUCK.reach));
+      const wall = headTuckNearest(grid, [0, p[1], 0], bearing, look, to + spec.wall * r, Math.max(0, to - HEAD_TUCK.reach), HEAD_TUCK.facing);
       const from = wall < Infinity ? wall : Math.hypot(surface[0], surface[2]);
       if (from < 1e-4 || to <= from) continue;
       const share = to / from;
