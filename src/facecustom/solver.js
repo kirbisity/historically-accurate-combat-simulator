@@ -25,6 +25,7 @@
 
 /* global THREE */
 import { FACE_PRESET, FACE_SHAPE_IDS, faceBaseWeights, faceShapeKey, normalizeFace, sliderOffset } from './schema.js';
+import { faceHeadResidual } from '../faceheads.js';
 import { buildLatticeHead } from '../headlattice.js';
 import { HEAD_GRID_DATA } from '../headgrid-data.js';
 import { PHOTO_ATLAS } from '../photoface.js';
@@ -718,6 +719,9 @@ export function customHeadMesh(faceInput, opts = {}) {
   if (!data) return buildFallbackHead({ radius, skull: HEAD_SKULL, female, sculpt: faceSculptor(face), atlas: PHOTO_ATLAS });
   return buildLatticeHead({
     data, radius, skull: HEAD_SKULL, shape: { morph: opts.morph ?? null }, atlas: PHOTO_ATLAS, weights: opts.weights ?? faceBaseWeights(face, female ? 'female' : 'male'),
+    // (A face that wears a reference face starts from that face's own head: faceheads.js. Not one whose shares of the
+    // bases are its own, or another's: the residual is on its set's mix.)
+    residual: face.photo && !face.bases && !opts.weights && opts.lod !== 'coarse' ? faceHeadResidual(face.photo) : null,
     jitter: opts.jitter ?? {}, coarse: opts.lod === 'coarse', female, sculpt: faceSculptor(face),
   });
 }

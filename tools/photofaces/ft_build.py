@@ -562,7 +562,11 @@ def build(fid, entry, closeup, out):
     nrm = np.stack([-gx, gy, np.ones_like(height)], axis=2)
     nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     Image.fromarray((np.clip(rel, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{out}/{fid}-albedo.jpg', quality=JPEG_QUALITY, optimize=True, progressive=True)
-    Image.fromarray(((nrm * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8)).save(f'{out}/{fid}-normal.jpg', quality=NORMAL_QUALITY, subsampling=0, optimize=True)
+    # (Its blue is not the normal's third part, which the shader does not read on the head model: it is where the eye is open,
+    # dark there, for the shader to light the eye as an eye: photoface.js PHOTO_FACES.eye.)
+    packed = nrm * 0.5 + 0.5
+    packed[..., 2] = 1 - np.asarray(Image.fromarray(opening.astype(np.float32), mode='F').resize(NORMAL_SIZE, Image.BOX))
+    Image.fromarray((packed * 255 + 0.5).astype(np.uint8)).save(f'{out}/{fid}-normal.jpg', quality=NORMAL_QUALITY, subsampling=0, optimize=True)
     thumb = Image.fromarray((np.clip(rel, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((32, 16), Image.BOX)
     # The hair's colour: the darker half of a band over the forehead (part background: capped, as the average faces' was).
     ey = (mark['eyes'][0][1] + mark['eyes'][1][1]) / 2
@@ -627,6 +631,7 @@ def preview(fid, face, out):
     """A lit preview of a face, its skin applied, for the contact sheets (not shipped)."""
     rel = np.asarray(Image.open(f'{out}/{fid}-albedo.jpg'), dtype=np.float32) / 255
     nrm = np.asarray(Image.open(f'{out}/{fid}-normal.jpg'), dtype=np.float32) / 255 * 2 - 1
+    nrm[..., 2] = np.sqrt(np.clip(1 - nrm[..., 0] ** 2 - nrm[..., 1] ** 2, 0, 1))
     skin = np.array([int(face['skin'][i:i + 2], 16) / 255 for i in (1, 3, 5)])
     light = np.array([0.4, 0.45, 0.8])
     shade = np.clip(nrm @ (light / np.linalg.norm(light)), 0, 1) * 0.6 + 0.4
@@ -643,7 +648,7 @@ def main():
     args = [arg for arg in sys.argv[1:] if not arg.startswith('--')]
     root, landmarks, out = args[:3]
     only = set(args[3:])
-    # `--fronts=DIR`: each set's and sex's head seen from the front (DIR/<set>-<m|w>.npz: tools/blender/head/fronts.py).
+    # `--fronts=DIR`: each face's own head seen from the front (DIR/<faceId>.npz: tools/blender/head/fronts.py).
     fronts_dir = next(arg.split('=', 1)[1] for arg in sys.argv[1:] if arg.startswith('--fronts='))
     # `--sides=DIR`: the faces' sides from their profile photographs, already on the atlas (DIR/<faceId>.png, RGBA, alpha
     # where the profile shows the head: tools/blender/head/unwrap.py). A face with none of its own takes its set's and
@@ -672,7 +677,7 @@ def main():
         jobs = []
         for fid in ids:
             entry, closeup = source_for(fid, marks_all, closeups)
-            jobs.append((fid, {**entry, 'id': fid, 'slot': marks_all[fid]['slot'], 'grid': marks_all[fid] if closeup else None, 'front': f"{fronts_dir}/{marks_all[fid]['set']}-{'m' if marks_all[fid]['sex'] == 'male' else 'w'}.npz", 'sides': sides_for(fid), 'shade': shade}, closeup, out))
+            jobs.append((fid, {**entry, 'id': fid, 'slot': marks_all[fid]['slot'], 'grid': marks_all[fid] if closeup else None, 'front': f"{fronts_dir}/{fid}.npz", 'sides': sides_for(fid), 'shade': shade}, closeup, out))
         # (A face a process: the faces are independent, and each takes some seconds.)
         with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 1)) as pool:
             return jobs, list(pool.map(build_job, jobs))

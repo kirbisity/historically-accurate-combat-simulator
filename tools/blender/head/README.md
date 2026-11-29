@@ -3,8 +3,9 @@
 A photo face is drawn on a head model, not on the drawn head: a lattice of points laid out on the photo atlas
 (src/headlattice.js builds the head from src/headgrid-data.js). There is a lattice for each of five base heads a sex
 (src/facebases.js `FACE_BASES`: West Eurasian, East Asian, African, Southeast Asian, Amerindian); a fighter's head is his
-shares of them, with his own face's sliders sculpted on that mix. These scripts make the base heads from the reference
-photographs, their relief maps, each reference set's shares of them and each reference face's sliders. Nothing here runs in
+set's shares of them and, on that mix, his own reference face's residual (src/faceheads.js: the face's own fitted head);
+the face customiser's sliders are a player's, on top. These scripts make the base heads from the reference photographs,
+their relief maps, each reference set's shares of them and each reference face's residual. Nothing here runs in
 the game; test/headlattice.test.js, test/facebases.test.js and test/facecustom.test.js check what they make.
 
 What is needed: Blender (5.2) for cast.py, facebuilder.py and blend.py; KeenTools FaceBuilder 2026.4 in that Blender for
@@ -45,9 +46,10 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
     $PY $H/bases.py . <repo>         # bases.json, fits.json, fields.npz, heads-<sex>.npz, measures.txt, the sheets; <repo>/assets/faces/relief-<sex>-<base>.png
     node <repo>/tools/headbases.mjs bases.json      # writes src/headgrid-data.js
     node <repo>/tools/headrings.mjs > rings.js && mv rings.js <repo>/src/headrings-data.js   # (not straight into the file: the tool reads it)
-    node <repo>/tools/facefits.mjs fits.json        # writes src/facebases-data.js
+    node <repo>/tools/facefits.mjs fits.json        # writes src/facebases-data.js (the sets' shares)
+    $PY $H/residuals.py . <repo>     # writes src/faceheads-data.js (each face's own head on its set's mix)
     $PY $H/unwrap.py . sides         # sides/<faceId>.png: each picked person's profile on the atlas
-    $PY $H/fronts.py . fronts        # fronts/<set>-<m|w>.npz: each set's head as seen from the front
+    $PY $H/fronts.py . fronts        # fronts/<faceId>.npz: each face's own head as seen from the front
     python3 -I <repo>/tools/photofaces/ft_build.py $R <landmarks.json> faces --fronts=fronts --sides=sides --shade=shade.npy   # the faces' maps (tools/photofaces/README.md)
     Blender -b --python $H/blend.py -- . <repo> male ../hacs-heads-male.blend renders
     Blender -b --python $H/blend.py -- . <repo> female ../hacs-heads-female.blend renders
@@ -91,7 +93,7 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
   (`SHARES`); the log gives, per set and sex, how far the mean head lies from that mix. Sheets: `person-<person>.jpg`
   (each fitted head against its own photographs), `bases-<sex>.jpg`, `bases-grazing.jpg` (a raking light: creases
   show), `bases-sexes.jpg` (each base's man beside its woman), `man-sculpt-base-people.jpg`.
-- `fronts.py`: the front view of the head each set's faces wear (the set's mix of the bases), a sex at a time: where every
+- `fronts.py`: the front view of each reference face's own head (the template moved by the face's field): where every
   point of the atlas is seen from the front, and where the face detector's landmarks lie on a drawing of the bare
   template. ft_build.py lays each photograph on its head through it (the atlas's rows are not level over the head:
   beside the nose they climb two centimetres).
@@ -99,10 +101,14 @@ From a work folder outside the repository (`~/Documents/3d_modeling/blender/hacs
   profile's own camera (fields.npz), both sides alike: the sides, ears and under-jaw skin of the faces' maps.
 - `headview.py`: the 95 mm camera and the drawing of a head that bases.py fits and checks with.
 - `tools/headbases.mjs`: packs bases.json as src/headgrid-data.js (generated: do not edit by hand).
-- `tools/facefits.mjs`: each reference face's own sliders (the customiser's, src/facecustom/), fitted to its own
-  corrected head's points over the face on its set's mix of the bases; with the sets' shares, src/facebases-data.js
-  (generated). The sliders reach about a fifth of the way from the set's head to the face's own (2.6 mm to 2.1 mm root
-  mean square): what the slider set can express, not widened here.
+- `tools/facefits.mjs`: the sets' shares as src/facebases-data.js (generated). (It used to fit the customiser's sliders to
+  each face's own head: with every slider free and hardly held they took a face from 2.6 mm to 1.9 mm of its own head,
+  a quarter of the way; the residuals took the job over.)
+- `residuals.py`: each reference face's residual over the lattice (its own field less its set's mix of the bases'), all
+  232 as their principal components and each face's coefficients: src/faceheads-data.js (generated, 0.86 MB). It prints
+  how far a face stands from its own fitted head by the count kept (the set's mix alone 2.5 mm; 8 components 1.0 mm,
+  16 0.5, 24 0.34 with the worst face 0.48: 24 are kept), the triangles turned over on the 232 lattices (none) and the
+  move at the neck's seam (0.007 mm).
 - `blend.py`: the inspection files (below) and a render of each base from the front and the side at 95 mm.
 
 ## Inspection blends

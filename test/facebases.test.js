@@ -2,9 +2,10 @@
 // nearest set, and what the head builder is handed for a cast.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FACE_BASES, FACE_SHAPE_SLIDERS, baseWeightsFor, leadingBase, regionBaseWeights, setFaceIds, setForRegion, shapeForCast } from '../src/facebases.js';
+import { FACE_BASES, baseWeightsFor, leadingBase, regionBaseWeights, setFaceIds, setForRegion, shapeForCast } from '../src/facebases.js';
 import { FACE_SETS as CATALOGUE } from '../src/facecatalog.js';
-import { FACE_SHAPE_IDS } from '../src/facecustom/schema.js';
+import { faceHeadResidual, hasFaceHead } from '../src/faceheads.js';
+import { FACE_HEAD_DATA } from '../src/faceheads-data.js';
 import { LEGACY_REGION_SETS } from '../src/faceregions.js';
 
 const FACE_SETS = Object.keys(CATALOGUE);
@@ -29,20 +30,31 @@ test('at most five bases, each with a lattice for both sexes; every one of the 2
   assert.ok(Object.values(baseWeightsFor('nowhere', 'male')).every((share) => Math.abs(share - 1 / FACE_BASES.length) < 1e-12));
 });
 
-test('every one of the 232 reference faces has its own sliders: the customiser\'s shape sliders, off neutral, within 0..255', () => {
+test('every one of the 232 reference faces has a head of its own: a residual over the half lattice, nothing at the crown, the neck or the back', () => {
   let count = 0;
   for (const set of FACE_SETS) {
     for (const sex of ['male', 'female']) {
       for (const faceId of setFaceIds(set, sex)) {
-        const sliders = FACE_SHAPE_SLIDERS[faceId];
-        assert.ok(sliders, faceId);
+        assert.ok(hasFaceHead(faceId), faceId);
         count += 1;
-        for (const [id, value] of Object.entries(sliders)) assert.ok(FACE_SHAPE_IDS.includes(id) && Number.isInteger(value) && value >= 0 && value <= 255 && value !== 128, `${faceId}.${id}`);
       }
     }
   }
   assert.equal(count, 232);
-  assert.equal(Object.keys(FACE_SHAPE_SLIDERS).length, 232);
+  assert.equal(Object.keys(FACE_HEAD_DATA.faces).length, 232);
+  assert.equal(faceHeadResidual('nobody-m1'), null);
+  const { rows, columns } = FACE_HEAD_DATA;
+  for (const faceId of ['british-m2', 'westAfrican-w4', 'japanese-w4']) {
+    const residual = faceHeadResidual(faceId);
+    assert.equal(residual.length, rows * columns * 3);
+    const size = (row, column) => Math.hypot(...[0, 1, 2].map((axis) => residual[(row * columns + column) * 3 + axis]));
+    // (Head radii: a hundredth is a millimetre of a 10 cm head.)
+    let most = 0;
+    for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1) most = Math.max(most, size(row, column));
+    assert.ok(most > 0.01 && most < 0.12, `${faceId}: its largest move ${most}`);
+    for (let column = 0; column < columns; column += 1) assert.ok(size(0, column) < 1e-3 && size(rows - 1, column) < 1e-3, `${faceId}: the crown and the neck`);
+    for (let row = 0; row < rows; row += 1) assert.ok(size(row, columns - 1) < 1e-3, `${faceId}: the back`);
+  }
 });
 
 test('an origin is its own set, and an old region\'s name the set that stands for it', () => {
@@ -55,21 +67,22 @@ test('an origin is its own set, and an old region\'s name the set that stands fo
   assert.ok(whole(regionBaseWeights(['nowhere'], 'male')));
 });
 
-test('what the head builder is handed for a cast: a set\'s shares and its face\'s sliders; a cast of regions, the nearest sets\'; a made face, no sliders', () => {
+test('what the head builder is handed for a cast: a set\'s shares and the face whose own head it is; a made face, its own shares, and the reference face it wears; a cast of origins, their sets\'', () => {
   const cast = shapeForCast({ set: 'korean', faceId: 'korean-w2', sex: 'female' });
   assert.deepEqual(cast.weights, baseWeightsFor('korean', 'female'));
-  assert.equal(cast.sliders, FACE_SHAPE_SLIDERS['korean-w2']);
+  assert.equal(cast.residual, 'korean-w2');
   assert.equal(cast.relief, leadingBase(cast.weights));
   assert.ok(FACE_BASES.includes(cast.relief));
-  // A made face's cast: its own shares, no sliders of a reference face.
+  // A made face's cast: its own shares; the reference face it wears, if it wears one and does not mix the bases by hand.
   const made = shapeForCast({ set: 'british', faceId: 'british-m2', sex: 'male', custom: {}, weights: { african: 2, eastAsian: 2 } });
-  assert.equal(made.sliders, null);
+  assert.equal(made.residual, null);
   assert.equal(made.weights.african, 0.5);
-  assert.equal(shapeForCast({ set: 'british', faceId: 'british-m2', sex: 'male', custom: {} }).sliders, null);
+  assert.equal(shapeForCast({ set: 'british', faceId: 'british-m2', sex: 'male', custom: { photo: 'british-m3' }, weights: baseWeightsFor('british', 'male') }).residual, 'british-m3');
+  assert.equal(shapeForCast({ set: 'british', faceId: 'british-m2', sex: 'male', custom: { photo: 'british-m3', bases: { african: 1 } }, weights: { african: 1 } }).residual, null);
   // A cast of origins alone: its first two origins' sets.
   const regional = shapeForCast({ regions: ['british', 'german'], blend: 0.3, sex: 'male' });
   assert.equal(regional.set, 'british');
-  assert.ok(whole(regional.weights) && regional.weights.westEurasian > 0.7 && regional.sliders === null);
+  assert.ok(whole(regional.weights) && regional.weights.westEurasian > 0.7 && regional.residual === null);
   // A cast of nothing known is still a head.
   assert.ok(whole(shapeForCast({}).weights) && whole(shapeForCast(null).weights));
 });

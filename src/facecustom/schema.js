@@ -153,9 +153,6 @@ function faceCleanBases(bases) {
   return Object.keys(kept).length ? kept : null;
 }
 
-/** A face that is nothing but sliders ({ slider: value }: a reference face's own shape, facebases.js FACE_SHAPE_SLIDERS), for a sex. */
-export const faceOfSliders = (sliders, sex = 'male') => normalizeFace({ sex, sliders });
-
 /** A preset's own face for a sex: every slider at neutral (its head is the preset's own mix of the bases), its surface. */
 export function defaultFace(presetId = FACE_DEFAULT_PRESET, sex = 'male') {
   const id = facePresetOf(presetId);

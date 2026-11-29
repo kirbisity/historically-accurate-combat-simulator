@@ -27,8 +27,8 @@ import { buildPhotoBeard, photoScalp, scalpCover } from './photohair.js';
 import { buildHairMass, buildHairRim, headEllipsoid } from './hairmass.js';
 import { buildHairSwing, HAIR_SWING } from './hairswing.js';
 import { faceSculptor, headExpressions } from './facecustom/solver.js';
-import { faceOfSliders } from './facecustom/schema.js';
 import { shapeForCast } from './facebases.js';
+import { faceHeadResidual } from './faceheads.js';
 import { skinMaterialFor } from './facecustom/skin.js';
 import { makeupWorn } from './facecustom/makeup.js';
 import { stockOffsets } from './faceexpr.js';
@@ -421,17 +421,17 @@ export function buildHead(body, lookInput, skinHex, cornerHex) {
   // (photoface.js customPhotoCast: its preset's, or the mix it carries). Only on the head model, with
   // a photo cast: a drawn head (#faces=off) has no such face and is drawn as before.
   const custom = photo?.custom && PHOTO_HEAD.model.on ? photo.custom : null;
-  // His head's shape (facebases.js): his shares of the base heads, and his own face's sliders on that mix (a reference
-  // face's own, fitted to its photograph: none for a made face, whose sliders are its own; none in a crowd, whose heads
-  // are a few pixels and are built by the hundred).
+  // His head's shape (facebases.js): his shares of the base heads, and his own face's head on that mix (faceheads.js: a
+  // reference face's own, fitted to its photograph; not in a crowd, whose heads are a few pixels, are built by the
+  // hundred and are their sets' mix alone). A made face's sliders are sculpted on top.
   const headShape = photo && PHOTO_HEAD.model.on ? shapeForCast(photo) : null;
-  const ownSliders = !custom && !look.photoPainted && headShape?.sliders && Object.keys(headShape.sliders).length ? headShape.sliders : null;
+  const ownHead = headShape?.residual && !look.photoPainted ? faceHeadResidual(headShape.residual) : null;
   // (On the head model, headlattice.js, or the drawn head: PHOTO_HEAD.model.on.)
   const photoHead = photo ? (PHOTO_HEAD.model.on ? buildLatticeHead : buildPhotoHead)({
     data: HEAD_GRID_DATA, radius: r,
     deform: (x, y, z) => deformPoint(x, y, z, unmorphed).map((value, axis) => value / SKULL[axis]),
-    skull: SKULL, shape, eyeLine: FACE.eyeLine, atlas: PHOTO_ATLAS, weights: headShape?.weights, jitter: photo.jitter, coarse: Boolean(look.photoPainted), female,
-    sculpt: custom ? faceSculptor(custom) : ownSliders ? faceSculptor(faceOfSliders(ownSliders, female ? 'female' : 'male')) : null,
+    skull: SKULL, shape, eyeLine: FACE.eyeLine, atlas: PHOTO_ATLAS, weights: headShape?.weights, residual: ownHead, jitter: photo.jitter, coarse: Boolean(look.photoPainted), female,
+    sculpt: custom ? faceSculptor(custom) : null,
   }) : null;
   if (photoHead) shape = { ...shape, photoPoint: photoHead.point };
   const group = new THREE.Group();

@@ -224,12 +224,13 @@ export function latticeShares(lattice, weights = null) {
  * The head's mesh on the model: what buildPhotoHead gives ({ positions, normals, uvs, colors, indices, uvAt, point, most,
  * mouthY, earZ }, the head's local space, radius applied). `data`: HEAD_GRID_DATA; `skull`: face.js SKULL; `shape`: the drawn
  * shape (its `morph` only); `atlas`: PHOTO_ATLAS; `weights`: the fighter's shares of the base heads ({ base: share }:
- * latticeShares); `jitter`: his proportions; `coarse`: a crowd's.
+ * latticeShares); `residual`: what his own face adds to that mix over the half lattice (faceheads.js faceHeadResidual: a
+ * reference face's own head), or none; `jitter`: his proportions; `coarse`: a crowd's.
  * `sculpt`: a face's sculptor (facecustom/solver.js faceSculptor: a made face's sliders, or a cast face's own, facebases.js),
  * run on the points in unit space once the body's morph has moved them: the head's surface, its lid, normals, tangents
  * and the hair's ground all follow what it returns. None, the head is the mix of the bases as it is.
  */
-export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = null, jitter = {}, coarse = false, female = false, lid = true, sculpt = null }) {
+export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = null, residual = null, jitter = {}, coarse = false, female = false, lid = true, sculpt = null }) {
   const lattice = headLattice(data, female ? 'female' : 'male');
   const shares = latticeShares(lattice, weights);
   const step = coarse ? HEAD_LATTICE.coarse : 1;
@@ -244,7 +245,9 @@ export function buildLatticeHead({ data, radius, skull, shape, atlas, weights = 
   const rows = keptRows.map((row) => lattice.rows[row]);
   const dus = mirrorShares(keptColumns.map((column) => lattice.dus[column]));
   const stride = dus.length;
-  const half = keptRows.map((row) => keptColumns.map((column) => [0, 1, 2].map((axis) => shares.reduce((sum, share, base) => sum + share * lattice.bases[base].half[row][column][axis], 0))));
+  // (His shares of the bases, and what his own face adds to that mix: faceheads.js.)
+  const ownMove = residual ? (row, column, axis) => residual[(row * lattice.dus.length + column) * 3 + axis] : () => 0;
+  const half = keptRows.map((row) => keptColumns.map((column) => [0, 1, 2].map((axis) => shares.reduce((sum, share, base) => sum + share * lattice.bases[base].half[row][column][axis], ownMove(row, column, axis)))));
   const unit = mirrorLattice(half).flat().map((p) => [p[0] / skull[0], p[1] / skull[1], p[2] / skull[2]]);
   // His own proportions: the eyes' and the mouth's surroundings a little up or down by the face's own height per row there,
   // the face a little wider or narrower.

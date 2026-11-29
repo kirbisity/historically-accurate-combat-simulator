@@ -67,6 +67,12 @@ export const PHOTO_FACES = {
   // 2: at 1 a young face's forehead and cheeks read as lined, at 0.5 the stubble and the lids still show and the face
   // is its photograph's age.
   fineRelief: 0.5,
+  // The open eye is lit as an eye and not as the lid it is painted on (a face's -normal.jpg holds where its eye is open,
+  // in its blue). Over the opening there is no relief (the base's map has a closed lid's crease across it; the model's
+  // lid is itself the ball's curve), the surface is as smooth as a wet eye (`rough`: a catchlight under a lamp), and
+  // the upper lid shades the eye's top: `lidShade` of the light gone where the lid is `lidReach` of the atlas's height
+  // above (a millimetre and a half).
+  eye: { rough: 0.12, lidShade: 0.35, lidReach: 0.006 },
   // A face whose photo has a beard or moustache in it (manifest `beard`: tools/photofaces/ft_build.py BEARDED): the share of
   // the shader's own stubble painted over it (the photo's is there already).
   beardStubble: 0.3,
@@ -505,6 +511,7 @@ function makeupLidGLSL() {
 const PHOTO_SHADER_HEAD = `
 uniform sampler2D faceFine;
 uniform float faceFineGain;
+uniform float faceFineOn;
 uniform sampler2D faceDetail;
 uniform sampler2D faceWrinkleMap;
 uniform sampler2D facePores;
@@ -593,7 +600,7 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   const tint = new THREE.Vector3(...['r', 'g', 'b'].map((c) => Math.min(1, Math.max(0.12, hair[c] / Math.max(0.05, skin[c])))));
   const d = cast.detail;
   const uniforms = {
-    faceFine: { value: photoTexture(`${cast.faceId}-normal.jpg`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceLid: { value: 0 },
+    faceFine: { value: photoTexture(`${cast.faceId}-normal.jpg`) }, faceFineGain: { value: PHOTO_HEAD.model.on ? PHOTO_FACES.fineRelief : 0 }, faceFineOn: { value: PHOTO_HEAD.model.on ? 1 : 0 }, faceLid: { value: 0 },
     faceDetail: { value: photoTexture('detail.png') }, faceWrinkleMap: { value: photoTexture('wrinkles.png') }, facePores: { value: pores },
     faceSeed: { value: d.seed }, faceStubble: { value: d.stubble }, faceFreckles: { value: d.freckles }, faceMoles: { value: d.moles },
     faceRedness: { value: d.redness }, faceWrinkles: { value: d.wrinkles }, faceFill: { value: PHOTO_FACES.fill }, faceHairTint: { value: tint },
@@ -605,11 +612,14 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
   Object.assign(uniforms, makeupUniforms());
   const [eyeHalfU, eyeHalfV] = PHOTO_ATLAS.eyeHalf;
   const lidTone = (photoManifest.neutral * 0.92).toFixed(3);
-  const normals = THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;
+  const normals = THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;${PHOTO_HEAD.model.on ? '' : `
+	// (On the drawn head the face's own map is the normal map, and its blue is where the eye is open: the third part from the other two.)
+	mapN.z = sqrt( max( 0.0, 1.0 - dot( mapN.xy, mapN.xy ) ) );`}
 	vec4 faceMask = texture2D( faceDetail, vUv );
 	mapN.xy += ( texture2D( faceFine, vUv ).xy * 2.0 - 1.0 ) * faceFineGain;
 	mapN.xy += ( texture2D( faceWrinkleMap, vUv ).xy * 2.0 - 1.0 ) * faceWrinkles * 0.2;
 	mapN.xy += ( texture2D( facePores, vUv * vec2( 40.0, 20.0 ) ).xy * 2.0 - 1.0 ) * 0.5 * faceMask.a;
+	mapN = mix( mapN, vec3( 0.0, 0.0, 1.0 ), faceEyeOpen );
 	float scalpN = faceScalp( vUv );
 	mapN.x += ( faceNoise( vec2( vUv.x * 900.0, ( 1.0 - vUv.y ) * 45.0 + faceHairSeed ) ) - 0.5 ) * 1.2 * scalpN;`);
   const lights = scatteredLights();
@@ -618,6 +628,9 @@ export function photoSkinMaterial(cast, { painted = false, hair: hairColour = nu
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>${PHOTO_SHADER_HEAD}`)
       .replace('#include <map_fragment>', `vec4 texelColor = texture2D(map, vUv);
+// Where the eye is open (PHOTO_FACES.eye): the face's own map says, and the upper lid's shade lies along its top.
+float faceEyeOpen = (1.0 - texture2D(faceFine, vUv).b) * faceFineOn;
+texelColor.rgb *= 1.0 - ${PHOTO_FACES.eye.lidShade.toFixed(3)} * faceEyeOpen * texture2D(faceFine, vUv + vec2(0.0, ${PHOTO_FACES.eye.lidReach.toFixed(4)})).b;
 #ifdef FACE_MAKEUP
 float faceMkRough = 1.0;
 #endif
@@ -651,9 +664,12 @@ for (int side = -1; side <= 1; side += 2) {
   float shut = step(dot(d, d), 1.0) * step(1.0 - 2.0 * faceLid, d.y);
   vec3 lidPaint = vec3(${lidTone});${makeupLidGLSL()}
   texelColor.rgb = mix(texelColor.rgb, lidPaint, shut * step(0.02, faceLid));
+  // (Under a lid that has come down there is no eye to light.)
+  faceEyeOpen *= 1.0 - shut * step(0.02, faceLid);
 }
 diffuseColor *= texelColor;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = mix(roughnessFactor, ${PHOTO_FACES.eye.rough.toFixed(3)}, faceEyeOpen);
 #ifdef FACE_MAKEUP
 roughnessFactor = clamp(roughnessFactor * faceMkRough, 0.05, 1.0);
 #endif`)

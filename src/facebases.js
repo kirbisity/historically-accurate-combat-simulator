@@ -5,8 +5,8 @@
 // group (tools/blender/head/bases.py). There are five (FACE_BASES); the sex is its own axis, the same for every base, so a
 // base reads as the same ancestry on a man and on a woman. The reference faces come in sets (facecatalog.js: 29, a people
 // each, four men and four women), and a set is so much of each base (baseWeightsFor: the mix nearest the set's mean
-// head); a face of the set is that mix with its own departures from it, as the face customiser's sliders
-// (FACE_SHAPE_SLIDERS: fitted to that face's own head, tools/facefits.mjs).
+// head). A face of the set is that mix and its own residual on it (faceheads.js: its own fitted head); the face
+// customiser's sliders are a player's, on top.
 //
 // A photo cast (photoface.js photoFaceFor) says which face a fighter has: `cast.set`, `cast.faceId` and `cast.sex`.
 // shapeForCast gives the head builder what it needs for it.
@@ -56,12 +56,6 @@ export function regionBaseWeights(regions, sex, blend = 0) {
   return mixBaseWeights([[baseWeightsFor(sets[0], sex), 1 - blend], [baseWeightsFor(second, sex), blend]]);
 }
 
-/**
- * Each reference face's own shape: the customiser's sliders (facecustom/schema.js: 0..255, 128 no change) that take its
- * set's mix of the bases to its own photograph's face. Only the sliders that are not at 128 are listed.
- */
-export const FACE_SHAPE_SLIDERS = FACE_BASE_DATA.faces;
-
 /** The base a mix is most of: whose relief map its head wears (photoface.js: assets/faces/relief-<sex>-<base>.png). */
 export function leadingBase(weights) {
   return FACE_BASES.reduce((best, base) => ((weights?.[base] ?? 0) > (weights?.[best] ?? 0) ? base : best), FACE_BASES[0]);
@@ -71,25 +65,26 @@ export function leadingBase(weights) {
 export const setFaceIds = (setId, sex) => FACE_SETS[setId]?.faces[faceBaseSex(sex)] ?? [1, 2, 3, 4].map((index) => `${setId}-${FACE_SEX_CODES[faceBaseSex(sex)]}${index}`);
 
 /**
- * What the head builder needs for a photo cast: { set, faceId, weights ({ base: share }), sliders ({ slider: value } or
- * null), relief (the base whose relief map the head wears) }.
+ * What the head builder needs for a photo cast: { set, faceId, weights ({ base: share }), residual (the reference face
+ * whose own head it is, a face id, or null), relief (the base whose relief map the head wears) }.
  *
- * A cast has a set, a face and a sex (`cast.set`, `cast.faceId`, `cast.sex`): its set's shares and its face's own
- * sliders. A made face (`cast.custom`: facecustom/) has no sliders here, its own are the fighter's, and carries its own
- * shares (`cast.weights`: facecustom/schema.js faceBaseWeights). A cast of origins alone (`cast.regions`) is shaped as
- * its first two origins' sets.
+ * A cast has a set, a face and a sex (`cast.set`, `cast.faceId`, `cast.sex`): its set's shares, and its own face's
+ * head on that mix (faceheads.js faceHeadResidual gives what `residual` names). A made face (`cast.custom`:
+ * facecustom/) carries its own shares (`cast.weights`: facecustom/schema.js faceBaseWeights) and its sliders are the
+ * fighter's own; one that wears a reference face (`photo` in the face) starts from that face's head, unless it mixes
+ * the bases by hand (`bases`). A cast of origins alone (`cast.regions`) is shaped as its first two origins' sets.
  */
 export function shapeForCast(cast) {
   const sex = faceBaseSex(cast?.sex);
   if (cast?.weights) {
     const weights = wholeBaseWeights(cast.weights);
-    return { set: cast.set ?? null, faceId: null, weights, sliders: null, relief: leadingBase(weights) };
+    return { set: cast.set ?? null, faceId: null, weights, residual: cast.custom?.photo && !cast.custom.bases ? cast.custom.photo : null, relief: leadingBase(weights) };
   }
   if (cast?.set && FACE_BASE_DATA.sets[cast.set]) {
     const weights = baseWeightsFor(cast.set, sex);
-    return { set: cast.set, faceId: cast.faceId ?? null, weights, sliders: cast.custom ? null : FACE_SHAPE_SLIDERS[cast.faceId] ?? null, relief: leadingBase(weights) };
+    return { set: cast.set, faceId: cast.faceId ?? null, weights, residual: cast.custom ? cast.custom.photo ?? null : cast.faceId ?? null, relief: leadingBase(weights) };
   }
   const regions = cast?.regions ?? [];
   const weights = regionBaseWeights(regions, sex, regions.length > 1 ? cast?.blend ?? 0 : 0);
-  return { set: setForRegion(regions[0]), faceId: null, weights, sliders: null, relief: leadingBase(weights) };
+  return { set: setForRegion(regions[0]), faceId: null, weights, residual: null, relief: leadingBase(weights) };
 }
