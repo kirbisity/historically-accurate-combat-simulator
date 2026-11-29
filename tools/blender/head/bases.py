@@ -94,7 +94,10 @@ FIELD = dict(
     # jaw line). Held at nothing: from this far round (the back of the skull), over `crown` and under `neck`, so the
     # head still meets the body and the hair and helmets drawn round the template's skull. Between: the smoothest field
     # (least bending), a band of centimetres.
-    round=0.22, rows=(0.2, 0.88), back=0.42, crown=0.05, neck=0.95,
+    # (`neck` was 0.95: a jaw wider or narrower than the template's then came back to the template's neck within seven
+    # hundredths of the atlas's height, a centimetre at the side, and stood as a shelf under the chin and a line from the
+    # ear's lobe forward under the cheek on every head. Held at the last row alone, the field has the whole neck to fade over.)
+    round=0.22, rows=(0.2, 0.88), back=0.42, crown=0.05, neck=0.995,
     # Where the template's point finds no point of the mean head facing as it does within `reach` (head radii), or its
     # move differs from the middle one of its neighbourhood (`window` points) by more than `stray`, it takes its neighbours'.
     reach=0.15, facing=0.3, window=5, stray=0.02,
