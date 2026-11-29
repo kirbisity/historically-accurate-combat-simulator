@@ -1,28 +1,49 @@
 // Page side (not part of the game; pasted into a probe): the hair's colliders and its chains drawn over fighter 0.
-// window.__hairDebug(view) adds them to the scene and returns the group.
+// window.__hairDebug(view) adds them to the scene and returns the group. Each collider is drawn as the surface its table
+// holds (render.js HAIR_FIT: rows along its axis, or from below to above its point, columns round from `u`), a plain capsule as a tube.
 window.__hairDebug = (v) => {
   const sw = v.head.hairSwing;
   const g = new THREE.Group();
-  const cols = { back: 0x00ff00, chest: 0xff0000, trapezius: 0x0000ff, arm: 0xffff00, trunk: 0x00ff00 };
+  const cols = { neck: 0xff00ff, thorax: 0x0000ff, shoulder: 0x00ffff, trunk: 0x00ff00, arm: 0xffff00, forearm: 0xff8800 };
   for (const c of sw.colliders) {
-    if (!cols[c.part]) continue;
-    const m = new THREE.MeshBasicMaterial({ color: cols[c.part], wireframe: true });
-    const len = c.a.distanceTo(c.b);
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(c.radius, c.radius, len, 12, 1, true), m);
-    cyl.position.copy(c.a).add(c.b).multiplyScalar(0.5);
-    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.b.clone().sub(c.a).normalize());
-    if (c.across) {
-      // An elliptic trunk: its section's half-width across and its depth behind (the front's is drawn the same).
-      const basis = new THREE.Matrix4().makeBasis(c.across.clone().normalize(), c.b.clone().sub(c.a).normalize(), c.forward.clone().normalize());
-      cyl.quaternion.setFromRotationMatrix(basis);
-      cyl.scale.set(c.width / c.radius, 1, 1);
+    if (!cols[c.part] || c.a === c.b) continue;
+    const w = c.b.clone().sub(c.a);
+    const u = (c.u ?? new THREE.Vector3(1, 0, 0)).clone().addScaledVector(w, -(c.u ?? new THREE.Vector3(1, 0, 0)).dot(w) / w.lengthSq()).normalize();
+    const side = new THREE.Vector3().crossVectors(w, u).normalize();
+    const rows = c.along ?? 2;
+    const around = c.around ?? 12;
+    const fine = 4;
+    const points = [];
+    const at = (row, column) => {
+      const t = row / ((rows - 1) * fine);
+      const r0 = Math.min(rows - 2, Math.floor(t * (rows - 1)));
+      const fr = t * (rows - 1) - r0;
+      const col = column / fine;
+      const c0 = Math.floor(col) % around;
+      const c1 = (c0 + 1) % around;
+      const fc = col - Math.floor(col);
+      const read = (r, k) => (c.table ? c.table[r * (c.around ?? 1) + (c.around > 1 ? k : 0)] : c.radius);
+      const radius = (read(r0, c0) * (1 - fc) + read(r0, c1) * fc) * (1 - fr) + (read(r0 + 1, c0) * (1 - fc) + read(r0 + 1, c1) * fc) * fr;
+      const angle = (col / around) * Math.PI * 2;
+      if (c.ball) {
+        // (About a point: rows from below to above it.)
+        const lat = (t - 0.5) * Math.PI;
+        return c.a.clone().addScaledVector(w.clone().normalize(), Math.sin(lat) * radius).addScaledVector(u, Math.cos(lat) * Math.cos(angle) * radius).addScaledVector(side, Math.cos(lat) * Math.sin(angle) * radius);
+      }
+      return c.a.clone().addScaledVector(w, t).addScaledVector(u, Math.cos(angle) * radius).addScaledVector(side, Math.sin(angle) * radius);
+    };
+    for (let row = 0; row <= (rows - 1) * fine; row += 1) {
+      for (let column = 0; column < around * fine; column += 1) {
+        points.push(at(row, column), at(row, column + 1));
+        if (row < (rows - 1) * fine) points.push(at(row, column), at(row + 1, column));
+      }
     }
-    g.add(cyl);
+    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: cols[c.part] })));
   }
-  for (const ch of sw.chains.filter((c) => c.ring)) {
+  for (const ch of sw.chains.filter((c) => !c.shell)) {
     const pts = [];
     for (let k = 0; k < ch.count; k += 1) pts.push(new THREE.Vector3().fromArray(ch.world, k * 3));
-    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: ch.ring ? 0xffffff : 0x00ffff, depthTest: false }));
     l.renderOrder = 999;
     g.add(l);
   }

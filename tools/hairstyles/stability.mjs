@@ -39,7 +39,7 @@ for (const entry of cases) {
   const row = {
     case: `${entry.female ? 'woman' : 'man'}/${entry.style}`, runs: ok.length,
     stretch: Math.max(...ok.map((r) => r.stretch)), framesOver105: Math.max(...ok.map((r) => r.over105)),
-    aboveCrownCm: Math.max(...ok.map((r) => r.above)), framesOver2cm: Math.max(...ok.map((r) => r.over2cm)), ofThemHeadStill: Math.max(...ok.map((r) => r.over2cmStill)),
+    aboveCrownCm: Math.max(...ok.map((r) => r.above)), framesOver2cm: Math.max(...ok.map((r) => r.over2cm)), ofThemHeadStill: Math.max(...ok.map((r) => r.over2cmStill)), headStillHalfSecond: Math.max(...ok.map((r) => r.over2cmStillHalf ?? -1)),
     restSpreadCm: +spread.toFixed(2), speedAt1p5sCmS: Math.max(...ok.map((r) => r.speed15)), restSpeedCmS: Math.max(...ok.map((r) => r.restSpeed)), latestSlideCmS: Math.max(...ok.map((r) => r.late)), errors: results.filter((r) => !r.tips).map((r) => r.error ?? 'failed'),
   };
   rows.push(row);
