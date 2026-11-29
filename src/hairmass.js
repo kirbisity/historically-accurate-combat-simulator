@@ -123,6 +123,9 @@ export const HAIR_MASS = {
   // which the hair falls past, not into.)
   fallFloor: 0.9,
   hangStand: 0.06,
+  // Hair hanging beside the head comes in above a swell below it (the nape's, a jaw's) by at most this much a unit of height:
+  // it drapes over the swell on a slant (hairProfile).
+  drapeIn: 0.5,
   // How far (of r) a fringe stands off the brow over the skin's fitted surface.
   fringeOff: 0.06,
   lockPoint: 0.06,
@@ -806,26 +809,39 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
       const phase = phases[lock];
       let last = from.clone();
       let fallen = 0;
+      // How far out each row beside the head must stand to clear the skin (the hair's volume, flaring a little as it falls);
+      // then no nearer in than a bump below it less `drapeIn` of the height between: hair falls past the nape's swell to the
+      // neck (the new heads' trapezius) on a slant from above it, not in over the hollow above and out round it (that lip
+      // was lit as a band round a bob's back).
+      const need = [];
+      const rowY = (row) => from.y + (end - from.y) * (row / HAIR_MASS.hangRows);
       for (let row = 1; row <= HAIR_MASS.hangRows; row += 1) {
         const t = row / HAIR_MASS.hangRows;
-        const y = from.y + (end - from.y) * t;
+        const y = rowY(row);
+        if (y <= -1.05 * r) break;
+        const polar = Math.acos(Math.max(-1, Math.min(1, y / (1.06 * r))));
+        const skin = surface(new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth)));
+        // Over the ear (which the surface here leaves out) the hair stands off it by 0.12 r more, so as the hang swings the ear
+        // stays under it.
+        const ear = 0.12 * r * Math.exp(-(((Math.abs(azimuth) - 1.6) / 0.3) ** 2)) * Math.exp(-(((y / r + 0.1) / 0.25) ** 2));
+        // (Its stand off the skin: the cap's at the hairline, at most a lock's depth over its edge: a rounded volume's hair
+        // falls in from it towards the head as it hangs, a bob towards the jaw, rather than standing out like a helmet.)
+        const lifted = Math.min(stand.at(-1) ?? cap.edge, cap.edge + HAIR_MASS.hangStand) * r * 0.8;
+        // (A fringe stands `fringeOff` clear of the brow: the head's own surface there runs out past the shape the hair is fitted to.)
+        const brow = HAIR_MASS.fringeOff * r * Math.max(0, Math.cos(azimuth)) ** 2;
+        need[row] = { radial: new THREE.Vector3(skin.x, 0, skin.z), reach: Math.hypot(skin.x, skin.z) + lifted + brow + 0.06 * r * t + ear + (hang.flare ?? 0) * r * t };
+      }
+      for (let row = need.length - 2; row >= 1; row -= 1) need[row].reach = Math.max(need[row].reach, need[row + 1].reach - HAIR_MASS.drapeIn * (rowY(row) - rowY(row + 1)));
+      for (let row = 1; row <= HAIR_MASS.hangRows; row += 1) {
+        const t = row / HAIR_MASS.hangRows;
+        const y = rowY(row);
         const point = new THREE.Vector3();
         if (y > -1.05 * r) {
-          // Beside the head: just off the skin (the hair's volume, flaring a little as it falls), drawn in towards it no faster
-          // than it falls (a fringe falls on from the cap's edge, not from under it).
-          const polar = Math.acos(Math.max(-1, Math.min(1, y / (1.06 * r))));
-          const skin = surface(new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth)));
-          const radial = new THREE.Vector3(skin.x, 0, skin.z);
-          // Over the ear (which the surface here leaves out) the hair stands off it by 0.12 r more, so as the hang swings the ear
-          // stays under it.
-          const ear = 0.12 * r * Math.exp(-(((Math.abs(azimuth) - 1.6) / 0.3) ** 2)) * Math.exp(-(((y / r + 0.1) / 0.25) ** 2));
-          // (Its stand off the skin: the cap's at the hairline, at most a lock's depth over its edge: a rounded volume's hair
-          // falls in from it towards the head as it hangs, a bob towards the jaw, rather than standing out like a helmet.)
-          const lifted = Math.min(stand.at(-1) ?? cap.edge, cap.edge + HAIR_MASS.hangStand) * r * 0.8;
-          // (A fringe stands `fringeOff` clear of the brow: the head's own surface there runs out past the shape the hair is fitted to.)
-          const brow = HAIR_MASS.fringeOff * r * Math.max(0, Math.cos(azimuth)) ** 2;
-          const reach = Math.max(radial.length() + lifted + brow + 0.06 * r * t + ear + (hang.flare ?? 0) * r * t, Math.hypot(last.x, last.z) * (1 - (Math.abs(azimuth) < 0.62 ? 0.08 : HAIR_MASS.fallIn) * Math.min(1, t * 3)), Math.hypot(from.x, from.z) * HAIR_MASS.fallFloor);
-          point.set(0, y, 0).add(radial.setLength(reach));
+          // Beside the head: just off the skin, drawn in towards it no faster than it falls (a fringe falls on from the cap's
+          // edge, not from under it).
+          const { radial } = need[row];
+          const reach = Math.max(need[row].reach, Math.hypot(last.x, last.z) * (1 - (Math.abs(azimuth) < 0.62 ? 0.08 : HAIR_MASS.fallIn) * Math.min(1, t * 3)), Math.hypot(from.x, from.z) * HAIR_MASS.fallFloor);
+          point.set(0, y, 0).add(radial.clone().setLength(reach));
         } else {
           // Below the head: straight down from where it left the head, the side hair falling back over the shoulder.
           const below = -1.05 * r - y;
