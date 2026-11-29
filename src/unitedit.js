@@ -29,7 +29,7 @@ export const UNIT_EDIT = {
  * named fighter by his roster key, with ".horse" on his horse (a robot bolted to its legs is the one unit). Null for a man
  * of neither (a set battle's: muster.js unitOf tells those).
  */
-export function unitKeyOf(inputs) {
+export function manUnitKeyOf(inputs) {
   if (inputs?.rankUnit) return inputs.rankUnit;
   if (!inputs?.rosterKey) return null;
   return isMounted(inputs) && !boltedOn(inputs) ? `${inputs.rosterKey}.horse` : inputs.rosterKey;
@@ -72,12 +72,12 @@ function setSex(inputs, woman) {
 const womanRank = (unitKey, at) => [...`${unitKey}:${at}`].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
 
 /**
- * A side's men with one unit edited (`unitKey`, as `keyOf` tells each man's: unitKeyOf by default): `fed` (0..1) sets his
+ * A side's men with one unit edited (`unitKey`, as `keyOf` tells each man's: manUnitKeyOf by default): `fed` (0..1) sets his
  * calories (fedCalories), `armour` ({ kind, key }) puts him in that kit, `women` (0..1) makes that share of the unit's men
  * women, picked the same way each time, the rest men; an edit left out leaves that alone. Every other man is the same
  * object as before; the edited are new ones (the list is not changed). Applied twice, the same edit gives the same men.
  */
-export function applyUnitEdit(men, unitKey, { fed, armour, women } = {}, keyOf = unitKeyOf) {
+export function applyUnitEdit(men, unitKey, { fed, armour, women } = {}, keyOf = manUnitKeyOf) {
   const ours = men.map((inputs, index) => index).filter((index) => keyOf(men[index]) === unitKey);
   let womenAt = null;
   if (Number.isFinite(women)) {
@@ -103,7 +103,7 @@ export function womenOf(men) {
 }
 
 /** The armour set a man wears ({ kind, key }). */
-export function armourOf(inputs) {
+export function kitArmourOf(inputs) {
   const kind = OUTFITS[inputs.outfit?.kind] ? inputs.outfit.kind : 'boxing';
   return { kind, key: setOfDesign(kind, inputs.outfit?.design ?? 0).key };
 }
@@ -114,7 +114,7 @@ export function armourOf(inputs) {
  * kit first among them if it is another faction's.
  */
 export function armourChoices(faction, sample) {
-  const own = armourOf(sample);
+  const own = kitArmourOf(sample);
   const sets = pickableSets().filter((set) => set.faction === faction && !OUTFITS[set.kind].machine);
   if (!sets.some((set) => set.kind === own.kind && set.key === own.key)) sets.unshift({ ...own, name: OUTFITS[own.kind].label });
   const costed = sets.map((set) => {

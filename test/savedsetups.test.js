@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { customUnitsOf } from '../src/custombattle.js';
 import { WARRIORS } from '../src/roster.js';
-import { deleteSetup, loadSetup, savedSetups, saveSetup, SAVED_SETUPS, setupCode, setupFromCode } from '../src/savedsetups.js';
+import { deleteSetup, loadSavedSetup, savedSetups, saveSetup, SAVED_SETUPS, setupCode, setupFromCode } from '../src/savedsetups.js';
 
 /** A browser store stand-in. */
 function memoryStorage() {
@@ -72,14 +72,14 @@ test('a setup saved under a name loads back; a saved man keeps his saved inputs 
   const height = entry.inputs.heightCm;
   try {
     entry.inputs.heightCm = height + 30;
-    const back = loadSetup('Vanguard', storage);
+    const back = loadSavedSetup('Vanguard', storage);
     const general = back.men.find((man) => man.leads);
     assert.equal(general.inputs.heightCm, side.men.at(-1).inputs.heightCm);
     assert.notEqual(general.inputs.heightCm, named.make(0).heightCm);
   } finally {
     entry.inputs.heightCm = height;
   }
-  assert.equal(loadSetup('Nobody', storage), null);
+  assert.equal(loadSavedSetup('Nobody', storage), null);
   deleteSetup('Vanguard', storage);
   assert.deepEqual(savedSetups(storage), {});
   assert.equal(saveSetup('', side, storage), false);
@@ -89,5 +89,5 @@ test('a store that cannot be read or written is no setups, not an error', () => 
   const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
   assert.deepEqual(savedSetups(broken), {});
   assert.equal(saveSetup('A', sideOf(), broken), false);
-  assert.equal(loadSetup('A', broken), null);
+  assert.equal(loadSavedSetup('A', broken), null);
 });

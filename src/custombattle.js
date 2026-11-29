@@ -14,7 +14,7 @@ import { FACTIONS } from './outfits.js';
 import { WARRIORS } from './roster.js';
 import { drawUp, intoZone, MUSTER, zoneOf } from './muster.js';
 import { armyCost } from './armycost.js';
-import { applyUnitEdit, unitKeyOf } from './unitedit.js';
+import { applyUnitEdit, manUnitKeyOf } from './unitedit.js';
 import { OUTFITS } from './outfits.js';
 import { seededRandom } from './physics.js';
 import { armyPlaces, FACTION_ARMIES, randomArmy, rankMan, rankUnitId } from './randomarmy.js';
@@ -214,7 +214,7 @@ function savedUnits(side, known) {
       mounted: isMounted(model),
       shoots: Boolean(STYLES[model.style]?.ranged),
       make: () => structuredClone(model),
-      matches: (inputs) => unitKeyOf(inputs) === man.unit,
+      matches: (inputs) => manUnitKeyOf(inputs) === man.unit,
     });
   }
   return [...units.values()];
@@ -280,7 +280,7 @@ export function customLevel(battle) {
   };
   // Each unit's edits (unitedit.js: fed, armour, women) over its men, as the setup screen's unit editor left them.
   const madeSide = (corner) => {
-    const keyOf = (inputs) => units[corner].find((unit) => unit.matches(inputs))?.id ?? unitKeyOf(inputs);
+    const keyOf = (inputs) => units[corner].find((unit) => unit.matches(inputs))?.id ?? manUnitKeyOf(inputs);
     let made = men[corner].map((man, index) => madeMan(corner, man, index));
     for (const [unit, edit] of Object.entries(battle.sides[corner].edits ?? {})) made = applyUnitEdit(made, unit, edit, keyOf);
     return made;

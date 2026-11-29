@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { armyCost, manCost } from '../src/armycost.js';
 import { customUnitsOf } from '../src/custombattle.js';
-import { applyUnitEdit, armOf, armourChoices, armourOf, fedCalories, fedOf, unitKeyOf, womenOf } from '../src/unitedit.js';
+import { applyUnitEdit, armOf, armourChoices, kitArmourOf, fedCalories, fedOf, manUnitKeyOf, womenOf } from '../src/unitedit.js';
 
 // A Ming side: twelve garrison spearmen and four of another unit beside them.
 const units = customUnitsOf('chinese');
@@ -11,7 +11,7 @@ const other = units.find((unit) => unit.army && unit.id !== spear.id && !unit.mo
 const side = () => [...Array.from({ length: 12 }, (_, index) => spear.make(index)), ...Array.from({ length: 4 }, (_, index) => other.make(index))];
 
 test('a man\'s unit key is his unit\'s id in the custom battle', () => {
-  for (const unit of units.slice(0, 40)) assert.equal(unitKeyOf(unit.make(0)), unit.id);
+  for (const unit of units.slice(0, 40)) assert.equal(manUnitKeyOf(unit.make(0)), unit.id);
 });
 
 test('an edit changes only that unit\'s men; the others are the very same men', () => {
@@ -41,7 +41,7 @@ test('armour: the faction\'s kits come cheapest first, and the best costs the ar
   const best = kits.at(-1);
   const men = side();
   const dressed = applyUnitEdit(men, spear.id, { armour: { kind: best.kind, key: best.key } });
-  assert.deepEqual(armourOf(dressed[0]), { kind: best.kind, key: best.key });
+  assert.deepEqual(kitArmourOf(dressed[0]), { kind: best.kind, key: best.key });
   assert.ok(armyCost(dressed) > armyCost(men));
   assert.ok(manCost(dressed[0]).kit > manCost(men[0]).kit);
 });
@@ -61,8 +61,8 @@ test('women: that share of the unit, the same men each time, and a bigger share 
 
 test('the same edit applied twice gives the same men', () => {
   const men = side();
-  const once = applyUnitEdit(men, spear.id, { fed: 0.3, women: 0.25, armour: armourOf(other.make(0)) });
-  const twice = applyUnitEdit(once, spear.id, { fed: 0.3, women: 0.25, armour: armourOf(other.make(0)) });
+  const once = applyUnitEdit(men, spear.id, { fed: 0.3, women: 0.25, armour: kitArmourOf(other.make(0)) });
+  const twice = applyUnitEdit(once, spear.id, { fed: 0.3, women: 0.25, armour: kitArmourOf(other.make(0)) });
   assert.deepEqual(twice, once);
 });
 

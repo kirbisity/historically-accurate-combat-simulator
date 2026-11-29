@@ -170,7 +170,7 @@ export function saveSetup(name, side, storage = globalThis.localStorage) {
 }
 
 /** The setup kept under `name`, or null. */
-export function loadSetup(name, storage = globalThis.localStorage) {
+export function loadSavedSetup(name, storage = globalThis.localStorage) {
   const kept = savedSetups(storage)[String(name ?? '').trim()];
   return kept ? setupFromCode(kept.code) : null;
 }

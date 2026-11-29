@@ -5,7 +5,7 @@
 
 import { addBattleThumb } from './battlethumbs.js';
 import { changeBattle, CUSTOM_BATTLE, customCounts, customSetup, customFactions, customLevel, customWeathersOf, matchEnemy, playerCorner, readCustomBattle, rollSide, settleBattle, writeCustomBattle } from './custombattle.js';
-import { unitKeyOf } from './unitedit.js';
+import { manUnitKeyOf } from './unitedit.js';
 import { uiIcon } from './uiicons.js';
 import { unitOf } from './muster.js';
 import { musterScreen } from './musterview.js';
@@ -108,7 +108,7 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
       men: sides[corner].men.map((inputs, index) => {
         const { leads, ...own } = inputs;
         return {
-          unit: unitOf(level.units[corner], inputs)?.id ?? unitKeyOf(inputs),
+          unit: unitOf(level.units[corner], inputs)?.id ?? manUnitKeyOf(inputs),
           at: sides[corner].places[index],
           ...(inputs === sides[corner].leader ? { leads: true } : {}),
           ...(inputs.saved ? { inputs: own } : {}),
