@@ -51,13 +51,17 @@ export const HAIR_MASS = {
   columns: 56,
   scalpRows: 12,
   hangRows: 16,
-  // Chains for the hang: one each 2 columns (28 round the head, 13° apart, some 2.5 cm over the shoulders: the drawn sheet
-  // is what lies between them and nothing else keeps it out of the body, hairswing.js, so two neighbours lying on a
-  // shoulder must leave no more than a millimetre or two of it sagging in between). The column between two chains is
-  // drawn twice, once joined to each side, with no surface across: where the body parts the two chains the sheet opens
-  // there into two, each going with its own chain (at 4 columns to a chain and one sheet across, the strip between two
-  // parted chains was drawn through the shoulder).
-  chainEvery: 2,
+  // Chains for the hang: one each 4 columns (26° apart, some 5 cm), and one between each two of those over the shoulders
+  // (`chainFiner`: where the column's azimuth from the face is between these, from before the shoulder's point round to
+  // the shoulder blade: 13° apart there, some 2.5 cm). The drawn sheet is what lies between two chains and nothing else
+  // keeps it out of the body, hairswing.js, so two neighbours lying on a shoulder's round must leave no more than a
+  // millimetre or two of it sagging in between; down the flat of the back 5 cm does. (A chain each 2 columns all round
+  // cost a long hang's solving half as much again, tools/hairstyles/headtime.js: 1.5 to 2.4 ms a head.) The column
+  // midway between two chains is drawn twice, once joined to each side, with no surface across: where the body parts
+  // the two chains the sheet opens there into two, each going with its own chain (one sheet across, the strip between
+  // two parted chains was drawn through the shoulder).
+  chainEvery: 4,
+  chainFiner: [0.6, 1.9],
   // A hang's chain has a node each `link` (of r, some 4.5 cm: a link lying over a shoulder's round sags under half a
   // centimetre into it), between `ringNodes` in all.
   link: 0.45,
@@ -958,17 +962,26 @@ function hairCapAndHang(profile, chains, r) {
   // A cap alone (nothing hangs) has the scalp's rows only: half the triangles of one that hangs.
   const rows = HAIR_MASS.scalpRows + (columns.some((column) => column.hangs) ? HAIR_MASS.hangRows : 0) + 1;
   const sheet = hairSheet();
+  // The columns that have a chain (HAIR_MASS.chainEvery, chainFiner), round the head, and for each column the place in
+  // that list of the chain's column at or before it.
   const every = HAIR_MASS.chainEvery;
-  const sectors = Math.ceil(columns.length / every);
+  const chainColumns = [];
+  const chainBefore = [];
+  columns.forEach((column, c) => {
+    const azimuth = Math.abs(-Math.PI + ((c + 0.5) / columns.length) * Math.PI * 2);
+    if (c % every === 0 || (c % every === every / 2 && azimuth >= HAIR_MASS.chainFiner[0] && azimuth <= HAIR_MASS.chainFiner[1])) chainColumns.push(c);
+    chainBefore.push(chainColumns.length - 1);
+  });
+  const sectors = chainColumns.length;
   // The ring of chains (null where the hair does not hang far enough to swing): loose hair, as thick as the cap's edge.
   const matter = { bound: 'loose', thickness: Math.max(shape.cap.edge, 0.03) * r, texture };
   const ring = [];
   // (All of a hang's chains have as many nodes, by its longest: neighbours are held together node by node.)
   const hangs = (column) => column.hangs && column.total - column.scalpLength >= HAIR_MASS.shortest * r;
-  const longest = Math.max(0, ...columns.filter((column, c) => c % every === 0 && hangs(column)).map((column) => hairLengthsOf(column.points.slice(HAIR_MASS.scalpRows)).at(-1)));
+  const longest = Math.max(0, ...columns.filter((column, c) => chainColumns.includes(c) && hangs(column)).map((column) => hairLengthsOf(column.points.slice(HAIR_MASS.scalpRows)).at(-1)));
   const nodes = Math.max(HAIR_MASS.ringNodes[0], Math.min(HAIR_MASS.ringNodes[1], Math.ceil(longest / (HAIR_MASS.link * r)) + 1));
   for (let sector = 0; sector < sectors; sector += 1) {
-    const column = columns[sector * every];
+    const column = columns[chainColumns[sector]];
     const hanging = column.points.slice(HAIR_MASS.scalpRows);
     if (!hangs(column)) {
       ring.push(-1);
@@ -998,10 +1011,12 @@ function hairCapAndHang(profile, chains, r) {
   columns.forEach((column, c) => {
     const { points, tangents, below } = columnRows(column, rows);
     // The two chains either side of this column and the far one's share (a missing one: the near one alone).
-    const sector = Math.floor(c / every);
+    const sector = chainBefore[c];
     let a = ring[sector];
     let b = ring[(sector + 1) % sectors];
-    let share = (c - sector * every) / every;
+    const from = chainColumns[sector];
+    const to = sector + 1 < sectors ? chainColumns[sector + 1] : chainColumns[0] + columns.length;
+    let share = (c - from) / (to - from);
     if (a < 0) [a, share] = [b, 1];
     if (b < 0) [b, share] = [a, 0];
     // Its shell chains (by azimuth round the head) and how far along each a point standing fully out lies.

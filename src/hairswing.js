@@ -1233,9 +1233,10 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     }
   }
 
-  function step(h) {
+  function step(h, first) {
     for (const chain of chains) if (!chain.asleep) carryOn(chain, h);
-    findParted();
+    // (Where the hang is parted, found once a frame, at its first substep: it is eased over frames, HAIR_SWING.parting.)
+    if (first) findParted();
     for (let pass = 0; pass < config.iterations; pass += 1) {
       holdSheet();
       for (const chain of chains) if (!chain.asleep) solve(chain);
@@ -1416,7 +1417,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
         for (let n = 0; n < 16; n += 1) M[n] = L[n] + (e[n] - L[n]) * share;
         stepInverse.copy(stepMatrix).invert();
         placeColliders(share, steps, still);
-        step(h);
+        step(h, s === 0);
       }
       haveLast = true;
       reckonRest(calm);
