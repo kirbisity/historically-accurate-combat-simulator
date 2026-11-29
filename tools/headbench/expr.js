@@ -22,6 +22,8 @@
   scene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 0.9));
   const sun = new THREE.DirectionalLight(0xfff2e0, 0.7); scene.add(sun);
   const info = [];
+  // (window.EXPR_LOD 'far' or 'near': every head drawn from that set of triangles, face.js HEAD_LOD.force; the unbundled page only.)
+  const lod = window.EXPR_LOD ? (await import('/src/face.js')).HEAD_LOD : null; if (lod) lod.force = window.EXPR_LOD;
   for (let row = 0; row < faces.length; row += 1) {
     const face = faces[row]; const sex = /-w[1-4]$/.test(face) ? 'female' : 'male'; const base = boxer.presets.contender.look ?? {};
     boxer.fight([{ preset: 'contender', sex, look: { ...base, skinShade: undefined, skinTone: undefined, hairStyle: 'buzz', faceRegion: face.replace(/-[mw][1-4]$/, ''), faceId: face, ...(window.EXPR_LOOK ?? {}) } }], [{ preset: 'contender' }], { place: 'meadow', seed: 3 });
@@ -71,6 +73,7 @@
     info.push(entry);
     delete view.expression; boxer.capture(false);
   }
+  if (lod) lod.force = null;
   const url = renderer.domElement.toDataURL('image/jpeg', window.EXPR_QUALITY ?? 0.86); renderer.dispose();
   return JSON.stringify({ info, columns: states.map((state) => state[0]), url });
 })()
