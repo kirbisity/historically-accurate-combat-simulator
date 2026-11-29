@@ -56,6 +56,8 @@ export const HEAD_FIT = {
     headguard: 'edge', bascinet: 'edge',
     katozukin: 'cloth', bashlyk: 'cloth', clothWrap: 'cloth', headWrap: 'cloth',
   },
+  // The soft kinds, laid over the head and never scaled: a cowl, a hood, a wrap, a cloth band round the brow, a knitted cap,
+  // a turban's wound cloth, a widow's cap of linen. (A rigid piece's own cloth or mail, its hood or aventail, is laid too.)
   soft: ['katozukin', 'bashlyk', 'clothWrap', 'headWrap', 'hachimaki', 'llautu', 'turban', 'beanie', 'widowCap'],
   // A piece met by a look ahead from over the eye within this of the forehead (head radii) lies on the head (its band);
   // farther off, it stands off it (a brim, a peak).
@@ -90,7 +92,8 @@ export const HEAD_FIT = {
   // that is no part of what lies on the head.
   cloth: { around: 48, up: 24, reach: 0.6, centre: 0.1 },
   // Where a point drawn in under a piece is looked at from (the head's frame: x ahead, y up, z left): in front, at three
-  // quarters, the sides, from over and under the front; seen if a look from any of these at it is not met by the piece.
+  // quarters, the sides, from over and under the front; seen if a look from any of these at it is not met by the piece
+  // within `far` (m), past any piece's size.
   views: [[1, 0, 0], [0.7, 0, 0.7], [0.7, 0, -0.7], [0, 0, 1], [0, 0, -1], [0.8, 0.6, 0], [0.8, -0.6, 0]],
   far: 0.4,
 };
