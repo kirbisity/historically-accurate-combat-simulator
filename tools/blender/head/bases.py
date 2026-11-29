@@ -337,6 +337,9 @@ class Atlas:
         self.topology, self.inner, self.marks = topology, inner, marks
         _, nearest = cKDTree(head.fine.reshape(-1, 3)).query(marks); self.mark_rows = head.rows[nearest // W]; self.mark_dus = head.dus[nearest % W]
         self.scale, self.turn, self.shift = similarity(theirs_marks, marks, mirror=True)
+        # (for `closed`: where the template's own FaceBuilder head has each landmark, against where the template has it, up
+        # and across; not forward, where FaceBuilder's head and the sculpt are simply two shapes)
+        self.own_miss = (self.to_head(theirs_marks) - marks) * [0, 1, 1]
         laid = self.to_head(mean); facing = topology.normals(mean) @ self.turn
         # the template's points taken towards the mean head's: by the landmarks over the face, and behind them by the
         # point of each head that lies the same way from the centre
@@ -397,7 +400,10 @@ class Atlas:
         millimetre or two short of where the photograph has it, the lids a third short of their opening. What each landmark
         still lacks (its move on FaceBuilder's head, less the field's at its place on the atlas) is added as the smoothest
         move of space through them, held at nothing at the back of the head, over the face alone."""
-        wanted = self.scale * (self.topology.landmarks(move)[self.inner] @ self.turn)
+        # (to where the head's own landmarks are, not by how far they moved from the template's own fitted head: that fit
+        # falls short of the sculpt as every fit falls short of its photograph, a down-turned mouth's corners by a third,
+        # and a move counted from it left that third of the sculpt's mouth in every head: `own_miss`)
+        wanted = self.scale * (self.topology.landmarks(move)[self.inner] @ self.turn) + self.own_miss
         lacking = wanted - self.at(field, self.mark_dus, self.mark_rows)
         # (both sides alike, as the field is: a landmark's lack with its mirror image's, by the nearest mark across the middle)
         across = cKDTree(self.marks * [1, 1, -1]).query(self.marks)[1]; lacking = (lacking + lacking[across] * [1, 1, -1]) / 2

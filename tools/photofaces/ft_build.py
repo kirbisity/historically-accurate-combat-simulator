@@ -97,9 +97,11 @@ UNDER_EYE = {'reach': (0.04, 0.022), 'drop': 0.035, 'band': (1.5, 8.0), 'share':
 LIP_EVEN = {'share': 0.8, 'most': 1.5}
 ASYM_SIGMA = 5
 ASYM_RANGE = (0.75, 1.33)
-# A lock of hair's shadow on the forehead is darker than a one-sided light: where the forehead (over the brows, so it is
-# not a brow) is darker than its mirror image by more than FOREHEAD_TOL of it, it is the mirror image's skin.
-FOREHEAD_TOL = 0.88
+# A forehead's marks: over the brows (from `clear` of the atlas's height above their row), skin darker than `dark` of the
+# forehead's own lightness over `round` texels about it is a lock of hair's shadow or a crease, lit again on the head
+# model as a smudge or a line that the photograph does not show at a glance, and is filled from the skin beside it.
+# (It was once filled from its mirror image, which a shadow across both sides passed through.)
+FOREHEAD = {'clear': 0.02, 'dark': 0.93, 'round': 14}
 # The head model ends at the jaw (src/headlattice.js HEAD_LATTICE.lid, the chin's row): the body's neck, in the fighter's
 # flat skin colour, meets it there. So the map is that skin colour by that row, eased to it over NECK_FADE of the atlas's
 # height above it (two centimetres: a beard thins out over them): a photo's shade under the jaw, a beard or the profile's side carried to the last row
@@ -439,12 +441,15 @@ def build(fid, entry, closeup, out):
     if upper_lip.sum() > 30 and lower_lip.sum() > 30:
         light = lum(flat); upper_level = float((light * upper_lip).sum() / upper_lip.sum()); both = float((light * lips_now).sum() / lips_now.sum())
         flat = flat * (1 + (min(LIP_EVEN['most'], (both / max(upper_level, 1e-3)) ** LIP_EVEN['share']) - 1) * np.clip(blur(upper_lip, 1.0), 0, 1))[..., None]
-    # A lock of hair's shadow on the forehead (FOREHEAD_TOL): the mirror image's skin.
-    over_brows = smoothstep(R_BROW * H - 0.02 * H, R_BROW * H - 0.045 * H, YY) * oval * oval[:, ::-1]
-    soft = blur(lum(flat), 2.0)
-    shadowed = smoothstep(FOREHEAD_TOL, FOREHEAD_TOL - 0.08, soft / np.maximum(soft[:, ::-1], 1e-3)) * over_brows
-    shadowed = np.clip(blur(shadowed, 3.0) * 1.5, 0, 1)[..., None]
-    flat = flat * (1 - shadowed) + flat[:, ::-1] * shadowed
+    # A forehead's marks (FOREHEAD): a lock of hair's shadow, a crease's line. Over the brows, what is darker than the
+    # forehead round it is filled from the skin beside it.
+    spec = FOREHEAD
+    over_brows = smoothstep(R_BROW * H - spec['clear'] * H, R_BROW * H - (spec['clear'] + 0.025) * H, YY) * oval
+    light = lum(flat); round_it = blur(light * oval, spec['round']) / np.maximum(blur(oval, spec['round']), 1e-3)
+    marked = smoothstep(spec['dark'], spec['dark'] - 0.05, light / np.maximum(round_it, 1e-3)) * over_brows
+    marked = np.clip(blur(marked, 2.0) * 2.0, 0, 1)
+    if marked.max() > 0.2:
+        flat = fill_from(flat, 1 - marked, sigmas=(3, 6, 12, 24))
     # The strip between the brow and the eye, where the photographed shade under the brow lies (UNDER_BROW).
     flat = under_brow(flat, ref, eye_open)
     # The eye sockets' and the nose's sides' shading (the head model's sockets and nose shade themselves: a painted shadow
