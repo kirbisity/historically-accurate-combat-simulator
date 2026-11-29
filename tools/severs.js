@@ -7,7 +7,7 @@ import { thinkAll } from '../src/ai.js';
 import { MOVES, STYLES } from '../src/moves.js';
 import { advance, boutWinner, createWorld, placeFighter, reachOf, throwPunch } from '../src/physics.js';
 
-export const SEVER_WEAPONS = ['odachi', 'naginata', 'zweihander', 'katana', 'longsword', 'halberd', 'guandao', 'saber'];
+export const SEVER_WEAPONS = ['odachi', 'naginata', 'zweihander', 'katana', 'longsword', 'halberd', 'guandao', 'saber', 'wakizashi'];
 // The man they face: an ordinary man of regular size with a katana, bare, in a samurai's armour, in a knight's plate.
 export const SEVER_OPPONENTS = [['bare', null], ['samurai', 'samurai'], ['knight', 'knight']];
 // Both of a size: the swordsman a trained soldier, his man an ordinary one.

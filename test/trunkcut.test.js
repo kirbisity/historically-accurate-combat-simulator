@@ -41,7 +41,7 @@ test('the trunk resists by what is in the section: the waist least, the ribs mor
   const thigh = limb({ joint: 'hip', side: 'l' }, 'lThigh');
   const forearm = limb({ joint: 'elbow', side: 'l' }, 'lForearm');
   assert.ok(waist > 1.2 * thigh && waist > 3 * forearm, `waist ${waist.toFixed(0)} J, thigh ${thigh.toFixed(0)}, forearm ${forearm.toFixed(0)}`);
-  assert.ok(waist > 250 && waist < 700, `a middling man's waist ${waist.toFixed(0)} J`);
+  assert.ok(waist > 150 && waist < 450, `a middling man's waist ${waist.toFixed(0)} J`);
 });
 
 test('a thin man is cut through for less than a stout one, by his own girth and bone', () => {

@@ -4325,7 +4325,7 @@ export function setLayer(fighterView, layer) {
 
 // ---- Per-frame update -----------------------------------------------------
 
-/** A face at rest: every expression channel at 0 (faceexpr.js), for a custom head whose man has gone out of range. */
+/** A face at rest: every expression channel at 0 (faceexpr.js), for a photo head whose man has gone out of range. */
 const NEUTRAL_EXPRESSION = Object.freeze(Object.fromEntries(EXPRESSION_CHANNELS.map((channel) => [channel, 0])));
 
 export function updateFighterView(fighterView, dt, time) {
@@ -4429,9 +4429,9 @@ export function updateFighterView(fighterView, dt, time) {
   // Hair rests on a closer fit of the neck, shoulders and trunk, and on the armour worn over them (hairColliders).
   // (Only for hair that swings on it now, hairswing.js: a drawn head's locks hang on the cloth's capsules.)
   const hairColliders = fighterView.head.hairSwing?.enabled && !fighterView.headDetached ? hairBodyColliders(fighterView, points, colliders) : colliders;
-  // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A stock head
-  // takes it as offsets to its rig; a custom head, facecustom/solver.js, as weights to its own bones and shapes, once more as
-  // neutral when he goes out of range so no far face is left holding a snarl.)
+  // (The battle's expression, faceexpr.js: stepped by main.js for the men near the camera, `expression`, else null. A drawn head
+  // takes it as offsets to its rig; a photo head on the head model (a made face's or a dealt one's, facecustom/solver.js) as
+  // weights to its own bones and shapes, once more as neutral when he goes out of range so no far face is left holding a snarl.)
   if (!fighterView.headDetached) {
     fighterView.head.update?.(step, fighter, time, hairColliders, fighterView.expression ?? null);
     if (fighterView.head.setExpression && (fighterView.expression || fighterView.expressionShown)) {
