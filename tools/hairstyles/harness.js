@@ -103,6 +103,9 @@
     const shots = [];
     for (const entry of list) {
       await stage(`hair-${entry.style}${entry.tag ?? ''}`, scene(entry.style, [fighter(entry)], [fighter({ ...entry, name: 'other', female: !entry.female, preset: undefined })], entry.scene ?? {}));
+      // (Paused before anything is moved: left running, the bout went on while the hair settled, and under load the man was
+      // sometimes made again from his preset, in its hair, before the frames were taken.)
+      window.boxer.state.paused = true;
       sinkOthers(0);
       armsDown(0);
       playHair(settle);

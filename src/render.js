@@ -3869,9 +3869,13 @@ function hairFitAxes(points) {
       quarter(1, -1), quarter(-1, -1), quarter(1, 1), quarter(-1, 1),
       [left, v(points[P.lElbow]), 'arm', true],
       [right, v(points[P.rElbow]), 'arm', true],
-      // (On past the hand by a quarter of the forearm: the fist, and a glove round it.)
-      [v(points[P.lElbow]), v(points[P.lHand]).lerp(v(points[P.lElbow]), -0.25), 'forearm', true],
-      [v(points[P.rElbow]), v(points[P.rHand]).lerp(v(points[P.rElbow]), -0.25), 'forearm', true],
+      [v(points[P.lElbow]), v(points[P.lHand]), 'forearm', true],
+      [v(points[P.rElbow]), v(points[P.rHand]), 'forearm', true],
+      // (The hand apart, on past the wrist by a quarter of the forearm: the fist, and a glove or a gauntlet round it. As one
+      // capsule with the forearm, a boxing glove made the whole forearm as thick as itself, 11 to 15 cm, and a guard held
+      // by the chin pushed the hair beside the face up over the crown.)
+      [v(points[P.lHand]), v(points[P.lHand]).lerp(v(points[P.lElbow]), -0.25), 'hand', true],
+      [v(points[P.rHand]), v(points[P.rHand]).lerp(v(points[P.rElbow]), -0.25), 'hand', true],
       [pelvis, pelvis.clone().lerp(neck, 0.35), 'hips', false],
     ];
   } };
@@ -3963,7 +3967,7 @@ function hairFit(fighterView, points) {
   const offset = new THREE.Vector3();
   const along = new THREE.Vector3();
   const facings = { back: now.forward.clone().negate(), chest: now.forward, trapezius: now.up };
-  const forearmIndex = axes.map((axis, n) => n).filter((n) => axes[n][2] === 'forearm');
+  const forearmIndex = axes.map((axis, n) => n).filter((n) => axes[n][2] === 'forearm' || axes[n][2] === 'hand');
   const forearmAxes = forearmIndex.map((n) => axes[n]);
   // (A skinned point counts towards its axis's share, `skinShare`, of the furthest: a point of the armpit or the side of an
   // arm hanging by the trunk lies nearer the back's axis than its own, and the furthest alone stood the back's capsule off the
