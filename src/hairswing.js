@@ -96,6 +96,7 @@ export const HAIR_SWING = {
   // thrown: put out of a glove or a shoulder in one substep it left at metres a second, hair stood up off the head and was
   // still moving seconds after the head had stopped.)
   friction: 0.2,
+  stick: 1.6,
   // A moving vertex is laid this far (m) off a collider's surface past its clearance: off the skin, not in its plane (and over the
   // few points of a fitted capsule's body that stand out past it, render.js HAIR_FIT skinShare).
   skin: 0.006,
@@ -131,10 +132,11 @@ export const HAIR_SWING = {
     // (`firm` 0.15: a jaw-length bob's ends still lift a little in a fresh breeze; at 0.25 they stood still.)
     soft: 0.002,
     firm: 0.15,
+    // (Loose hair at 0.07: thrown at 1.6 m/s it is under 6 cm/s within a second and a half; at 0.04 it took two to three.)
     // Velocity lost per substep to the strands rubbing (loose hair settles in about a second; a plait or a loc settles in about
     // the same, its strands working against each other as it bends (at 0.018 a queue flailed like a whip in a gusting
     // breeze); a ribbon is damped by the air, not by itself).
-    friction: { loose: 0.04, gathered: 0.03, plait: 0.05, loc: 0.05, ribbon: 0.012 },
+    friction: { loose: 0.07, gathered: 0.03, plait: 0.05, loc: 0.05, ribbon: 0.012 },
     // How much of the root's bend the tip keeps (the tips swing freely; a plait bends as one; a ribbon's end flies).
     tipShare: { loose: 0.25, gathered: 0.1, plait: 0.35, loc: 0.3, ribbon: 0.05 },
   },
@@ -341,7 +343,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
     for (const collider of colliders) {
       if (collider.a === collider.b || collider.part === 'leg' || config.aside.includes(collider.part) !== limbs) continue;
       pushOutOfCapsule(position, collider.a, collider.b, collider.radius, collider.radius, collider.top ? 'top' : null, from, config.aside.includes(collider.part));
-      if (collider.top && neck.radius) pushOutOfCapsule(position, collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), 'bottom', from);
+      if (collider.top && neck.radius) pushOutOfCapsule(position, collider.b, collider.top, collider.radius, (collider.topRadius ?? neck.radius * (collider.topShare ?? 1)), 'bottom', from);
     }
   }
 
@@ -496,7 +498,9 @@ export function buildHairSwing(meshes, chainSpecs, head) {
                 v.addScaledVector(came, -into);
                 const along = v.length();
                 const rubbed = -into * config.friction;
-                if (along <= rubbed) v.set(0, 0, 0);
+                // (Still, it holds a little harder than it rubs once it slides, `stick`: hair that has come to rest stays,
+                // and does not let go again and again in small slides.)
+                if (along <= rubbed * config.stick) v.set(0, 0, 0);
                 else v.multiplyScalar(1 - rubbed / along);
               }
               previous[i] = x.x - v.x;
@@ -608,7 +612,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       for (const collider of colliders) {
         if (collider.a === collider.b || collider.part === 'leg') continue;
         local(collider.a, collider.b, collider.radius, collider.radius, collider.top ? 1 : 0, config.aside.includes(collider.part));
-        if (collider.top && neck.radius) local(collider.b, collider.top, collider.radius, neck.radius * (collider.topShare ?? 1), -1);
+        if (collider.top && neck.radius) local(collider.b, collider.top, collider.radius, (collider.topRadius ?? neck.radius * (collider.topShare ?? 1)), -1);
       }
       // (The world's up in the head's space, for the limbs' `aside`.)
       upLocal.set(0, 1, 0).transformDirection(inverse);
@@ -765,11 +769,18 @@ export function buildHairSwing(meshes, chainSpecs, head) {
           // Kept off the face as the chains' nodes are (keepOffHead): a vertex cut behind the face's box is put out of it by
           // the shorter way, back or sideways (the nodes alone left the tips of the sheet and of the locks between them to
           // blow across the cheek and the eyes).
-          if (rest[i] < face.x && px > face.x && py < face.top && py > face.bottom) {
-            const beside = face.side - Math.abs(pz);
-            if (beside > 0) {
-              if (px - face.x < beside) px = face.x;
-              else pz = pz < 0 ? -face.side : face.side;
+          if (px > face.x && py < face.top && py > face.bottom) {
+            if (rest[i] < face.x) {
+              const beside = face.side - Math.abs(pz);
+              if (beside > 0) {
+                if (px - face.x < beside) px = face.x;
+                else pz = pz < 0 ? -face.side : face.side;
+              }
+            } else {
+              // (Cut beside the face, forward of the ears: it stays its own side of it, no nearer the middle than it was cut
+              // or than the cheek. A fringe, cut before the brow, is where it was cut.)
+              const least = Math.min(Math.abs(rest[i + 2]), face.side);
+              if (Math.abs(pz) < least) pz = rest[i + 2] < 0 ? -least : least;
             }
           }
           // A strand does not stretch (HAIR_SWING.slack): no further from its root than the hair between them is long.
