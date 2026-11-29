@@ -99,6 +99,9 @@ export const HAIR_SWING = {
   // there, hairlocks.js gives each lock to one chain), eased over by `parting` a frame: the hair divides over the
   // shoulder and shows a gap, as hair does (held as one sheet, it was drawn through it).
   parting: 0.3,
+  // How much of a chord's sag what is drawn between two chains lying on one thing is lifted by (1: a circle's; a little
+  // over, the body's rounds being tighter between two nodes than their two ways out say).
+  chord: 1.5,
   // A vertex gone over to one chain is drawn no further from its root than the hair between them is long, but for this
   // slack (3%: what a waved lock gains pulled straight).
   slack: 1.03,
@@ -1447,6 +1450,40 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             x += weight * (at[a] * g + at[a + 3] * f + (m[n] * g + m[n + 9] * f) * ox + (m[n + 3] * g + m[n + 12] * f) * oy + (m[n + 6] * g + m[n + 15] * f) * oz);
             y += weight * (at[a + 1] * g + at[a + 4] * f + (m[n + 1] * g + m[n + 10] * f) * ox + (m[n + 4] * g + m[n + 13] * f) * oy + (m[n + 7] * g + m[n + 16] * f) * oz);
             z += weight * (at[a + 2] * g + at[a + 5] * f + (m[n + 2] * g + m[n + 11] * f) * ox + (m[n + 5] * g + m[n + 14] * f) * oy + (m[n + 8] * g + m[n + 17] * f) * oz);
+          }
+          if (share > 0 && share < 1 && gone < 0.5) {
+            // Between two chains that both lie on one thing: lifted onto it. The two nodes lie on a round surface and
+            // what is drawn between them is the chord, under it by a share of how far apart they are for how far their
+            // ways out of it differ (a chord's sag, an eighth of its length times the angle it spans); it is drawn that
+            // far out along the mean of the two ways (from the chains' own contacts: nothing is collided here).
+            const first = chains[binding[vertex * 4]];
+            const second = chains[binding[vertex * 4 + 1]];
+            const last = first.count - 1;
+            const k = Math.min(last, Math.round(Math.min(last, (down / (first.length || 1)) * last)));
+            const by = first.touched[k];
+            if (by && second.count === first.count && second.touched[k] === by) {
+              const a = k * 3;
+              const n1 = first.out;
+              const n2 = second.out;
+              const turned = Math.hypot(n1[a] - n2[a], n1[a + 1] - n2[a + 1], n1[a + 2] - n2[a + 2]);
+              const apart = Math.hypot(first.local[a] - second.local[a], first.local[a + 1] - second.local[a + 1], first.local[a + 2] - second.local[a + 2]);
+              const lift = (share * (1 - share) * apart * turned * config.chord) / 2;
+              if (lift > 1e-5) {
+                // (The mean way out, from the world into the head's space.)
+                const mx = n1[a] + n2[a];
+                const my = n1[a + 1] + n2[a + 1];
+                const mz = n1[a + 2] + n2[a + 2];
+                const lx = v[0] * mx + v[4] * my + v[8] * mz;
+                const ly = v[1] * mx + v[5] * my + v[9] * mz;
+                const lz = v[2] * mx + v[6] * my + v[10] * mz;
+                const size = Math.hypot(lx, ly, lz);
+                if (size > 1e-6) {
+                  x += (lx / size) * lift;
+                  y += (ly / size) * lift;
+                  z += (lz / size) * lift;
+                }
+              }
+            }
           }
           if (gone > 0.001) {
             // Its place on its own chain alone, its offset from that chain turned as the chain has.
