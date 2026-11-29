@@ -3,7 +3,7 @@
 //   __gearLook.measure(view): { cut, cutMax, eye, brow, closed }
 // - cut, cutMax: the head's points drawn in by the tuck that can still be seen (a ray from the point to a viewer in front,
 //   three-quarters, the side, above or below escapes the headgear): a face cut by its rim; their count and the deepest (mm).
-// - eye, brow: the rim's height (cm) over the eyes and over the brows (photo atlas rows, as headfit.js reads them): the lowest a ray straight ahead
+// - eye, brow (looking from just behind the eye's surface, so what lies inside the head is not met): the rim's height (cm) over the eyes and over the brows (photo atlas rows, as headfit.js reads them): the lowest a ray straight ahead
 //   from over an eye meets the headgear, less the eyes' (the brows') height; null where nothing is met.
 // - closed: the headgear stands in front of the eyes themselves (a closed helm, a visor, a mask over them).
 // It undoes the head's tuck to measure it (call it last).
@@ -53,7 +53,7 @@ window.__gearLook = {
     const ahead = new THREE.Vector3(1, 0, 0).transformDirection(toWorld);
     const rimOver = (z) => {
       for (let y = eye.y; y < eye.y + 1.2 * r / scale; y += 0.005 * r / scale) {
-        const from = new THREE.Vector3(0, y, z).applyMatrix4(toWorld);
+        const from = new THREE.Vector3(eye.x - 0.1 * r / scale, y, z).applyMatrix4(toWorld);
         const hit = blocked(from, ahead, 2.2 * r);
         if (hit) { (this.hits ??= []).push({ y, part: hit.object.geometry.type, name: hit.object.name, at: hit.point.clone().applyMatrix4(new THREE.Matrix4().copy(toWorld).invert()).divideScalar(r / scale).toArray().map((v) => +v.toFixed(2)) }); return y; }
       }
