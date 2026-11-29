@@ -19,7 +19,8 @@ for (const name of wanted) {
     boxer.skipIntro?.(); boxer.closeMenus?.();
     const c = ${JSON.stringify(CASES[name])}; const faces = ${JSON.stringify(faces)}; const size = 200;
     const views = [[1, 0, -0.04], [0.02, 1, 0]];
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    // (One renderer kept for every sheet: a new one each time runs the page out of WebGL contexts.)
+    const renderer = window.__gearSheetRenderer ??= new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.setSize(size * faces.length, size * views.length); renderer.setScissorTest(true);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x6a7078);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 1.1));
@@ -44,7 +45,7 @@ for (const name of wanted) {
       });
       (home ?? scene).add(view.group); if (!home) scene.remove(view.group);
     }
-    const url = renderer.domElement.toDataURL('image/jpeg', 0.82); renderer.dispose();
+    const url = renderer.domElement.toDataURL('image/jpeg', 0.82);
     return url;
   })()`).catch((error) => String(error).slice(0, 300));
   if (typeof answer === 'string' && answer.startsWith('data:')) { writeFileSync(`${dir}/${name.replace(':', '-')}.jpg`, Buffer.from(answer.split(',')[1], 'base64')); console.log(name, 'drawn'); }
