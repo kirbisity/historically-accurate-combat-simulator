@@ -330,7 +330,9 @@ export function buildHairSwing(meshes, chainSpecs, head) {
       v.setLength(Math.sqrt(Math.max(0, wanted * wanted - up * up)));
       return void position.set(q.x + v.x, q.y + up, q.z + v.z);
     }
-    if (from) {
+    // (Not for a limb: a glove moves a hand's breadth in a substep, and "the side it came from", taken from where the glove
+    // is now, was as often as not over it: hair under a passing glove was set on top of it and stood over the head.)
+    if (from && !aside) {
       came.subVectors(from, q);
       if (came.dot(v) < 0 && came.lengthSq() > 1e-10) return void position.copy(q).addScaledVector(came.normalize(), wanted);
     }
@@ -481,7 +483,9 @@ export function buildHairSwing(meshes, chainSpecs, head) {
               keepOffHead(pressed, false, Infinity);
               if (neck.radius) pushOutOfCapsule(pressed, neck.a, neck.b, neck.radius);
               if (pressed.distanceToSquared(x) > 1e-12) {
-                x.copy(onHead);
+                // (Where it was the substep before, not where the head has just put it out to: put out of the head and
+                // held there each substep, it crept up the skull a hair's breadth at a time and over the crown.)
+                x.copy(was);
                 pinned = true;
               }
             }
@@ -747,7 +751,7 @@ export function buildHairSwing(meshes, chainSpecs, head) {
             const lx = array[i] - (a.x + wx * t);
             const ly = array[i + 1] - (a.y + wy * t);
             const lz = array[i + 2] - (a.z + wz * t);
-            if (lx * dx + ly * dy + lz * dz < 0) {
+            if (!aside && lx * dx + ly * dy + lz * dz < 0) {
               dx = lx;
               dy = ly;
               dz = lz;
