@@ -117,9 +117,10 @@ export const HAIR_SWING = {
     // (`firm` 0.15: a jaw-length bob's ends still lift a little in a fresh breeze; at 0.25 they stood still.)
     soft: 0.002,
     firm: 0.15,
-    // Velocity lost per substep to the strands rubbing (loose hair settles in about a second; a plait swings on as a rope; a
-    // ribbon is damped by the air, not by itself).
-    friction: { loose: 0.04, gathered: 0.03, plait: 0.018, loc: 0.04, ribbon: 0.012 },
+    // Velocity lost per substep to the strands rubbing (loose hair settles in about a second; a plait or a loc settles in about
+    // the same, its strands working against each other as it bends (at 0.018 a queue flailed like a whip in a gusting
+    // breeze); a ribbon is damped by the air, not by itself).
+    friction: { loose: 0.04, gathered: 0.03, plait: 0.05, loc: 0.05, ribbon: 0.012 },
     // How much of the root's bend the tip keeps (the tips swing freely; a plait bends as one; a ribbon's end flies).
     tipShare: { loose: 0.25, gathered: 0.1, plait: 0.35, loc: 0.3, ribbon: 0.05 },
   },
