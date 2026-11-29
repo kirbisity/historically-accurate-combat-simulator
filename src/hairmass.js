@@ -523,9 +523,10 @@ export const HAIR_SHAPES = {
 /**
  * Old style keys, merged into the style each is the same cut as (saved designs, presets and unit definitions still name them).
  * midLong, the jaw-length bob with turned-under ends, is the pageboy; ringletUpdo, curls piled up with a ringlet at each
- * temple, is the Victorian updo.
+ * temple, is the Victorian updo. cavalierCurls is the name the builder shows for ringlets (i18n `builder.hair.ringlets`)
+ * and the reference sheet's: asked for by that name the style had no shape and drew the painted scalp alone, a plain crop.
  */
-export const HAIR_ALIASES = { midLong: 'pageboy', ringletUpdo: 'victorianUpdo' };
+export const HAIR_ALIASES = { midLong: 'pageboy', ringletUpdo: 'victorianUpdo', cavalierCurls: 'ringlets' };
 
 /** Every style, in the order the builders list them. */
 export const HAIR_STYLE_KEYS = Object.keys(HAIR_SHAPES);
@@ -1840,11 +1841,17 @@ function hairPaintOver(head, centre, painted) {
  * hair's colour is the fighter's, or the style's own (a powdered wig's white). `painted(u, v)`: how much hair the head's
  * scalp is painted with at a place of its atlas (photohair.js scalpCover with the head's own scalp), where it is painted.
  */
+const hairMassUnknown = new Set();
 export function buildHairMass({ group, head, r, style, colour, random, painted = null }) {
   const surface = (direction) => new THREE.Vector3(...head.point(direction.x, direction.y, direction.z)).multiplyScalar(r);
   const shape = hairShapeOf(style);
   const result = { triangles: 0, meshes: [], chains: [] };
-  if (!shape) return result;
+  if (!shape) {
+    // (A key with no shape draws the painted scalp alone, which reads as a crop: said once, so a wrong key is found.)
+    if (style && !hairMassUnknown.has(style)) console.warn(`hairmass: no hair shape for style "${style}"`);
+    hairMassUnknown.add(style);
+    return result;
+  }
   const tone = shape.colour ? new THREE.Color(shape.colour) : colour;
   const centre = new THREE.Vector3(0, 0.05 * r, 0);
   const add = (sheet, material) => {
