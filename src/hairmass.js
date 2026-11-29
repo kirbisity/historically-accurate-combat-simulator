@@ -130,7 +130,8 @@ export const HAIR_MASS = {
  *        shaved sides of a fade or an undercut below it); `shaved`, where a shaved pate's hair begins (polar at the sides and
  *        back; none in front); `front`, more thickness at the front (lifted, swept back); `part`, a parting at this side
  *        offset (of r, + left); `round` [front, back, up, side, lift], a rounded volume (an ellipsoid about a centre lifted
- *        `lift`) the surface is blown out to; `ripple` [height, waves], finger waves; none: painted only (a buzz).
+ *        `lift`) the surface is blown out to; `ripple` [height, waves], finger waves; `hairline`, how far (rad) forward of the head's
+ *        own hairline it comes down in front (a wig's); none: painted only (a buzz).
  *   hang: how far down it is cut at the front (`fringe`, null: the face left open), sides and back (null: not hanging
  *        there); `blunt` (cut straight) or ragged; `slope`: the sides longer to the front (an A-line bob); `drape`: how far
  *        the long hair below the jaw falls back behind the shoulders; `curl`: a bob's tips turned under; `flare`: how far
@@ -149,7 +150,8 @@ export const HAIR_SHAPES = {
   // The Roman crop (Caesar's): short all over, a little fuller on top, combed forward to a short ragged fringe high on the
   // brow; the sides and nape close.
   caesar: {
-    cap: { crown: 0.065, edge: 0.02, front: 0.035 },
+    cap: { crown: 0.07, edge: 0.025, front: 0.04 },
+    hang: { fringe: 0.48, sides: null, back: null },
     length: 'short', drawn: 'cleanShort', sex: 'male',
   },
   // A short back and sides: full on top and lifted at the front, parted at the side, tapered to almost nothing over the ears
@@ -157,7 +159,7 @@ export const HAIR_SHAPES = {
   cleanShort: { cap: { crown: 0.08, edge: 0.018, front: 0.2, part: -0.42 }, length: 'short', drawn: 'cleanShort', sex: 'any' },
   // The Victorian side part: longer than a short back and sides on top, oiled flat and combed over from a deep parting on
   // the left, a soft wave at the front; the sides short over the ears.
-  sidePart: { cap: { crown: 0.11, edge: 0.03, front: 0.17, part: 0.5 }, length: 'short', drawn: 'cleanShort', sex: 'male' },
+  sidePart: { cap: { crown: 0.12, edge: 0.03, front: 0.26, part: 0.5 }, length: 'short', drawn: 'cleanShort', sex: 'male' },
   // Short, cut close at the sides, the top in stiff spikes standing up and back.
   spiky: { cap: { crown: 0.05, edge: 0.02 }, parts: [{ kind: 'spikes', count: 26, length: 0.34 }], length: 'short', drawn: 'spiky', sex: 'male' },
   // A fade: a raised flat top over sides shaved to stubble (the cap ends 60° down from the crown; the stubble is painted).
@@ -220,8 +222,14 @@ export const HAIR_SHAPES = {
   },
   // The 1920s finger-wave bob: set flat to the head in deep S-waves from a side parting, the ends in pin curls at the jaw.
   fingerWave: {
-    cap: { crown: 0.08, edge: 0.05, part: 0.45, ripple: [0.03, 7] },
-    hang: { fringe: null, sides: -0.9, back: -0.85, curl: 0.12, flare: 0.05 },
+    cap: { crown: 0.06, edge: 0.04, part: 0.45, ripple: [0.05, 8] },
+    hang: { fringe: null, sides: -0.62, back: -0.55, curl: 0.14 },
+    // (Pin curls set flat in a row at the nape.)
+    parts: [
+      { kind: 'knot', at: [1.95, Math.PI], size: [0.1, 0.13, 0.13], coil: true },
+      { kind: 'knot', at: [1.9, 2.55], size: [0.1, 0.13, 0.13], coil: true, mirror: true },
+      { kind: 'knot', at: [1.75, 2.0], size: [0.1, 0.13, 0.13], coil: true, mirror: true },
+    ],
     texture: 'curly', length: 'medium', drawn: 'midLong', sex: 'female',
   },
   // Long, parted, falling straight past the face and over the shoulders to the shoulder blades (the long straight curtain).
@@ -356,15 +364,15 @@ export const HAIR_SHAPES = {
   ringlets: {
     cap: { crown: 0.12, edge: 0.07, part: 0, round: [1.12, 1.18, 1.2, 1.2, 0.03] },
     hang: { fringe: null, sides: -1.9, back: -2.3, flare: 0.08 },
-    parts: [{ kind: 'ringlets', count: 17, length: 2.7 }],
+    parts: [{ kind: 'ringlets', count: 21, length: 2.7, from: 0.95, root: 0.45 }],
     texture: 'curly', length: 'long', drawn: 'ringlets', sex: 'any',
   },
   // The powdered wig (the 1760s-80s officer's and gentleman's): white, lifted at the front and over the crown, two rolled
   // curls stacked over each ear, the back gathered into a short queue in a black silk bow.
   powderedWig: {
-    cap: { crown: 0.14, edge: 0.07, front: 0.1, round: [1.14, 1.2, 1.26, 1.04, 0.08] },
+    cap: { crown: 0.14, edge: 0.07, front: 0.1, round: [1.14, 1.2, 1.26, 1.04, 0.08], hairline: 0.1 },
     parts: [
-      { kind: 'roll', polar: 1.38, from: 1.3, to: 2.15, radius: 0.13, stack: 2, step: 0.32, mirror: true, blunt: true },
+      { kind: 'roll', polar: 1.42, from: 1.25, to: 2.2, radius: 0.16, stack: 2, step: 0.34, mirror: true, blunt: true, lift: -0.1 },
       { kind: 'plait', at: [1.85, Math.PI], length: 1.2, share: 0.4, braid: false, arc: 0.05, bow: '#0e0e10' },
     ],
     colour: '#e9e6df', length: 'short', drawn: 'cleanShort', sex: 'male',
@@ -384,7 +392,8 @@ export const HAIR_SHAPES = {
     cap: { crown: 0.06, edge: 0.04, part: 0 },
     parts: [
       { kind: 'rows', rows: 2, across: 0.8, from: 1.05, to: 1.9, share: 0.25, braided: true },
-      { kind: 'knot', at: [1.7, Math.PI], size: [0.32, 0.46, 0.52], coil: true },
+      // (The braids run into one thick plait brought forward over the shoulder.)
+      { kind: 'plait', at: [1.75, 2.4], length: 3.4, share: 0.55, braid: true, fall: 'front' },
     ],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
   },
@@ -394,8 +403,12 @@ export const HAIR_SHAPES = {
     cap: { crown: 0.07, edge: 0.06, part: 0 },
     hang: { fringe: null, sides: -0.35, back: -0.55, drape: 0.3 },
     parts: [
-      { kind: 'knot', at: [1.62, Math.PI], size: [0.3, 0.36, 0.4], coil: true },
-      { kind: 'knot', at: [1.75, 2.6], size: [0.26, 0.3, 0.32], coil: true, mirror: true },
+      // (A cluster of plaited loops standing out behind the head.)
+      { kind: 'knot', at: [1.55, Math.PI], size: [0.26, 0.24, 0.26], lift: 0.12 },
+      { kind: 'knot', at: [1.7, 2.75], size: [0.24, 0.22, 0.24], lift: 0.1, mirror: true },
+      { kind: 'knot', at: [1.85, Math.PI], size: [0.24, 0.22, 0.26], lift: 0.12 },
+      { kind: 'knot', at: [1.35, 2.85], size: [0.22, 0.2, 0.22], lift: 0.1, mirror: true },
+      { kind: 'knot', at: [1.95, 2.8], size: [0.2, 0.2, 0.22], lift: 0.08, mirror: true },
       { kind: 'temples', length: 1.2 },
     ],
     length: 'tied', drawn: 'ringletUpdo', sex: 'female',
@@ -568,7 +581,9 @@ export function hairProfile({ style, surface, r, columns = HAIR_MASS.columns, ra
   const lockCut = Array.from({ length: lockCount }, () => random());
   for (let column = 0; column < columns; column += 1) {
     const azimuth = -Math.PI + ((column + 0.5) / columns) * Math.PI * 2;
-    const leave = Math.min(hairLeavePolar(azimuth), cap.top ?? Infinity);
+    // (A wig's hairline sits forward of the head's own: `hairline` rad further down in front, fading to nothing behind.)
+    const forward = (cap.hairline ?? 0) * Math.max(0, Math.cos(azimuth));
+    const leave = Math.min(hairLeavePolar(azimuth) + forward, cap.top ?? Infinity);
     // (A shaved crown, `shaved`: the hair begins lower, and in front not at all: a bare column lies on the skin, sunk under it.)
     const start = cap.shaved ? hairShavedFrom(cap.shaved, azimuth) : 0.03;
     const bare = start >= leave - 0.04;
@@ -1285,12 +1300,12 @@ function buildHairParts(shape, parts, worn, chains, { surface, centre, r, random
         const path = [];
         for (let k = 0; k <= 10; k += 1) {
           const s = -0.58 + (0.92 * k) / 10;
-          path.push(at(Math.abs(s), s < 0 ? Math.PI : 0, 0.09 + 0.03 * Math.sin((k / 10) * Math.PI)).point);
+          path.push(at(Math.abs(s), s < 0 ? Math.PI : 0, 0.12 + 0.04 * Math.sin((k / 10) * Math.PI)).point);
         }
         addHairTube(parts, path, {
-          radius: (t) => r * (0.1 + 0.025 * Math.sin(t * Math.PI) - 0.015 * t),
-          sides: 8,
-          flat: 0.7,
+          radius: (t) => r * (0.14 + 0.03 * Math.sin(t * Math.PI) - 0.02 * t),
+          sides: 10,
+          flat: 0.72,
           up: new THREE.Vector3(0, 1, 0),
           v: 1,
         });
@@ -1412,8 +1427,11 @@ function buildHairParts(shape, parts, worn, chains, { surface, centre, r, random
         // Long ringlets hung round the sides and back from just under the cap's edge (not across the face).
         for (let k = 0; k < part.count; k += 1) {
           // Alternately either side, from behind the cheek round to the middle of the back.
-          const wrapped = (k % 2 ? 1 : -1) * (HAIR_MASS.sideFrom + (Math.PI - HAIR_MASS.sideFrom) * (Math.floor(k / 2) / Math.max(1, Math.ceil(part.count / 2) - 1)));
-          const { point } = at(hairLeavePolar(wrapped) - 0.12, wrapped, (shape.cap?.edge ?? 0) + 0.04);
+          // (From `from` rad off the face, framing it, to the middle of the back; rooted `root` rad above the hairline, the curls
+          // falling from high on the head.)
+          const from = part.from ?? HAIR_MASS.sideFrom;
+          const wrapped = (k % 2 ? 1 : -1) * (from + (Math.PI - from) * (Math.floor(k / 2) / Math.max(1, Math.ceil(part.count / 2) - 1)));
+          const { point } = at(hairLeavePolar(wrapped) - (part.root ?? 0.12), wrapped, (shape.cap?.edge ?? 0) + (shape.cap?.crown ?? 0) * 0.5 + 0.04);
           const behind = Math.abs(wrapped) / Math.PI;
           addHairRinglet(parts, chains, point, { length: part.length * r * (0.55 + 0.45 * behind) * (0.9 + 0.2 * random()), r, random, outward: hairOutAndBack(wrapped) });
         }

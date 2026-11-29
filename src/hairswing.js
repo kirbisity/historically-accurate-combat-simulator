@@ -106,11 +106,14 @@ export const HAIR_SWING = {
     // back) and how much more it is damped (curled strands catch on each other).
     texture: { straight: { hold: 1, damp: 1 }, wavy: { hold: 1.3, damp: 1.2 }, curly: { hold: 2, damp: 1.6 }, coily: { hold: 3.5, damp: 2.2 } },
     // The reference the rest is fitted to: loose straight hair hanging 30 cm, a 5 mm sheet, whose gravity-bending number is
-    // `bending` (giving the 0.07 stiffness its swing was set to by eye against film of long hair turning).
-    reference: { length: 0.3, thickness: 0.005, bending: 0.28 },
+    // `bending`, giving it a stiffness of 0.012 a substep: a pull back to its cut of some 1.7 Hz, below its pendulum's (a
+    // 30 cm lock swings at about 0.9 Hz by gravity alone, the cut holding it a little), so a 5 m/s breeze's drag (about 10 m/s²
+    // on such a sheet, hairSwingOf `drag`) lays it out some 40 degrees and its gusts make it stream and flutter. (Fitted first
+    // at 0.07, against film of a turn: a 5 Hz pull to the cut that held long hair to within a centimetre of its rest in any wind.)
+    reference: { length: 0.3, thickness: 0.005, bending: 0.034 },
     // The stiffness per substep runs from `soft` (the gravity-bending number near nothing: it hangs) to `firm` (a short stiff
     // lock that holds its cut and only bounces), as B / (1 + B).
-    soft: 0.02,
+    soft: 0.004,
     firm: 0.25,
     // Velocity lost per substep to the strands rubbing (loose hair settles in about a second; a plait swings on as a rope; a
     // ribbon is damped by the air, not by itself).

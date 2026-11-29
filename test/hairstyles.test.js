@@ -47,7 +47,7 @@ test('the swing follows what the hair is: loose long hair the softest and windie
   const plait = hairSwingOf({ bound: 'plait', thickness: 0.026, texture: 'straight' }, 0.5);
   const bob = hairSwingOf({ bound: 'loose', thickness: 0.005, texture: 'straight' }, 0.07);
   const curl = hairSwingOf({ bound: 'loose', thickness: 0.005, texture: 'curly' }, 0.3);
-  assert.ok(Math.abs(loose.stiffness - 0.07) < 0.005, 'the reference: long loose hair at the stiffness set against film');
+  assert.ok(Math.abs(loose.stiffness - 0.012) < 0.002, 'the reference: long loose hair held to its cut below its own pendulum, free to stream in a breeze');
   assert.ok(plait.stiffness > loose.stiffness && plait.drag < loose.drag / 5 && plait.damping < loose.damping, 'a plait bends less, catches less wind, swings on');
   assert.ok(bob.stiffness > loose.stiffness, 'short hair holds its cut');
   assert.ok(curl.stiffness > loose.stiffness && curl.damping > loose.damping, 'a curl springs and is damped');
