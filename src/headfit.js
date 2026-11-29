@@ -67,9 +67,9 @@ export const HEAD_FIT = {
   under: 0.5,
   closed: 0.3,
   // The most a piece is lowered to its seat, and raised (head radii): a piece drawn high is brought down a centimetre at most
-  // (its own look kept), and a piece is never raised off the head by more than half a head's radius.
+  // (its own look kept), and a piece is never raised off the head by more than about 3.5 cm (a hat drawn at the eyes).
   drop: 0.1,
-  rise: 0.5,
+  rise: 0.35,
   // The most a rigid piece is made larger by, each way (a hat a size or two up: past it the head is too big for it and the
   // skull under it is drawn in), the passes it is fitted in, and the gap (m) it is made to clear the head by.
   most: 1.35,
@@ -174,29 +174,34 @@ function headFitColumn(grid, points, marks, r, soft) {
     for (let t = 0; t < tris.length; t += 9) {
       if (Math.min(tris[t + 2], tris[t + 5], tris[t + 8]) <= z && Math.max(tris[t + 2], tris[t + 5], tris[t + 8]) >= z && Math.max(tris[t], tris[t + 3], tris[t + 6]) > 0) spanning.push(t);
     }
+    // (Each height's meeting, from under the eye up: whether the piece is met, and whether close on the face.)
+    const met = [];
     for (let y = from; y <= to; y += step) {
       const ahead = near(Math.round(y / step));
-      if (ahead === null) continue;
       let hit = Infinity;
-      for (const t of spanning) {
-        if (Math.min(tris[t + 1], tris[t + 4], tris[t + 7]) > y || Math.max(tris[t + 1], tris[t + 4], tris[t + 7]) < y) continue;
-        const along = headFitRayAhead(y, z, tris, t);
-        if (along >= ahead - HEAD_TUCK.reach) hit = Math.min(hit, along);
+      if (ahead !== null) {
+        for (const t of spanning) {
+          if (Math.min(tris[t + 1], tris[t + 4], tris[t + 7]) > y || Math.max(tris[t + 1], tris[t + 4], tris[t + 7]) < y) continue;
+          const along = headFitRayAhead(y, z, tris, t);
+          if (along >= ahead - HEAD_TUCK.reach) hit = Math.min(hit, along);
+        }
+        if (hit > ahead + 2.5 * r) hit = Infinity;
       }
-      if (hit === Infinity || hit > ahead + 2.5 * r) continue;
-      const onFace = hit <= ahead + spec.near * r;
-      if (y < eye - step / 2) {
-        if (!onFace) brim = brim === null ? y : Math.min(brim, y);
-        else if (y <= eye - spec.closed * r && hit <= ahead + spec.visor * r) under = true;
-        continue;
-      }
-      if (y < eye + step / 2 && hit <= ahead + spec.visor * r) atEye = true;
-      brim = brim === null ? y : Math.min(brim, y);
-      if (onFace) {
-        band = band === null ? y : Math.min(band, y);
-        break;
-      }
+      met.push({ y, hit, onFace: hit <= ahead + spec.near * r, close: hit <= ahead + spec.visor * r });
     }
+    // The band: the lowest meeting close on the face from the eye up. The brim: from the band down, as far as the piece is
+    // met at every height without a break (a brim or a peak running down from the band, not a mask or a throat guard
+    // below, with the eye's opening between).
+    const first = met.findIndex((m) => m.y >= eye - step / 2);
+    let at = met.findIndex((m, k) => k >= first && m.onFace && m.hit < Infinity);
+    if (at < 0) at = met.findIndex((m, k) => k >= first && m.hit < Infinity);
+    if (at < 0) continue;
+    if (met[at].onFace) band = band === null ? met[at].y : Math.min(band, met[at].y);
+    let low = at;
+    while (low > 0 && met[low - 1].hit < Infinity) low -= 1;
+    brim = brim === null ? met[low].y : Math.min(brim, met[low].y);
+    if (first >= 0 && met[first].close) atEye = true;
+    if (met.some((m) => m.y <= eye - spec.closed * r && m.close)) under = true;
   }
   return { band, brim, covers: atEye && under };
 }

@@ -1401,9 +1401,8 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       const band = new THREE.Mesh(new THREE.CylinderGeometry(1.07 * r, 1.07 * r, 0.22 * r, 22, 1, true), surface(0x0b0b0d, { roughness: 0.6 }));
       band.material.side = THREE.DoubleSide;
       band.position.y = 0.38 * r;
-      const visor = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * r, 1.2 * r, 0.05 * r, 20, 1, false, Math.PI * 0.22, Math.PI * 0.56), surface(0x0b0b0d, { roughness: 0.25 }));
-      visor.position.set(0.3 * r, 0.28 * r, 0);
-      visor.rotation.z = -0.18;
+      // (Its root at the band's foot: visorPeak.)
+      const visor = visorPeak(r, { inner: 1.07, outer: 1.45, foot: 0.27, tilt: 0.18, thick: 0.05 }, surface(0x0b0b0d, { roughness: 0.25 }));
       const badge = new THREE.Mesh(new THREE.BoxGeometry(0.06 * r, 0.3 * r, 0.24 * r), metal(steel, head.gold ?? 0xd6a743));
       badge.position.set(1.12 * r, 0.7 * r, 0);
       group.add(crown, band, visor, badge);
