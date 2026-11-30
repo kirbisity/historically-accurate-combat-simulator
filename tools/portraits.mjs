@@ -95,7 +95,7 @@ const count = await evaluate(`(async () => {
   const sizes = ${JSON.stringify(SIZES)};
   const men = [
     ...WARRIORS.map((warrior) => ({ key: warrior.key, inputs: warrior.inputs, card: true })),
-    // Each faction's look of a shared unit (factions.js `looks`; roster.js CARDS, key `unit@faction`): a card of its own.
+    // Each faction's look of a shared unit (factions.js looks; roster.js CARDS, keyed unit@faction): a card of its own.
     ...CARDS.filter((card) => card.look).map((card) => ({ key: card.key, inputs: card.inputs, card: true })),
     ...Object.entries(ARMIES).flatMap(([army, { ranks }]) => Object.entries(ranks).map(([rank, spec]) => ({ key: 'rank:' + army + '/' + rank, inputs: rankModel(spec) }))),
     ...pickableSets().map((set) => ({ key: 'set:' + set.kind + '/' + set.key, inputs: boxer.setModel(set.kind, set.key) })),

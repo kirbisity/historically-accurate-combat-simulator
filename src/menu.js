@@ -542,8 +542,8 @@ export function installMenus(game) {
       // Under his name: on horseback or not, his armour, and making your own instead, side by side.
       // (A faction's card says its period too, factions.js: the Iron Pagoda the Jin's of 1115-1234, the banners the Later Jin's.)
       const period = !custom[corner] && POLITIES[shown.faction]?.periods.find((each) => each.key === shown.period);
-      const periodWords = period ? `${SEP}${tname(period.label)}${period.years ? ` ${period.years}` : ''}` : '';
-      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: (custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs)) + periodWords }), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
+      const periodLine = period ? el('span', { className: 'dw-period', textContent: `${tname(period.label)}${period.years ? ` ${period.years}` : ''}` }) : null;
+      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), ...(periodLine ? [periodLine] : []), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
       if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited ? 'menu.versus.edited' : 'menu.versus.yours') }));
     }
     /** A corner given a fighter adjusted or pasted: kept as his own card (`edited`: his kit as given, not re-dressed for the bout). */

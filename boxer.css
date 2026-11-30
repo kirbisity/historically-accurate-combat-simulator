@@ -2458,3 +2458,20 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
   .choices.home-choices .choice { padding: 8px 14px; }
   .home-links .replay-intro { min-height: 40px; }
 }
+
+/* Deadliest Warrior's two levels (factions.js): the regions' row on the top line after the corner's name, the open region's factions under it. */
+.dw-side { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.dw-regions { grid-row: 1; }
+.dw-tabs.dw-factions { grid-row: 2; margin-top: 4px; padding-left: 6px; }
+.dw-stage, .dw-arrow { grid-row: 3; }
+.dw-name { grid-row: 4; }
+/* A card's period (the Jin, the Later Jin...) under his line; on a phone, where the second row takes the room, left out. */
+.dw-name .dw-period { font-size: 12px; opacity: 0.85; }
+@media (max-width: 760px), (max-height: 480px) {
+  .dw-tabs.dw-factions { margin-top: 2px; padding-left: 4px; }
+  .dw-name .dw-period { display: none; }
+}
+/* The custom battle on an upright phone: under the regions' row, a region's factions in two rows (still sideways), not three. */
+@media (max-width: 760px) and (min-height: 640px) {
+  .custom-factions { grid-template-rows: repeat(2, 44px); }
+}
