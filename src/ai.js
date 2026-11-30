@@ -36,7 +36,7 @@ import { exposureOf } from './physics/cover.js';
 import { heatStrain } from './physics/heat.js';
 import { ammoLeft, bowArcFouled, comradeInLane, emptied, sightFrom } from './physics/ranged.js';
 import { rayBlocked } from './physics/terrain.js';
-import { flinchShare, NEAR_MISS } from './physics/suppression.js';
+import { addVolleyShock, flinchShare, NEAR_MISS, VOLLEY_SHOCK, volleyShockFelt, volleyShockShare } from './physics/suppression.js';
 import { dismount, dismountReady, horseHealth, turretLaid } from './physics/mounted.js';
 import { displayMoves, startDisplay } from './physics/display.js';
 
@@ -704,18 +704,20 @@ export const AI = {
   // A squad's men pick the man their own are on, up to this many of them (below).
   engageSlots: 3,
   // How many get at one man at once (waitingTurn): as many as there are places round him at striking distance, each man
-  // keeping his elbow room from the next (AI.elbowRoom room): ⌊2π × (his reach + the man's head) ÷ room⌋, `most` at the
-  // very most, whatever the press of men behind. A katana's ~1.3 m holds two places, a yari's or a naginata's ~2.0 m
-  // three, a pike's five: the long weapons strike from a second ring, between and over the swords' shoulders, and are
-  // counted with them, so two swords in first leave a spear one place and three spears leave a sword none. A man
-  // surrounded is fought by a few at a time: the rest cannot get at him for their own comrades' arms and blades (the
-  // old observation of one against many, that no more than four or five can come at a man at once without fouling one
-  // another; at Polybius's 6 ft a man, the least a swordsman fights in, a sword's reach round him gives four). The rest
+  // a fighting `frontage` m from the next: ⌊2π × (his reach + the man's head) ÷ frontage⌋, `most` at the very most,
+  // whatever the press of men behind. Men closing on one man fight shoulder to shoulder at the frontage a man fights in,
+  // not at the loose elbow room he keeps from his comrades on the move (AI.elbowRoom room, 3.3 m): Polybius (18.30)
+  // gives a legionary fighting with the sword 6 Roman ft (~1.8 m), room to swing and to give ground, the least a
+  // swordsman fights in. So a katana's ~1.3 m holds four places, a yari's or a naginata's ~2.0 m five, a pike's five:
+  // the long weapons strike from a second ring, between and over the swords' shoulders, and are counted with them, so
+  // four swords in first leave a spear one place and five spears leave a sword none. A man surrounded is fought by a
+  // few at a time: the rest cannot get at him for their own comrades' arms and blades (the old observation of one
+  // against many, that no more than four or five can come at a man at once without fouling one another). The rest
   // hold `waitingDistance` m outside his reach and theirs, still and facing him (giving ground to a comrade before them:
   // AI.elbowRoom queue), until a place frees: the man ahead of them falls, is driven back past them, or turns to
   // another. Whoever is nearest his striking distance has the place. (A shooter at range is not at close quarters: not
   // counted, not held. `longest`, m: the longest reach looked for among the men ahead of him.)
-  attackRing: { most: 5, longest: 4.5 },
+  attackRing: { frontage: 1.8, most: 5, longest: 4.5 },
   // Men of a squad (formation.js, a drill with `squad`: Qi Jiguang's) pick the enemy their own are already on: each of them already
   // on him counts as `together` m nearer, up to engageSlots (several on one: the squad's local superiority).
   // A raider held off by one of their wolf-brushes (physics/brush.js) within `held` m (a stride or two) beyond a man's own reach is his to
@@ -2042,7 +2044,7 @@ function lineBlocked(world, fighter, opponent, lineOfFire) {
 /** The places round `opponent` to strike at him from `fighter`'s striking distance (AI.attackRing). */
 export function attackPlaces(fighter, opponent) {
   const striking = reachOf(fighter) + opponent.body.lengths.headRadius;
-  return Math.max(1, Math.min(AI.attackRing.most, Math.floor((2 * Math.PI * striking) / AI.elbowRoom.room)));
+  return Math.max(1, Math.min(AI.attackRing.most, Math.floor((2 * Math.PI * striking) / AI.attackRing.frontage)));
 }
 
 /** Whether a man going for him shoots from range (a bow or a gun in hand, not spent): not at close quarters. */
@@ -3120,17 +3122,21 @@ function keepShock(world, dt) {
   const blasts = [];
   const fired = new Set();
   const fallen = [];
+  const hit = new Set();
   for (let index = world.shockCursor ?? 0; index < events.length; index += 1) {
     const event = events[index];
     // A man of a side cut down: a limb or the head off, or killed outright (AI.recoil).
     const share = event.kind === 'severed' ? AI.recoil.severed : event.kind === 'killed' ? AI.recoil.killed : 0;
     if (share > 0 && world.fighters[event.fighter]) fallen.push([world.fighters[event.fighter], share, world.fighters[event.attacker]]);
+    // A man hit by a missile (an arrow, a ball, a gun's shot), each man once a look: his comrades round him shaken (VOLLEY_SHOCK).
+    if ((event.kind === 'shot' || event.kind === 'arrow') && event.defender !== undefined && world.fighters[event.defender]) hit.add(event.defender);
     if (event.kind !== 'shot' || !event.from || fired.has(`${event.attacker}:${event.time}`)) continue;
     fired.add(`${event.attacker}:${event.time}`);
     blasts.push([event.from[0], event.from[2], world.fighters[event.attacker]]);
   }
   world.shockCursor = events.length;
   for (const [victim, share, killer] of fallen) recoilFrom(world, victim, share, killer);
+  if (VOLLEY_SHOCK.on) for (const id of hit) shakeComrades(world, world.fighters[id]);
   const fade = 0.5 ** (dt / spec.halfLife);
   for (const fighter of world.fighters) {
     if (fighter.startle) fighter.startle *= fade;
@@ -3143,6 +3149,32 @@ function keepShock(world, dt) {
       if (heard > 0) fighter.startle = (fighter.startle ?? 0) + spec.blast * heard * strangeness(fighter, 'gun');
     }
   }
+}
+
+/**
+ * A man hit by a missile: each comrade of his on his feet near him shaken (VOLLEY_SHOCK `hit`, in full within `near` m and
+ * fading to nothing at `within`). Only the men round him are looked at (crowdgrid.js), once for each man hit.
+ */
+function shakeComrades(world, victim) {
+  const spec = VOLLEY_SHOCK;
+  const x = victim.x[P.pelvis * 3];
+  const z = victim.x[P.pelvis * 3 + 2];
+  const shake = (other) => {
+    if (other === victim || other.corner !== victim.corner || other.state !== 'up' || other.fled || other.dormant) return;
+    const apart = Math.hypot(other.x[P.pelvis * 3] - x, other.x[P.pelvis * 3 + 2] - z);
+    if (apart >= spec.within) return;
+    addVolleyShock(world, other, spec.hit * (apart <= spec.near ? 1 : 1 - (apart - spec.near) / (spec.within - spec.near)));
+  };
+  if (!crowdEach(world, x, z, spec.within, shake)) world.fighters.forEach(shake);
+}
+
+/**
+ * Fear from his nerve shaken by fire (VOLLEY_SHOCK `fear`): what he feels of it, the less the more skilled he is (his
+ * courage, discipline and blood the fear model counts itself, fearTarget).
+ */
+export function volleyFear(world, fighter) {
+  if (!(fighter.volleyShock > 0)) return 0;
+  return VOLLEY_SHOCK.fear * volleyShockFelt(world, fighter) * (1 - NEAR_MISS.steady.skill * (fighter.body.skill ?? 0.5));
 }
 
 /** Whether a horse is too far gone to stay on (AI.dismount): badly hurt, or bleeding fast and half way, or lame. A machine never. */
@@ -3386,7 +3418,7 @@ export function fearTarget(world, fighter, nerve, opponent) {
 function fieldFelt(world, fighter) {
   const kept = fighter.fieldFear;
   if (fighter.unperceived && kept && world.time >= kept.at && world.time - kept.at < AI.perceive.appraiseEvery) return kept.terms;
-  const terms = [routFear(world, fighter), companyFear(world, fighter), standingFear(world, fighter), outnumberedFear(world, fighter), generalFear(world, fighter), shockFear(world, fighter)];
+  const terms = [routFear(world, fighter), companyFear(world, fighter), standingFear(world, fighter), outnumberedFear(world, fighter), generalFear(world, fighter), shockFear(world, fighter), volleyFear(world, fighter)];
   fighter.fieldFear = { at: world.time, terms };
   return terms;
 }
@@ -4193,6 +4225,16 @@ function decide(world, fighter, dt) {
     defend: basePlan.defend * Math.exp(-bold.defend * nerve) * (shaky ? 1 - AI.rout.rally.guard : 1),
     heavy: Math.max(0, basePlan.heavy + bold.heavy * nerve),
   };
+  // His nerve shaken by fire (physics/suppression.js VOLLEY_SHOCK): slower to go in, his guard the poorer, standing off
+  // and giving ground to a man coming on, each as shaken as he is; it fades over a few seconds.
+  const shakenBy = fighter.volleyShock > 0 ? volleyShockShare(world, fighter) : 0;
+  if (shakenBy > 0) {
+    const spec = VOLLEY_SHOCK;
+    plan.pressure *= 1 - spec.attack * shakenBy;
+    plan.tempo /= Math.max(0.1, 1 - spec.attack * shakenBy);
+    plan.defend *= 1 - spec.guard * shakenBy;
+    plan.range += spec.give * shakenBy;
+  }
   // In a rage (AI.rage): in on the killer, his guard forgotten, blow after blow, each one loaded.
   if (avenging) {
     const rage = AI.rage;

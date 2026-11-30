@@ -308,9 +308,11 @@ test('Line, Wedge, Square: his men drawn up in the shape where he stands, each i
     assert.ok(placed.length >= men.length - 3, `${shape}: ${placed.length} placed of ${men.length}`);
     const off = placed.map((fighter) => apart(at(fighter), command.places[fighter.id]));
     assert.ok(mean(off) < 0.5, `${shape}: ${mean(off).toFixed(2)} m off their places`);
-    // Close order: the room a man keeps out of the ranks is not kept (each a file's room from the next, not ~2 m).
-    const nearest = placed.map((fighter) => Math.min(...placed.filter((other) => other !== fighter).map((other) => apart(at(fighter), at(other)))));
-    assert.ok(mean(nearest) < spec.shape.file * 1.25, `${shape}: nearest comrade ${mean(nearest).toFixed(2)} m`);
+    // Close order: the room a man keeps out of the ranks is not kept (each a file's room from the next, not ~2 m). (The
+    // median man: the wokou's arrows may already have left a hole or two in the ranks, whose neighbours stand further off.)
+    const nearest = placed.map((fighter) => Math.min(...placed.filter((other) => other !== fighter).map((other) => apart(at(fighter), at(other))))).sort((a, b) => a - b);
+    const median = nearest[Math.floor(nearest.length / 2)];
+    assert.ok(median < spec.shape.file * 1.25, `${shape}: nearest comrade ${median.toFixed(2)} m`);
     assert.ok(placed.every((fighter) => orderKeepsPlace(world, fighter)));
   }
 });

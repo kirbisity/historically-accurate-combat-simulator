@@ -37,6 +37,43 @@
 // line's own "one volley and the bayonet" (Maida, 1806; Wellington's Peninsula infantry) and Oda's volleys from behind the
 // palisade at Nagashino (1575).
 // Here it is not given: whether a volley's flinch lands a charge is what the field makes of the rule (tools/suppression.js).
+//
+// Volley shock (VOLLEY_SHOCK): the flinch is over in a second, before a charge from 8-25 m arrives (1-7 s after the volley);
+// what lasts is the shaken nerve. Du Picq (Battle Studies, 1880): it is the moral effect of fire, not its physical
+// effect, that decides; men are not beaten by the balls that hit them but by the fright of those that go by and of the
+// comrades who fall. Rowland (The Stress of Battle, 2006) found suppression's hold on a man outlasting the fire by
+// seconds: his return fire, his willingness to move, stayed down a while after the rounds stopped. The volley and the
+// bayonet (Maida, 1806; Wellington's lines; Mackay's men at Killiecrankie, 1689, on the receiving end) lived in that
+// window. One rule, every man, every missile:
+// - What shakes him (`fighter.volleyShock`, a level, draining with `halfLife` s): every near miss's weight, as it adds to
+//   his suppression (feelNearMiss: the same passWeight × passFalloff, so an arrow's whizz is next to nothing and a ball's
+//   crack a great deal), and each comrade hit by a missile near him (`hit` in full within `near` m, fading to nothing at
+//   `within`; noted from the hits as they come, ai.js keepShock: casualties are casualties, an arrow's as a ball's).
+// - What he feels of it (volleyShockFelt): level² / (level² + `scale`²): a volley's weight, not one round (du Picq's mass:
+//   a stray ball by a man's ear is a fright, a volley that puts down the men beside him is another thing).
+// - The man himself (volleyShockShare): × steadyUnderFire, the same as the flinch (skill, discipline, his armour's courage,
+//   his blood up, running in; fear makes it worse): a veteran in armour shakes far less than a levy.
+// - What it does (ai.js, the man played excepted: his own master): his willingness to go in (`attack` of his pressing gone,
+//   his pace slowed as much), his guard (`guard` of its chance gone), his ground (he stands `give` m further off, giving
+//   ground to a man coming on), each in proportion; and it is fear (`fear` × what he feels, × his want of skill: the fear
+//   model has courage, discipline and blood of its own), which may tip him past breaking (the rout's own path).
+// What the field makes of it (tools/suppression.js volley, 12 v 12, 8 seeds, 2026-11-30): a 12-ball volley leaves the foot a
+// mean level of ~1.5-2.6 (about one close ball each and the odd comrade hit), shaken ~0.2-0.35 just after it (samurai ~0.1);
+// by the time a charge from 14 m meets them (~4 s) ~0.2, from 25 m (~6.5 s) next to nothing. It lands the charge a little
+// better at 5 m (ashigaru yari: 51/30 down where 47/40, more broke); at 14-25 m nothing beyond the noise. Not tuned up to it.
+export const VOLLEY_SHOCK = {
+  // Off (a tool's control run, tools/suppression.js): nothing is added, nothing is felt.
+  on: true,
+  halfLife: 4,
+  scale: 2,
+  hit: 1.5,
+  near: 1.5,
+  within: 5,
+  attack: 0.7,
+  guard: 0.5,
+  give: 1.2,
+  fear: 0.5,
+};
 
 import { soundEvent } from '../audio/log.js';
 import { P } from '../body.js';
@@ -122,6 +159,32 @@ export function suppressionLevel(world, fighter) {
   return fighter.suppressed * 0.5 ** ((world.time - fighter.suppressedAt) / NEAR_MISS.halfLife);
 }
 
+/** His volley shock now (the level, drained since it was last added to). */
+export function volleyShockLevel(world, fighter) {
+  if (!(fighter.volleyShock > 0)) return 0;
+  return fighter.volleyShock * 0.5 ** ((world.time - fighter.volleyShockAt) / VOLLEY_SHOCK.halfLife);
+}
+
+/** What he feels of his volley shock, 0..1, before his steadiness (VOLLEY_SHOCK scale). */
+export function volleyShockFelt(world, fighter) {
+  if (!(fighter.volleyShock > 0)) return 0;
+  const level = volleyShockLevel(world, fighter);
+  return (level * level) / (level * level + VOLLEY_SHOCK.scale * VOLLEY_SHOCK.scale);
+}
+
+/** How shaken he is, 0..1 (VOLLEY_SHOCK: what he feels of it × how steady he is under fire). */
+export function volleyShockShare(world, fighter) {
+  if (!(fighter.volleyShock > 0)) return 0;
+  return Math.min(1, volleyShockFelt(world, fighter) * steadyUnderFire(world, fighter));
+}
+
+/** Add `weight` to his volley shock (a near miss's weight, a comrade hit beside him). */
+export function addVolleyShock(world, fighter, weight) {
+  if (!VOLLEY_SHOCK.on || !(weight > 0) || fighter.body.gear.machine) return;
+  fighter.volleyShock = volleyShockLevel(world, fighter) + weight;
+  fighter.volleyShockAt = world.time;
+}
+
 /** What he feels of his suppression now, 0..1 (steadiness included). */
 export function suppressedShare(world, fighter) {
   const level = suppressionLevel(world, fighter);
@@ -150,6 +213,8 @@ export function feelNearMiss(world, fighter, weight, { at = null, dir = null, sp
   if (fighter.player && world.ear && at && speed > NEAR_MISS.ballFrom) soundEvent(world, 'whizz', { at, speed, closest: miss, who: fighter.id });
   fighter.suppressed = suppressionLevel(world, fighter) + weight;
   fighter.suppressedAt = world.time;
+  // (And it shakes him, for longer than the flinch: VOLLEY_SHOCK.)
+  addVolleyShock(world, fighter, weight);
   // (Shot at: his side is under fire, ai.js reads it, as a hit's.)
   fighter.underFireAt = world.time;
   (world.underFire ??= {})[fighter.corner] = world.time;
