@@ -561,6 +561,7 @@ export const NAMES_KIT = {
   'Kanabo': '金棒',
   'Wolf-tooth mace': '狼牙棒',
   'Flanged mace': '骨朵',
+  'Lead maul': '铅槌',
   'Champi': '星锤',
   'Sabre': '马刀',
   'Kilij': '基利杰弯刀',

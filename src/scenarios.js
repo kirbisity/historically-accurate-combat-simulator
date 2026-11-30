@@ -1027,8 +1027,12 @@ const AGINCOURT = {
   // sinking at every step. Here 55 m of it (the floor's length, `front.french`): as long as a battle can be drawn.
   arena: { halfX: 50, halfZ: 11.5 },
   // Thirty-five: thirty archers and five men-at-arms (the war hammer stands for the poleaxe): six archers to a man-at-arms,
-  // as the host had five or six.
-  english: { archer: 30, men: { longsword: 3, warhammer: 2 } },
+  // as the host had five or six. The men-at-arms most with the poleaxe, the English man-at-arms' weapon on foot (was three
+  // swords and two: the user's call, 2026-11-30). Of the archers, two in five (`maul`) carry the lead maul they drove the
+  // stakes in with at their belts in place of the falchion (WEAPONS.maul): the mallets were the company's, not every man's;
+  // the archers who went in among the French in the mud did it with these, hatchets and swords. Spread through both wings and
+  // every rank (`maulEvery`: the first `maul` of every five, in cast order).
+  english: { archer: 30, men: { longsword: 1, warhammer: 4 }, maul: 2, maulEvery: 5 },
   // Thirty-five: twenty-eight men-at-arms on foot, three lances on the wings (the cavalry wings were ~1,000 of the host,
   // and fewer mounted when the charge went in), four crossbowmen behind. Of the men-at-arms, the knights and esquires
   // in full harness (`foot`) and the men of their retinues in what a lesser man-at-arms had in 1415, a brigandine or a
@@ -1074,6 +1078,12 @@ function agincourtLayout() {
     layout.push([men.rows[row] ?? row * 1.2, ((index % men.perRow) - (men.perRow - 1) / 2) * men.every]);
   }
   return layout;
+}
+
+/** Agincourt's archers: the longbow, a share with the lead maul at the belt (AGINCOURT.english `maul`), the rest the falchion. */
+function agincourtArchers(random) {
+  const { archer, maul, maulEvery } = AGINCOURT.english;
+  return company({ longbow: archer }, (style) => englishArcher(random, style)).map((man, index) => (index % maulEvery < maul ? { ...man, arms: { second: 'maul' } } : man));
 }
 
 /** Agincourt's works: the mud over the whole field, the woods closing it in, the stakes before the archers. */
@@ -1173,7 +1183,7 @@ const AGINCOURT_LEVEL = {
   },
   cast: (random) => ({
     red: [...company(AGINCOURT.french.foot, (style) => frenchKnight(random, style)), ...company(AGINCOURT.french.retinue, (style) => frenchFoot(random, style)), ...company({ crossbow: AGINCOURT.french.crossbow }, (style) => frenchFoot(random, style)), ...company(AGINCOURT.french.horse, (style) => frenchKnight(random, style, { mounted: true }))],
-    blue: [...company({ longbow: AGINCOURT.english.archer }, (style) => englishArcher(random, style)), ...company(AGINCOURT.english.men, (style) => englishManAtArms(random, style))],
+    blue: [...agincourtArchers(random), ...company(AGINCOURT.english.men, (style) => englishManAtArms(random, style))],
   }),
   armies: { red: ['france1415'], blue: ['england'] },
   fighters: [],

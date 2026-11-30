@@ -979,6 +979,21 @@ export const WEAPONS = {
     // A wooden haft ~3 cm through under the star (its `radius` is the star's).
     build: { shaftRadius: 0.015 },
   },
+  // The English archer's lead maul of 1415: the mallet each company carried to drive its sharpened stakes into the ground
+  // before the line, a block of cast lead on an ash haft of some 80 cm, hung at the belt; at Agincourt the archers went in
+  // among the French men-at-arms floundering in the mud with these, with hatchets and swords (the Gesta Henrici Quinti and
+  // the chroniclers: "mallets of lead"). A heavy head (~1.5 kg of lead, ~2 kg with the haft: heavier than a flanged mace's),
+  // swung one-handed. Its face is broad and the metal soft: it spreads under the blow (a longer contact, `contactSeconds`, as
+  // oak's) and drives less of it through plate than a flange's edge does (`crush` 0.45, under the mace's 0.55); what it has
+  // is weight, to knock a man down. (`balance`: the head's 1.5 kg at ~0.68 m out, the haft's 0.5 kg at ~0.3 m: 0.58 m.)
+  maul: {
+    art: 'artCrushOne',
+    label: 'Lead maul', hands: 'one', length: 0.74, strikeFrom: 0.62, handle: 0.12, mass: 2.0, balance: 0.58, radius: 0.045,
+    harm: { swing: { blunt: 1.4 }, thrust: { blunt: 0.35 } },
+    contactSeconds: 0.006, rotation: 1.05, wrist: { omega: 12, zeta: 0.85 }, threat: 3.8, crush: 0.45,
+    // An ash haft ~3 cm through under the head (its `radius` is the lead block's).
+    build: { shaftRadius: 0.016 },
+  },
   // The steppe sabre (the Mongol's, the Ming northern horse's): a long,
   // gently curved single edge for the draw cut, its back bowed 6 cm off the
   // line of the grip at the point (`curve`: BLADES.slice, sliceGain). The

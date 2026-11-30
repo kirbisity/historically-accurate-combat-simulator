@@ -2131,6 +2131,25 @@ export const STYLES = {
     plans: { pressure: 1.3, brawler: 1.1, counter: 0.6, outboxer: 0.4 },
     pressure: 0.25,
   },
+  // The English archer's lead maul, drawn from his belt once the bow is let fall (no shield): the heavy mallet swung overhead
+  // and from the side at men down in the mud. A kit's sidearm (loadout.js KIT_ARMS.archer), with no character of its own in
+  // the menus (`hidden`).
+  maul: {
+    label: 'Lead maul', hidden: true, weapon: 'maul', fallback: 'mix',
+    cadence: { work: 1, move: 0.85, burst: 0.55, mobility: 0.45 },
+    stance: { blade: 0.45, crouch: 0.06, width: 1.15, lean: 0.12, guardHeight: 0 },
+    weaponGuard: { hand: [0.1, 0.66, -0.14], dir: [0.45, 0.88, 0] },
+    idle: { bounce: 0.2, sway: 0.5, rock: 0.35 },
+    attacks: { maceOverhead: 0.6, maceSide: 0.4 },
+    combos: { 'maceSide maceOverhead': 0.6, 'maceOverhead maceSide': 0.4 },
+    comboChance: 0.35,
+    tempo: 1.35,
+    defences: { weaponBlock: 0.3, stepBack: 0.5, slip: 0.2 },
+    defendChance: 0.5,
+    headMovement: 0.1,
+    plans: { pressure: 1.3, brawler: 1.1, counter: 0.6, outboxer: 0.4 },
+    pressure: 0.25,
+  },
   // Scissor: in scale and a smooth helmet, the left arm cased in a steel
   // tube ending in a crescent blade that parries and slashes, the gladius in the right.
   scissor: {

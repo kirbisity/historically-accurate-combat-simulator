@@ -1290,6 +1290,17 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       }
       break;
     }
+    case 'maul': {
+      // The English archer's mallet: an ash haft, a leather-bound grip, and across its end a block of dull cast lead.
+      const lead = steelMaterial(envMap, { vertexColors: false, color: 0x6a6d72, roughness: 0.7 });
+      group.add(cylinder(0.014, 0.016, -spec.handle, spec.length - spec.radius, wood, 8));
+      group.add(cylinder(0.017, 0.017, -spec.handle, 0.0, leather, 8));
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(spec.radius * 0.8, spec.radius * 0.8, 0.13, 10), lead);
+      head.position.y = spec.length - spec.radius * 0.8;
+      head.rotation.z = Math.PI / 2;
+      group.add(head);
+      break;
+    }
     case 'kilij': {
       // The kılıç: a long blade bowed deep back off the line of the grip (`spec.curve` at the point, as the physics has
       // it: weapons.js sliceGain), bowing on to the point as the physics has it; its last third widened into the yelman, the back
