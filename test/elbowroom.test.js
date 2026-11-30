@@ -21,16 +21,25 @@ function spreadAfter(seconds) {
   return (nearest[2] + nearest[3]) / 2;
 }
 
-test('men out of the ranks spread to their elbow room as they go in, where without it they stay bunched', () => {
-  const kept = spreadAfter(3);
-  const room = AI.elbowRoom.room;
-  AI.elbowRoom.room = 0;
-  let bunched;
+/** spreadAfter with AI.elbowRoom.room set to `room` for the run. */
+function spreadWith(room, seconds) {
+  const kept = AI.elbowRoom.room;
+  AI.elbowRoom.room = room;
   try {
-    bunched = spreadAfter(3);
+    return spreadAfter(seconds);
   } finally {
-    AI.elbowRoom.room = room;
+    AI.elbowRoom.room = kept;
   }
-  assert.ok(kept > 1.5, `median nearest comrade ${kept.toFixed(2)} m with elbow room`);
+}
+
+// Room 2.2 m -> 3.3 m (2026-11-30): this band's median after 5 s 1.85 -> 2.61 m; the battles' loose men over their first
+// 30 s (tools/surround.js --spacing) Sekigahara 1.80 -> 2.29 m, Rhodes 1.67 -> 2.37, Agincourt 1.84 -> 2.20; after their first
+// 12 s, out of the drill's spacing, 1.92 -> 2.48, 1.80 -> 2.69, 2.02 -> 2.63.
+test('men out of the ranks spread to their elbow room as they go in, where without it they stay bunched', () => {
+  const kept = spreadAfter(5);
+  const bunched = spreadWith(0, 5);
+  const before = spreadWith(2.2, 5);
+  assert.ok(kept > 2.2, `median nearest comrade ${kept.toFixed(2)} m with elbow room`);
   assert.ok(kept > bunched * 1.4, `${kept.toFixed(2)} m against ${bunched.toFixed(2)} m without`);
+  assert.ok(kept > before * 1.25, `${kept.toFixed(2)} m against ${before.toFixed(2)} m at the old 2.2 m room`);
 });
