@@ -22,6 +22,7 @@ import { packedColours } from './meshpack.js';
 import { detailReach, PICTURE_TIERS } from './deviceclass.js';
 import { hairPaintKey } from './haircustoms.js';
 import { OUTFITS } from './outfits.js';
+import { sendInstances, uploadTextureRows } from './submitcost.js';
 
 export const CROWD_BATCH = {
   // The switch, for before/after comparison in one page (boxer.crowdBatch).
@@ -656,7 +657,9 @@ export function fillCrowdBodies(view, paint) {
   }
   if (state.frame % 60 === 0) freeRows(state);
   const men = state.men.filter((fighterView) => fighterView.group.visible && fighterView.layers.skin.visible && !fighterView.disposed);
-  let written = false;
+  // (The rows written this frame, first to last: only those are sent to the card, submitcost.js uploadTextureRows.)
+  let first = Infinity;
+  let end = -Infinity;
   for (const fighterView of men) {
     const slot = rowFor(state, fighterView);
     const key = (fighterView.batchKey ??= batchKey(fighterView));
@@ -675,7 +678,10 @@ export function fillCrowdBodies(view, paint) {
     const linear = Boolean(batch.materials[0].userData.linearised);
     if (batch.painted) {
       if (batch.paintLinear !== linear) markPaints(batch, linear);
-      if (writePaints(state, batch, fighterView, slot, linear)) written = true;
+      if (writePaints(state, batch, fighterView, slot, linear)) {
+        first = Math.min(first, slot);
+        end = Math.max(end, slot + 1);
+      }
     }
     // His row written only when he has been posed since (a proxy is posed every other frame, a man lying still not at all).
     if (fighterView.batchPosed !== fighterView.frames) {
@@ -683,22 +689,35 @@ export function fillCrowdBodies(view, paint) {
       const row = slot * ROW_TEXELS * 4;
       for (let bone = 0; bone < BONES.length; bone += 1) multiplyInto(data, row + bone * 16, fighterView.bones[bone].matrixWorld.elements, inverses, bone * 16);
       fighterView.batchPosed = fighterView.frames;
-      written = true;
+      first = Math.min(first, slot);
+      end = Math.max(end, slot + 1);
     }
     if (batch.count === batch.capacity) growBatch(batch);
-    batch.slots.array[batch.count] = slot;
-    batch.tints.array.set(tintFor(fighterView, batch, linear), batch.count * 3);
+    // (His slot and tint written where they differ from what the copy before him there had: a batch whose copies are the
+    // same men in the same order sends neither up again, submitcost.js sendInstances.)
+    const at = batch.count;
+    if (batch.slots.array[at] !== slot) {
+      batch.slots.array[at] = slot;
+      batch.copiesChanged = true;
+    }
+    const tint = tintFor(fighterView, batch, linear);
+    for (let axis = 0; axis < 3; axis += 1) {
+      if (batch.tints.array[at * 3 + axis] === Math.fround(tint[axis])) continue;
+      batch.tints.array[at * 3 + axis] = tint[axis];
+      batch.copiesChanged = true;
+    }
     batch.count += 1;
     for (const prop of fighterView.headProps ?? []) addProp(view, state, key, fighterView, prop);
   }
-  if (written) state.texture.needsUpdate = true;
+  if (end > first) uploadTextureRows(view.renderer, state.texture, first, end);
   for (const [key, batch] of state.batches) {
     for (const mesh of batch.meshes) {
       mesh.visible = batch.count > 0 || batch.warm > 0;
       mesh.geometry.instanceCount = batch.count;
     }
-    batch.slots.needsUpdate = batch.count > 0;
-    batch.tints.needsUpdate = batch.count > 0;
+    sendInstances(batch.slots, batch.count, batch.copiesChanged);
+    sendInstances(batch.tints, batch.count, batch.copiesChanged);
+    batch.copiesChanged = false;
     // The figure shade of the open air, laid on a batch's materials as on the men's (looks/kit.js), now and then.
     if (batch.count && state.frame % 30 === 1) paint.shade(view, batch.materials);
     if (!batch.count && batch.template.users <= 0) {
@@ -716,7 +735,7 @@ export function fillCrowdBodies(view, paint) {
     for (const part of batch.parts) {
       part.instanced.count = batch.count;
       part.instanced.visible = batch.count > 0 || batch.warm > 0;
-      if (batch.count) part.instanced.instanceMatrix.needsUpdate = true;
+      sendInstances(part.instanced.instanceMatrix, batch.count, true);
     }
   }
 }
@@ -735,15 +754,47 @@ export function warmCrowdBody(view, fighterView, paint) {
     state.batches.set(key, makeBatch(view, fighterView.template, paint, fighterView));
   }
   for (const prop of fighterView.headProps ?? []) {
-    const propKey = `${key}|${prop.kind}`;
+    const propKey = propLookKey(prop);
     if (!state.props.has(propKey) && prop.worn.parent) state.props.set(propKey, makePropBatch(view, fighterView, prop.worn));
   }
 }
 
-/** A man's worn prop into its batch (by his look and its kind), placed on his head, sized to it. */
+/**
+ * The look a worn prop's batch shares: its kind and what it is drawn of, piece by piece (each piece's vertices, its corners and
+ * its material's kind, colour and picture), not the look of the man under it. A painted batch's men differ in their colours,
+ * so a kit's crest or plume, the same on every man of it, was a batch for each batch of men wearing it (29 draw calls for some
+ * ten props at a hundred-man battle's clash); one prop's men are all drawn in one. Found once a prop (its pieces are made with
+ * it and never changed).
+ */
+function propLookKey(prop) {
+  prop.lookKey ??= pieceLookKey(prop.kind, prop.worn);
+  return prop.lookKey;
+}
+
+/** What an object is drawn of, piece by piece, under `kind` (propLookKey): two objects of one key draw alike but for size. */
+export function pieceLookKey(kind, object) {
+  const pieces = [];
+  object.traverseVisible((mesh) => {
+    if (!mesh.isMesh || mesh.userData.outline) return;
+    const geometry = mesh.geometry;
+    const material = mesh.material;
+    // (Colours in its vertices: their sum, to the third place, tells two paintings of one shape apart.)
+    const colours = geometry.attributes.color?.array;
+    let painted = null;
+    if (colours) {
+      painted = 0;
+      for (let at = 0; at < colours.length; at += 1) painted += colours[at] * ((at % 3) + 1);
+      painted = Math.round(painted * 1000);
+    }
+    pieces.push([geometry.attributes.position?.count ?? 0, geometry.index?.count ?? 0, material?.type, material?.color?.getHexString?.() ?? null, material?.map?.uuid ?? null, painted, material?.metalness ?? null]);
+  });
+  return JSON.stringify([kind, pieces]);
+}
+
+/** A man's worn prop into its batch (by its own look: propLookKey), placed on his head, sized to it. */
 function addProp(view, state, key, fighterView, prop) {
   if (!prop.worn.visible || !prop.worn.parent) return;
-  const propKey = `${key}|${prop.kind}`;
+  const propKey = propLookKey(prop);
   let batch = state.props.get(propKey);
   if (batch && batch.owner.disposed) {
     disposePropBatch(view, batch);
@@ -794,6 +845,7 @@ export function applyPictureTier(view, tier, rows, hold = false) {
   NEAR_FACES.demote = PICTURE_WRITTEN.faces.demote * reach;
   NEAR_FACES.most = Math.min(PICTURE_WRITTEN.faces.most, picture.nearFaces);
   CROWD_VIEW.armsShadow = picture.armsShadow;
+  CROWD_VIEW.looseKit = picture.looseKit;
   CROWD_BATCH.looks = picture.batchLooks;
   CROWD_BATCH.steel = picture.batchSteel;
   CROWD_BATCH.body = picture.batchBody;

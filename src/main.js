@@ -63,7 +63,7 @@ import { createLoadProgress, LOAD, runStepsOver, stepsOf } from './loadsteps.js'
 import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from './shaderprime.js';
 import { createLoadScreen } from './loadscreen.js';
 import { installMenuBackdrop } from './menubackdrop.js';
-import { tableOn } from './tableduel.js';
+import { largeBattleOf, tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { sheetPortrait } from './portraits.js';
@@ -590,7 +590,7 @@ function* newBoutSteps() {
   // settings, else the device's own start, deviceclass.js. Part of the setup, never changed mid-bout: the fight's outcome
   // reads no clock.)
   Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode, simQuality: pictureTier() });
-  // (A custom battle of more than CUSTOM_BATTLE tableFrom men is fought as a large one, tableduel.js tableOn: createSim.)
+  // (Any battle of more than seventy men is fought as a large one, tableduel.js largeBattleOf: createSim.)
   state.world = createSim(setup, scenario);
   // (boxer.record: the bout's setup and everything that reaches it, step by step, for a replay headless: sim.js createRecorder.)
   state.recorder = state.recordBouts ? { world: state.world, recorder: createRecorder(setup, { orders: () => state.orders, world: state.world, hashEvery: state.recordBouts.hashEvery }) } : null;
@@ -3988,6 +3988,9 @@ function enterStoryWorld(setup, { paused = false } = {}) {
   state.playSide = corner;
   state.lead = { red: 0, blue: 0, [corner]: setup.fighters.slice(0, setup.player).filter((entry) => entry.corner === corner).length };
   state.world = createWorld(setup.fighters, setup.options);
+  // (A chapter's battle of more than seventy men is fought as a large one: tableduel.js largeBattleOf; its budget the device's tier, detailload.js.)
+  state.world.largeBattle = largeBattleOf(state.world);
+  state.world.simQuality = pictureTier();
   // (The scene is the view's; a battle's `options.place` may be only its climate's key.)
   const place = setup.view?.scene ?? setup.options.place ?? 'field';
   // (A place that can be walked has its weather by the day: the same in the battle as on the walk before and after it.)
@@ -6154,6 +6157,8 @@ const boxer = window.boxer = {
     document.body.classList.remove('sheet');
     const entries = setup.fighters.map(({ inputs, corner }) => ({ inputs: normaliseInputs(structuredClone(inputs)), corner }));
     state.world = createWorld(entries, setup.options);
+    state.world.largeBattle = largeBattleOf(state.world);
+    state.world.simQuality = pictureTier();
     clearGore(scene);
     setPlace(scene, setup.view.scene, setup.options.arena, setup.view.weather);
     Object.assign(scene.orbit, setup.view.camera);

@@ -158,8 +158,8 @@
    "tables": [
     "TABLE_DUEL"
    ],
-   "bytes": 534,
-   "sha256": "6952bbd6add8df9c",
+   "bytes": 549,
+   "sha256": "9c04a5fbcad29fc8",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -251,8 +251,8 @@
    "tables": [
     "CUSTOM_BATTLE"
    ],
-   "bytes": 5256,
-   "sha256": "db2a7dd416776fec",
+   "bytes": 5236,
+   "sha256": "ed9f97834f040d05",
    "nonFinite": 0,
    "omitted": 2,
    "omittedExamples": [

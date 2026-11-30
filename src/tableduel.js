@@ -39,6 +39,9 @@ import { WORLD } from './physics/config.js';
 const LEAN = { fearMap: true, foeFrom: 10, focusEvery: 1, farEvery: 0.4, markFor: 0.5, poseBeat: true, shotPose: true, unseenEvery: 0.05, poseFar: true, horseFar: true };
 
 /**
+ * `from`: the men in all past which a battle is a large one (largeBattleOf): seventy, what nearly every set battle is drawn up
+ * with or under, so those fight as they did; anything bigger (a story chapter's seventy-two to ninety, the set battle before
+ * Pyongyang's walls at seventy-three, a side mustered larger, a custom battle) has the tiers.
  * `far` m: how far from the man played and from the camera's eye an exchange must be, besides unperceived (out of the camera's
  * frame or past AI.perceive's `sharp`, 25 m, and not on him): past arm's length and a few strides, out of Hall's public distance. `reach` m: hips apart within which two men at each other are at grips. `meanSeconds`: how long
  * such an exchange lasts on average (fitted, tools/tableduel.js, four seeds, 30 s, men down (red, blue): Sarhu at 600 men 98/16.5 with
@@ -55,14 +58,22 @@ const LEAN = { fearMap: true, foeFrom: 10, focusEvery: 1, farEvery: 0.4, markFor
  * more than a bout alone; fitted as `meanSeconds` is (Sarhu at 600 men, two seeds, 30 s, before a man going down was kept from being put down again: men down (red, blue) at 30 s 105/18.5 at 4,
  * 96/23.5 at 2.5, against 103/13.5 in the physics alone).
  */
-export const TABLE_DUEL = { enabled: false, far: 12, reach: 2.6, meanSeconds: 18, collapse: 2.5, recheck: 0.5, ghostEvery: 0.5, ghostCheck: 6, shooterEvery: 0, inFull: 60, keep: 0.8, near: 4, sharpness: 4, ...LEAN };
+export const TABLE_DUEL = { enabled: false, from: 70, far: 12, reach: 2.6, meanSeconds: 18, collapse: 2.5, recheck: 0.5, ghostEvery: 0.5, ghostCheck: 6, shooterEvery: 0, inFull: 60, keep: 0.8, near: 4, sharpness: 4, ...LEAN };
 
 /**
  * Whether the table, and the far tiers' cheaper ways with it, are on in this world: everywhere (TABLE_DUEL.enabled, the tools' and
- * tests' switch), or in a battle big enough to need them (`world.largeBattle`: a custom battle of more than CUSTOM_BATTLE
- * `tableFrom` men, main.js).
+ * tests' switch), or in a battle big enough to need them (`world.largeBattle`: largeBattleOf).
  */
 export const tableOn = (world) => TABLE_DUEL.enabled || Boolean(world.largeBattle);
+
+/**
+ * Whether a battle's world is big enough to be fought as a large one: more than TABLE_DUEL `from` men in all. Any battle, a set
+ * one, a story chapter's or the player's own (the user's call, 2026-11-30; until then only a custom battle was): what makes
+ * the far tiers worth their approximations is how many men there are, not which screen the battle was chosen on. Asked as the
+ * world is made (sim.js createSim, a story battle's world: story/runner.js, main.js); a duel, a team fight and a level-mode
+ * stage are never asked.
+ */
+export const largeBattleOf = (world) => world.fighters.length > TABLE_DUEL.from;
 
 /**
  * `far` and `inFull` as the world has them now: shrunk by its `detailShare` (detailload.js: the modelled cost of its steps

@@ -32,14 +32,12 @@ export const CUSTOM_BATTLE = {
   storageKey: 'gladiator.customBattle.v1',
   // The men a side, and both together, at most: on each ground no more than its sides' zones hold at `packing` m² a man
   // (a block's 1 m files by 1.2 m ranks; groundCaps): the meadow a hundred a side, the open field the whole 500. Past
-  // `tableFrom` men in all (the biggest set battles, about seventy) the battle is fought as a large one: the exchanges far
-  // from the man played and the camera decided by the table, the men there posed and thought for more cheaply
-  // (tableduel.js tableOn; main.js).
+  // seventy men in all it is fought as a large one, as any battle is (tableduel.js TABLE_DUEL `from`, largeBattleOf): the
+  // exchanges far from the man played and the camera decided by the table, the men there posed and thought for more cheaply.
   // Never fewer than `least`, the caps every ground had before (the biggest set battle's side, about seventy in all).
   caps: { side: 500, total: 500 },
   least: { side: MUSTER.cap, total: 70 },
   packing: 1.2,
-  tableFrom: 70,
   // The ground: the places a battle is fought in, each with the floor and the camera its set battles have there
   // (scenarios.js, drawn apart: the riders' room to charge and wheel; the town, the water town and the port only as wide
   // as their house fronts, shops and containers leave), `icon` (uiicons.js) for its card where it has no picture.

@@ -8,6 +8,7 @@
 import { BONE, BONES, frameMatrix } from './rig.js';
 import { hairPaintKey } from './haircustoms.js';
 import { OUTFITS } from './outfits.js';
+import { sendInstances } from './submitcost.js';
 
 export const CROWD_VIEW = {
   // Builds this close (cm of height, BMI points) share a template: the bones
@@ -30,6 +31,9 @@ export const CROWD_VIEW = {
   // man is (the picture as designed); 'withMan', only the copies whose man casts his own shadow (within `shadowDistance`, in
   // the shadow map), the rest drawn in a second mesh of the batch that casts none.
   armsShadow: 'all',
+  // What lies or flies loose on the field (deviceclass.js PICTURE_TIERS `looseKit`): 'own', each its own model; 'batch', a copy
+  // in its kind's batch (looseKitBatched), casting only within `shadowDistance` of the camera, as a man there does.
+  looseKit: 'own',
   // Beyond this (m) a man is drawn with his far body, a fifth of the
   // triangles: at 12 m he is a hundred pixels tall and the lost detail is
   // finer than that. Kept far until 1.5 m inside it (`lodMargin`), so a man
@@ -768,6 +772,7 @@ export class CrowdBatch {
       // (The copies that cast no shadow, where some do not: made the first time one is asked for.)
       if (part.plain) part.plain = this.remade(part, part.plain, false);
     }
+    if (this.caster) this.caster = this.remade(this.casterPart, this.caster, true);
   }
 
   /** A part's instanced mesh at the batch's capacity, the copies of `old` (grown in the middle of a frame) carried over (else they draw at the origin for a frame). */
@@ -776,11 +781,13 @@ export class CrowdBatch {
     if (old) {
       instanced.instanceMatrix.array.set(old.instanceMatrix.array);
       instanced.count = old.count;
+      instanced.visible = old.visible;
       // (And the copies' own tints, where the batch has them: `add`'s `tint`.)
       if (old.instanceColor) {
         instanced.instanceColor = new THREE.BufferAttribute(new Float32Array(this.capacity * 3).fill(1), 3);
         instanced.instanceColor.array.set(old.instanceColor.array);
       }
+      this.scene.userData?.shadowOnly?.delete(old);
       this.scene.remove(old);
       old.dispose?.();
     } else instanced.count = 0;
@@ -797,28 +804,76 @@ export class CrowdBatch {
   begin() {
     this.count = 0;
     this.plainCount = 0;
+    this.casterCount = 0;
   }
 
   /**
    * A copy at `matrix`; `shadow` false: one that casts none (CROWD_VIEW.armsShadow 'withMan': its man casts none). `tint`
-   * (a THREE.Color): the copy's steel drawn in the batch's steel times it (a horse's armour in its rider's finish); a batch
-   * given one must be given one for every copy.
+   * (a THREE.Color): the copy's steel drawn in the batch's steel times it; or a function of the part giving each part's own
+   * (a horse's tack, horseview.js horseTackTints); a batch given one must be given one for every copy.
+   *
+   * Where only some copies cast and the shadow pass can draw a mesh the picture does not (the scene's `shadowOnly`,
+   * shadowcache.js), every copy is drawn in the picture by `plain`, a part's mesh that casts none, and the casting copies
+   * are drawn in the shadow maps by `caster`, one mesh of every casting part's shape together (a shadow map takes only
+   * depth, whatever the material): a draw call a part in the picture, where a batch whose copies both cast and did not was
+   * two, and one in each shadow map for the batch, where it was one a part (a spear of four materials, four). Without it,
+   * the casting copies are in `instanced` and the rest in `plain`, both drawn in the picture.
    */
   add(matrix, shadow = true, tint = null) {
+    if (this.shadowApart()) {
+      if (this.plainCount === this.capacity || (shadow && this.casterCount === this.capacity)) this.grow();
+      for (const part of this.parts) writeCopy((part.plain ??= this.remade(part, null, false)), this.plainCount, matrix, part, tint);
+      this.plainCount += 1;
+      if (shadow) {
+        writeCopy(this.casterMesh(), this.casterCount, matrix, null, null);
+        this.casterCount += 1;
+      }
+      return;
+    }
     const plain = !shadow && CROWD_VIEW.armsShadow === 'withMan' && this.parts.some((part) => part.castShadow);
     if ((plain ? this.plainCount : this.count) === this.capacity) this.grow();
-    const at = plain ? this.plainCount : this.count;
-    for (const part of this.parts) {
-      const target = plain ? (part.plain ??= this.remade(part, null, false)) : part.instanced;
-      target.setMatrixAt(at, matrix);
-      if (tint) {
-        // (Made here at the batch's capacity: three's own is made at the mesh's count, which is none until the frame's end.)
-        target.instanceColor ??= new THREE.BufferAttribute(new Float32Array(this.capacity * 3).fill(1), 3);
-        target.setColorAt(at, part.material.metalness >= CROWD_VIEW.steelMetalness ? tint : (crowdWhite ??= new THREE.Color(1, 1, 1)));
-      }
-    }
+    for (const part of this.parts) writeCopy(plain ? (part.plain ??= this.remade(part, null, false)) : part.instanced, plain ? this.plainCount : this.count, matrix, part, tint);
     if (plain) this.plainCount += 1;
     else this.count += 1;
+  }
+
+  /** Whether the casting copies are drawn in the shadow maps alone (`add`): some may not cast, and the scene can. */
+  shadowApart() {
+    return CROWD_VIEW.armsShadow === 'withMan' && Boolean(this.scene.userData?.shadowOnly) && this.parts.some((part) => part.castShadow);
+  }
+
+  /** The batch's shadow mesh (`add`): every casting part's shape in one geometry, made the first time it is wanted. */
+  casterMesh() {
+    if (this.caster) return this.caster;
+    const casting = this.parts.filter((part) => part.castShadow);
+    const vertices = casting.reduce((sum, part) => sum + part.geometry.attributes.position.count, 0);
+    const position = new Float32Array(vertices * 3);
+    const index = [];
+    let at = 0;
+    for (const part of casting) {
+      const geometry = part.geometry;
+      const from = geometry.attributes.position;
+      for (let vertex = 0; vertex < from.count; vertex += 1) {
+        position[(at + vertex) * 3] = from.getX(vertex);
+        position[(at + vertex) * 3 + 1] = from.getY(vertex);
+        position[(at + vertex) * 3 + 2] = from.getZ(vertex);
+      }
+      const own = geometry.index;
+      const total = own ? own.count : from.count;
+      const end = Math.min(total, geometry.drawRange.start + geometry.drawRange.count);
+      for (let corner = geometry.drawRange.start; corner < end; corner += 1) index.push(at + (own ? own.getX(corner) : corner));
+      at += from.count;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setIndex(new THREE.BufferAttribute(vertices > 65535 ? Uint32Array.from(index) : Uint16Array.from(index), 1));
+    // (Only which faces it casts from is read off a material in a shadow pass: the most of the casting parts' own.)
+    const sides = casting.map((part) => part.material.shadowSide ?? part.material.side);
+    const side = sides.includes(THREE.DoubleSide) ? THREE.DoubleSide : sides[0] ?? THREE.FrontSide;
+    this.casterPart = { geometry, material: new THREE.MeshBasicMaterial({ side, colorWrite: false }) };
+    this.caster = this.remade(this.casterPart, null, true);
+    this.caster.visible = false;
+    return this.caster;
   }
 
   grow() {
@@ -828,6 +883,7 @@ export class CrowdBatch {
       part.instanced.count = this.count;
       if (part.plain) part.plain.count = this.plainCount;
     }
+    if (this.caster) this.caster.count = this.casterCount;
     this.allocate();
   }
 
@@ -836,14 +892,20 @@ export class CrowdBatch {
       part.instanced.count = this.count;
       // (Nothing in it: not drawn at all, where an instanced mesh of no copies is still a call.)
       part.instanced.visible = this.count > 0;
-      if (this.count) part.instanced.instanceMatrix.needsUpdate = true;
-      if (this.count && part.instanced.instanceColor) part.instanced.instanceColor.needsUpdate = true;
+      sendCopies(part.instanced, this.count);
       if (!part.plain) continue;
       part.plain.count = this.plainCount;
       part.plain.visible = this.plainCount > 0;
-      if (this.plainCount) part.plain.instanceMatrix.needsUpdate = true;
-      if (this.plainCount && part.plain.instanceColor) part.plain.instanceColor.needsUpdate = true;
+      sendCopies(part.plain, this.plainCount);
     }
+    if (!this.caster) return;
+    // (Hidden from the picture, shown for the shadow pass alone: shadowcache.js.)
+    this.caster.count = this.casterCount;
+    this.caster.visible = false;
+    const only = this.scene.userData?.shadowOnly;
+    if (this.casterCount > 0) only?.add(this.caster);
+    else only?.delete(this.caster);
+    sendCopies(this.caster, this.casterCount);
   }
 
   dispose() {
@@ -856,7 +918,47 @@ export class CrowdBatch {
       }
       part.geometry.dispose();
     }
+    if (this.caster) {
+      this.scene.userData?.shadowOnly?.delete(this.caster);
+      this.scene.remove(this.caster);
+      this.caster.dispose?.();
+      this.casterPart.geometry.dispose();
+      this.casterPart.material.dispose();
+    }
   }
+}
+
+/** A copy's matrix and tint written into `target` at `at` (CrowdBatch.add), each only where it differs from what was there. */
+function writeCopy(target, at, matrix, part, tint) {
+  // (A batch whose copies all lie where they lay is then not sent to the card again: submitcost.js sendInstances.)
+  if (!sameMatrixAt(target.instanceMatrix.array, at, matrix.elements)) {
+    target.setMatrixAt(at, matrix);
+    target.copiesChanged = true;
+  }
+  if (!tint) return;
+  // (Made here at the batch's capacity: three's own is made at the mesh's count, which is none until the frame's end.)
+  target.instanceColor ??= new THREE.BufferAttribute(new Float32Array(target.instanceMatrix.count * 3).fill(1), 3);
+  const colour = typeof tint === 'function' ? tint(part) : part.material.metalness >= CROWD_VIEW.steelMetalness ? tint : (crowdWhite ??= new THREE.Color(1, 1, 1));
+  const held = target.instanceColor.array;
+  if (held[at * 3] !== Math.fround(colour.r) || held[at * 3 + 1] !== Math.fround(colour.g) || held[at * 3 + 2] !== Math.fround(colour.b)) {
+    target.setColorAt(at, colour);
+    target.coloursChanged = true;
+  }
+}
+
+/** Whether the matrix at copy `at` of an instanced mesh's array is already `elements` (as the array's single floats hold it). */
+function sameMatrixAt(array, at, elements) {
+  const from = at * 16;
+  for (let index = 0; index < 16; index += 1) if (array[from + index] !== Math.fround(elements[index])) return false;
+  return true;
+}
+
+/** An instanced mesh's first `count` copies sent to the card where any changed this frame (CrowdBatch.add). */
+function sendCopies(instanced, count) {
+  sendInstances(instanced.instanceMatrix, count, instanced.copiesChanged);
+  if (instanced.instanceColor) sendInstances(instanced.instanceColor, count, instanced.coloursChanged);
+  instanced.copiesChanged = false;
+  instanced.coloursChanged = false;
 }
 
 // What two materials must have alike to be drawn as one (pieceKind): everything three reads off a material but its colour.
@@ -945,6 +1047,15 @@ export function joinedPieces(pieces) {
     material.userData = JSON.parse(JSON.stringify(first.userData ?? {}));
     return { geometry, material, castShadow: entry[0].castShadow, instanced: null, joined: entry.length };
   });
+}
+
+/** Whether loose kit (a dropped weapon or shield, a helmet knocked off) is drawn as copies in its kind's batch (CROWD_VIEW.looseKit). */
+export const looseKitBatched = () => CROWD_VIEW.looseKit === 'batch';
+
+/** Whether a loose copy at (x, y, z) casts a shadow: within the men's shadow reach of the camera (CROWD_VIEW.shadowDistance). */
+export function looseKitCasts(camera, x, y, z) {
+  const at = camera.position;
+  return (x - at.x) ** 2 + (y - at.y) ** 2 + (z - at.z) ** 2 < CROWD_VIEW.shadowDistance ** 2;
 }
 
 /** Start and finish a frame of every crowd batch in a view. */

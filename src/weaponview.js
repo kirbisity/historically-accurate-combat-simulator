@@ -16,7 +16,7 @@ import { arrowSightScale } from './arrowsight.js';
 import { outfitOf } from './outfits.js';
 import { featherDevice, steelMaterial } from './wardrobe.js';
 import { buildArenaShield, buildArenaWeapon } from './arenaview.js';
-import { crowdBatch, CROWD_VIEW } from './crowdview.js';
+import { crowdBatch, CROWD_VIEW, looseKitBatched, looseKitCasts } from './crowdview.js';
 import { BLOOD_VIEW, bloodClear, bloodCreate, bloodDrop, bloodInfo, bloodSite, bloodSpray, bloodTier, bloodUpdate } from './bloodview.js';
 import { BATTLE_FX, BLACK_POWDER, battleFxAddGlint, battleFxArc, battleFxClear, battleFxElectricFlash, battleFxGlint, battleFxPrimary, battleFxShot, battleFxSpark, battleFxUpdate } from './battlefx.js';
 import { roundWoundFace, splitBody } from './woundview.js';
@@ -2885,6 +2885,9 @@ const restScale = new THREE.Vector3(1, 1, 1);
 
 export function updateDebris(view, world) {
   view.pieces ??= new Map();
+  // (Loose kit batched only in a view that draws frames: the story's fallen are drawn once each, into a scene of their own
+  // with no camera, and merged: main.js.)
+  const batching = looseKitBatched() && Boolean(view.camera);
   for (const debris of world.debris ?? []) {
     let mesh = view.pieces.get(debris.id);
     // Picked up: it is in someone's hand now, drawn there.
@@ -2896,8 +2899,17 @@ export function updateDebris(view, world) {
       }
       continue;
     }
-    // A dropped shield: its own mesh, turned as it lies (its frame: across, up, facing out).
+    // A dropped shield: its own mesh, turned as it lies (its frame: across, up, facing out); on the tiers that batch loose
+    // kit (CROWD_VIEW.looseKit), a copy in its kind's batch, casting in flight near the camera and not once it lies flat.
     if (debris.kind === 'shield') {
+      if (batching) {
+        dropLoosePiece(view, debris.id, mesh);
+        // (The batch of that shield carried on the arm, unpainted, as the one dropped is drawn: drawShield's key.)
+        const batch = crowdBatch(view, `shield:${debris.shield}`, () => buildShieldMesh(SHIELDS[debris.shield], view.steelEnv));
+        restMatrix.compose(restAt.set(debris.x[0], debris.x[1], debris.x[2]), restTurn.set(debris.q[0], debris.q[1], debris.q[2], debris.q[3]), restScale);
+        batch.add(restMatrix, !debris.resting && looseKitCasts(view.camera, debris.x[0], debris.x[1], debris.x[2]));
+        continue;
+      }
       if (!mesh) {
         mesh = buildShieldMesh(SHIELDS[debris.shield], view.steelEnv);
         view.scene.add(mesh);
@@ -2947,18 +2959,18 @@ export function updateDebris(view, world) {
     // At rest on the floor, it is drawn with every other of its kind in one
     // instanced batch: a battle's dropped weapons cost a few draw calls, not
     // one per piece per weapon.
-    // (A bow at rest too on the lower tiers, CROWD_VIEW.armsShadow 'withMan': its stave, string and grip lying still are ten
-    // draw calls a bow for as long as the battle lasts, and every fallen archer leaves one.)
-    if (debris.resting && (!spec.bow || CROWD_VIEW.armsShadow === 'withMan')) {
-      if (mesh) {
-        view.scene.remove(mesh);
-        disposeObject(mesh);
-        view.pieces.delete(debris.id);
-      }
-      const batch = crowdBatch(view, `debris:${debris.weapon}:${debris.colour ?? ''}`, () => buildWeaponMesh(debris.weapon, view.steelEnv, debris.colour));
+    // On the tiers that batch loose kit (CROWD_VIEW.looseKit) a bow at rest too, and every weapon still in flight: a bow's
+    // stave, string and grip lying still were ten draw calls a bow for as long as the battle lasted, and one tumbling through
+    // the air, ink and shadows and all, fifty; a matchlock in the air ten and ten more in each shadow map.
+    if (batching || (debris.resting && !spec.bow)) {
+      dropLoosePiece(view, debris.id, mesh);
+      // (Into the batch of that weapon in the hand, drawHeld's key: one model, its origin the grip, so the copies lying and
+      // flying loose and those still held are drawn in the same calls, where each kind was a batch held and a batch loose.)
+      const batch = crowdBatch(view, debris.colour ? `${debris.weapon}:${debris.colour}` : debris.weapon, () => buildWeaponMesh(debris.weapon, view.steelEnv, debris.colour));
       restMatrix.compose(restAt.set(debris.x[0], debris.x[1], debris.x[2]), restTurn.set(debris.q[0], debris.q[1], debris.q[2], debris.q[3]), restScale);
-      // (Lying flat, its shadow is under it: cast only where every copy casts, CROWD_VIEW.armsShadow.)
-      batch.add(restMatrix.multiply(restGrip.makeTranslation(0, -(spec.length - spec.handle) / 2, 0)), false);
+      // (Lying flat, its shadow is under it: cast only where every copy casts, CROWD_VIEW.armsShadow; in flight, near the camera.)
+      const casts = batching && !debris.resting && looseKitCasts(view.camera, debris.x[0], debris.x[1], debris.x[2]);
+      batch.add(restMatrix.multiply(restGrip.makeTranslation(0, -(spec.length - spec.handle) / 2, 0)), casts);
       continue;
     }
     if (!mesh) {
@@ -2973,6 +2985,14 @@ export function updateDebris(view, world) {
     mesh.position.set(debris.x[0], debris.x[1], debris.x[2]);
     mesh.quaternion.set(debris.q[0], debris.q[1], debris.q[2], debris.q[3]);
   }
+}
+
+/** A loose piece's own model let go (it is drawn as a copy in its kind's batch from now on). */
+function dropLoosePiece(view, id, mesh) {
+  if (!mesh) return;
+  view.scene.remove(mesh);
+  disposeObject(mesh);
+  view.pieces.delete(id);
 }
 
 /**

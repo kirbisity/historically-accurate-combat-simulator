@@ -9,7 +9,7 @@
 //                                Japan, twelve horse; the same of Ming and Jurchen on the Sarhu hills), watched as it watches
 //                                them, or with --play the red general played (standing, or fighting with --autopilot)
 //   --scenario=custom            a custom battle on the open field as the page fights one (sim.js createSim: Battle Mode's
-//                                generals and guards, the large-battle tiers past CUSTOM_BATTLE.tableFrom men), each side
+//                                generals and guards, the large-battle tiers past TABLE_DUEL.from men), each side
 //                                N/2 men of its faction in the shares of --mix
 //   --mix=foot,missile,horse     the shares of a custom side (default 30,14,6: the bar's "mixed foot, missile and some horse")
 //   --factions=england,japanese  the custom battle's sides
