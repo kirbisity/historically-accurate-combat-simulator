@@ -21,6 +21,7 @@ import { rigidMergeSwitch, rigidReport } from './rigidmerge.js';
 import { randomCharacter, randomGladiator, varyCharacter } from './cast.js';
 import { addTestUnits, ratingOf, WARRIORS } from './roster.js';
 import { POLITIES, politiesIn, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
+import { emblemHtml, factionEmblem, sideFactionOf, sideHue } from './emblems.js';
 import { builderCharacters, WEAPON_KINDS, weaponCategoryOf } from './pickgroups.js';
 import { installMenus } from './menu.js';
 import { LEVEL_PRESETS, levelPreset } from './levelmode/presets.js';
@@ -336,6 +337,8 @@ const afflictionView = installAfflictions($('#sick'), $('#frost'), $('#stage'));
 const fightControls = installFightControls($('#fight-ui'), {
   world: () => state.world,
   player: () => player(),
+  // (The faction of the side played, for the general's emblem on the player's status: emblems.js.)
+  ownFaction: () => battleFactions(state.world)?.[state.playSide] ?? null,
   orders: () => state.orders,
   // (What changes the world between steps goes through the simulation's actions, recorded: sim.js applyAction.)
   act: (action) => act(action),
@@ -1391,6 +1394,25 @@ function sideName(corner) {
   return name || t(corner === 'red' ? 'fight.redTeam' : 'fight.blueTeam');
 }
 
+/**
+ * The corner the player fights for in Battle Mode (his side: ours drawn blue, theirs red, emblems.js sideHue), or null in a
+ * battle only watched (each side its own corner's colour).
+ */
+const usCorner = () => (state.mode === 'play' && state.world?.battleMode ? state.playSide : null);
+
+// Each battle's sides' factions (for their emblems): the custom battle's own, else the faction most of a side's men are of.
+const sideFactionsOf = new WeakMap();
+function battleFactions(world) {
+  if (!world?.battleMode) return null;
+  let factions = sideFactionsOf.get(world);
+  if (!factions) {
+    const level = levelNow();
+    factions = Object.fromEntries(['red', 'blue'].map((corner) => [corner, level?.factions?.[corner] ?? sideFactionOf(world.fighters.filter((fighter) => fighter.corner === corner).map((fighter) => fighter.body.inputs))]));
+    sideFactionsOf.set(world, factions);
+  }
+  return factions;
+}
+
 /** An element with a class and its text (or children). */
 function summaryEl(tag, className, content = '') {
   const el = document.createElement(tag);
@@ -1421,39 +1443,62 @@ function showSummary(world, verdict) {
   const title = state.scenario ? tname(levelNow()?.title) : null;
   $('#banner-eyebrow').textContent = [title, clock(world.time), verdict.how === 'time' ? t('fight.timeUp') : null].filter(Boolean).join(SEP);
   $('#banner-eyebrow').hidden = false;
-  if (winner) $('#banner-text').replaceChildren(summaryEl('span', `summary-winner ${winner}`, names[winner]), t('fight.holdField'));
+  // Each side in its colour: ours blue and theirs red with a side played, each its corner's when only watched (emblems.js).
+  const us = usCorner();
+  const hue = (corner) => sideHue(corner, us);
+  if (winner) $('#banner-text').replaceChildren(summaryEl('span', `summary-winner ${hue(winner)}`, names[winner]), t('fight.holdField'));
   else $('#banner-text').replaceChildren(t('fight.drawnField'));
   const won = (corner) => (corner === winner ? ' won' : '');
   // The brief: a line a side, what it lost (a nought left out; nothing lost, "unbroken").
   const brief = summaryEl('div', 'summary-brief', ['red', 'blue'].map((corner) => {
     const lost = [['killed', t('fight.brief.killed')], ['wounded', t('fight.brief.wounded')], ['fled', t('fight.brief.fled')]].filter(([field]) => tally[corner][field] > 0);
     return summaryEl('div', 'brief-side', [
-      summaryEl('span', `brief-name ${corner}${won(corner)}`, names[corner]),
+      summaryEl('span', `brief-name ${hue(corner)}${won(corner)}`, names[corner]),
       summaryEl('span', 'brief-figures', lost.length ? lost.map(([field, label]) => `${tally[corner][field]} ${label}`).join(SEP) : t('fight.brief.unbroken')),
     ]);
   }));
   // The tally: each side's figures either side of the labels down the middle, the winner's column the brighter, a nought faint.
-  const cells = [summaryEl('span', `tally-side red${won('red')}`, names.red), summaryEl('span', 'tally-label', ''), summaryEl('span', `tally-side blue${won('blue')}`, names.blue)];
-  const figure = (corner, field) => summaryEl('b', `tally-figure ${corner}${won(corner)}${tally[corner][field] ? '' : ' nil'}`, String(tally[corner][field]));
+  const cells = [summaryEl('span', `tally-side ${hue('red')}${won('red')}`, names.red), summaryEl('span', 'tally-label', ''), summaryEl('span', `tally-side ${hue('blue')}${won('blue')}`, names.blue)];
+  const figure = (corner, field) => summaryEl('b', `tally-figure ${hue(corner)}${won(corner)}${tally[corner][field] ? '' : ' nil'}`, String(tally[corner][field]));
   for (const [field, label] of tallyRows(tally)) cells.push(figure('red', field), summaryEl('span', 'tally-label', label), figure('blue', field));
   const verdictLine = loser
-    ? summaryEl('div', 'summary-verdict', [summaryEl('span', loser, names[loser]), ` ${howBeaten(tally[loser])}`])
+    ? summaryEl('div', 'summary-verdict', [summaryEl('span', hue(loser), names[loser]), ` ${howBeaten(tally[loser])}`])
     : summaryEl('div', 'summary-verdict', t('fight.neitherBroke'));
   const full = [verdictLine, summaryEl('div', 'tally', cells)];
   const facts = notableFacts(world);
   if (facts.length) {
     full.push(summaryEl('div', 'summary-facts', facts.map((fact) => summaryEl('span', 'summary-fact', fact.who
-      ? [summaryEl('span', 'fact-label', fact.label), summaryEl('b', fact.who.corner, tname(fact.name)), summaryEl('b', '', String(fact.count))]
+      ? [summaryEl('span', 'fact-label', fact.label), summaryEl('b', hue(fact.who.corner), tname(fact.name)), summaryEl('b', '', String(fact.count))]
       : [summaryEl('span', 'fact-label', fact.label), summaryEl('b', '', String(fact.count))]))));
   }
   $('#battle-summary').replaceChildren(brief, summaryEl('div', 'summary-full', full));
+  $('#summary-emblems')?.remove();
+  $('#banner-text').before(summaryEmblems(world, winner, hue));
   $('#battle-summary').hidden = false;
   $('#banner').classList.add('summary-mode');
   $('#banner').classList.remove('expanded');
 }
 
+/**
+ * Both sides' emblems over the headline, each ringed in its side's colour (ours blue, theirs red): the winner's large, in a
+ * gilt glow between laurels; the loser's small and dimmed; a draw, both alike. In the order of the tally's columns.
+ */
+function summaryEmblems(world, winner, hue) {
+  const factions = battleFactions(world) ?? {};
+  const row = summaryEl('div', 'summary-emblems');
+  row.id = 'summary-emblems';
+  for (const corner of ['red', 'blue']) {
+    const fate = winner === corner ? 'won' : winner ? 'lost' : '';
+    const emblem = factionEmblem(factions[corner], { ring: hue(corner), className: fate });
+    if (!emblem) continue;
+    row.append(fate === 'won' ? summaryEl('span', 'laurel', [emblem]) : emblem);
+  }
+  return row;
+}
+
 /** The banner back to a plain one (a duel's). */
 function hideSummary() {
+  $('#summary-emblems')?.remove();
   if (!$('#banner-eyebrow').hidden) bannerRedraw = null;
   $('#banner').classList.remove('summary-mode', 'expanded');
   $('#banner-eyebrow').hidden = true;
@@ -1905,11 +1950,11 @@ function drawWorld(dt, drawIt = true) {
   fightMarksClock += dt * (state.paused ? 0 : state.speed * fightPace());
   fightMarks.update(state.mode === 'play' ? world : null, fightMarksClock);
   // (Not over a story scene's figures: nobody there leads a side.)
-  generalMarks.update(story.filming ? null : world);
+  generalMarks.update(story.filming ? null : world, { us: usCorner(), factions: battleFactions(world) });
   // (The toggle only where the rings belong; the rings only when it is on.)
   const battleRings = ringsBelong(world, { filming: story.filming });
   ringToggle.show(battleRings);
-  sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt });
+  sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt, us: usCorner() });
   // The red "!" over a man whose blow at the man played cannot be deflected (perilmark.js).
   perilMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
   // The red dot on the face of a man broken open by the player's big deflect: his to execute (executemark.js).
@@ -2044,6 +2089,12 @@ function renderHud() {
     const general = card.querySelector('.gen');
     const commands = mine && isCommander(world, fighter);
     if (general.hidden === commands) general.hidden = !commands;
+    // (His faction's emblem in our blue ring where the crown was, emblems.js; the crown where his faction is not known.)
+    const faction = commands ? battleFactions(world)?.[corner] ?? null : null;
+    if (commands && general.dataset.faction !== String(faction)) {
+      general.dataset.faction = String(faction);
+      general.querySelector('.gen-mark').innerHTML = emblemHtml(faction, { ring: 'blue' }) || uiIconHtml('crown', 'glyph label-glyph');
+    }
     // The sandbox shows each lead's fighting rating (roster.js: ∝ inferred K/D; Maximus is 100).
     const rating = state.game === 'sandbox' ? ratingOf(fighter.body.inputs) : null;
     hudText(card.querySelector('.name'), rating ? `${tname(fighter.body.inputs.name)} · ${rating}` : tname(fighter.body.inputs.name));
@@ -2102,6 +2153,11 @@ function hudText(element, text) {
 
 // A fight-log line's drawn mark (uiicons.js), by name.
 const logIcon = (name) => uiIconHtml(name, 'glyph log-glyph');
+// A general's mark in the log: his side's faction emblem ringed in its colour (ours blue, theirs red), else the crown.
+const generalLogMark = (world, id) => {
+  const corner = world.fighters[id]?.corner;
+  return emblemHtml(battleFactions(world)?.[corner], { ring: sideHue(corner, usCorner()), className: 'log-emblem' }) || logIcon('crown');
+};
 
 function logEvent(event) {
   const world = state.world;
@@ -2139,8 +2195,8 @@ function logEvent(event) {
   else if (event.kind === 'quiverEmpty' || event.kind === 'ammoEmpty' || event.kind === 'resupplied') text = `${logIcon(event.kind === 'resupplied' ? 'crate' : 'bow')} ${who(event.fighter)}${tail()}`;
   else if (event.kind === 'arrow') text = `${logIcon('bow')} ${who(event.attacker)} → ${who(event.defender)}${tail()}`;
   else if (event.kind === 'shot') text = `${logIcon('gun')} ${who(event.attacker)} ${L('fires', '开火')}${event.defender !== undefined ? ` → ${who(event.defender)}` : ''}${tail()}`;
-  else if (event.kind === 'generalFell') text = `${logIcon('crown')} ${L(`${who(event.fighter)}, the ${world.fighters[event.fighter].corner} general, has fallen`, `${L('', world.fighters[event.fighter].corner === 'red' ? '红方' : '蓝方')}主将 ${who(event.fighter)} 阵亡`)}`;
-  else if (event.kind === 'newGeneral') text = `${logIcon('crown')} ${L(`${who(event.fighter)} takes command`, `${who(event.fighter)} 接掌指挥`)}`;
+  else if (event.kind === 'generalFell') text = `${generalLogMark(world, event.fighter)} ${L(`${who(event.fighter)}, the ${world.fighters[event.fighter].corner} general, has fallen`, `${L('', world.fighters[event.fighter].corner === 'red' ? '红方' : '蓝方')}主将 ${who(event.fighter)} 阵亡`)}`;
+  else if (event.kind === 'newGeneral') text = `${generalLogMark(world, event.fighter)} ${L(`${who(event.fighter)} takes command`, `${who(event.fighter)} 接掌指挥`)}`;
   else if (event.kind === 'panic' || event.kind === 'rally') text = `${logIcon(event.kind === 'panic' ? 'panic' : 'flame')} ${who(event.fighter)} ${fx()}`;
   else if (event.kind === 'staggered') text = `${logIcon('reel')} ${L(`${who(event.fighter)} staggers`, `${who(event.fighter)} 踉跄`)}${tail()}`;
   else if (event.kind === 'killed' || event.kind === 'died') text = `${logIcon('skull')} ${who(event.fighter)}${tail()}`;
@@ -3013,6 +3069,10 @@ function buildCornerForm(corner) {
   // also has the Dunnottar cast, the Forger first.
   const presetSelect = form.querySelector('.preset');
   const groupSelect = form.querySelector('.preset-group');
+  // The faction chosen's emblem beside its list (emblems.js: an option cannot show a picture).
+  const badge = Object.assign(document.createElement('span'), { className: 'preset-emblem' });
+  groupSelect.before(badge);
+  const showBadge = () => badge.replaceChildren(...[factionEmblem(groupSelect.value)].filter(Boolean));
   const characters = builderCharacters();
   const levelGroup = corner === 'hero' ? [{ group: 'level', option: keyedOption('builder.dunnottarCast', 'level') }] : [];
   // (Two levels, factions.js: each region a group, its factions under it.)
@@ -3045,10 +3105,11 @@ function buildCornerForm(corner) {
     const group = key ? groupOf(key) : groupSelect.value || groupSelect.options[0]?.value;
     groupSelect.value = group;
     fillPresets(group);
+    showBadge();
     if (!key) presetSelect.prepend(keyedOption('builder.ownPick', ''));
     presetSelect.value = key ?? '';
   };
-  groupSelect.addEventListener('change', () => applyPreset(membersOf(groupSelect.value)[0].key));
+  groupSelect.addEventListener('change', () => { showBadge(); applyPreset(membersOf(groupSelect.value)[0].key); });
   presetSelect.addEventListener('change', () => { if (presetSelect.value) applyPreset(presetSelect.value); });
   const fields = form.querySelector('.fields');
   fields.replaceChildren(...FIELDS.map((field) => {

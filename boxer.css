@@ -2475,3 +2475,54 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
 @media (max-width: 760px) and (min-height: 640px) {
   .custom-factions { grid-template-rows: repeat(2, 44px); }
 }
+
+/* ---- The factions' emblems (emblems.js: the user's sheet of 2026-11-30), small beside a faction's or a region's name ----
+   A square box the emblem fits in (the sheet's cell, scaled), or the plain shield where the faction has none yet. The
+   faction's own colour (--faction) is an accent only: the edge of a tab chosen, a card's edge, never a side's colour. */
+.emblem { --emblem-size: 22px; position: relative; display: inline-block; flex: none; width: var(--emblem-size); height: var(--emblem-size); vertical-align: middle; filter: none; }
+.emblem > i { position: absolute; inset: 0; display: block; background-repeat: no-repeat; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.emblem.drawn-shield > i svg { display: block; width: 100%; height: 100%; }
+/* Ringed: the side's colour round it (ours blue, theirs red), the emblem inset on a dark disc. */
+.emblem.ringed { border-radius: 50%; background: radial-gradient(circle, rgba(var(--pit), 0.55), rgba(var(--pit), 0.9)); box-shadow: 0 0 0 2px var(--ring, var(--gold)), 0 0 8px color-mix(in srgb, var(--ring, var(--gold)) 45%, transparent); }
+.emblem.ringed > i { inset: 14%; }
+.emblem.ring-blue { --ring: var(--blue); }
+.emblem.ring-red { --ring: var(--red); }
+.dw-tab > .emblem, .custom-weather > .emblem { filter: none; }
+.dw-tab .emblem { --emblem-size: 24px; }
+.dw-tab.on { box-shadow: inset 0 -2px 0 var(--faction, transparent); }
+.custom-faction .emblem { --emblem-size: 26px; }
+.custom-faction.on { box-shadow: inset 0 0 0 2px var(--gold), inset 5px 0 0 var(--faction, var(--gold)); }
+.custom-weather .emblem { --emblem-size: 22px; }
+.custom-regions .custom-weather.on { box-shadow: inset 0 0 0 2px var(--gold), inset 0 -3px 0 var(--faction, var(--gold)); }
+.ls-group .emblem { --emblem-size: 20px; margin-right: 6px; }
+h4.ls-group .emblem { --emblem-size: 18px; }
+.dw-period .emblem { --emblem-size: 16px; margin-right: 4px; }
+.setup-side b .emblem { --emblem-size: 18px; }
+.preset-emblem { display: inline-flex; align-items: center; }
+.preset-emblem .emblem { --emblem-size: 26px; }
+/* The general's mark on the HUD card and the player's status: his faction's emblem in our blue ring, where the crown was. */
+.card .gen:not([hidden]) { display: inline-flex; align-items: center; }
+.gen-mark { display: inline-flex; align-items: center; }
+.style-faction .emblem { --emblem-size: 18px; margin-right: 6px; }
+.setup-kept .words b .emblem { --emblem-size: 16px; margin-right: 5px; }
+.emblem.intro-emblem { --emblem-size: 40px; }
+.emblem.intro-emblem.small { --emblem-size: 1.25em; margin-right: 0.35em; }
+.emblem.log-emblem { --emblem-size: 14px; margin-right: 2px; }
+.emblem.log-emblem.ringed { box-shadow: 0 0 0 1.5px var(--ring); }
+.custom-side-head { display: flex; align-items: center; gap: 8px; }
+.custom-side-head .emblem { --emblem-size: 24px; }
+.card .gen .emblem, .player-status .gen .emblem { --emblem-size: 15px; margin-right: 4px; }
+.card .gen .emblem.ringed, .player-status .gen .emblem.ringed { box-shadow: 0 0 0 1.5px var(--ring); }
+
+/* ---- A battle's end: both sides' emblems, ringed ours blue and theirs red; the winner's large in a gilt glow between two
+   laurel sprays, the loser's small and dimmed ---- */
+.summary-emblems { --laurel-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 40'%3E%3Cpath d='M11 38C4 32 2 22 5 4' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cellipse cx='4' cy='9' rx='2.6' ry='1.3' transform='rotate(-60 4 9)'/%3E%3Cellipse cx='3.4' cy='15' rx='2.8' ry='1.3' transform='rotate(-40 3.4 15)'/%3E%3Cellipse cx='3.6' cy='21' rx='2.8' ry='1.3' transform='rotate(-25 3.6 21)'/%3E%3Cellipse cx='5' cy='27' rx='2.8' ry='1.3' transform='rotate(-10 5 27)'/%3E%3Cellipse cx='7.4' cy='32.5' rx='2.6' ry='1.3' transform='rotate(10 7.4 32.5)'/%3E%3Cellipse cx='8' cy='12' rx='2.4' ry='1.2' transform='rotate(-120 8 12)'/%3E%3Cellipse cx='8' cy='19' rx='2.4' ry='1.2' transform='rotate(-140 8 19)'/%3E%3Cellipse cx='9' cy='26' rx='2.4' ry='1.2' transform='rotate(-160 9 26)'/%3E%3C/svg%3E");
+  display: flex; align-items: center; justify-content: center; gap: 16px; margin: 4px 0 6px; }
+.summary-emblems .emblem { --emblem-size: 30px; }
+.summary-emblems .emblem.lost { opacity: 0.5; filter: saturate(0.35); }
+.summary-emblems .emblem.won { --emblem-size: 46px; box-shadow: 0 0 0 2px var(--ring), 0 0 0 4px rgba(var(--gilt), 0.85), 0 0 18px 5px rgba(var(--gilt), 0.5); }
+.summary-emblems .laurel { position: relative; display: inline-grid; place-items: center; padding: 0 16px; }
+.summary-emblems .laurel::before, .summary-emblems .laurel::after { content: ''; position: absolute; top: 50%; width: 14px; height: 44px; transform: translateY(-50%); background: var(--gold); opacity: 0.9; -webkit-mask: var(--laurel-mask) center / contain no-repeat; mask: var(--laurel-mask) center / contain no-repeat; }
+.summary-emblems .laurel::before { left: -1px; }
+.summary-emblems .laurel::after { right: -1px; transform: translateY(-50%) scaleX(-1); }
+.summary-emblems .vs { font: 600 10px var(--display); letter-spacing: 0.2em; color: var(--muted); }

@@ -19,6 +19,7 @@ import { musterScreen } from './musterview.js';
 import { customBattleScreen } from './custombattleview.js';
 import { CUSTOM_BATTLE, kitKindsOf } from './custombattle.js';
 import { POLITIES, politiesIn, polityKey, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
+import { factionEmblem, regionEmblem } from './emblems.js';
 import { CARDS, cardsOf, lineShown, ratingOf, starsOf, styleName } from './roster.js';
 import { WEAPONS } from './weapons.js';
 import { randomPair } from './randomfight.js';
@@ -420,8 +421,9 @@ export function installMenus(game) {
       };
       // The regions' row (a region opens on its first faction), and under it the chosen region's factions.
       const regions = el('div', { className: 'dw-tabs dw-regions', role: 'tablist' }, ...shownRegions.map((key) => {
-        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(FACTION_REGIONS[key].blurb) }, uiIcon(FACTION_REGIONS[key].glyph), el('b', { textContent: tname(FACTION_REGIONS[key].label) }));
+        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(FACTION_REGIONS[key].blurb) }, regionEmblem(key) ?? uiIcon(FACTION_REGIONS[key].glyph), el('b', { textContent: tname(FACTION_REGIONS[key].label) }));
         tab.dataset.region = key;
+        tab.style.setProperty('--faction', FACTION_REGIONS[key].colour);
         tab.onclick = () => { if (POLITIES[faction[corner]].region !== key) pickFaction(shownFactions(key)[0]); };
         return tab;
       }));
@@ -482,8 +484,9 @@ export function installMenus(game) {
       const region = POLITIES[faction[corner]].region;
       for (const tab of side.regions.children) tab.classList.toggle('on', tab.dataset.region === region);
       side.tabs.replaceChildren(...shownFactions(region).map((key) => {
-        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(POLITIES[key].blurb) }, uiIcon(POLITIES[key].glyph), el('b', { textContent: tname(POLITIES[key].label) }));
+        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(POLITIES[key].blurb) }, factionEmblem(key) ?? uiIcon(POLITIES[key].glyph), el('b', { textContent: tname(POLITIES[key].label) }));
         tab.dataset.faction = key;
+        tab.style.setProperty('--faction', POLITIES[key].colour);
         tab.classList.toggle('on', key === faction[corner]);
         tab.onclick = () => side.pickFaction(key);
         return tab;
@@ -542,7 +545,7 @@ export function installMenus(game) {
       // Under his name: on horseback or not, his armour, and making your own instead, side by side.
       // (A faction's card says its period too, factions.js: the Iron Pagoda the Jin's of 1115-1234, the banners the Later Jin's.)
       const period = !custom[corner] && POLITIES[shown.faction]?.periods.find((each) => each.key === shown.period);
-      const periodLine = period ? el('span', { className: 'dw-period', textContent: `${tname(period.label)}${period.years ? ` ${period.years}` : ''}` }) : null;
+      const periodLine = period ? el('span', { className: 'dw-period' }, ...(period.emblem ? [factionEmblem(shown.faction, { period: period.key })] : []), `${tname(period.label)}${period.years ? ` ${period.years}` : ''}`) : null;
       side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), ...(periodLine ? [periodLine] : []), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
       if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited ? 'menu.versus.edited' : 'menu.versus.yours') }));
     }
@@ -879,7 +882,8 @@ export function installMenus(game) {
     function stepStyle(content) {
       const groups = FACTION_KEYS.map((faction) => [faction, styles.filter((key) => STYLE_FACTION(key) === faction)]).filter(([, keys]) => keys.length);
       content.append(...groups.map(([faction, keys]) => el('div', { className: 'style-group' },
-        el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
+        // (A people that is a faction still shows its emblem: emblems.js; a coarser one, its line icon.)
+        POLITIES[faction] ? el('b', { className: 'style-faction' }, factionEmblem(faction), tname(FACTIONS[faction].label)) : el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
         el('div', { className: 'cards compact' }, ...keys.map(styleCard)))));
     }
     function styleCard(key) {
@@ -967,7 +971,7 @@ export function installMenus(game) {
         ] : []),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.head') }), buttons(headgearOptions(outfit.kind), () => inputs.accessories?.[0] ?? 'none', (item) => { gearTouched = true; inputs.accessories = item === 'none' ? [] : [item]; }, (item) => (item === 'none' ? t('wizard.nothing') : tname(HEADGEAR[item].label)))),
         ...FACTION_KEYS.map((faction) => [faction, sets.filter((each) => each.faction === faction)]).filter(([, group]) => group.length).map(([faction, group]) => el('div', { className: 'style-group' },
-          el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
+          POLITIES[faction] ? el('b', { className: 'style-faction' }, factionEmblem(faction), tname(FACTIONS[faction].label)) : el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
           el('div', { className: 'set-cards' }, ...group.map((each) => {
             const card = setCard(each.kind, each.key);
             const tile = setCardElement(card, () => game.setPortrait?.(each.kind, each.key), { tile: true, tag: 'button', chosen: each.kind === worn.kind && each.key === worn.set });

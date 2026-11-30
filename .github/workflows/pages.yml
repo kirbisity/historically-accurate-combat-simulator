@@ -32,6 +32,8 @@ jobs:
         run: |
           mkdir _site
           cp -R index.html boxer.css fightui.css src assets _site/
+          # (The emblems' source PNGs: the page loads only their packed sheet, assets/factions/emblems.webp.)
+          rm -rf _site/assets/factions/png
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
