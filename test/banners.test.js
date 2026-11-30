@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBody } from '../src/body.js';
+import { POLITIES } from '../src/factions.js';
 import { QING_HELMS, QING_HOOD, qingHoodSheets, qingHoodStuds, shellGrid, TASSELS, CHINA_FINISHES } from '../src/chinahelms.js';
 import { ARMOR_KINDS } from '../src/loftbody.js';
 import { STYLES } from '../src/moves.js';
@@ -134,8 +135,9 @@ test('the banners\' helmet: a black bowl with a gilt tube and plume, the Bayara\
 
 test('the Eight Banners are a faction of their own, labelled Later Jin, with their characters in the roster (and the Qing\'s Green Standard after them)', () => {
   for (const kind of ['bannerArmour', 'bayara']) assert.match(OUTFITS[kind].label, /^Eight Banners \(Later Jin\)/);
-  const banners = WARRIORS.filter((warrior) => warrior.faction === 'manchu');
-  assert.deepEqual(banners.filter((warrior) => warrior.key !== 'greenStandard').map((warrior) => warrior.inputs.style).sort(), ['bayaraLance', 'guandao', 'manchuBow', 'spear']);
+  // (The Later Jin a period of the Jurchen-Manchu faction, factions.js, the Jin's Iron Pagoda before it and the Qing after.)
+  const banners = WARRIORS.filter((warrior) => warrior.faction === 'jurchen' && POLITIES.jurchen.periods.find((period) => period.key === 'laterJin').units.includes(warrior.key));
+  assert.deepEqual(banners.map((warrior) => warrior.inputs.style).sort(), ['bayaraLance', 'guandao', 'manchuBow', 'spear']);
   assert.ok(banners.some((warrior) => warrior.flagship));
 });
 
