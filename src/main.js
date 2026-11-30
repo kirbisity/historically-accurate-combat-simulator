@@ -55,7 +55,7 @@ import { createPerilMarks } from './perilmark.js';
 import { createExecuteMarks } from './executemark.js';
 import { createYardKit } from './yardkit.js';
 import { leadOf, musterLevel } from './muster.js';
-import { CUSTOM_BATTLE, customLevel, customSetup } from './custombattle.js';
+import { CUSTOM_BATTLE, customLevel, customSetup, customUnitsOf, freshSide, settleBattle } from './custombattle.js';
 import { BATTLE_STEPS, BATTLE_STEPS_ZH, createBattleRun, createBattleWatch, mistakeWords, newestOrder, restartStepFor, tutorialBattle } from './battletutorial.js';
 import { createBattleGuide, flankRoad } from './battleguide.js';
 import { runSteps } from './loftbody.js';
@@ -1105,6 +1105,8 @@ function frame(now) {
   const interval = now - last;
   const dt = Math.min(0.1, interval / 1000);
   last = now;
+  frameParts.steps = 0;
+  frameParts.sim = 0;
   try {
     resolution.frame(scene, interval, adaptiveSize(state.world?.fighters.length ?? 0, Boolean(state.world?.stage)), { tiered: Boolean(state.world?.stage) });
     // The open air's own tier (env/index.js): how much grass, leaf and drift this device draws in time.
@@ -1129,11 +1131,17 @@ function frame(now) {
     if (bootScreen && state.world && bootLinking()) return;
     // (The graphics card's own time for the drawing, where the browser has a timer: the adaptive resolution's measure of the pixels' cost.)
     resolution.gpuBegin(scene.renderer);
+    const drawing = performance.now();
+    frameParts.render = 0;
     try {
       draw(dt);
     } finally {
       resolution.gpuEnd();
     }
+    // (This frame's parts, for the profiling tools: boxer.frameLog.)
+    const drawn = performance.now();
+    frameLog.push([drawn, interval, frameParts.steps, frameParts.sim, drawn - drawing - frameParts.render, frameParts.render, drawn - started]);
+    if (frameLog.length > FRAME_LOG_SIZE) frameLog.shift();
     // The page's boot screen (index.html) away once the first frame is drawn under the menu.
     if (bootScreen && state.world) {
       bootScreen.remove();
@@ -1233,6 +1241,12 @@ let detailPinned = null;
 // Each tick's steps and ms (boxer.tickLog: the spread of the simulation's cost over frames, for the profiling tools), the last TICK_LOG_SIZE.
 const TICK_LOG_SIZE = 4096;
 const tickLog = [];
+// Each frame's parts (boxer.frameLog, for tools/mobilebench.mjs): [time, ms since the frame before, steps, simulation ms, views ms (the
+// drawing-side work on the page before the picture is submitted), render ms (the scene's own draw: the calls submitted, not the card's time),
+// the page's whole work ms], the last FRAME_LOG_SIZE; `frameParts` is the frame in hand.
+const FRAME_LOG_SIZE = 8192;
+const frameLog = [];
+const frameParts = { steps: 0, sim: 0, render: 0 };
 
 function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   // The training yard begins again when a man in it is out (between frames: never while one is drawn).
@@ -1261,6 +1275,8 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   // (Over real time between frames, not the world's: a battle that cannot keep up runs slower than real time.)
   const now = performance.now();
   tickLog.push([now, steps, now - started]);
+  frameParts.steps += steps;
+  frameParts.sim += now - started;
   if (tickLog.length > TICK_LOG_SIZE) tickLog.shift();
   // (Handed to the world in the next steps' commands, sim.js thinkStep: the world reads no clock.)
   if (steps && tableOn(state.world)) state.detailShareFor = { world: state.world, share: detailPinned ?? keepDetailLoad(detailLoad, (now - started) / steps, Math.min(0.25, (now - (detailLoad.at ?? now)) / 1000)) };
@@ -1919,7 +1935,9 @@ function drawWorld(dt, drawIt = true) {
   storyPlaceMark.update(world, state.game === 'story' ? story.placeMark() : null);
   // A cut-off piece's program (its man's material, unskinned) built while he is new, not on the frame of the cut (render.js warmSevered).
   warmSevered(scene, state.views);
+  const submitted = performance.now();
   if (drawIt) render(scene);
+  frameParts.render += performance.now() - submitted;
   updateIcons(state.drama, scene, world, canvas, realSeconds());
   renderHud();
   fightControls.update();
@@ -5300,6 +5318,36 @@ const boxer = window.boxer = {
     const kept = tickLog.slice();
     if (clear) tickLog.length = 0;
     return kept;
+  },
+  // Each frame's [time, interval ms, steps, simulation ms, views ms, render ms, work ms] (the last 8192); `clear` empties it after reading.
+  frameLog: (clear) => {
+    const kept = frameLog.slice();
+    if (clear) frameLog.length = 0;
+    return kept;
+  },
+  // A custom battle made and entered from code, watched (or played as `side`), the same each time for the same `seed` (tools/mobilebench.mjs,
+  // shots): `men` a side of each of `factions` on `map` (custombattle.js CUSTOM_BATTLE.maps), each a random army rolled from the seed at `tier`,
+  // its `horse` men farthest out on the flanks changed for its first mounted units (a random army has few riders or none).
+  // Returns how many stand on each side, how many ride and how many shoot.
+  customBattle: ({ map = CUSTOM_BATTLE.first.map, factions = CUSTOM_BATTLE.first.factions, men = 50, horse = 0, tier = CUSTOM_BATTLE.first.tier, seed = 1, side = 'watch' } = {}) => {
+    skipIntro();
+    menus.close();
+    const sides = Object.fromEntries(['red', 'blue'].map((corner, index) => {
+      const made = freshSide(map, factions[corner], corner, { men, tier, seed: seed * 2 + index });
+      const riders = customUnitsOf(factions[corner]).filter((unit) => unit.mounted);
+      const flanks = made.men.map((man, at) => at).filter((at) => !made.men[at].leads).sort((a, b) => Math.abs(made.men[b].at[1]) - Math.abs(made.men[a].at[1]));
+      if (riders.length) flanks.slice(0, horse).forEach((at, nth) => { made.men[at] = { ...made.men[at], unit: riders[nth % Math.min(3, riders.length)].id }; });
+      return [corner, made];
+    }));
+    const battle = settleBattle({ map, factions, sides, lead: null, tier });
+    // (The bout's own seed: newBoutSteps takes the next one.)
+    state.seed = seed - 1;
+    state.sideAsked = false;
+    enterLevel(CUSTOM_BATTLE.key, customSetup(battle));
+    if (!$('#side-pick').hidden) $(`#side-pick [data-side="${side}"]`).click();
+    boxer.finishBuilding();
+    const fighters = state.world.fighters;
+    return { men: fighters.length, red: fighters.filter((fighter) => fighter.corner === 'red').length, mounted: fighters.filter((fighter) => isMounted(fighter.body.inputs)).length, shooters: fighters.filter((fighter) => STYLES[fighter.style]?.ranged).length };
   },
   // A large battle's circle of men in full (detailload.js): the share now and the smoothed ms a step. `detailLoad(share)` holds a
   // share (1: never shrunk), null lets the step times choose again.
