@@ -116,6 +116,7 @@ export function createScene(canvas, { alpha = false } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
+  scene.updateMatrixWorld = updateShownMatrices;
   scene.background = new THREE.Color(0x0b0d14);
   scene.fog = new THREE.Fog(0x0b0d14, 9, 22);
   const camera = new THREE.PerspectiveCamera(40, 1, CAMERA_NEAR, 60);
@@ -156,6 +157,29 @@ export function createScene(canvas, { alpha = false } = {}) {
   view.rigidHold = (fighterView) => rigidHold(view, fighterView);
   view.rigidUnhold = (fighterView) => view.rigidHolds?.delete(fighterView);
   return view;
+}
+
+/**
+ * The scene's matrices brought up to date before a frame is drawn, as three does it, but for what can be drawn only: a
+ * thing of the scene that is hidden is not walked (nor anything under it), and is walked on the frame it is shown again,
+ * before it is drawn. A battle's scene holds some three thousand objects (twenty a man, the pieces of every place and
+ * mark made so far) of which a few hundred are drawn; three composed and multiplied the matrices of them all each frame,
+ * about a third of the page's time in a frame's drawing (profiled in a hundred-man battle, 2026-11-30). `force`: all of
+ * them, as three's own. A hidden thing whose world matrix is read while it is hidden must say so (`userData.matrixAlways`).
+ */
+function updateShownMatrices(force) {
+  for (const child of this.children) if (force || child.visible || child.userData.matrixAlways) child.updateMatrixWorld(force);
+}
+
+/**
+ * A crowd man's own matrices, likewise: while nothing of his own is drawn (`userData.matrixIdle`: he is off the screen, or
+ * drawn as a copy in a far batch with his own meshes and weapon hidden: selectCrowdDraw), his twenty objects are not
+ * walked. His bones are not three's to place (updateFighterView writes each one's world matrix itself), so the batches
+ * and everything else that reads them find them as ever.
+ */
+function updateManMatrices(force) {
+  if (this.userData.matrixIdle && !force) return;
+  THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
 }
 
 /**
@@ -4763,6 +4787,9 @@ export function selectCrowdDraw(view, fighterViews, safe, config = CROWD_VIEW) {
     const batched = crowdLod.enabled && skinLayer && batchMan(view, fighterView, draw, Math.sqrt(dx * dx + dy * dy + dz * dz), safe.has(fighter.id));
     showBody(fighterView.near, !draw.far && !batched, ink, draw.shadow, skinLayer);
     showBody(fighterView.far, draw.far && !batched, ink, draw.shadow, skinLayer);
+    // (Batched with his weapon's own group hidden too, weaponview.js drawHeld: nothing of his own is drawn; updateManMatrices.)
+    fighterView.group.userData.matrixIdle = batched && CROWD_VIEW.armsShadow === 'withMan';
+    if (fighterView.group.updateMatrixWorld !== updateManMatrices) fighterView.group.updateMatrixWorld = updateManMatrices;
   }
 }
 

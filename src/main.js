@@ -657,6 +657,9 @@ function rebuildViews({ progressive = false } = {}) {
   state.horseViews = (state.world.horses ?? []).map((horse) => buildHorseView(scene, horse, { detail: crowded ? 'low' : 'full' }));
   if ((scene.crowdTemplates?.size ?? 0) > CROWD_TEMPLATE_CAP) clearCrowdTemplates(scene);
   const crowd = state.world.fighters.length > CROWD_DRAWING;
+  // (The men's picture for this device before any man is built, as each frame keeps it: a template is baked with the bodies its
+  // tier draws, and no frame may have been drawn yet, the menus drawing none.)
+  applyPictureTier(scene, state.world.stage ? 'high' : pictureTier(), scene.renderer.domElement.height, FULL_MODELS.on);
   // (In a stage the man played is the one lead: the first man met on the other side is no better drawn than the rest of his garrison.)
   // (On the lower tiers, deviceclass.js PICTURE_TIERS `leads`, only the man played is a model of his own, and nobody while
   // the battle is watched: a full model is fifty to a hundred draw calls wherever it stands, and the men near the camera
@@ -1077,6 +1080,8 @@ let device = deviceClassOf(deviceSignals);
 const resolutionConfig = { ...ADAPTIVE_RESOLUTION, battleRatioMost: device.battleRatioMost, minRows: device.minRows };
 const resolution = createAdaptiveResolution(resolutionConfig);
 envSetDevice(null, device);
+// (The detail pictures' size on the card, read as each is decoded: set before the first has loaded.)
+DETAIL_MAPS.sideShare = device.detailSide;
 /** The tier a battle's men are drawn on now: the quality held in the settings, else the device's own start. */
 const pictureTier = () => pictureTierOf(device, qualityMode);
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));

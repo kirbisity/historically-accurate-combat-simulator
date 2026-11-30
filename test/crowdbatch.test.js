@@ -84,6 +84,8 @@ test('painted: men of one cut share a batch whatever their colours, hair and bea
     assert.notEqual(batchKey(dressed({ top: '#6a4a30', bottom: '#6b6e74' }, {}, { outfit: { kind: 'ashigaru', colors: { top: '#6a4a30', bottom: '#6b6e74' } } })), one);
     assert.notEqual(batchKey(dressed({ top: '#6a4a30', bottom: '#6b6e74' }, {}, {}, { corner: 'blue' })), one);
     assert.notEqual(batchKey(dressed({ top: '#6a4a30', bottom: '#6b6e74' }, {}, {}, { bmi: 23 + CROWD_PAINT.bmiStep * 2 })), one);
+    assert.equal(batchKey(dressed({ top: '#6a4a30', bottom: '#6b6e74' }, {}, { outfit: { kind: 'peasant', design: 2, colors: { top: '#111111', bottom: '#222222' } } })),
+      batchKey(dressed({ top: '#6a4a30', bottom: '#6b6e74' }, {}, { outfit: { kind: 'peasant', design: 0, colors: { top: '#6a4a30', bottom: '#6b6e74' } } })), 'the designs of one kit are one batch');
     const lacquered = dressed({ top: '#6a4a30', bottom: '#6b6e74' });
     lacquered.template.lacquer = { color: 0x8a1c1c };
     assert.notEqual(batchKey(lacquered), one, 'the steel\'s lacquer is the batch\'s material: not painted');

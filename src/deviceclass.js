@@ -21,17 +21,22 @@ export const DEVICE_CLASSES = {
     start: 'low', best: 'medium',
     // A battle is drawn at no more than this pixel ratio (a duel keeps the screen's own, up to the renderer's 2): at 1.5 an
     // 844 x 390 screen is 1266 x 585, 0.74 million pixels, a quarter of a 1440 x 900 desk at the same ratio; a phone's card
-    // is about that much weaker than a laptop's, so the two wait on their cards alike.
+    // is about that much weaker than a laptop's, so the two wait on their cards alike. With the screen's own smoothing of
+    // edges (the renderer's antialias) left on, as on a desk (both the user's call, 2026-11-30).
     battleRatioMost: 1.5,
     // The fewest rows the adaptive resolution may come down to (adaptres.js minRows, a desk's 540): a phone's 390 rows of
     // screen are under three inches high, so its own rows (ratio 1, 330 thousand pixels in landscape) are as fine to the eye
     // as 540 on a monitor, and a card that cannot keep up has somewhere to go.
     minRows: 390,
+    // The share of each side of the detail pictures (the cloth atlas, the armour tiles: detailmaps.js `sideShare`) the card
+    // is given: half, a quarter of their memory. A phone's picture shows a tile at a quarter of the pixels a desk's does,
+    // and its browser tab is closed by the system somewhere past a gigabyte.
+    detailSide: 0.5,
   },
   // A tablet: a phone's processor behind a screen as big as a small laptop's. The middle picture, and the best where it keeps up.
-  tablet: { start: 'medium', best: 'high', battleRatioMost: 1.5, minRows: 540 },
+  tablet: { start: 'medium', best: 'high', battleRatioMost: 1.5, minRows: 540, detailSide: 1 },
   // A desk or a laptop: the picture as designed.
-  desktop: { start: 'high', best: 'high', battleRatioMost: 1.5, minRows: 540 },
+  desktop: { start: 'high', best: 'high', battleRatioMost: 1.5, minRows: 540, detailSide: 1 },
 };
 
 export const DEVICE_KINDS = Object.keys(DEVICE_CLASSES);
@@ -142,10 +147,12 @@ export const PICTURE_TIERS = {
     // shadow with no man's under it was two draw calls for a line a pixel wide.
     armsShadow: 'withMan',
     // 'paint': men of one cut and build are one batch whatever their colours; each copy is tinted to its own cloth, hair
-    // and skin (crowdbatch.js paint slots). What is lost is a far man's own beard and the cut of his hair.
+    // and skin (crowdbatch.js paint slots). What is lost is a far man's own beard, the cut of his hair and his own girth:
+    // the batch's first man's are drawn (the user's call, 2026-11-30).
     batchLooks: 'paint',
     // 'played': only the man played, once a man is taken; a battle watched has none (a full model is fifty to a hundred
-    // draw calls at any distance, and has no far body; the nearest men are given faces by distance all the same).
+    // draw calls at any distance, and has no far body; the nearest men are given faces by distance all the same) (the user's
+    // call, 2026-11-30).
     leads: 'played',
     batchSteel: 'apart',
     // 'farther': a coarser body for the batches, a third of the far body's triangles (crowdbatch.js CROWD_BATCH.fartherCells).
@@ -162,7 +169,7 @@ export const PICTURE_TIERS = {
     batchLooks: 'paint',
     leads: 'played',
     // 'joined': drawn with the cloth, in the cloth's material: a helmet sixteen metres off on a phone is a dozen pixels,
-    // whose glint is not worth a second draw call for every batch.
+    // whose glint is not worth a second draw call for every batch (the user's call, 2026-11-30).
     batchSteel: 'joined',
     batchBody: 'farther',
   },

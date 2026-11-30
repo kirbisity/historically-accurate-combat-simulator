@@ -48,7 +48,7 @@ export function bakedTileTextures(name) {
     texture.needsUpdate = true;
     const image = new Image();
     image.onload = () => {
-      texture.image = image;
+      texture.image = detailSized(image);
       texture.needsUpdate = true;
     };
     image.src = `data:image/webp;base64,${data[key]}`;
@@ -261,6 +261,23 @@ let clothAtlas = null;
  * The cloth atlas (clothmaps-data.js: every textile and organic tile in one RGBA picture, detailmaps.js CLOTH_FAMILIES), one
  * texture for every fighter: a stand-in of flat cloth until it is decoded. Null when the maps are off (or no browser).
  */
+/**
+ * A decoded picture as the card is given it: itself, or on a device that asks (DETAIL_MAPS.sideShare under 1: a phone) drawn
+ * down to that share of its side, never under 256 (the tiles' own detail is gone below that, and the saving with it).
+ */
+function detailSized(image) {
+  const share = DETAIL_MAPS.sideShare;
+  if (!(share < 1) || typeof document === 'undefined') return image;
+  const width = Math.max(256, Math.round(image.width * share));
+  const height = Math.max(256, Math.round(image.height * share));
+  if (width >= image.width && height >= image.height) return image;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').drawImage(image, 0, 0, width, height);
+  return canvas;
+}
+
 export function clothAtlasTexture() {
   // (No atlas in this build, `CLOTH_MAP_DATA` empty: a lite bundle, tools/bundle.js --lite. The cloth is drawn as with the maps off.)
   if (!DETAIL_MAPS.on || !CLOTH_MAP_DATA.atlas || typeof THREE === 'undefined' || typeof Image === 'undefined' || typeof document === 'undefined') return null;
@@ -274,7 +291,7 @@ export function clothAtlasTexture() {
   clothAtlas.needsUpdate = true;
   const image = new Image();
   image.onload = () => {
-    clothAtlas.image = image;
+    clothAtlas.image = detailSized(image);
     clothAtlas.needsUpdate = true;
   };
   image.src = `data:image/webp;base64,${CLOTH_MAP_DATA.atlas}`;
