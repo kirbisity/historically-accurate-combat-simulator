@@ -203,6 +203,7 @@ export const UI_SQUAD = {
   'battle.redSide': { en: 'Red side', zh: '红方' },
   'battle.blueSide': { en: 'Blue side', zh: '蓝方' },
   'battle.faction': { en: '{side} faction', zh: '{side}阵营' },
+  'battle.region': { en: 'Region', zh: '地区' },
   'battle.fightAsIs': { en: '▶ Fight as it is', zh: '▶ 直接开打' },
   'battle.placing': { en: 'Fighters & placing →', zh: '点兵布阵 →' },
   'battle.backGround': { en: '← Ground & sides', zh: '← 战场与阵营' },

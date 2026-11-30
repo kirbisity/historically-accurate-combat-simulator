@@ -182,7 +182,7 @@ export const LAST_GATE_MODES = {
     title: 'The Jacquerie', label: 'Knight', glyph: 'shield', weapon: 'Lance', foe: 'rebel', foes: 'rebels', felled: 'ridden down',
     strength: { en: 'Full plate on a destrier: the lance runs them through and is couched again.', zh: '全身板甲，胯下战马：一枪捅穿，夹回腋下，再冲。' },
     blurb: { en: '1358: the peasants of the Beauvaisis rise against their lords; footmen, men-at-arms and knights of the free companies join them.', zh: '一三五八年，博韦地区的农民造了老爷们的反；自由佣兵团的步卒、重甲兵和骑士，也趁乱入了伙。' },
-    factions: ['knights'], soldier: 'footSpear',
+    factions: ['england', 'france'], soldier: 'footSpear',
     // On his destrier in its steel bard (his kit's), the lance couched; were it broken (on heavy armour only), the mace.
     hero: () => ({ ...structuredClone(PRESETS.knight), style: 'lance', mounted: true, sidearm: 'mace', skill: LAST_GATE.heroSkill }),
     companion: (random, index) => (index < 2 ? englishManAtArms(random, index === 0 ? 'longsword' : 'warhammer') : footSoldier(random, 'spear')),
@@ -207,7 +207,7 @@ export const LAST_GATE_MODES = {
     strength: { en: 'Iron lamellar on a steppe horse: arrows from the saddle, never short of them; the mace up close.', zh: '铁札甲，草原马：马背上放箭，箭壶永远是满的；贴身了，就抡骨朵。' },
     blurb: { en: '1351: famine and the Yellow River\'s flood raise the Red Turbans against the Yuan; their armies grow into soldiers.', zh: '一三五一年，饥荒加上黄河决口，红巾军起来反元；一帮饥民，越打越像兵。' },
     // His own steppe guard and the Han soldiers of the Yuan's garrisons.
-    factions: ['chinese', 'steppe'], soldier: 'mingBrigSpear', people: LG_PEOPLE.chinese,
+    factions: ['ming', 'mongols'], soldier: 'mingBrigSpear', people: LG_PEOPLE.chinese,
     // A horse archer of the Yuan's guard in iron lamellar to the knees, cut as the Mongols wore it (outfits.js
     // mingIronLamellar: the mongolIron coat, the spiked helmet with its lamellar aventail), on his steppe horse; the composite
     // bow, his quiver kept full from the gate's stores behind him (`endlessAmmo`: outfits.js gearTraits), and the mace

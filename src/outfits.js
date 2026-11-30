@@ -3542,8 +3542,11 @@ function paintedLook(look, paint) {
 // ---- Factions -----------------------------------------------------------------
 
 /**
- * The factions characters are grouped under, by culture and era: for
- * choosing them in the menus. In the fight a faction is only its standard and its strangers (below).
+ * The peoples the kits belong to, by culture and era (keyed `faction`, as saves and kits name it): who made a kit, what
+ * its people laced with, carried as a standard and had never met. The builders group kits, helms and styles under them.
+ * They are not the pickers' factions: those are factions.js REGIONS and POLITIES, a country in a period each, and an old
+ * key here stands for one of them there (factions.js FACTION_ALIASES: `knights` for England...). In the fight a people
+ * is only its standard and its strangers (below).
  */
 // A faction's `strangers`: what its people had never met before the
 // Spaniards brought it ('horse', 'gun'): the Americas had no horse and no
@@ -3556,7 +3559,7 @@ function paintedLook(look, paint) {
 // `lamellarCord`: the colour its laced lamellar is laced in where a kit's design does not say (an armour's own `cord`): the
 // steppe's white or off-white thongs, the Chinese red cords (detailtex.js draws them; Japanese kits keep their `lace`).
 export const FACTIONS = {
-  knights: { label: 'Knights', glyph: 'castle', standard: { weapon: 'banner', colour: '#b3161b' }, blurb: { en: 'Medieval Europe: knights in plate and mail, foot soldiers, the commons.', zh: '中世纪欧洲：板甲锁甲的骑士，跟在后头的步卒，还有种地的百姓。' } },
+  knights: { label: 'European', glyph: 'castle', standard: { weapon: 'banner', colour: '#b3161b' }, blurb: { en: 'Medieval Europe: knights in plate and mail, foot soldiers, the commons.', zh: '中世纪欧洲：板甲锁甲的骑士，跟在后头的步卒，还有种地的百姓。' } },
   japanese: { label: 'Japanese', glyph: 'torii', standard: { weapon: 'nobori', worn: true }, blurb: { en: 'Samurai and ashigaru: katana, naginata, yari, bows and teppō.', zh: '武士与足轻：打刀、薙刀、长枪、和弓，还有铁炮。' } },
   mexica: { label: 'Mexica', glyph: 'pyramid', standard: { weapon: 'pamitl', worn: true }, strangers: ['horse', 'gun'], blurb: { en: 'The Aztec army: warriors in quilted cotton, jaguar and eagle knights, obsidian blades.', zh: '阿兹特克大军：穿棉甲的战士，美洲豹与雄鹰武士，黑曜石的刃。' } },
   inca: { label: 'Inca', glyph: 'sun', strangers: ['horse', 'gun'], blurb: { en: 'Atahualpa\'s people at Cajamarca: lords and attendants in the woven uncu, the llautu round the head, the champi star mace.', zh: '阿塔瓦尔帕在卡哈马卡的人：贵族和随从穿织纹长衫，头缠彩绳，手里是星锤。' } },

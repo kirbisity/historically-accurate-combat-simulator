@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WARRIORS } from '../src/roster.js';
+import { CARDS, WARRIORS } from '../src/roster.js';
 import { ARMIES } from '../src/scenarios.js';
 import { OUTFITS, outfitOf, pickableSets } from '../src/outfits.js';
 import { STYLES } from '../src/moves.js';
 import { WEAPONS } from '../src/weapons.js';
 import { PORTRAIT_INDEX } from '../src/portraits-data.js';
-import { portraitFor, portraitPrint, rankModel } from '../src/portraits.js';
+import { portraitFor, portraitPrint, printMatches, rankModel } from '../src/portraits.js';
 
 const keysOf = (size) => new Set(PORTRAIT_INDEX[size].keys);
 
@@ -17,9 +17,13 @@ test('the small sheet holds every warrior, every army rank and every armour set'
   for (const [army, { ranks }] of Object.entries(ARMIES)) for (const rank of Object.keys(ranks)) assert.ok(small.has(`rank:${army}/${rank}`), `rank:${army}/${rank}`);
 });
 
-test('the card sheet holds every Deadliest Warrior card', () => {
+test('the card sheet holds every Deadliest Warrior card, each faction\'s look of a shared unit among them, each still its man', () => {
   const card = keysOf('card');
   for (const warrior of WARRIORS) assert.ok(card.has(warrior.key), warrior.key);
+  for (const each of CARDS) {
+    assert.ok(card.has(each.key), each.key);
+    assert.ok(printMatches(each.key, each.inputs), `${each.key}: drawn as he is`);
+  }
 });
 
 test('portraitFor gives a known key its cell in the sheet and an unknown one null', () => {

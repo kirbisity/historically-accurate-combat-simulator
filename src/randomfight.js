@@ -1,5 +1,6 @@
 // The Deadliest Warrior screen's Random fight (spec goal 15): two roster fighters of about the same cost and the same
-// period, drawn by weight, not evenly. Half the draws are two medieval-era fighters of different factions (the match the
+// period, drawn by weight, not evenly (never two of one unit: the knight in England's look against the knight in France's).
+// Half the draws are two medieval-era fighters of different factions (factions.js; the match the
 // game is best loved for), a fifth two ring fighters, a tenth two gladiators, the rest any two that pass the rules.
 // A pair is only ever matched on cost and period: strength is left to the bout, so a Random fight can still be a mismatch
 // of skill, as the real ones were.
@@ -41,7 +42,7 @@ function pairsOf(roster) {
     for (let j = i + 1; j < men.length; j += 1) {
       const [a, b] = [men[i], men[j]];
       const [low, high] = a.cost <= b.cost ? [a.cost, b.cost] : [b.cost, a.cost];
-      if (a.era !== b.era || high > low * (1 + COST_BAND)) continue;
+      if (a.era !== b.era || high > low * (1 + COST_BAND) || (a.warrior.unit ?? a.warrior.key) === (b.warrior.unit ?? b.warrior.key)) continue;
       for (const [kind, allows] of Object.entries(KINDS)) if (allows(a, b)) table[kind].push([a.warrior, b.warrior]);
     }
   }

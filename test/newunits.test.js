@@ -8,11 +8,11 @@ import { ARROW, DART, FLINTLOCK, WEAPONS } from '../src/weapons.js';
 const unit = (key) => WARRIORS.find((warrior) => warrior.key === key);
 
 test('the four new units are in the roster, each in its faction', () => {
-  assert.equal(unit('lineInfantry').faction, 'napoleonic');
-  assert.equal(unit('cuirassier').faction, 'napoleonic');
-  assert.equal(unit('greenStandard').faction, 'manchu');
+  assert.equal(unit('lineInfantry').faction, 'britain');
+  assert.equal(unit('cuirassier').faction, 'frenchEmpire');
+  assert.equal(unit('greenStandard').faction, 'jurchen');
   assert.equal(unit('hunter').faction, 'primates');
-  assert.ok(unit('lineInfantry').flagship, 'the line infantryman opens the Napoleonic faction');
+  assert.ok(unit('lineInfantry').flagship, 'the line infantryman opens Britain');
 });
 
 test('a musket man keeps his musket when a man is on him and fights with the bayonet', () => {

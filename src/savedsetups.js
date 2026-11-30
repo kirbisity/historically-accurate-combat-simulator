@@ -14,6 +14,7 @@
 // after a mark and version ("HS1."). A code that will not read back is no setup (null), never an error.
 
 import { STYLES } from './moves.js';
+import { polityKey } from './factions.js';
 
 export const SAVED_SETUPS = {
   // The browser's store of setups, by name: { [name]: { code, faction, men, saved } }.
@@ -140,7 +141,8 @@ export function setupFromCode(code) {
       for (const key of Array.isArray(own['-']) ? own['-'] : []) delete inputs[key];
       men.push({ unit, inputs, at: [man[1], man[2]], ...(man[4] ? { leads: true } : {}) });
     }
-    return { faction: typeof data.f === 'string' ? data.f : null, men, edits: isPlain(data.e) ? data.e : {} };
+    // (A code made before the factions were split by region names an old faction: the one it stands for now, factions.js FACTION_ALIASES.)
+    return { faction: typeof data.f === 'string' ? polityKey(data.f) ?? data.f : null, men, edits: isPlain(data.e) ? data.e : {} };
   } catch {
     // (A code cut short or mistyped: not a setup.)
     return null;

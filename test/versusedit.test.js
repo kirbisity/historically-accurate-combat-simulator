@@ -7,7 +7,7 @@ import { WARRIORS } from '../src/roster.js';
 import { fighterCode, fighterFromCode, setupCode } from '../src/savedsetups.js';
 import { armourChoices, boutFighter, draftCode, editFighter, fedOf, kitArmourOf, soundInputs } from '../src/unitedit.js';
 
-const knight = WARRIORS.find((warrior) => warrior.faction === 'knights');
+const knight = WARRIORS.find((warrior) => warrior.faction === 'england');
 
 test('an edited fighter: fed, armour and sex change him, and his cost moves with them', () => {
   const base = knight.inputs;
@@ -42,7 +42,7 @@ test('copy then paste gives back the same fighter, his name and whether he rides
   const back = fighterFromCode(code);
   assert.deepEqual(back.inputs, edited);
   assert.equal(back.title, knight.title);
-  assert.equal(back.faction, 'knights');
+  assert.equal(back.faction, 'england', 'an old key is the faction it stands for now');
   assert.equal(back.mounted, true);
   // (A pasted code with spaces or a line break in it still reads.)
   assert.deepEqual(fighterFromCode(` ${code.slice(0, 9)}\n${code.slice(9)} `).inputs, edited);

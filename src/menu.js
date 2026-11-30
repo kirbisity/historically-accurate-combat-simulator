@@ -17,8 +17,9 @@ import { battleOf, SCENARIOS } from './scenarios.js';
 import { addBattleThumb } from './battlethumbs.js';
 import { musterScreen } from './musterview.js';
 import { customBattleScreen } from './custombattleview.js';
-import { CUSTOM_BATTLE } from './custombattle.js';
-import { lineShown, ratingOf, starsOf, styleName, WARRIORS } from './roster.js';
+import { CUSTOM_BATTLE, kitKindsOf } from './custombattle.js';
+import { POLITIES, politiesIn, polityKey, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
+import { CARDS, cardsOf, lineShown, ratingOf, starsOf, styleName } from './roster.js';
 import { WEAPONS } from './weapons.js';
 import { randomPair } from './randomfight.js';
 import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadout.js';
@@ -389,14 +390,18 @@ export function installMenus(game) {
   // ---- Deadliest Warrior -------------------------------------------------------
   // (`kept`: the picks of the screen as it was, when it is drawn again in another language.)
   function versus(kept = null) {
-    // Each side picks a faction, then turns its carousel through that faction's warriors.
-    const faction = kept?.faction ?? { red: 'knights', blue: 'japanese' };
+    // Each side picks a region, then a faction in it (factions.js), then turns its carousel through that faction's cards
+    // (roster.js CARDS: its fighters, a shared unit in the faction's own look).
+    const faction = kept?.faction ?? { red: 'england', blue: 'japanese' };
     const custom = kept?.custom ?? { red: null, blue: null };
     // On horseback (each side's pick; only a man whose kit rides can: horses.js).
     const mounted = kept?.mounted ?? { red: false, blue: false };
     const body = screen('versus', t('menu.home.versus.title'), null, home);
     body.parentElement.classList.add('dw');
-    const roster = (corner) => WARRIORS.filter((warrior) => warrior.faction === faction[corner]);
+    const roster = (corner) => cardsOf(faction[corner]);
+    // The regions and factions with cards to pick.
+    const shownFactions = (region) => politiesIn(region).filter((key) => cardsOf(key).length);
+    const shownRegions = REGION_KEYS.filter((region) => shownFactions(region).length);
     // A faction opens on its flagship (`flagship` in the roster), else on its first.
     const opening = (corner) => Math.max(0, roster(corner).findIndex((warrior) => warrior.flagship));
     const at = kept?.at ?? { red: opening('red'), blue: opening('blue') };
@@ -407,23 +412,28 @@ export function installMenus(game) {
     const closeSheet = () => { sheet.hidden = true; sheet.replaceChildren(); };
     const sides = {};
     for (const corner of ['red', 'blue']) {
-      const tabs = el('div', { className: 'dw-tabs', role: 'tablist' }, ...FACTION_KEYS.filter((key) => WARRIORS.some((warrior) => warrior.faction === key)).map((key) => {
-        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(FACTIONS[key].blurb) }, uiIcon(FACTIONS[key].glyph), el('b', { textContent: tname(FACTIONS[key].label) }));
-        tab.dataset.faction = key;
-        tab.onclick = () => {
-          faction[corner] = key;
-          at[corner] = opening(corner);
-          custom[corner] = null;
-          build(corner);
-        };
+      const pickFaction = (key) => {
+        faction[corner] = key;
+        at[corner] = opening(corner);
+        custom[corner] = null;
+        build(corner);
+      };
+      // The regions' row (a region opens on its first faction), and under it the chosen region's factions.
+      const regions = el('div', { className: 'dw-tabs dw-regions', role: 'tablist' }, ...shownRegions.map((key) => {
+        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(FACTION_REGIONS[key].blurb) }, uiIcon(FACTION_REGIONS[key].glyph), el('b', { textContent: tname(FACTION_REGIONS[key].label) }));
+        tab.dataset.region = key;
+        tab.onclick = () => { if (POLITIES[faction[corner]].region !== key) pickFaction(shownFactions(key)[0]); };
         return tab;
       }));
-      // A mouse wheel turns into a sideways scroll on the row (a trackpad's own sideways swipe passes through).
-      tabs.addEventListener('wheel', (wheel) => {
-        if (tabs.scrollWidth <= tabs.clientWidth || Math.abs(wheel.deltaX) > Math.abs(wheel.deltaY)) return;
-        tabs.scrollLeft += wheel.deltaY;
-        wheel.preventDefault();
-      }, { passive: false });
+      const tabs = el('div', { className: 'dw-tabs dw-factions', role: 'tablist' });
+      // A mouse wheel turns into a sideways scroll on a row (a trackpad's own sideways swipe passes through).
+      for (const row of [regions, tabs]) {
+        row.addEventListener('wheel', (wheel) => {
+          if (row.scrollWidth <= row.clientWidth || Math.abs(wheel.deltaX) > Math.abs(wheel.deltaY)) return;
+          row.scrollLeft += wheel.deltaY;
+          wheel.preventDefault();
+        }, { passive: false });
+      }
       const stage = el('div', { className: 'dw-stage' });
       const title = el('div', { className: 'dw-name' });
       const prev = el('button', { className: 'dw-arrow prev', type: 'button', ariaLabel: t('menu.versus.prev'), textContent: '‹', onclick: () => turn(corner, -1) });
@@ -453,8 +463,8 @@ export function installMenus(game) {
         swiped = false;
         click.stopPropagation();
       }, true);
-      const section = el('section', { className: `dw-side ${corner}` }, el('span', { className: 'dw-corner', textContent: corner === 'red' ? t('menu.versus.red') : t('menu.versus.blue') }), tabs, prev, stage, next, title);
-      sides[corner] = { section, cards: [], title, stage, tabs, portraits, own, adjust, mine, mineImage };
+      const section = el('section', { className: `dw-side ${corner}` }, el('span', { className: 'dw-corner', textContent: corner === 'red' ? t('menu.versus.red') : t('menu.versus.blue') }), regions, tabs, prev, stage, next, title);
+      sides[corner] = { section, cards: [], title, stage, regions, tabs, portraits, own, adjust, mine, mineImage, pickFaction };
     }
     // The faction's warriors as cards on the stage (each portrait made once, kept).
     function build(corner) {
@@ -469,10 +479,20 @@ export function installMenus(game) {
         return { card, image, warrior };
       });
       side.stage.append(side.mine);
-      for (const tab of side.tabs.children) tab.classList.toggle('on', tab.dataset.faction === faction[corner]);
-      // The row scrolls when the factions don't fit: bring the chosen one into view (the row only, not the page).
-      const chosen = side.tabs.querySelector('.dw-tab.on');
-      if (chosen && side.tabs.scrollWidth > side.tabs.clientWidth) side.tabs.scrollTo({ left: chosen.offsetLeft - (side.tabs.clientWidth - chosen.offsetWidth) / 2, behavior: 'smooth' });
+      const region = POLITIES[faction[corner]].region;
+      for (const tab of side.regions.children) tab.classList.toggle('on', tab.dataset.region === region);
+      side.tabs.replaceChildren(...shownFactions(region).map((key) => {
+        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(POLITIES[key].blurb) }, uiIcon(POLITIES[key].glyph), el('b', { textContent: tname(POLITIES[key].label) }));
+        tab.dataset.faction = key;
+        tab.classList.toggle('on', key === faction[corner]);
+        tab.onclick = () => side.pickFaction(key);
+        return tab;
+      }));
+      // A row scrolls when its tabs don't fit: bring the chosen one into view (the row only, not the page).
+      for (const row of [side.regions, side.tabs]) {
+        const chosen = row.querySelector('.dw-tab.on');
+        if (chosen && row.scrollWidth > row.clientWidth) row.scrollTo({ left: chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2, behavior: 'smooth' });
+      }
       draw(corner);
     }
     function turn(corner, by) {
@@ -520,7 +540,10 @@ export function installMenus(game) {
       const loreButton = el('button', { type: 'button', className: 'dw-mount', icon: 'armour', textContent: t('menu.versus.armour'), title: t('menu.versus.armourTitle') });
       loreButton.onclick = () => openInfoPop(setCardElement(wornCard(shown.inputs), () => game.portrait(shown.key ?? `lore:${shown.title}`, shown.inputs)), { label: t('menu.versus.armourLabel', { name: tname(shown.title) }) });
       // Under his name: on horseback or not, his armour, and making your own instead, side by side.
-      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
+      // (A faction's card says its period too, factions.js: the Iron Pagoda the Jin's of 1115-1234, the banners the Later Jin's.)
+      const period = !custom[corner] && POLITIES[shown.faction]?.periods.find((each) => each.key === shown.period);
+      const periodLine = period ? el('span', { className: 'dw-period', textContent: `${tname(period.label)}${period.years ? ` ${period.years}` : ''}` }) : null;
+      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), ...(periodLine ? [periodLine] : []), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
       if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited ? 'menu.versus.edited' : 'menu.versus.yours') }));
     }
     /** A corner given a fighter adjusted or pasted: kept as his own card (`edited`: his kit as given, not re-dressed for the bout). */
@@ -535,7 +558,7 @@ export function installMenus(game) {
      */
     function openAdjust(corner) {
       const shown = entry(corner);
-      const own = shown.faction ?? factionOf(shown.inputs);
+      const own = polityKey(shown.faction) ?? polityOfMan(shown.inputs);
       const sample = shown.inputs;
       const words = el('p', { className: 'note', ariaLive: 'polite', textContent: t('menu.versus.editNote') });
       const code = el('textarea', { readOnly: true, rows: 2, className: 'setup-code', hidden: true, ariaLabel: t('muster.set.code') });
@@ -562,7 +585,7 @@ export function installMenus(game) {
           try {
             if (!inputs) throw new Error('forged code');
             mounted[corner] = pasted.mounted;
-            setFighter(corner, { inputs, title: pasted.title, faction: pasted.faction ?? factionOf(inputs) });
+            setFighter(corner, { inputs, title: pasted.title, faction: polityKey(pasted.faction) ?? polityOfMan(inputs) });
           } catch {
             custom[corner] = before.fighter;
             mounted[corner] = before.mounted;
@@ -578,8 +601,8 @@ export function installMenus(game) {
           words)];
       };
       sheet.replaceChildren(...unitEditor({
-        sample, single: true, kits: armourChoices(own, sample), name: tname(shown.title),
-        sub: t('menu.versus.editSub', { arm: t(`muster.arm.${armOf(sample)}`), faction: tname(FACTIONS[own]?.label ?? '') }),
+        sample, single: true, kits: armourChoices(kitKindsOf(own), sample), name: tname(shown.title),
+        sub: t('menu.versus.editSub', { arm: t(`muster.arm.${armOf(sample)}`), faction: tname(POLITIES[own]?.label ?? '') }),
         paint: (pic) => game.portrait(shown.key ?? `lore:${shown.title}`, sample).then((url) => { pic.style.backgroundImage = `url("${url}")`; }).catch(() => {}),
         womenNow: sample.sex === 'female' ? 1 : 0,
         extra: codeRow, onCancel: closeSheet,
@@ -594,9 +617,10 @@ export function installMenus(game) {
     }
     const fightButton = el('button', { className: 'primary big dw-fight', type: 'button', textContent: t('menu.versus.fight') });
     fightButton.onclick = () => {
-      // A character in armour comes in one of its picked designs; one adjusted or pasted in the kit he was given.
-      const red = boutFighter(entry('red').inputs, { mounted: mounted.red, ownKit: Boolean(entry('red').edited) });
-      const blue = boutFighter(entry('blue').inputs, { mounted: mounted.blue, ownKit: Boolean(entry('blue').edited) });
+      // A character in armour comes in one of its picked designs; one adjusted or pasted in the kit he was given, and one in
+      // a faction's look (factions.js `looks`) in that look.
+      const red = boutFighter(entry('red').inputs, { mounted: mounted.red, ownKit: Boolean(entry('red').edited || entry('red').look) });
+      const blue = boutFighter(entry('blue').inputs, { mounted: mounted.blue, ownKit: Boolean(entry('blue').edited || entry('blue').look) });
       const armed = [red, blue].some((inputs) => STYLES[inputs.style]?.weapon);
       // Horsemen fight on the open field: room to charge and wheel round.
       const place = red.mounted || blue.mounted ? 'field' : armed ? 'colosseum' : 'ring';
@@ -608,7 +632,7 @@ export function installMenus(game) {
     // screen shows who fights, and the bout starts at once as any Deadliest Warrior bout does.
     const randomButton = el('button', { className: 'dw-random', type: 'button', icon: 'die', textContent: t('menu.versus.random'), title: t('menu.versus.randomTitle') });
     randomButton.onclick = () => {
-      const picked = randomPair();
+      const picked = randomPair(Math.random, CARDS);
       ['red', 'blue'].forEach((corner, index) => {
         faction[corner] = picked[index].faction;
         at[corner] = Math.max(0, roster(corner).findIndex((warrior) => warrior.key === picked[index].key));

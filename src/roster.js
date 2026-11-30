@@ -9,6 +9,8 @@ import { RATINGS } from './ratings.js';
 import { WEAPONS } from './weapons.js';
 import { withTanks } from './physics/flame.js';
 import { getLang, tname } from './i18n/words.js';
+import { themedMan } from './armythemes.js';
+import { homePolityOf, POLITY_KEYS, polityKey, politySlots } from './factions.js';
 
 /** A style's name, and its weapon when the name does not already say it. */
 export const styleName = (style) => (style.weapon && WEAPONS[style.weapon].label.toLowerCase() !== style.label.toLowerCase() ? `${style.label} · ${WEAPONS[style.weapon].label}` : style.label);
@@ -34,7 +36,8 @@ const warrior = (key, title, base, changes = {}) => {
   const inputs = normaliseInputs(structuredClone({ ...base, ...changes, outfit: changes.outfit ?? base.outfit }));
   const style = STYLES[inputs.style];
   const armour = OUTFITS[inputs.outfit?.kind]?.label ?? '';
-  return { key, title, base, inputs, faction: factionOf(inputs), line: [styleName(style), armour && !armour.startsWith(style.label) ? armour.replace(/^.* — /, '') : null].filter(Boolean).join(' · ') };
+  // (His faction, factions.js: the one that lists him in his own look; his kit's people is outfits.js factionOf's.)
+  return { key, title, base, inputs, faction: homePolityOf(key) ?? factionOf(inputs), line: [styleName(style), armour && !armour.startsWith(style.label) ? armour.replace(/^.* — /, '') : null].filter(Boolean).join(' · ') };
 };
 
 /**
@@ -410,3 +413,36 @@ export function armourWeight(inputs) {
 // The roster's order: the armoured first, heaviest armour to lightest (the stronger first at a weight);
 // then the unarmoured, strongest to weakest.
 WARRIORS.sort((a, b) => armourWeight(b.inputs) - armourWeight(a.inputs) || (ratingOf(b.inputs) ?? 0) - (ratingOf(a.inputs) ?? 0));
+
+// ---- Cards: each faction's fighters (factions.js) ----------------------------------
+// A faction's fighter is a roster warrior as he is, or in the faction's look (factions.js `looks`): his kit's design and a
+// theme's colours (armythemes.js: colour only), under the look's name, a card of his own keyed `unit@faction`. Nothing
+// but the look changes: his body, his training and his weapons are the warrior's, his stats his kit's.
+
+/** A warrior in a faction's look: his inputs with its design, its colours and its name. */
+function inLook(warrior, look) {
+  const outfit = look.design === undefined ? warrior.inputs.outfit : { ...warrior.inputs.outfit, design: look.design };
+  const inputs = normaliseInputs({ ...structuredClone(warrior.inputs), name: look.name, outfit: structuredClone(outfit) });
+  return look.theme ? themedMan(inputs, [look.theme]) : inputs;
+}
+
+/**
+ * Every faction's cards, faction by faction in factions.js order, each faction's in the roster's order: { key, unit (his
+ * warrior's key), faction, period, title, inputs, line, look (whether in a look of the faction's), flagship, legend }.
+ */
+export const CARDS = POLITY_KEYS.flatMap((polity) => politySlots(polity)
+  .map((slot) => ({ slot, warrior: WARRIORS.find((each) => each.key === slot.unit) }))
+  .filter(({ warrior }) => warrior)
+  .sort((a, b) => WARRIORS.indexOf(a.warrior) - WARRIORS.indexOf(b.warrior))
+  .map(({ slot, warrior }) => (slot.look
+    ? { key: slot.key, unit: warrior.key, faction: polity, period: slot.period, title: slot.look.name, inputs: inLook(warrior, slot.look), line: warrior.line, look: true }
+    : { ...warrior, unit: warrior.key, faction: polity, period: slot.period, look: false })));
+
+/** A faction's cards (CARDS), in their order. */
+export const cardsOf = (polity) => {
+  const key = polityKey(polity) ?? polity;
+  return CARDS.filter((card) => card.faction === key);
+};
+
+/** The card (or, for a warrior every faction shows in a look of its own, the warrior) of a key: { key, title, inputs, ... }; null if none. */
+export const cardByKey = (key) => CARDS.find((card) => card.key === key) ?? WARRIORS.find((warrior) => warrior.key === key) ?? null;

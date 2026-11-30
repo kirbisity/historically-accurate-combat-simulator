@@ -7,7 +7,7 @@
 // tap away. DOM and 2D canvas only (the hero's figure is drawn by main.js).
 
 import { LAST_GATE, LAST_GATE_MODES, lastGateClock, lastGatePosterWords, lastGateShareText } from './lastgate.js';
-import { FACTIONS } from './outfits.js';
+import { POLITIES, FACTION_REGIONS, REGION_KEYS, politiesIn, polityKey } from './factions.js';
 import { readSquad, SQUAD, squadCanAdd, squadSpent, squadStep, squadUnits, writeSquad } from './squad.js';
 import { getLang, onLangChange, pick, SEP, t, tname } from './i18n.js';
 import { uiIcon, withIcon } from './uiicons.js';
@@ -25,7 +25,7 @@ const LAST_GATE_TOAST_MS = 1800;
 /** A line of names kept English in the data ("Ashigaru · Yari"), each part in the language in force. */
 const lgWords = (line) => String(line ?? '').split(SEP).map(tname).join(SEP);
 /** A faction's name, as a group's heading (its drawn icon is the heading's: `group`). */
-const lgFaction = (faction) => tname(FACTIONS[faction]?.label ?? faction);
+const lgFaction = (faction) => tname(POLITIES[faction]?.label ?? faction);
 
 /** A rating's stars as text: ★ for each, ☆ to five. */
 const lgStars = (count) => `${'★'.repeat(count)}${'☆'.repeat(Math.max(0, 5 - count))}`;
@@ -232,10 +232,16 @@ export function lastStandBuilder(root, options) {
         lgEl('b', { className: 'ls-count', textContent: String(count) }),
         lgEl('button', { type: 'button', className: 'step', textContent: '+', ariaLabel: t('squad.more', { unit: name }), disabled: !squadCanAdd(units, picks, unit.key), onclick: () => { picks = squadStep(units, picks, unit.key, 1); changed(); } }));
     };
-    const group = (faction, members) => (members.length ? [lgEl('h3', { className: 'ls-group', icon: FACTIONS[faction]?.glyph, textContent: lgFaction(faction) }), ...members.map(row)] : []);
-    const own = spec.factions.flatMap((faction) => group(faction, units.filter((unit) => unit.faction === faction)));
+    // Two levels (factions.js): a region's heading, then each of its factions' under it; the level's own factions by themselves.
+    const group = (faction, members, tag = 'h3') => (members.length ? [lgEl(tag, { className: 'ls-group', icon: POLITIES[faction]?.glyph, textContent: lgFaction(faction) }), ...members.map(row)] : []);
+    const ownFactions = spec.factions.map((faction) => polityKey(faction) ?? faction);
+    const own = ownFactions.flatMap((faction) => group(faction, units.filter((unit) => unit.faction === faction)));
     const toggle = lgEl('button', { type: 'button', className: 'ls-others', textContent: others ? t('squad.mercsOpen') : t('squad.mercsShut'), ariaExpanded: String(others), onclick: () => { others = !others; draw(); } });
-    const rest = others ? Object.keys(FACTIONS).filter((faction) => !spec.factions.includes(faction)).flatMap((faction) => group(faction, units.filter((unit) => unit.faction === faction))) : [];
+    const region = (key) => {
+      const members = politiesIn(key).filter((faction) => !ownFactions.includes(faction)).flatMap((faction) => group(faction, units.filter((unit) => unit.faction === faction), 'h4'));
+      return members.length ? [lgEl('h3', { className: 'ls-group ls-region', icon: FACTION_REGIONS[key].glyph, textContent: tname(FACTION_REGIONS[key].label) }), ...members] : [];
+    };
+    const rest = others ? REGION_KEYS.flatMap(region) : [];
     const scroll = list.scrollTop;
     list.replaceChildren(...own, toggle, ...rest);
     list.scrollTop = scroll;

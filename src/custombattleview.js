@@ -6,6 +6,7 @@
 import { addBattleThumb } from './battlethumbs.js';
 import { changeBattle, CUSTOM_BATTLE, customCounts, customSetup, customFactions, customLevel, customWeathersOf, matchEnemy, playerCorner, readCustomBattle, rollSide, settleBattle, writeCustomBattle } from './custombattle.js';
 import { manUnitKeyOf } from './unitedit.js';
+import { POLITIES, politiesIn, FACTION_REGIONS, REGION_KEYS } from './factions.js';
 import { uiIcon } from './uiicons.js';
 import { unitOf } from './muster.js';
 import { musterScreen } from './musterview.js';
@@ -55,6 +56,9 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
     else if (!root.querySelector('.muster-head')) off();
   });
 
+  // The region each side's picker shows (factions.js): its faction's, until another is opened.
+  const regionShown = { red: null, blue: null };
+
   function picker() {
     root.replaceChildren();
     root.className = 'screen custom-battle';
@@ -78,13 +82,23 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
         onclick: () => { battle = changeBattle(battle, { weather: weather.key }); keep(); picker(); },
       }, uiIcon(weather.icon), customEl('span', { textContent: tname(weather.label) })))) : null;
     const factions = customFactions();
-    const side = (corner) => customEl('section', { className: `custom-side ${corner}` },
+    // Two levels: a row of regions, then the factions of the one open (factions.js).
+    const side = (corner) => {
+      const region = regionShown[corner] ?? POLITIES[battle.factions[corner]]?.region ?? REGION_KEYS[0];
+      const inRegion = new Set(politiesIn(region));
+      const regions = REGION_KEYS.filter((key) => factions.some((faction) => faction.region === key));
+      return customEl('section', { className: `custom-side ${corner}` },
       customEl('h2', { textContent: t(corner === 'red' ? 'battle.redSide' : 'battle.blueSide') }),
-      customEl('div', { className: 'custom-factions', role: 'radiogroup', ariaLabel: t('battle.faction', { side: t(`muster.${corner}`) }) }, ...factions.map((faction) => customEl('button', {
+      customEl('div', { className: 'custom-weathers custom-regions', role: 'tablist', ariaLabel: t('battle.region') }, ...regions.map((key) => customEl('button', {
+        type: 'button', role: 'tab', className: `custom-weather${key === region ? ' on' : ''}`, ariaSelected: String(key === region),
+        onclick: () => { regionShown[corner] = key; picker(); },
+      }, uiIcon(FACTION_REGIONS[key].glyph), customEl('span', { textContent: tname(FACTION_REGIONS[key].label) })))),
+      customEl('div', { className: 'custom-factions', role: 'radiogroup', ariaLabel: t('battle.faction', { side: t(`muster.${corner}`) }) }, ...factions.filter((faction) => inRegion.has(faction.key)).map((faction) => customEl('button', {
         type: 'button', role: 'radio', className: `custom-faction${battle.factions[corner] === faction.key ? ' on' : ''}`, ariaChecked: String(battle.factions[corner] === faction.key),
         onclick: () => { battle = changeBattle(battle, { factions: { [corner]: faction.key } }); keep(); picker(); },
       }, customEl('i', { ariaHidden: 'true' }, uiIcon(faction.glyph)), customEl('span', { textContent: tname(faction.label) })))),
       customEl('p', { className: 'custom-line', textContent: sideLine(battle, corner) }));
+    };
     const foot = customEl('div', { className: 'custom-foot' },
       customEl('button', { type: 'button', className: 'custom-quick', textContent: t('battle.fightAsIs'), disabled: !battle.sides.red.men.length || !battle.sides.blue.men.length, onclick: () => onFight(customSetup(battle)) }),
       customEl('button', { type: 'button', className: 'primary custom-next', textContent: t('battle.placing'), onclick: placing }));

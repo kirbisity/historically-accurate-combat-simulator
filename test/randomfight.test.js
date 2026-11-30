@@ -57,7 +57,7 @@ test('the same seed gives the same pairs, and the two corners both take their tu
 
 test('a kind with no pair to give falls through to any two that pass the rules', () => {
   // A roster of two men of one faction, fair to each other: no medieval cross pair, no ring, no gladiators, so every draw is `any`.
-  const knights = WARRIORS.filter((warrior) => warrior.faction === 'knights');
+  const knights = WARRIORS.filter((warrior) => warrior.faction === 'empire');
   const [first, second] = knights.flatMap((a) => knights.filter((b) => b !== a && fairPair(a, b)).map((b) => [a, b]))[0];
   const random = seededRandom(1);
   for (let round = 0; round < 40; round += 1) {

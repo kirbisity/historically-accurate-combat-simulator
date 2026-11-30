@@ -12,79 +12,45 @@ import { themedMan } from './armythemes.js';
 import { canRide, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
 import { intoZone, MUSTER, zoneOf } from './muster.js';
-import { factionOf, outfitOf } from './outfits.js';
+import { outfitOf } from './outfits.js';
 import { seededRandom } from './physics.js';
-import { ratingOf, WARRIORS } from './roster.js';
+import { armyTakes, POLITIES, POLITY_KEYS, polityArmies, polityKey, polityOfMan } from './factions.js';
+import { cardByKey, cardsOf, ratingOf } from './roster.js';
 import { ARMIES } from './scenarios.js';
 import { WEAPONS } from './weapons.js';
 
 /**
- * Each faction's periods: the armies of `armies` (ARMIES keys) were realistic together (not one decade: the user's call,
- * 2026-11-28), and a side is rolled from one period's. `general` and `retainer` (his guards) are a roster key (WARRIORS),
- * or a rank ({ army, rank, style }); `alt` a second general, taken one time in `altShare`; `weight` how often the period is
- * rolled (1 if not given). The faction's first period's general is its default (GENERALS). Where the user named a faction's
- * general (the Chinese, the Japanese, the knights, the banners: NAMED_GENERALS), every period has him and his retainers: an
- * army of another period may give the troops, never the general.
+ * Each faction's periods (factions.js POLITIES `periods`, those with armies): the armies of `armies` (ARMIES keys, or one
+ * rank of one: 'army.rank') were realistic together (not one decade: the user's call, 2026-11-28), and a side is rolled
+ * from one period's. `general` and `retainer` (his guards) are a card key (roster.js CARDS) or a rank ({ army, rank, style });
+ * `alt` a second general, taken one time in `altShare`; `weight` how often the period is rolled (1 if not given). Where the
+ * user named a faction's general (the Ming's Iron Man, the Japanese daimyo, the European plate knight in each faction's
+ * look, the Jurchen's Bayara: NAMED_GENERALS), every period has him and his retainers: an army of another period may give
+ * the troops, never the general. A faction with no period army rolls from its own fighters (its cards).
  */
-export const FACTION_ERAS = {
-  // The Ming of the Imjin war, Qi Jiguang's men and Koxinga's: the Iron Man and the general's retainer (the user's call). The
-  // Han of Li Ling's day apart, under their own.
-  chinese: [
-    { key: 'lateMing', armies: ['ming', 'qi', 'coast', 'koxinga'], general: 'ironManBlade', retainer: 'mingGuandao' },
-    { key: 'han', armies: ['han'], general: 'ironManBlade', retainer: 'mingGuandao', weight: 0.25 },
-  ],
-  // Sekigahara's two armies under the Christian Daimyō or the Ōdachi Champion, samurai his guards (the user's call); the
-  // wokou of the 1550s apart, under the same.
-  japanese: [
-    { key: 'sengoku', armies: ['east', 'west'], general: 'nanban', alt: 'odachi', retainer: { army: 'east', rank: 'samurai', style: 'yari' } },
-    { key: 'wokou', armies: ['raiders'], general: 'nanban', alt: 'odachi', retainer: { army: 'east', rank: 'samurai', style: 'yari' }, weight: 0.3 },
-  ],
-  // The Hundred Years' War and the Italian wars, each under a knight in full plate with knights in plate his guards (the user's call).
-  knights: [
-    { key: 'hundredYears', armies: ['lords', 'england', 'france1415', 'commons', 'hospitallers'], general: 'plate', retainer: { army: 'lords', rank: 'knightFoot', style: 'longsword' } },
-    { key: 'italianWars', armies: ['spanish', 'gonzalo', 'france1503', 'dutch', 'hospitallers'], general: 'plate', retainer: { army: 'lords', rank: 'knightFoot', style: 'longsword' } },
-  ],
-  // The Later Jin's banners under a Bayara with Bayara guards (the user's call); the Qing of the Opium War apart, under the same.
-  manchu: [
-    { key: 'laterJin', armies: ['banners'], general: 'bayara', retainer: 'bayara' },
-    { key: 'opiumWar', armies: ['qing1841'], general: 'bayara', retainer: 'bayara', weight: 0.25 },
-  ],
-  ottomans: [{ key: 'ottomans', armies: ['ottomans'], general: 'sipahi', retainer: { army: 'ottomans', rank: 'heavy', style: 'maceShield' } }],
-  romans: [
-    { key: 'principate', armies: ['legion', 'crassus'], general: 'centurion', retainer: 'legionary' },
-    { key: 'lateEmpire', armies: ['lateRome'], general: { army: 'lateRome', rank: 'soldier', style: 'spathaOval' }, retainer: { army: 'lateRome', rank: 'soldier', style: 'spearOval' }, weight: 0.3 },
-  ],
-  steppe: [
-    { key: 'xiongnu', armies: ['xiongnu'], general: { army: 'xiongnu', rank: 'rider', style: 'spear' }, retainer: { army: 'xiongnu', rank: 'rider', style: 'steppeBow' } },
-    { key: 'huns', armies: ['huns'], general: { army: 'huns', rank: 'noble', style: 'spatha' }, retainer: { army: 'huns', rank: 'noble', style: 'steppeBow' } },
-  ],
-  goths: [{ key: 'goths', armies: ['visigoths', 'germans'], general: { army: 'visigoths', rank: 'noble', style: 'spathaRound' }, retainer: { army: 'visigoths', rank: 'noble', style: 'spearRound' } }],
-  parthians: [{ key: 'parthians', armies: ['parthians'], general: { army: 'parthians', rank: 'cataphract', style: 'kontos' }, retainer: { army: 'parthians', rank: 'cataphract', style: 'kontos' } }],
-  inca: [{ key: 'inca', armies: ['inca'], general: { army: 'inca', rank: 'lord', style: 'champi' }, retainer: { army: 'inca', rank: 'lord', style: 'champi' } }],
-  law: [
-    { key: 'swat', armies: ['swat'], general: 'swatShotgun', retainer: 'pistol' },
-    { key: 'infantry', armies: ['infantry'], general: 'specialForces', retainer: 'specialForces' },
-  ],
-  street: [{ key: 'yakuza', armies: ['yakuza'], general: 'knife', retainer: 'knife' }],
-  napoleonic: [{ key: 'opiumWar', armies: ['british1841'], general: 'lineInfantry', retainer: 'lineInfantry' }],
-};
+export const FACTION_ERAS = Object.fromEntries(POLITY_KEYS.map((polity) => [polity, POLITIES[polity].periods.filter((period) => period.armies?.length)]).filter(([, eras]) => eras.length));
 
-/** The factions whose general and retainers the user named (2026-11-28): every period of theirs under him (FACTION_ERAS). */
-export const NAMED_GENERALS = ['chinese', 'japanese', 'knights', 'manchu'];
+/** The factions whose general and retainers the user named (2026-11-28; factions.js `named`): every period of theirs under him. */
+export const NAMED_GENERALS = POLITY_KEYS.filter((polity) => POLITIES[polity].named);
 
-/** Each faction's period armies (ARMIES keys), every period's; a faction not here rolls from its named fighters. */
-export const FACTION_ARMIES = Object.fromEntries(Object.entries(FACTION_ERAS).map(([faction, eras]) => [faction, [...new Set(eras.flatMap((era) => era.armies))]]));
+/** Each faction's period armies' entries (ARMIES keys, or 'army.rank'), every period's; a faction not here rolls from its fighters. */
+export const FACTION_ARMIES = Object.fromEntries(Object.keys(FACTION_ERAS).map((polity) => [polity, polityArmies(polity)]));
+
+/** The ranks an army entry ('army' or 'army.rank') takes: [{ army, rank }]. */
+export function entryRanks(entry) {
+  const [army] = entry.split('.');
+  return Object.keys(ARMIES[army]?.ranks ?? {}).filter((rank) => armyTakes(entry, army, rank)).map((rank) => ({ army, rank }));
+}
 
 /**
- * Each faction's default general and his guards' unit (`retainer`), by roster key or rank (FACTION_ERAS' first period's);
- * the factions with no period army their own strongest named fighter and his kind (the ring, the machines and the primates
+ * Each faction's default general and his guards' unit (`retainer`), by card key or rank: its first period's that names
+ * one (factions.js); a faction with none its own strongest fighter and his kind (the ring, the machines and the primates
  * their best by rating, worked out when asked: generalsOf).
  */
-export const GENERALS = {
-  ...Object.fromEntries(Object.entries(FACTION_ERAS).map(([faction, [era]]) => [faction, { general: era.general, ...(era.alt ? { alt: era.alt } : {}), retainer: era.retainer }])),
-  mexica: { general: 'eagle', retainer: 'jaguar' },
-  gladiators: { general: 'maximus', retainer: 'murmillo' },
-};
+export const GENERALS = Object.fromEntries(POLITY_KEYS.flatMap((polity) => {
+  const era = POLITIES[polity].periods.find((period) => period.general);
+  return era ? [[polity, { general: era.general, ...(era.alt ? { alt: era.alt } : {}), retainer: era.retainer ?? era.general }]] : [];
+}));
 
 export const RANDOM_ARMY = {
   // The shares of a side's men (the general aside) by grade at tier t: elite `elite`·t² (none at 0, a fifth and a bit at 1),
@@ -162,10 +128,10 @@ export function rankMan(army, rank, style, random) {
   return { ...ARMIES[army].ranks[rank].make(random, style), rankUnit: rankUnitId(army, rank, style) };
 }
 
-/** A named fighter's own inputs, tagged with his roster key (custombattle.js customUnitsOf's `rosterKey`). */
+/** A card's man (a named fighter, in his faction's look where it has one), tagged with its key (custombattle.js customUnitsOf's `rosterKey`). */
 function warriorMan(key) {
-  const warrior = WARRIORS.find((each) => each.key === key);
-  return warrior ? { ...structuredClone(warrior.inputs), rosterKey: key } : null;
+  const card = cardByKey(key);
+  return card ? { ...structuredClone(card.inputs), rosterKey: key } : null;
 }
 
 /** The unit id (unitIdOf) of a unit named by a roster key or a rank ({ army, rank, style }). */
@@ -203,13 +169,14 @@ function eraGeneral(era, random) {
   return era.alt && random() < RANDOM_ARMY.altShare ? era.alt : era.general;
 }
 
-/** The faction's named fighters by rating, the strongest first (those with no rating last). */
+/** The faction's fighters (its cards) by rating, the strongest first (those with no rating last). */
 function byRating(faction) {
-  return WARRIORS.filter((warrior) => warrior.faction === faction).sort((a, b) => (ratingOf(b.inputs) ?? 0) - (ratingOf(a.inputs) ?? 0));
+  return cardsOf(faction).sort((a, b) => (ratingOf(b.inputs) ?? 0) - (ratingOf(a.inputs) ?? 0));
 }
 
 /** A faction's general and retainer (GENERALS'), or for one with neither its strongest named fighter and the next; null if it has none. */
 export function generalsOf(faction) {
+  faction = polityKey(faction) ?? faction;
   if (GENERALS[faction]) return GENERALS[faction];
   const [best, next] = byRating(faction);
   return best ? { general: best.key, retainer: (next ?? best).key } : null;
@@ -228,6 +195,7 @@ function eraOfGeneral(faction, inputs) {
  * with a seed of his own, so the same battle has the same guards. A faction with no retainer: the general's own kind.
  */
 export function retainerOf(faction, general = null, index = 0) {
+  faction = polityKey(faction) ?? faction;
   const era = eraOfGeneral(faction, general);
   const unit = era?.retainer ?? generalsOf(faction)?.retainer;
   const man = unit ? unitMan(unit, seededRandom(RANDOM_ARMY.retainerSeed + index)) : null;
@@ -240,7 +208,7 @@ export function retainerOf(faction, general = null, index = 0) {
 
 /** The `index`th guard of a general (his inputs): his faction's retainer (retainerOf), in his side's colours (his theme, armythemes.js) where he wears one. */
 export function guardRetainer(general, index = 0) {
-  const inputs = retainerOf(factionOf(general), general, index);
+  const inputs = retainerOf(polityOfMan(general), general, index);
   const theme = general.outfit?.theme;
   return theme ? themedMan(inputs, [theme]) : inputs;
 }
@@ -297,7 +265,7 @@ function poolOf(faction, era, core) {
       return { grade: gradeAt(index), weight: 1, plate: false, styles: [warrior.inputs.style], weights: null, unitOf: () => unit, make: () => warriorMan(warrior.key) };
     });
   }
-  const ranks = era.armies.flatMap((army) => Object.keys(ARMIES[army].ranks).map((rank) => ({ army, rank })));
+  const ranks = era.armies.flatMap(entryRanks);
   const cheapest = Math.min(...ranks.map(({ army, rank }) => rankSample(army, rank).cost));
   // (Where the period fought mostly on foot, its horse a fraction of it: RANDOM_ARMY.horse; the horse peoples all ride.)
   const foot = ranks.some(({ army, rank }) => !ARMIES[army].ranks[rank].mounted);
@@ -414,10 +382,12 @@ export function armyPlaces(level, corner, cast, { general = null, front = MUSTER
  * customUnitsOf make), so the men costed are the men fought; null, or not given, makes him here.
  */
 export function randomArmy(faction, { men = null, tier = 0.5, random = seededRandom(1), budget = null, mapArena = null, level = null, corner = 'red', front, era: eraKey = null, core: coreKey = null, makeUnit = null } = {}) {
+  // (An old faction key stands for the faction it is now: factions.js FACTION_ALIASES.)
+  faction = polityKey(faction) ?? faction;
   const eras = FACTION_ERAS[faction] ?? null;
   // (A period and its core army may be asked for, `era` and `core`; else rolled.)
   const era = eras ? eras.find((each) => each.key === eraKey) ?? armyPick(eras, (each) => each.weight ?? 1, random) : null;
-  const core = era ? (era.armies.includes(coreKey) ? coreKey : era.armies[Math.floor(random() * era.armies.length)]) : null;
+  const core = era ? (era.armies.includes(coreKey) ? coreKey : era.armies[Math.floor(random() * era.armies.length)].split('.')[0]) : null;
   const pool = poolOf(faction, era, core);
   const leader = era ? eraGeneral(era, random) : generalsOf(faction)?.general;
   const general = leader ? makeUnit?.(unitKeyOf(leader), 0) ?? unitMan(leader, random) : null;

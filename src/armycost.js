@@ -24,6 +24,7 @@ import { normaliseInputs } from './body.js';
 import { BARDING, breedKeyOf, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
 import { factionOf, outfitOf, UNDER_ARMOUR } from './outfits.js';
+import { pricesOfPeople } from './factions.js';
 import { WEAPONS } from './weapons.js';
 
 export const ARMY_COST = {
@@ -139,15 +140,10 @@ export const ERA_PRICES = {
   },
 };
 
-// Each faction's period (outfits.js FACTIONS), and kits of another period than their faction's (the Han's and the Huns'
-// among the Chinese and the steppe of later centuries; the Qing of 1841 among the banners).
-const FACTION_ERA = {
-  romans: 'ancient', gladiators: 'ancient', goths: 'ancient', parthians: 'ancient', primates: 'ancient',
-  knights: 'medieval', steppe: 'medieval', ottomans: 'medieval', mexica: 'medieval', inca: 'medieval',
-  chinese: 'eastAsia', japanese: 'eastAsia', manchu: 'eastAsia',
-  napoleonic: 'industrial',
-  law: 'modern', street: 'modern', ring: 'modern', machines: 'modern',
-};
+// Each faction's price table is its own (factions.js POLITIES `prices`), read through the people who made a man's kit
+// (outfits.js factionOf: the faction that people stands for now), so a man costs the same however he came onto the field.
+// Kits of another period than their people's (the Han's and the Huns' among the Chinese and the steppe of later centuries;
+// the Qing of 1841 among the banners) have their own:
 const KIT_ERA = {
   hanSoldier: 'ancient', hanCavalry: 'ancient', xiongnu: 'ancient', hun: 'ancient', hunNoble: 'ancient',
   greenStandard: 'qing', cantonVillager: 'qing',
@@ -165,7 +161,7 @@ const MACHINE_KITS = { go2Dog: 150, spotDog: 6250, vision60Dog: 7500, humanoid: 
 
 /** A man's period: his kit's, if it is of another than his faction's, else his faction's (ERA_PRICES key). */
 export function eraOf(inputs) {
-  return KIT_ERA[inputs.outfit?.kind] ?? FACTION_ERA[factionOf(inputs)] ?? 'medieval';
+  return KIT_ERA[inputs.outfit?.kind] ?? pricesOfPeople(factionOf(inputs)) ?? 'medieval';
 }
 
 /**

@@ -6,7 +6,7 @@
 // else. Skippable at any moment; remembered once seen.
 
 import { COLOSSEUM } from './props/arenasize.js';
-import { FACTIONS } from './outfits.js';
+import { POLITIES, FACTION_REGIONS, factionRegionOf } from './factions.js';
 import { WARRIORS } from './roster.js';
 import { pick, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
@@ -44,9 +44,10 @@ export function introLegends(warriors = WARRIORS) {
   return warriors.filter((warrior) => warrior.legend).sort((a, b) => order(a) - order(b)).map((warrior) => ({
     key: warrior.key,
     name: warrior.title,
-    kicker: warrior.legend.kicker ?? FACTIONS[warrior.faction]?.label ?? '',
+    kicker: warrior.legend.kicker ?? POLITIES[warrior.faction]?.label ?? '',
     line: warrior.legend.line ?? warrior.line,
-    faction: warrior.faction,
+    // (Shown a region at a time, factions.js: its legends together under its card.)
+    faction: factionRegionOf(warrior.faction) ?? warrior.faction,
     inputs: warrior.inputs,
   }));
 }
@@ -210,12 +211,12 @@ export function playIntro(stage, onDone) {
   const fillCard = (index) => {
     if (carded === index || !plan.chapters[index]) return;
     carded = index;
-    const faction = FACTIONS[plan.chapters[index].faction] ?? { label: plan.chapters[index].faction, glyph: '', blurb: '' };
+    const faction = FACTION_REGIONS[plan.chapters[index].faction] ?? { label: plan.chapters[index].faction, glyph: '', blurb: '' };
     card.replaceChildren(uiIcon(faction.glyph, 'glyph') ?? introNode('span', 'glyph'), introNode('h2', '', tname(faction.label)), introNode('p', '', pick(faction.blurb)));
   };
   // Its shot's faction above, and a caption for each man below.
   const fillCaptions = (chapter) => {
-    const faction = FACTIONS[chapter.faction] ?? { label: chapter.faction, glyph: '' };
+    const faction = FACTION_REGIONS[chapter.faction] ?? { label: chapter.faction, glyph: '' };
     const named = introNode('span', '', tname(faction.label));
     const icon = uiIcon(faction.glyph, 'glyph label-glyph');
     if (icon) named.prepend(icon);
@@ -391,7 +392,7 @@ export function playIntro(stage, onDone) {
         lineupKeys = lineupCamera();
         title.querySelector('em').textContent = t('intro.legends');
         title.classList.add('low');
-        title.querySelector('p').replaceChildren(...plan.chapters.map((chapter) => uiIcon(FACTIONS[chapter.faction]?.glyph, 'glyph')).filter(Boolean));
+        title.querySelector('p').replaceChildren(...plan.chapters.map((chapter) => uiIcon(FACTION_REGIONS[chapter.faction]?.glyph, 'glyph')).filter(Boolean));
         last = performance.now();
       }
       stage.camera(blendPose(lineupKeys, into / length));

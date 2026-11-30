@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INTRO, introLegends, introPlan } from '../src/intro.js';
-import { FACTIONS } from '../src/outfits.js';
+import { FACTION_REGIONS } from '../src/factions.js';
 import { WARRIORS } from '../src/roster.js';
 
 test('the intro shows the legends asked for, each with a faction, a name and a line', () => {
   const keys = introLegends().map((legend) => legend.key);
   for (const key of ['templar', 'tametomo', 'ironPagoda', 'maximus', 'saladin', 'guanYu', 'joan', 'kheshig', 'eagle', 'ronin']) assert.ok(keys.includes(key), key);
   for (const legend of introLegends()) {
-    assert.ok(FACTIONS[legend.faction], `${legend.key}: faction`);
+    assert.ok(FACTION_REGIONS[legend.faction], `${legend.key}: faction`);
     assert.ok(legend.name && legend.kicker && legend.line, `${legend.key}: caption`);
   }
 });

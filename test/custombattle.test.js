@@ -29,8 +29,10 @@ test('every faction offered has fighters, and each of its units makes a man of i
       if (unit.mounted) assert.ok(canRide(man), `${key}: ${unit.id} rides a horse his kit has`);
     }
   }
-  // Every fighter of the roster is offered by his faction.
-  for (const warrior of WARRIORS) assert.ok(customUnitsOf(warrior.faction).some((unit) => unit.warrior === warrior.key), warrior.key);
+  // Every fighter of the roster is offered by a faction (factions.js), in its look where it gives him one.
+  for (const warrior of WARRIORS) assert.ok(factions.some(({ key }) => customUnitsOf(key).some((unit) => unit.warrior?.split('@')[0] === warrior.key)), warrior.key);
+  // The knight is one unit in each European faction's look, each a unit of its own there.
+  for (const [faction, look] of [['england', 'plate@england'], ['france', 'plate@france'], ['empire', 'plate@empire']]) assert.ok(customUnitsOf(faction).some((unit) => unit.warrior === look), look);
   // Any man may be put on a horse (2026-11-13, the user's call), the Mexica on the Spaniards' kind; beasts and machines not.
   assert.ok(customUnitsOf('mexica').some((unit) => unit.mounted));
   assert.ok(customUnitsOf('primates').every((unit) => !unit.mounted));
@@ -42,7 +44,7 @@ test('a custom battle is a level on its chosen ground: its floor, its units, the
   assert.equal(level.scene, 'sengoku');
   assert.deepEqual(level.arena, CUSTOM_BATTLE.maps.sengoku.arena);
   assert.deepEqual(level.caps, { side: 500, total: 500 }, 'the valley holds the whole 500');
-  assert.deepEqual(level.sideNames, { red: 'Rome', blue: 'Steppe' });
+  assert.deepEqual(level.sideNames, { red: 'Rome', blue: 'Mongols' }, 'the old steppe key the Mongols now');
   const cast = level.cast();
   assert.equal(cast.red.length, 6);
   assert.equal(cast.blue.length, 4);
@@ -82,7 +84,8 @@ test('a battle is kept inside its bounds: the caps a side and in all, known grou
     const caps = customLevel(settleBattle({ map, factions: CUSTOM_BATTLE.first.factions, sides: { red: { men: [] }, blue: { men: [] } } })).caps;
     assert.ok(caps.side >= CUSTOM_BATTLE.least.side && caps.total >= CUSTOM_BATTLE.least.total && caps.total <= 500, `${map}: ${JSON.stringify(caps)}`);
   }
-  assert.ok(big.sides.red.men.every((man) => man.unit === 'plate'), 'no unit the faction has not');
+  // (An old battle's `plate`, the knight's own unit, is England's look of him now: factions.js.)
+  assert.ok(big.sides.red.men.every((man) => man.unit === 'plate@england'), 'no unit the faction has not');
   // A man put on the enemy's ground is brought back onto his own.
   const strayed = settleBattle({ map: 'town', factions: { red: 'knights', blue: 'japanese' }, sides: { red: { men: men('plate', 1, [40, 30]) }, blue: { men: men('oyoroi', 1, [-40, 0]) } }, lead: { corner: 'blue', index: 5 } });
   const level = customLevel(strayed);
@@ -180,7 +183,7 @@ test('a first visit: the player\'s side a random army under its general, played;
   const red = first.sides.red.men;
   assert.equal(red.length, CUSTOM_BATTLE.first.men);
   assert.deepEqual(first.lead, { corner: 'red', index: red.findIndex((man) => man.leads) });
-  assert.equal(red[first.lead.index].unit, 'plate', 'the Noble Knight his side\'s general');
+  assert.equal(red[first.lead.index].unit, 'plate@england', 'the English Knight his side\'s general');
   const blue = first.sides.blue.men;
   assert.equal(blue.filter((man) => man.leads).length, 1);
   assert.ok(['nanban', 'odachi'].includes(blue.find((man) => man.leads).unit));

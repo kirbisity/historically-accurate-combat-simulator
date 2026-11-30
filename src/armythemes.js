@@ -19,6 +19,7 @@
 // apart: sameLook). A colour the player picked by hand (`outfit.handColors`) is never painted over.
 
 import { outfitOf } from './outfits.js';
+import { POLITIES, POLITY_KEYS, polityKey } from './factions.js';
 
 // The colours named in the brief, kept here once.
 const THEME_COLOURS = {
@@ -222,20 +223,8 @@ export const ARMY_DEFAULT = {
   france1415: 'french', england: 'english',
 };
 
-/** A custom battle's factions (outfits.js FACTIONS keys): a main theme and an alternate. The rest keep their own colours. */
-export const FACTION_THEMES = {
-  knights: { main: 'knightsRed', alt: 'french' },
-  japanese: { main: 'konishi', alt: 'west' },
-  chinese: { main: 'mingRed', alt: 'mingDark' },
-  manchu: { main: 'banners', alt: 'redBanners' },
-  mexica: { main: 'mexica', alt: 'jaguarEagle' },
-  inca: { main: 'inca', alt: 'incaLords' },
-  steppe: { main: 'steppe', alt: 'mongolBlue' },
-  ottomans: { main: 'ottomans', alt: 'ottomanRed' },
-  romans: { main: 'romans', alt: 'lateRomans' },
-  goths: { main: 'visigoths', alt: 'germans' },
-  parthians: { main: 'parthians', alt: 'parthiansUndyed' },
-};
+/** A custom battle's factions (factions.js POLITIES `theme`): a main theme and an alternate. The rest keep their own colours. */
+export const FACTION_THEMES = Object.fromEntries(POLITY_KEYS.filter((key) => POLITIES[key].theme).map((key) => [key, POLITIES[key].theme]));
 
 // How far a man's paint is shaded a step lighter or darker (his name picks the step: -1, 0, 1), and how much darker `deep` is
 // than the field. Three steps, so a side's men are still few crowd templates (crowdview.js crowdKey).
@@ -397,9 +386,10 @@ export function battleThemes(key, armies = null) {
 
 /** A custom battle's sides' themes from their factions: each its main; the blue its alternate where the two mains look alike. */
 export function factionThemes(factions) {
-  const main = (faction) => FACTION_THEMES[faction]?.main;
+  const main = (faction) => FACTION_THEMES[polityKey(faction)]?.main;
   const red = main(factions.red);
   let blue = main(factions.blue);
-  if (red && blue && sameLook(red, blue) && FACTION_THEMES[factions.blue]?.alt) blue = FACTION_THEMES[factions.blue].alt;
+  const blueAlt = FACTION_THEMES[polityKey(factions.blue)]?.alt;
+  if (red && blue && sameLook(red, blue) && blueAlt) blue = blueAlt;
   return { red: red ? [red] : [], blue: blue ? [blue] : [] };
 }

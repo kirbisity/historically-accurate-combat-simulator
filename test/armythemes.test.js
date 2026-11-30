@@ -133,10 +133,13 @@ test('a colour picked by hand is never painted over', () => {
 });
 
 test('a custom battle\'s blue side wears its alternate where the two mains would look alike', () => {
-  assert.deepEqual(factionThemes({ red: 'chinese', blue: 'chinese' }), { red: ['mingRed'], blue: ['mingDark'] });
+  assert.deepEqual(factionThemes({ red: 'ming', blue: 'ming' }), { red: ['mingRed'], blue: ['mingDark'] });
+  assert.deepEqual(factionThemes({ red: 'ming', blue: 'jurchen' }), { red: ['mingRed'], blue: ['banners'] });
+  // (Old keys, a battle kept before the factions were split by region: the factions they stand for now.)
   assert.deepEqual(factionThemes({ red: 'chinese', blue: 'manchu' }), { red: ['mingRed'], blue: ['banners'] });
+  assert.deepEqual(factionThemes({ red: 'england', blue: 'france' }), { red: ['english'], blue: ['french'] });
   assert.deepEqual(factionThemes({ red: 'gladiators', blue: 'ring' }), { red: [], blue: [] });
-  for (const { main, alt } of Object.values(FACTION_THEMES)) assert.ok(ARMY_THEMES[main] && ARMY_THEMES[alt]);
+  for (const { main, alt } of Object.values(FACTION_THEMES)) assert.ok(ARMY_THEMES[main] && (!alt || ARMY_THEMES[alt]));
 });
 
 test('themed twice is themed once', () => {
