@@ -37,6 +37,10 @@ export const SHADOW_CACHE = {
   // live map's memory (10 MB beside a 1024 map, 39 MB beside a 2048 one); a quarter drew a little less often for
   // 2.25 times the memory, which the page's memory can less well afford than a redraw every second or so.
   margin: 0.125,
+  // The live pass handed only the casters (shadowCasterStand), found in one walk of what is shown, not the whole scene walked
+  // by three once for each light: at a hundred-man battle's clash, a few dozen casters among some thousands of objects, and
+  // three's walk of them was most of the shadow pass's time on a phone's processor.
+  casterWalk: true,
   // Frames a mesh must keep still before it joins the cache: a gate swinging or a cart rolling moves on frames in a
   // row, and each change of what is cached costs a draw of the whole cache.
   settle: 30,
@@ -101,6 +105,9 @@ export function installShadowCache(view) {
     aside: false,
   };
   view.shadowCache = state;
+  // Meshes drawn in the shadow maps and not in the picture (crowdview.js CrowdBatch: a batch's casting copies, its every copy
+  // drawn in the picture by another mesh that casts none): hidden, and shown for the live shadow pass alone.
+  if (view.scene?.userData) view.scene.userData.shadowOnly = new Set();
   state.statsNow = () => ({ ...state.stats, cached: state.cached.length, triangles: state.triangles, watched: state.records.size, lights: [...state.lights.values()].map((entry) => ({ size: entry.light?.shadow.map ? [entry.light.shadow.map.width, entry.light.shadow.map.height] : null, built: entry.built })) });
   renderer.domElement.addEventListener?.('webglcontextlost', () => shadowCacheForget(state));
   shadowMap.shadowCacheWrapped = true;
@@ -156,8 +163,23 @@ export function installShadowCache(view) {
  * up). Those stand aside (castShadow off) while that light alone is drawn; the other lights are drawn together as
  * before. Only the live draw: a cache is drawn once and kept while the finer map moves, so it holds everything.
  */
-function shadowLiveRender(view, shadowMap, threeRender, lights, scene, camera) {
-  const skips = view.shadowSkip && scene === view.scene && shadowMap.type !== THREE.VSMShadowMap ? lights.map((light) => view.shadowSkip(light, scene)) : null;
+function shadowLiveRender(view, shadowMap, threeRender, lights, sceneIn, camera) {
+  const only = sceneIn === view.scene ? sceneIn.userData?.shadowOnly : null;
+  if (!only?.size) return shadowLiveDraw(view, shadowMap, threeRender, lights, sceneIn, camera);
+  for (const mesh of only) mesh.visible = true;
+  try {
+    return shadowLiveDraw(view, shadowMap, threeRender, lights, sceneIn, camera);
+  } finally {
+    for (const mesh of only) mesh.visible = false;
+  }
+}
+
+/** The live draw itself (shadowLiveRender), what is drawn in the shadow maps alone shown. */
+function shadowLiveDraw(view, shadowMap, threeRender, lights, sceneIn, camera) {
+  const skips = view.shadowSkip && sceneIn === view.scene && shadowMap.type !== THREE.VSMShadowMap ? lights.map((light) => view.shadowSkip(light, sceneIn)) : null;
+  // (Three walks the whole scene for every light it draws, thousands of objects for a few dozen that cast: it is handed
+  // the casters alone, found in one walk, SHADOW_CACHE.casterWalk.)
+  const scene = sceneIn === view.scene && SHADOW_CACHE.casterWalk && shadowMap.type !== THREE.VSMShadowMap ? shadowCasterStand(view.shadowCache, sceneIn, camera) : sceneIn;
   if (!skips?.some((skip) => skip?.length)) {
     shadowMap.needsUpdate = true;
     return threeRender.call(shadowMap, lights, scene, camera);
@@ -179,6 +201,32 @@ function shadowLiveRender(view, shadowMap, threeRender, lights, scene, camera) {
     }
   });
   if (view.shadowCache) view.shadowCache.stats.skipped = (view.shadowCache.stats.skipped ?? 0) + skips.reduce((sum, skip) => sum + (skip?.length ?? 0), 0);
+}
+
+/**
+ * A stand-in for the scene holding only what casts (shadowLiveRender): every mesh, line or points shown up the tree that casts,
+ * found in one walk of what is shown. Three's own pass walks what it is given and tests each object as it would in the scene
+ * (its layers, its frustum, its castShadow at the time it is drawn: a cached mesh or a skipped one stood aside after the walk is
+ * still left out), and walks each caster's own children itself: so the walk does not go under a caster.
+ */
+function shadowCasterStand(state, scene, camera) {
+  const holder = state ?? (shadowCasterStand.state ??= {});
+  // (Its layers as three's own test them: those of the camera the pass is drawn for.)
+  const stand = (holder.casterStand ??= { visible: true, layers: { mask: 1, test(layers) { return (this.mask & layers.mask) !== 0; } }, children: [], isMesh: false });
+  stand.layers.mask = camera.layers?.mask ?? 1;
+  const found = stand.children;
+  found.length = 0;
+  const walk = (object) => {
+    const children = object.children;
+    for (let index = 0; index < children.length; index += 1) {
+      const child = children[index];
+      if (!child.visible) continue;
+      if (child.castShadow && (child.isMesh || child.isLine || child.isPoints)) found.push(child);
+      else if (child.children.length) walk(child);
+    }
+  };
+  if (scene.visible !== false && scene.children) walk(scene);
+  return stand;
 }
 
 /** Every cache dropped (the context lost, or the cache turned off): drawn again from nothing when next wanted. */

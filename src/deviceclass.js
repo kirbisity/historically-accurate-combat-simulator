@@ -127,6 +127,8 @@ export const PICTURE_TIERS = {
     nearFaces: 16,
     // What a crowd's weapons, shields and banners cast: 'all' every one of them, wherever its man is.
     armsShadow: 'all',
+    // What lies or flies loose (a weapon dropped, a shield, a helmet knocked off): 'own', each its own model with its ink.
+    looseKit: 'own',
     // How alike two men must be for one batch (crowdbatch.js batchKey): 'exact', in everything a far body shows.
     batchLooks: 'exact',
     // Who of a battle is a model of his own from the start (main.js rebuildViews): 'both' sides' leading men.
@@ -146,6 +148,11 @@ export const PICTURE_TIERS = {
     // 'withMan': a weapon casts where its man does (within his shadow's reach and the shadow map), not past it: a spear's
     // shadow with no man's under it was two draw calls for a line a pixel wide.
     armsShadow: 'withMan',
+    // 'batch': each a copy in its kind's batch (crowdview.js CrowdBatch, as a resting weapon already was), in flight as at rest,
+    // casting within the men's shadow reach: a dropped matchlock in the air was ten draw calls and ten more in each shadow map,
+    // a bow fifty, a helmet a dozen; a kind's copies are one or two however many fly. What is lost is their ink, which a crowd's
+    // arms in the hand have never had.
+    looseKit: 'batch',
     // 'paint': men of one cut and build are one batch whatever their colours; each copy is tinted to its own cloth, hair
     // and skin (crowdbatch.js paint slots). What is lost is a far man's own beard, the cut of his hair and his own girth:
     // the batch's first man's are drawn (the user's call, 2026-11-30).
@@ -166,6 +173,7 @@ export const PICTURE_TIERS = {
     // 3 MB and ten draw calls).
     nearFaces: 6,
     armsShadow: 'withMan',
+    looseKit: 'batch',
     batchLooks: 'paint',
     leads: 'played',
     // 'joined': drawn with the cloth, in the cloth's material: a helmet sixteen metres off on a phone is a dozen pixels,
