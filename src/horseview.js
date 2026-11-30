@@ -950,8 +950,9 @@ export function updateHorseView(view, world = null, frameDt = null) {
       view.swaying.twist.value = 0;
     }
   }
-  // Hair and cloth hang from where everything now is.
-  if (view.hang.tail) {
+  // Hair and cloth hang from where everything now is. (Not on a horse the view budget has settled, main.js keepHorseViews:
+  // one of the far horses, whose mane and tail hang as they last did.)
+  if (view.hang.tail && !view.settled) {
     view.group.updateMatrixWorld(true);
     const motion = { cycle, time, sway: 0.09 * moving + 0.03, stream: 0.5 * pace + 0.05 * (1 - moving), pace };
     if (view.hang.mane) updateMane(view.hang.mane, rig, motion);

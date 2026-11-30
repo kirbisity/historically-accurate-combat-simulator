@@ -72,6 +72,7 @@ import { addIcon, dramaCamera, momentFor, momentPlaying, resetDrama, startMoment
 import { beginCrowdBatches, CROWD_VIEW, endCrowdBatches } from './crowdview.js';
 import { crowdLod, protectedMen, STAGE_CROWD_VIEW } from './crowdlod.js';
 import { createNearFaces, NEAR_FACES, nearFaceStep } from './nearfaces.js';
+import { markNearest, nearFacesConfig, poseDue, poseEvery, screenPx, screenScale, viewBudgetOf, viewBudgetSwitch } from './viewbudget.js';
 import { updateNets } from './arenaview.js';
 import { blastEvent, createBlastScreen, fragmentEvent, updateThrown } from './blastview.js';
 import { artilleryFired, artilleryHit, updateArtillery } from './artilleryview.js';
@@ -79,7 +80,7 @@ import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
 import { applyPictureTier, CROWD_BATCH, fillCrowdBodies, PICTURE_NOW } from './crowdbatch.js';
 import { deviceClassOf, PICTURE_TIERS, pictureTierOf, readDeviceSignals } from './deviceclass.js';
-import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, selectHorseDraw, selectLooseDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
+import { holdFighterView, bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, selectHorseDraw, selectLooseDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView, batchFarHorses } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
 import { placeMounted } from './physics/mounted.js';
@@ -1084,6 +1085,8 @@ envSetDevice(null, device);
 DETAIL_MAPS.sideShare = device.detailSide;
 /** The tier a battle's men are drawn on now: the quality held in the settings, else the device's own start. */
 const pictureTier = () => pictureTierOf(device, qualityMode);
+// The view budget's tier (viewbudget.js): a battle's men by the device's picture tier, a stage's by the stage's own (as its blood and marks).
+const viewTier = () => (state.world?.stage ? combatFxTier() : pictureTier());
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));
 // The quality of a stage's picture (levelmode/quality.js): 'auto' (the frame times pick the rung of the ladder: pixels, then tiers), or one held: 'high', 'low'. Remembered.
 let qualityMode = readQuality(typeof localStorage === 'undefined' ? null : localStorage);
@@ -1295,6 +1298,15 @@ const SIM_BUDGET_MS = 20;
 // A large battle's circle of men in full (detailload.js): a share held (boxer.detailLoad(share), for a review); null, the
 // simulation's cost model chooses.
 let detailPinned = null;
+
+// Profiling (boxer.viewCosts): each man's view update timed, summed by the kind of man he is drawn as. Null: not timed.
+let viewCosts = null;
+const viewCostKind = (view) => (!view.baked ? 'full' : view.faced ? 'faced' : view.draw?.batched ? 'batched' : view.draw?.far ? 'far' : 'crowd');
+function noteViewCost(kind, ms) {
+  const entry = (viewCosts[kind] ??= { ms: 0, updates: 0 });
+  entry.ms += ms;
+  entry.updates += 1;
+}
 
 // Each tick's steps and ms (boxer.tickLog: the spread of the simulation's cost over frames, for the profiling tools), the last TICK_LOG_SIZE.
 const TICK_LOG_SIZE = 4096;
@@ -1594,11 +1606,11 @@ function keepNearFaces() {
   const eye = scene.camera.position;
   scene.camera.getWorldDirection(nearFaceForward);
   const near = state.nearFaces.near;
-  const byId = new Map();
-  const men = [];
+  // (Each man's entry reused frame to frame: nothing made per man per frame.)
+  nearMen.length = 0;
   for (const view of state.views) {
     const fighter = view.fighter;
-    byId.set(fighter.id, view);
+    nearViews[fighter.id] = view;
     // (Built again since, as a helmet's loss or a hand-off does: the face went with the old model.)
     if (near.has(fighter.id) && !view.faced) near.delete(fighter.id);
     const at = P.head * 3;
@@ -1606,13 +1618,23 @@ function keepNearFaces() {
     const dy = fighter.x[at + 1] - eye.y;
     const dz = fighter.x[at + 2] - eye.z;
     const distance = Math.hypot(dx, dy, dz);
-    men.push({ id: fighter.id, distance, ahead: distance > 1e-6 ? (dx * nearFaceForward.x + dy * nearFaceForward.y + dz * nearFaceForward.z) / distance : 1, crowd: Boolean(view.baked) && !view.faceless, gone: Boolean(fighter.dormant) || Boolean(view.headDetached) || Boolean(view.culled) && !view.faced });
+    const man = (nearPool[nearMen.length] ??= { id: 0, distance: 0, ahead: 0, crowd: false, gone: false });
+    man.id = fighter.id;
+    man.distance = distance;
+    man.ahead = distance > 1e-6 ? (dx * nearFaceForward.x + dy * nearFaceForward.y + dz * nearFaceForward.z) / distance : 1;
+    man.crowd = Boolean(view.baked) && !view.faceless;
+    man.gone = Boolean(fighter.dormant) || Boolean(view.headDetached) || (Boolean(view.culled) && !view.faced);
+    nearMen.push(man);
   }
-  const change = nearFaceStep(state.nearFaces, men, realSeconds());
-  if (change.demote !== null && byId.get(change.demote)) unfaceCrowdMan(scene, byId.get(change.demote));
+  // (The tier's cap and build rate: viewbudget.js VIEW_BUDGET faces.)
+  const change = nearFaceStep(state.nearFaces, nearMen, realSeconds(), nearFacesConfig(viewTier()));
+  if (change.demote !== null && nearViews[change.demote]) unfaceCrowdMan(scene, nearViews[change.demote]);
   // (A man who turns out to have no face to give, a closed helm, is marked so and not asked again.)
-  if (change.promote !== null && !faceCrowdMan(scene, byId.get(change.promote), state.world.time)) near.delete(change.promote);
+  if (change.promote !== null && !faceCrowdMan(scene, nearViews[change.promote], state.world.time)) near.delete(change.promote);
 }
+const nearMen = [];
+const nearPool = [];
+const nearViews = [];
 
 function rebuildFighterView(id) {
   const fighter = state.world.fighters[id];
@@ -1683,6 +1705,20 @@ const unit = (vector) => {
   return vector.map((value) => value / length);
 };
 
+/** A unit vector between two, `share` of the way, written into `out` (blend then unit, with no arrays made). */
+function unitBlend(from, to, share, out) {
+  const x = from[0] + (to[0] - from[0]) * share;
+  const y = from[1] + (to[1] - from[1]) * share;
+  const z = from[2] + (to[2] - from[2]) * share;
+  const length = Math.hypot(x, y, z) || 1;
+  out[0] = x / length;
+  out[1] = y / length;
+  out[2] = z / length;
+  return out;
+}
+const blendKept = [];
+const smoothProxyKept = [];
+
 /**
  * Put the world where the clock is, between the last two steps, for one
  * drawing; returns how to put it back.
@@ -1690,16 +1726,24 @@ const unit = (vector) => {
 function blendWorld(world, before, share) {
   if (!before || before.world !== world || share <= 0 || share >= 1) return () => {};
   const kept = [];
-  world.fighters.forEach((fighter, index) => {
+  // (Each man's own place kept in a buffer of his, reused frame to frame: a hundred men are not a hundred arrays a frame.)
+  let men = 0;
+  for (let index = 0; index < world.fighters.length; index += 1) {
+    const fighter = world.fighters[index];
     const then = before.fighters[index];
-    if (!then) return;
-    const now = { fighter, x: fighter.x.slice(), dir: fighter.weapon?.dir, offDir: fighter.offWeapon?.dir };
-    kept.push(now);
+    if (!then) continue;
+    const now = (blendKept[men] ??= { fighter: null, x: null, dir: null, offDir: null, dirBlend: [0, 0, 0], offBlend: [0, 0, 0] });
+    men += 1;
+    if (now.x?.length !== fighter.x.length) now.x = new fighter.x.constructor(fighter.x.length);
+    now.x.set(fighter.x);
+    now.fighter = fighter;
+    now.dir = fighter.weapon?.dir;
+    now.offDir = fighter.offWeapon?.dir;
     const x = fighter.x;
     for (let at = 0; at < x.length; at += 1) x[at] = then.x[at] + (now.x[at] - then.x[at]) * share;
-    if (then.dir && now.dir) fighter.weapon.dir = unit(blend(then.dir, now.dir, share));
-    if (then.offDir && now.offDir) fighter.offWeapon.dir = unit(blend(then.offDir, now.offDir, share));
-  });
+    if (then.dir && now.dir) fighter.weapon.dir = unitBlend(then.dir, now.dir, share, now.dirBlend);
+    if (then.offDir && now.offDir) fighter.offWeapon.dir = unitBlend(then.offDir, now.offDir, share, now.offBlend);
+  }
   (world.horses ?? []).forEach((horse, index) => {
     const then = before.horses?.[index];
     if (!then) return;
@@ -1726,6 +1770,12 @@ function blendWorld(world, before, share) {
     }
   });
   return () => {
+    for (let index = 0; index < men; index += 1) {
+      const entry = blendKept[index];
+      entry.fighter.x.set(entry.x);
+      if (entry.dir && entry.fighter.weapon) entry.fighter.weapon.dir = entry.dir;
+      if (entry.offDir && entry.fighter.offWeapon) entry.fighter.offWeapon.dir = entry.offDir;
+    }
     for (const entry of kept) {
       if (entry.horse) {
         Object.assign(entry.horse, { at: entry.at, yaw: entry.yaw, stride: entry.stride, speed: entry.speed, roll: entry.roll, bank: entry.bank });
@@ -1851,7 +1901,8 @@ function showCameraBar(watching) {
  */
 function smoothProxies(world, since) {
   if (!world) return () => {};
-  const kept = [];
+  // (Each proxy's own place kept in a reused buffer: smoothProxyKept, as blendWorld's.)
+  let kept = 0;
   for (const fighter of world.fighters) {
     if (fighter.detail !== 'proxy' || fighter.dormant || fighter.mount || !fighter.proxyFrom) continue;
     // (Each posed as often as his own beat: physics.js proxyEveryOf.)
@@ -1861,18 +1912,25 @@ function smoothProxies(world, since) {
     if (beats < 0 || beats >= every) continue;
     const share = Math.min(1, (beats + since) / every);
     if (share >= 1) continue;
-    const now = fighter.x.slice();
-    const dirs = [fighter.weapon?.dir, fighter.offWeapon?.dir];
-    kept.push({ fighter, now, dirs });
+    const entry = (smoothProxyKept[kept] ??= { fighter: null, now: null, dirs: [null, null], blends: [[0, 0, 0], [0, 0, 0]] });
+    kept += 1;
+    if (entry.now?.length !== fighter.x.length) entry.now = new fighter.x.constructor(fighter.x.length);
+    const now = entry.now;
+    now.set(fighter.x);
+    entry.fighter = fighter;
+    entry.dirs[0] = fighter.weapon?.dir;
+    entry.dirs[1] = fighter.offWeapon?.dir;
     const from = fighter.proxyFrom;
     for (let at = 0; at < now.length; at += 1) fighter.x[at] = from[at] + (now[at] - from[at]) * share;
-    [fighter.weapon, fighter.offWeapon].forEach((weapon, which) => {
+    for (let which = 0; which < 2; which += 1) {
+      const weapon = which ? fighter.offWeapon : fighter.weapon;
       const then = fighter.proxyDirs?.[which];
-      if (weapon?.dir && then) weapon.dir = unit(blend(then, weapon.dir, share));
-    });
+      if (weapon?.dir && then) weapon.dir = unitBlend(then, weapon.dir, share, entry.blends[which]);
+    }
   }
   return () => {
-    for (const { fighter, now, dirs } of kept) {
+    for (let index = 0; index < kept; index += 1) {
+      const { fighter, now, dirs } = smoothProxyKept[index];
       fighter.x.set(now);
       if (fighter.weapon && dirs[0]) fighter.weapon.dir = dirs[0];
       if (fighter.offWeapon && dirs[1]) fighter.offWeapon.dir = dirs[1];
@@ -1889,6 +1947,89 @@ function draw(dt, { render: drawIt = true } = {}) {
   } finally {
     restoreProxies();
     restore();
+  }
+}
+
+// The view budget's frame count (viewbudget.js poseDue: each man's beat), and what it reuses each frame.
+let viewFrame = 0;
+const viewBudgetSize = new THREE.Vector2();
+const viewById = [];
+const softMen = [];
+const softPool = [];
+const hangPool = [];
+
+/**
+ * Whether a man is posed this frame (viewbudget.js): every frame if he is the man played, one of those always drawn in full
+ * (`safe`), given a face, shown in another layer, cut in two, or back from off screen (`stale`); else on his beat for his size on
+ * the screen (`px`, CSS px), no more often than every VIEW_BUDGET fallenEvery frames lying on the ground, and a crowd man the
+ * simulation poses as a proxy every other frame at most (his particles move only on his own beat: physics.js proxyEveryOf).
+ */
+function poseNowFor(view, budget, px, safe) {
+  const fighter = view.fighter;
+  const proxy = view.baked && fighter.detail === 'proxy';
+  if (!viewBudgetSwitch.on) {
+    // (As before the budget: a proxy every other frame, everyone else every frame.)
+    if (!proxy || view.stale) return true;
+    view.restFrame = !view.restFrame;
+    return !view.restFrame;
+  }
+  if (view.stale || view.faced || fighter.player || safe.has(fighter.id) || view.layer !== 'skin' || view.trunkSplit) return true;
+  let every = poseEvery(budget, px);
+  if (every > 1 && fighter.state !== 'up') every = Math.max(every, budget.fallenEvery);
+  if (proxy) every = Math.max(every, 2);
+  return poseDue(every, viewFrame, fighter.id);
+}
+
+/** Whether a man's head is tall enough on the screen for his expression to be seen (VIEW_BUDGET expressionPx). */
+function expressionSeen(fighter, budget, pixels, eye) {
+  if (!viewBudgetSwitch.on) return true;
+  const at = P.head * 3;
+  const distance = Math.hypot(fighter.x[at] - eye.x, fighter.x[at + 1] - eye.y, fighter.x[at + 2] - eye.z);
+  return screenPx(pixels, fighter.body.lengths.headRadius * 2, distance) >= budget.expressionPx;
+}
+
+/**
+ * The horses, each on its rider's beat (posed the frame he is, resting when he rests or is off screen); a horse without a
+ * rider by its own size on the screen. Its mane, tail, skirts, stirrups and reins swung only on the VIEW_BUDGET horseHang
+ * nearest horses tall enough on the screen (`settled` on the rest).
+ */
+function keepHorseViews(world, budget, pixels, eye, safe, horseDt) {
+  const views = state.horseViews ?? [];
+  let hung = 0;
+  for (const view of views) {
+    const horse = view.horse;
+    view.posePending = (view.posePending ?? 0) + horseDt;
+    const at = horse.at;
+    const distance = Math.hypot(at[0] - eye.x, (horse.withers ?? 1.5) - eye.y, at[1] - eye.z);
+    const px = screenPx(pixels, horse.withers ?? 1.5, distance);
+    let due = true;
+    if (viewBudgetSwitch.on && !view.robot) {
+      const riderView = horse.rider !== null && horse.rider !== undefined ? viewById[horse.rider] : null;
+      const mounted = riderView && riderView.fighter.mount === horse && !riderView.fighter.dormant;
+      if (mounted) due = riderView.posedFrame === viewFrame;
+      else due = view.stale !== false || poseDue(poseEvery(budget, px), viewFrame, horse.id ?? 0);
+      if (mounted && (riderView.culled || riderView.stale)) view.stale = true;
+      if (mounted && (riderView.fighter.player || safe.has(riderView.fighter.id))) due = true;
+    }
+    view.poseNow = due;
+    if (!due) continue;
+    const candidate = (hangPool[hung] ??= { view: null, distance: 0, soft: false });
+    candidate.view = view;
+    candidate.distance = px >= budget.horseHangPx ? distance : Infinity;
+    hung += 1;
+  }
+  if (viewBudgetSwitch.on) {
+    markNearest(hangPool, hung, budget.horseHang);
+    for (let index = 0; index < hung; index += 1) hangPool[index].view.settled = !(hangPool[index].soft && hangPool[index].distance !== Infinity);
+  } else for (let index = 0; index < hung; index += 1) hangPool[index].view.settled = false;
+  for (const view of views) {
+    if (!view.poseNow) continue;
+    view.poseNow = false;
+    view.stale = false;
+    const costFrom = viewCosts ? performance.now() : 0;
+    updateHorseView(view, world, view.posePending);
+    view.posePending = 0;
+    if (viewCosts) noteViewCost('horse', performance.now() - costFrom);
   }
 }
 
@@ -1945,7 +2086,6 @@ function drawWorld(dt, drawIt = true) {
   // on no one else of a crowd (its cost kept to the one or two men looked at).
   const duel = world.fighters.length <= 2;
   for (const fighter of world.fighters) drawnOf(fighter).softSwing = Boolean(fighter.player) || duel;
-  for (const view of state.horseViews ?? []) updateHorseView(view, world, state.paused ? 0 : dt * state.speed * fightPace());
   selectHorseDraw(scene, state.horseViews);
   // (The far horses' bodies as copies of one, on the tiers whose far men are: horseview.js batchFarHorses.)
   batchFarHorses(scene, state.horseViews, CROWD_BATCH_PAINT);
@@ -1960,7 +2100,17 @@ function drawWorld(dt, drawIt = true) {
     stageView.warm?.(() => render(scene));
   }
   if (world.stage) awarenessOverlay?.update(world, scene.camera);
+  // Each man posed as often as his size on the screen asks (viewbudget.js), the fight's time since his last pose handed to him.
+  const fightDt = dt * (state.paused ? 0 : state.speed);
+  const budget = viewBudgetOf(viewTier());
+  const pixels = screenScale(scene.renderer.getSize(viewBudgetSize).y, scene.camera.fov);
+  const eye = scene.camera.position;
+  viewFrame += 1;
+  softMen.length = 0;
   for (const view of state.views) {
+    viewById[view.fighter.id] = view;
+    view.poseNow = false;
+    view.rested = false;
     // A dormant man (his section of a stage is not active) is not drawn, and posed afresh when he wakes.
     if (view.fighter.dormant) {
       view.group.visible = false;
@@ -1978,13 +2128,51 @@ function drawWorld(dt, drawIt = true) {
       continue;
     }
     view.group.visible = true;
+    const fighter = view.fighter;
+    const distance = Math.hypot(fighter.x[24] - eye.x, fighter.x[25] - eye.y, fighter.x[26] - eye.z);
+    view.posePending = (view.posePending ?? 0) + fightDt;
+    view.poseNow = poseNowFor(view, budget, screenPx(pixels, fighter.body.heightM ?? 1.8, distance), safe);
+    view.rested = !view.poseNow;
+    if (!view.poseNow) {
+      // (Resting this frame: his weapon, shield and banner drawn where they were, with the body they were posed with.)
+      holdFighterView(view);
+      continue;
+    }
+    view.posedDt = view.posePending;
+    view.posePending = 0;
+    view.posedFrame = viewFrame;
+    // A man drawn in full: his hair and cloth stepped only if he is one of the nearest (VIEW_BUDGET soft), settled otherwise.
+    if (!view.baked) {
+      view.settled = viewBudgetSwitch.on;
+      if (viewBudgetSwitch.on) {
+        const candidate = (softPool[softMen.length] ??= { view: null, distance: 0, soft: false });
+        candidate.view = view;
+        candidate.distance = fighter.player || safe.has(fighter.id) ? -1 : screenPx(pixels, fighter.body.heightM ?? 1.8, distance) >= budget.softPx ? distance : Infinity;
+        softMen.push(candidate);
+      }
+    }
+  }
+  if (softMen.length) {
+    markNearest(softMen, softMen.length, budget.soft);
+    for (const { view, distance, soft } of softMen) view.settled = !(soft && distance !== Infinity);
+  }
+  for (const view of state.views) {
+    if (!view.poseNow || view.culled || !view.group.visible) continue;
+    view.poseNow = false;
+    const fighter = view.fighter;
+    const posedDt = view.posedDt ?? 0;
+    const costFrom = viewCosts ? performance.now() : 0;
     // His face's expression (faceexpr.js), for a man near the camera whose face is drawn (not a baked crowd man, unless he has been given a face: keepNearFaces): read from what
-    // he is doing, stepped at the fight's pace; null beyond, where it is not seen.
-    view.expression = (!view.baked || view.faced) && !view.headDetached && expressionNear(view.fighter, scene.camera.position) ? stepExpression((view.expressionState ??= createExpression(view.fighter.id)), view.fighter, world, dt * (state.paused ? 0 : state.speed)) : null;
-    updateFighterView(view, dt * (state.paused ? 0 : state.speed), world.time);
+    // he is doing, stepped at the fight's pace; null beyond, where it is not seen (nor where his head is too small on the screen for it: VIEW_BUDGET expressionPx).
+    view.expression = (!view.baked || view.faced) && !view.headDetached && expressionNear(fighter, eye) && expressionSeen(fighter, budget, pixels, eye) ? stepExpression((view.expressionState ??= createExpression(fighter.id)), fighter, world, posedDt) : null;
+    updateFighterView(view, posedDt, world.time);
     updateArms(scene, view, drawnTime);
     updateStumps(view);
+    if (viewCosts) noteViewCost(viewCostKind(view), performance.now() - costFrom);
   }
+  // The horses after their riders: a horse is posed on its rider's beat (a rider and his horse posed on different frames part by
+  // the stride between them), its hanging parts swung for the nearest few (VIEW_BUDGET horseHang).
+  keepHorseViews(world, budget, pixels, eye, safe, dt * (state.paused ? 0 : state.speed * fightPace()));
   // The streak behind a fast blade (combatfx.js): the man played's and his man's, or both men of a duel watched; never a crowd's.
   if (story.filming) combatFx.trails(NO_MEN, drawnTime);
   else {
@@ -1996,7 +2184,7 @@ function drawWorld(dt, drawIt = true) {
   updateDebris(scene, world);
   selectLooseDraw(scene);
   // (Before the batches are ended: every arrow is a copy in its kind's batch.)
-  updateArrows(scene, world);
+  updateArrows(scene, world, viewBudgetSwitch.on ? budget.restingArrowsEvery : 1);
   endCrowdBatches(scene);
   // The far men's batches filled from their bones, posed above (crowdbatch.js).
   fillCrowdBodies(scene, CROWD_BATCH_PAINT);
@@ -5466,6 +5654,21 @@ const boxer = window.boxer = {
   },
   recording: () => (state.recorder?.world === state.world ? state.recorder.recorder.finish(state.world) : null),
   // Each tick's [time, steps, ms] (the last 4096); `clear` empties it after reading.
+  // Profiling: true starts timing each man's view update by kind (full, faced, crowd, far, batched, horse); false stops and
+  // returns the sums ({ kind: { ms, updates, each } }, each the mean ms of one update).
+  // The view budget (viewbudget.js): false poses every man every frame as before it (for comparison), true as budgeted. Returns
+  // whether it is on, the tier it reads and that tier's table.
+  viewBudget: (on) => {
+    if (on !== undefined) viewBudgetSwitch.on = Boolean(on);
+    return { on: viewBudgetSwitch.on, tier: viewTier(), budget: viewBudgetOf(viewTier()) };
+  },
+  viewCosts: (on) => {
+    const kept = viewCosts;
+    viewCosts = on ? {} : null;
+    if (!kept) return null;
+    for (const entry of Object.values(kept)) entry.each = +(entry.ms / entry.updates).toFixed(4);
+    return kept;
+  },
   tickLog: (clear) => {
     const kept = tickLog.slice();
     if (clear) tickLog.length = 0;

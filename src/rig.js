@@ -296,6 +296,16 @@ export function frameMatrix(frame) {
   return [x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, origin[0], origin[1], origin[2], 1];
 }
 
+/** frameMatrix written into `out` (a matrix's own elements), with no array made: each man's bones, every frame he is posed. */
+export function frameInto(frame, out) {
+  const { x, y, z, origin } = frame;
+  out[0] = x[0]; out[1] = x[1]; out[2] = x[2]; out[3] = 0;
+  out[4] = y[0]; out[5] = y[1]; out[6] = y[2]; out[7] = 0;
+  out[8] = z[0]; out[9] = z[1]; out[10] = z[2]; out[11] = 0;
+  out[12] = origin[0]; out[13] = origin[1]; out[14] = origin[2]; out[15] = 1;
+  return out;
+}
+
 /** Express a world point in a frame's coordinates, and back. */
 export function toFrame(frame, point) {
   const d = vec.sub(point, frame.origin);
