@@ -10,7 +10,11 @@
 import { getLang, onLangChange, t } from './i18n.js';
 import { uiIconHtml } from './uiicons.js';
 
+// What the card must not cover: the order bar and the arm row of a commanded battle, the fight's own buttons, the clock.
+const TUTORIAL_KEEP_CLEAR = '.fu-orders, .fu-arms, .fight-button, footer.controls, #clock';
+
 export const TUTORIAL = {
+  clearGap: 8, // px between the card and the buttons it drops under (keepClear)
   // rad of view turned to finish looking about.
   lookFor: 1.6,
   // m walked, and within how far of the partner (m), to finish moving.
@@ -561,6 +565,57 @@ export function installTutorial(root, baseHooks) {
     show();
   });
 
+  // The card kept off the fight's buttons (the order bar and arm row grow with a side's orders and wrap on a phone): from
+  // its place in the stylesheet it moves to the nearest place, down beside or under one of them, where it covers none and
+  // stays on the screen; where none is clear, the place that covers least. Measured only when their boxes change.
+  let clearKey = '';
+  const keepClear = () => {
+    if (typeof document === 'undefined' || !card.getBoundingClientRect) return;
+    const boxes = [...document.querySelectorAll(TUTORIAL_KEEP_CLEAR)].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect()).filter((box) => box.width && box.height);
+    const key = boxes.map((box) => `${box.left | 0},${box.top | 0},${box.right | 0},${box.bottom | 0}`).join(';') + `|${innerWidth}x${innerHeight}|${card.className}|${card.textContent}`;
+    if (key === clearKey) return;
+    clearKey = key;
+    card.style.top = card.style.left = card.style.translate = card.style.width = '';
+    const gap = TUTORIAL.clearGap;
+    const placeFor = (across = true) => {
+      const own = card.getBoundingClientRect();
+      const covered = (left, top) => boxes.reduce((sum, box) => sum
+        + Math.max(0, Math.min(left + own.width, box.right) - Math.max(left, box.left)) * Math.max(0, Math.min(top + own.height, box.bottom) - Math.max(top, box.top)), 0);
+      const here = { left: own.left, top: own.top, cover: covered(own.left, own.top), moved: 0, own };
+      if (here.cover === 0) return here;
+      const tops = [own.top, ...boxes.map((box) => Math.ceil(box.bottom) + gap)].filter((top) => top >= own.top && top + own.height <= innerHeight);
+      const lefts = !across ? [own.left] : [own.left, ...boxes.flatMap((box) => [Math.ceil(box.right) + gap, Math.floor(box.left) - gap - own.width])]
+        .filter((left) => left >= gap && left + own.width <= innerWidth - gap);
+      let best = here;
+      for (const top of tops) {
+        for (const left of lefts) {
+          const place = { left, top, cover: covered(left, top), moved: Math.abs(left - own.left) + 2 * (top - own.top), own };
+          if (place.cover < best.cover || (place.cover === best.cover && place.moved < best.moved)) best = place;
+        }
+      }
+      return best;
+    };
+    let best = placeFor();
+    // No clear place at its width (a phone held upright, the card the screen's width): narrowed to leave the right-hand
+    // column of buttons free (at its own left, moved only down), if that covers less.
+    if (best.cover > 0) {
+      const own = best.own;
+      const column = boxes.filter((box) => box.left > own.left + own.width / 2 && box.left < own.right && box.top < best.top + own.height && box.bottom > best.top).map((box) => box.left);
+      if (column.length) {
+        card.style.width = `${Math.floor(Math.min(...column) - gap - own.left)}px`;
+        card.style.left = `${own.left}px`;
+        card.style.translate = '0 0';
+        const narrowed = placeFor(false);
+        if (narrowed.cover < best.cover) best = narrowed;
+        else card.style.width = card.style.left = card.style.translate = '';
+      }
+    }
+    if (best.moved === 0 && !card.style.width) return;
+    card.style.top = `${best.top}px`;
+    card.style.left = `${best.left}px`;
+    card.style.translate = '0 0';
+  };
+
   return {
     /** The part begun at its first step (the yard, unless another is handed in). */
     start(newPart = YARD_PART) {
@@ -588,6 +643,7 @@ export function installTutorial(root, baseHooks) {
       const now = hooks.now();
       const dt = Math.min(0.1, now - (last ?? now));
       last = now;
+      keepClear();
       if (run.finished) {
         // (A part that offers the next waits on the player: the button is the point of the card.)
         if (!part.next && now - finishedAt > TUTORIAL.finishSeconds) hooks.exit();
