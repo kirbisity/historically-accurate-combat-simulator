@@ -18,6 +18,7 @@
 import { BONES, bindPoints, boneFrames } from './rig.js';
 import { CROWD_VIEW, joinedPieces, stretchedInverses } from './crowdview.js';
 import { NEAR_FACES } from './nearfaces.js';
+import { packedColours } from './meshpack.js';
 import { detailReach, PICTURE_TIERS } from './deviceclass.js';
 import { hairPaintKey } from './haircustoms.js';
 import { OUTFITS } from './outfits.js';
@@ -37,6 +38,12 @@ export const CROWD_BATCH = {
   // A batch's steel (PICTURE_TIERS `batchSteel`): 'apart', its own mesh and its shine (a draw call a batch more); 'joined',
   // drawn with the cloth by the cloth's material, dull, in one call.
   steel: 'apart',
+  // The body a batch draws (PICTURE_TIERS `batchBody`): 'far', the far body a man is drawn in from CROWD_VIEW.lodDistance;
+  // 'farther', a coarser one merged in cells `fartherCells` times as big. 2: a batch begins 2.5 times as far off as the far
+  // body (30 m to 12, both scaled alike by the tier), so a cell twice the size is still fewer pixels across there than the
+  // far body's own are where it begins; a man of about 3,800 triangles is about 1,300.
+  body: 'far',
+  fartherCells: 2,
   // The bone texture grows by this many rows (men) at a time.
   rowsStep: 128,
   // A copy's capacity in a batch grows by doubling from this.
@@ -334,6 +341,18 @@ function patchBatchMaterial(material, uniforms, painted = false) {
 
 // ---- the batches ----------------------------------------------------------------------------------------------------------
 
+/**
+ * The body a template's batch draws: its far body, or on the lower tiers (CROWD_BATCH.body 'farther') the coarser one made
+ * with it (render.js shareShape), given here what a man's own view gives the far body (its colours as an attribute, its
+ * bare-skin marks): no man is drawn from it himself.
+ */
+function batchBodyOf(template) {
+  const body = CROWD_BATCH.body === 'farther' && template.farther ? template.farther : template.far;
+  if (!body.colorAttribute) body.colorAttribute = packedColours(body.colors);
+  body.attributes.wetSkin ??= new THREE.BufferAttribute(Uint8Array.from(body.vertexSegment, (segment) => (segment ? 255 : 0)), 1, true);
+  return body;
+}
+
 /** A geometry drawing `source`'s attributes and its index `name` (shared, never copied), with the per-copy slot and tint. */
 function batchGeometry(source, name, slots, tints) {
   const geometry = new THREE.InstancedBufferGeometry();
@@ -357,10 +376,10 @@ function releaseGeometry(geometry) {
 /** A body batch of `template`'s far body: its skin and its steel, each one instanced mesh. */
 function makeBatch(view, template, paint, rep = null) {
   const state = bodiesOf(view);
-  const far = template.far;
+  const far = batchBodyOf(template);
   const capacity = CROWD_BATCH.capacity;
   const painted = CROWD_BATCH.looks === 'paint' && Boolean(rep);
-  const batch = { template, capacity, count: 0, meshes: [], materials: [], warm: CROWD_BATCH.warmFrames, painted, paints: painted ? paintsOf(rep.fighter.body.inputs) : null, paintLinear: null };
+  const batch = { template, body: far, capacity, count: 0, meshes: [], materials: [], warm: CROWD_BATCH.warmFrames, painted, paints: painted ? paintsOf(rep.fighter.body.inputs) : null, paintLinear: null };
   if (rep) batch.skinColor = rep.skinColor;
   batch.slots = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage);
   batch.tints = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -410,7 +429,7 @@ function paintIn(paint, linear, out) {
  * times the shade is the colour the vertex would have had.
  */
 function markPaints(batch, linear) {
-  const far = batch.template.far;
+  const far = batch.body;
   const colour = far.colorAttribute;
   const count = colour.count;
   const scale = colour.normalized ? 1 / 255 : 1;
@@ -759,7 +778,7 @@ export function applyPictureTier(view, tier, rows, hold = false) {
   const picture = PICTURE_TIERS[tier] ?? PICTURE_TIERS.high;
   const reach = Math.round(detailReach(tier, rows) * 100) / 100;
   if (PICTURE_NOW.tier === tier && PICTURE_NOW.reach === reach && PICTURE_NOW.applied) return PICTURE_NOW;
-  const looksChanged = CROWD_BATCH.looks !== picture.batchLooks || CROWD_BATCH.steel !== picture.batchSteel;
+  const looksChanged = CROWD_BATCH.looks !== picture.batchLooks || CROWD_BATCH.steel !== picture.batchSteel || CROWD_BATCH.body !== picture.batchBody;
   Object.assign(PICTURE_NOW, { tier, reach, rows, applied: true });
   for (const [name, written] of Object.entries(PICTURE_WRITTEN.crowd)) CROWD_VIEW[name] = written * reach;
   CROWD_BATCH.distance = PICTURE_WRITTEN.batch.distance * reach;
@@ -770,6 +789,7 @@ export function applyPictureTier(view, tier, rows, hold = false) {
   CROWD_VIEW.armsShadow = picture.armsShadow;
   CROWD_BATCH.looks = picture.batchLooks;
   CROWD_BATCH.steel = picture.batchSteel;
+  CROWD_BATCH.body = picture.batchBody;
   // (Another rule for who shares a batch: every man is keyed again, and the batches made under the old rule let go.)
   if (looksChanged && view) forgetBatchLooks(view);
   return PICTURE_NOW;

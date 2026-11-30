@@ -51,7 +51,7 @@ import { capsules, capsuleEnds, halfPoints, point, WORLD } from './physics.js';
 import { BONE, BONES, bindPoints, boneFrames, coherentFrames, frameMatrix, fromFrame, toFrame } from './rig.js';
 import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKey, crowdShapeKey, frameAt, HEAD_VARIANT, keptOf, onlyVariant, simplifyTemplate, stretchedInverses, topologyOf, withoutVariant } from './crowdview.js';
 import { chooseDraw, crowdLod, pastLimit } from './crowdlod.js';
-import { batchMan, beginCrowdBodies, disposeCrowdBodies, unbatchMan, warmCrowdBody } from './crowdbatch.js';
+import { batchMan, beginCrowdBodies, CROWD_BATCH, disposeCrowdBodies, unbatchMan, warmCrowdBody } from './crowdbatch.js';
 import { geometryArrays, materialTextures, textureBytes } from './memstats.js';
 import { MESH_PACK, packedColours, packedNormals, packedWeights, unpackedComponent } from './meshpack.js';
 import { tkTier } from './townkit/place.js';
@@ -3382,16 +3382,26 @@ function shareShape(view, shapeKey, template) {
     // (Its colours cut to the points the shape kept: coverLayers.)
     const colors = shape.kept ? keptOf(template.colors, shape.kept, 3) : template.colors;
     const far = { ...shape.far, colors: clusterColors(shape.far, colors), lacquer: template.lacquer, colorAttribute: null };
-    return { ...shape, colors, lacquer: template.lacquer, colorAttribute: null, users: 0, far };
+    // (And the far batches' coarser body, where the shape has one: farBatchBody.)
+    const farther = shape.farther ? { ...shape.farther, colors: clusterColors(shape.farther, colors), lacquer: template.lacquer, colorAttribute: null } : null;
+    return { ...shape, colors, lacquer: template.lacquer, colorAttribute: null, users: 0, far, farther };
   }
   template.topology = topology;
   // (Its layers kept inside one another, and what they cover left out: before the far body is made from it.)
   template.kept = CROWD_VIEW.coverLayers ? coverLayers(template) : null;
   template.far = farTemplate(template);
+  // The body a far batch draws on the lower tiers (crowdbatch.js CROWD_BATCH.body 'farther'): merged in cells as many times
+  // the far body's as a batch stands further off than the far body's own distance, so a cell is as many pixels there as
+  // the far body's are where it begins. Made with the template, from the same floats, only where the tier asks.
+  template.farther = CROWD_BATCH.body === 'farther' ? farTemplate(template, { cell: CROWD_VIEW.farCell * CROWD_BATCH.fartherCells }) : null;
   splitHeads(template);
   splitHeads(template.far);
   packCrowdBody(template);
   packCrowdBody(template.far);
+  if (template.farther) {
+    splitHeads(template.farther);
+    packCrowdBody(template.farther);
+  }
   if (shapeKey !== null && !shape) view.crowdShapes.set(shapeKey, template);
   return template;
 }
@@ -3436,8 +3446,8 @@ function packCrowdBody(body) {
 }
 
 /** The template's far body (see simplifyTemplate), as GPU attributes shared by every man who uses it. */
-function farTemplate(template) {
-  const { position, normal, skinIndex, skinWeight, ...rest } = simplifyTemplate(template);
+function farTemplate(template, options = undefined) {
+  const { position, normal, skinIndex, skinWeight, ...rest } = simplifyTemplate(template, options);
   // Far, the steel can be drawn as part of the skin's mesh (one draw call fewer a man), dull in place of shining.
   if (!CROWD_VIEW.farSteelApart) {
     const joined = (a, b) => {
@@ -3825,7 +3835,7 @@ export function disposeFighterView(view, fighterView) {
  * practice the buffers go when the attributes, let go here, are collected: the browser deletes a collected WebGL buffer.)
  */
 function releaseTemplate(template, keep = new Set()) {
-  for (const body of [template, template.far]) {
+  for (const body of [template, template.far, template.farther].filter(Boolean)) {
     const holder = new THREE.BufferGeometry();
     if (!keep.has(body.attributes)) {
       for (const [name, attribute] of Object.entries(body.attributes)) holder.setAttribute(name, attribute);
@@ -3858,7 +3868,10 @@ export function releaseUnusedCrowdTemplates(view) {
   for (const [key] of unused) view.crowdTemplates.delete(key);
   // A shape another kept template still draws from keeps its vertices, its far body and its place as the shape.
   const kept = new Set();
-  for (const template of view.crowdTemplates.values()) kept.add(template.attributes).add(template.far.attributes);
+  for (const template of view.crowdTemplates.values()) {
+    kept.add(template.attributes).add(template.far.attributes);
+    if (template.farther) kept.add(template.farther.attributes);
+  }
   for (const [, template] of unused) releaseTemplate(template, kept);
   for (const [key, shape] of view.crowdShapes ?? []) if (!kept.has(shape.attributes)) view.crowdShapes.delete(key);
   return unused.length;

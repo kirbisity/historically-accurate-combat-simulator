@@ -137,10 +137,17 @@ test('the picture\'s tier: high leaves every reach as written; a lower tier scal
   assert.ok(NEAR_FACES.most < written.most);
   assert.equal(CROWD_VIEW.armsShadow, 'withMan');
   assert.equal(CROWD_BATCH.looks, 'paint');
+  assert.equal(CROWD_BATCH.body, 'farther');
+  assert.equal(CROWD_BATCH.steel, 'joined');
+  applyPictureTier(null, 'medium', 1080);
+  assert.equal(CROWD_BATCH.steel, 'apart', 'the middle tier keeps the steel its shine');
+  assert.equal(CROWD_VIEW.lodDistance, written.lod, 'a full-size picture on the middle tier has the written reaches');
   applyPictureTier(null, 'low', 585, true);
   applyPictureTier(null, 'high', 585);
   assert.equal(CROWD_VIEW.lodDistance, written.lod);
   assert.equal(CROWD_BATCH.distance, written.batch);
   assert.equal(NEAR_FACES.most, written.most);
   assert.equal(CROWD_BATCH.looks, 'exact');
+  assert.equal(CROWD_BATCH.body, 'far');
+  assert.equal(CROWD_BATCH.steel, 'apart');
 });

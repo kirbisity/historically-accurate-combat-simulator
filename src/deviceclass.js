@@ -128,6 +128,8 @@ export const PICTURE_TIERS = {
     leads: 'both',
     // A far batch's steel: 'apart', its own mesh with its shine.
     batchSteel: 'apart',
+    // The body a far batch draws: 'far', the far body itself.
+    batchBody: 'far',
   },
   medium: {
     // The same reaches kept at the same height in pixels: scaled by the picture's rows over `detailRows`, the rows the figures
@@ -146,6 +148,8 @@ export const PICTURE_TIERS = {
     // draw calls at any distance, and has no far body; the nearest men are given faces by distance all the same).
     leads: 'played',
     batchSteel: 'apart',
+    // 'farther': a coarser body for the batches, a third of the far body's triangles (crowdbatch.js CROWD_BATCH.fartherCells).
+    batchBody: 'farther',
   },
   low: {
     // A phone's 585 rows (844 x 390 at 1.5) are 0.54 of the 1080: the far body from 6.5 m, the batch from 16 m, the shadow to
@@ -160,6 +164,7 @@ export const PICTURE_TIERS = {
     // 'joined': drawn with the cloth, in the cloth's material: a helmet sixteen metres off on a phone is a dozen pixels,
     // whose glint is not worth a second draw call for every batch.
     batchSteel: 'joined',
+    batchBody: 'farther',
   },
 };
 
