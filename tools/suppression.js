@@ -4,17 +4,19 @@
 //            pistol's, an arrow's, a crossbow bolt's.
 //   volley — a line of shot (held, then fire at will as the enemy comes within `range` m) against a body of foot coming on,
 //            three ways: the volley then a charge at once, a charge with no volley, the volley then holding. Each with the
-//            near miss on and off (NEAR_MISS.most and .spread 0): men flinched in the volley's first 2 s and their mean
-//            flinch, then after 45 s the enemy down or broken, the shot's own down, and who held the field.
+//            volley shock (VOLLEY_SHOCK) on and off, the near miss on in both: men flinched in the volley's first 2 s and
+//            their mean flinch, the foot's mean shaken share (volleyShockShare) when the lines meet, then after 45 s the enemy
+//            down or broken (and how many broke), the shot's own down, and who held the field. (`nm`: the near miss itself
+//            on and off instead.)
 //   cost   — the time a big fight's volleys spend on the near misses (firstHit's notes and the feeling of them).
-// Usage: node tools/suppression.js [passes|volley|cost|all] [seeds=4]
+// Usage: node tools/suppression.js [passes|volley|nm|cost|all] [seeds=4] [matchup index|all] [ranges, e.g. 5,14,25]
 
 import { thinkAll } from '../src/ai.js';
 import { P } from '../src/body.js';
 import { giveFireOrder, giveOrder } from '../src/command.js';
 import { customUnitsOf } from '../src/custombattle.js';
 import { advance, createWorld, placeFighter } from '../src/physics.js';
-import { NEAR_MISS, passFalloff, passWeight, steadyUnderFire, suppressedShare } from '../src/physics/suppression.js';
+import { NEAR_MISS, passFalloff, passWeight, steadyUnderFire, suppressedShare, VOLLEY_SHOCK, volleyShockLevel, volleyShockShare } from '../src/physics/suppression.js';
 import { FLINTLOCK, GUN, MATCHLOCK } from '../src/weapons.js';
 import { atRange } from '../src/physics/ballistics.js';
 
@@ -60,6 +62,21 @@ function passes() {
       console.log(`  ${count} × ${label.padEnd(24)} ${row}`);
     }
   }
+  // The volley shock (VOLLEY_SHOCK): how shaken (volleyShockShare) by `count` passes at 0.6 m and `hit` comrades hit at his side.
+  const shakenOf = (kind, weight) => {
+    const man = MEN[kind];
+    const fighter = { corner: 'red', body: { skill: man.skill, gear: { courage: man.courage } }, adrenaline: 0, fear: 0, volleyShock: weight, volleyShockAt: 0 };
+    return volleyShockShare({ time: 0, discipline: { red: man.discipline } }, fighter);
+  };
+  console.log('Shaken (volley shock share, levy / soldier / veteran), passes at 0.6 m + comrades hit beside him:');
+  for (const [count, hit] of [[1, 0], [2, 0], [3, 0], [5, 0], [0, 1], [2, 1], [3, 2], [5, 3]]) {
+    for (const label of ['matchlock ball, muzzle', 'war arrow']) {
+      const [speed, joules] = MISSILES[label];
+      const weight = count * passWeight(speed, joules) * passFalloff(0.6) + hit * VOLLEY_SHOCK.hit;
+      const row = Object.keys(MEN).map((kind) => shakenOf(kind, weight).toFixed(2)).join('/');
+      console.log(`  ${count} × ${label.padEnd(24)} + ${hit} hit  ${row}`);
+    }
+  }
   console.log(`(steadiness: levy ${flinchOf('levy', []).steady.toFixed(2)}, soldier ${flinchOf('soldier', []).steady.toFixed(2)}, veteran ${flinchOf('veteran', []).steady.toFixed(2)})`);
 }
 
@@ -101,7 +118,7 @@ export function volleyFight(matchup, { range = 14, plan = 'charge', seed = 1, co
   giveFireOrder(world, general, true);
   let opened = null;
   let charged = null;
-  const tally = { opened: null, shots: 0, hits: 0, flinched: 0, flinchSeconds: 0, footDown: 0, shotDown: 0, footDead: 0, held: null, contact: null };
+  const tally = { opened: null, shots: 0, hits: 0, flinched: 0, flinchSeconds: 0, footDown: 0, shotDown: 0, footDead: 0, held: null, contact: null, shaken: 0, footBroke: 0 };
   const flinched = new Map();
   const step = 0.1;
   for (let time = 0; time < seconds; time += step) {
@@ -115,11 +132,22 @@ export function volleyFight(matchup, { range = 14, plan = 'charge', seed = 1, co
         charged = world.time;
       } else giveFireOrder(world, general, false);
     }
+    // (The foot's volley shock 1.5 s after fire was opened: the level, and how shaken, mean of those on their feet.)
+    if (opened !== null && tally.level === undefined && world.time >= opened + 1.5) {
+      const standing = foot.filter((other) => !DOWN(other));
+      tally.level = standing.reduce((total, other) => total + volleyShockLevel(world, other), 0) / Math.max(1, standing.length);
+      tally.shakenAfter = standing.reduce((total, other) => total + volleyShockShare(world, other), 0) / Math.max(1, standing.length);
+    }
     if (plan === 'charge' && opened !== null && charged === null && world.time >= opened + 1.2) {
       giveOrder(world, general, 'charge', { dir: [1, 0] });
       charged = world.time;
     }
-    if (tally.contact === null && shot.some((man) => foot.some((other) => !DOWN(other) && Math.hypot(man.x[P.pelvis * 3] - other.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2] - other.x[P.pelvis * 3 + 2]) < 2.2))) tally.contact = Number((world.time - (opened ?? world.time)).toFixed(1));
+    if (tally.contact === null && opened !== null && shot.some((man) => foot.some((other) => !DOWN(other) && Math.hypot(man.x[P.pelvis * 3] - other.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2] - other.x[P.pelvis * 3 + 2]) < 2.2))) {
+      tally.contact = Number((world.time - opened).toFixed(1));
+      // (How shaken the foot still on their feet are as the lines meet.)
+      const standing = foot.filter((other) => !DOWN(other));
+      tally.shaken = standing.length ? standing.reduce((total, other) => total + volleyShockShare(world, other), 0) / standing.length : 0;
+    }
   }
   for (const event of world.events) {
     if (opened !== null && event.time >= opened && event.time <= opened + 2.5) {
@@ -135,19 +163,20 @@ export function volleyFight(matchup, { range = 14, plan = 'charge', seed = 1, co
   tally.flinched = flinched.size;
   tally.flinchSeconds = flinched.size ? [...flinched.values()].reduce((a, b) => a + b, 0) / flinched.size : 0;
   tally.footDown = foot.filter(DOWN).length;
+  tally.footBroke = new Set(world.events.filter((event) => event.kind === 'panic' && world.fighters[event.fighter].corner === 'blue').map((event) => event.fighter)).size;
   tally.footDead = foot.filter((fighter) => fighter.state === 'out' && !fighter.fled).length;
   tally.shotDown = shot.filter(DOWN).length;
   tally.held = tally.footDown > tally.shotDown ? 'shot' : tally.footDown < tally.shotDown ? 'foot' : 'even';
   return tally;
 }
 
-/** NEAR_MISS switched off (nothing noted, nothing felt: the fight as before it) for `run`, then back. */
-function without(run) {
-  NEAR_MISS.on = false;
+/** `spec` (NEAR_MISS, VOLLEY_SHOCK) switched off (nothing noted, nothing felt: the fight as before it) for `run`, then back. */
+function without(run, spec = NEAR_MISS) {
+  spec.on = false;
   try {
     return run();
   } finally {
-    NEAR_MISS.on = true;
+    spec.on = true;
   }
 }
 
@@ -155,20 +184,19 @@ function sum(rows, field) {
   return rows.reduce((total, row) => total + (row[field] ?? 0), 0);
 }
 
-function volley(seeds, only = null) {
-  const ranges = [5, 8, 14, 25];
+function volley(seeds, only = null, ranges = [5, 14, 25], spec = VOLLEY_SHOCK) {
+  const tag = spec === VOLLEY_SHOCK ? 'shock' : 'nm';
   for (const matchup of only === null ? MATCHUPS : [MATCHUPS[only]]) {
-    console.log(`\n${matchup.label} (12 v 12, ${seeds} seeds; foot down / shot down, summed; flinched per volley, mean s):`);
+    console.log(`\n${matchup.label} (12 v 12, ${seeds} seeds; foot down / shot down, summed; foot broke; won by the shot; contact s; shaken 1.5 s after the volley (its level) and when the lines meet; flinched per volley, mean s):`);
     for (const range of ranges) {
       const cells = [];
       for (const plan of ['charge', 'bare', 'hold']) {
-        if (plan === 'bare' && range !== 14) continue;
         for (const on of [false, true]) {
-          const runs = Array.from({ length: seeds }, (_, index) => (on ? volleyFight(matchup, { range, plan, seed: index + 1 }) : without(() => volleyFight(matchup, { range, plan, seed: index + 1 }))));
+          const runs = Array.from({ length: seeds }, (_, index) => (on ? volleyFight(matchup, { range, plan, seed: index + 1 }) : without(() => volleyFight(matchup, { range, plan, seed: index + 1 }), spec)));
           const flinched = sum(runs, 'flinched') / seeds;
           const mean = runs.filter((row) => row.flinched).reduce((total, row) => total + row.flinchSeconds, 0) / Math.max(1, runs.filter((row) => row.flinched).length);
           const won = runs.filter((row) => row.held === 'shot').length;
-          cells.push(`${plan}${on ? ' +nm' : '    '}: ${sum(runs, 'footDown')}/${sum(runs, 'shotDown')} won ${won}/${seeds} contact ${(sum(runs, 'contact') / seeds).toFixed(1)} s${plan === 'bare' ? '' : ` hits ${(sum(runs, 'hits') / seeds).toFixed(1)}/${(sum(runs, 'shots') / seeds).toFixed(1)} flinched ${flinched.toFixed(1)} (${mean.toFixed(2)} s)`}`);
+          cells.push(`${plan.padEnd(6)}${on ? ` +${tag}` : ' '.repeat(tag.length + 2)}: ${sum(runs, 'footDown')}/${sum(runs, 'shotDown')} broke ${sum(runs, 'footBroke')} won ${won}/${seeds} contact ${(sum(runs, 'contact') / seeds).toFixed(1)} s shaken ${(sum(runs, 'shakenAfter') / seeds).toFixed(2)} (level ${(sum(runs, 'level') / seeds).toFixed(1)}) -> ${(sum(runs, 'shaken') / seeds).toFixed(2)}${plan === 'bare' ? '' : ` hits ${(sum(runs, 'hits') / seeds).toFixed(1)}/${(sum(runs, 'shots') / seeds).toFixed(1)} flinched ${flinched.toFixed(1)} (${mean.toFixed(2)} s)`}`);
         }
       }
       console.log(`  ${String(range).padStart(2)} m  ${cells.join('\n        ')}`);
@@ -189,8 +217,10 @@ function cost() {
 }
 
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
-  const [what = 'all', seeds = '4', only = null] = process.argv.slice(2);
+  const [what = 'all', seeds = '4', only = null, ranges = '5,14,25'] = process.argv.slice(2);
+  const which = only === null || only === 'all' ? null : Number(only);
   if (what === 'passes' || what === 'all') passes();
-  if (what === 'volley' || what === 'all') volley(Number(seeds), only === null ? null : Number(only));
+  if (what === 'volley' || what === 'all') volley(Number(seeds), which, ranges.split(',').map(Number));
+  if (what === 'nm') volley(Number(seeds), which, ranges.split(',').map(Number), NEAR_MISS);
   if (what === 'cost' || what === 'all') cost();
 }

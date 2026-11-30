@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseInputs, P, PRESETS } from '../src/body.js';
 import { advance, createWorld, placeFighter, throwPunch } from '../src/physics.js';
-import { feelNearMiss, feelPasses, flinchShare, NEAR_MISS, passFalloff, passWeight, steadyUnderFire } from '../src/physics/suppression.js';
+import { feelNearMiss, feelPasses, flinchShare, NEAR_MISS, passFalloff, passWeight, steadyUnderFire, VOLLEY_SHOCK, volleyShockLevel, volleyShockShare } from '../src/physics/suppression.js';
+import { thinkAll, volleyFear } from '../src/ai.js';
 import { firstHit } from '../src/physics/ranged.js';
 import { beatOf, createHitFeel } from '../src/hitfeel.js';
 import { FLINTLOCK, GUN, MATCHLOCK } from '../src/weapons.js';
@@ -132,4 +133,48 @@ test('the man played feels a near miss: a jolt (hitfeel beat \'flinch\'), never 
   assert.equal(feel.pace(10.01), 1, 'no hit-stop');
   const jolt = feel.offset(10.02);
   assert.ok(Math.hypot(...jolt) > 0);
+});
+
+test('volley shock: one stray ball shakes a man little, a volley about him much more; an arrow\'s passing next to nothing; it fades by half in VOLLEY_SHOCK.halfLife', () => {
+  const world = field([0, 4]);
+  const fighter = world.fighters[2];
+  const ball = passWeight(MATCHLOCK.projectile.velocity, MATCHLOCK.energy) * passFalloff(0.6);
+  feelNearMiss(world, fighter, ball);
+  const stray = volleyShockShare(world, fighter);
+  assert.ok(stray < 0.15, `one stray ball: ${stray.toFixed(2)}`);
+  for (let pass = 0; pass < 3; pass += 1) feelNearMiss(world, fighter, ball);
+  const volley = volleyShockShare(world, fighter);
+  assert.ok(volley > 3 * stray, `a volley's four: ${volley.toFixed(2)}, one: ${stray.toFixed(2)}`);
+  const level = volleyShockLevel(world, fighter);
+  world.time += VOLLEY_SHOCK.halfLife;
+  assert.ok(Math.abs(volleyShockLevel(world, fighter) - level / 2) < 1e-9);
+  const other = field([0, 4]).fighters[2];
+  for (let pass = 0; pass < 8; pass += 1) feelNearMiss(world, other, passWeight(55, 100) * passFalloff(0.3));
+  assert.ok(volleyShockShare(world, other) < 0.01, `eight arrows by him: ${volleyShockShare(world, other)}`);
+});
+
+test('volley shock: a steady veteran is shaken far less than a levy, and fears it the less', () => {
+  const world = field([0, 4]);
+  const levy = world.fighters[2];
+  levy.body.skill = 0.2;
+  feelNearMiss(world, levy, 4);
+  const veteran = field([0, 4]).fighters[2];
+  veteran.body.skill = 0.85;
+  veteran.body.gear.courage = 0.5;
+  feelNearMiss(world, veteran, 4);
+  assert.ok(volleyShockShare(world, veteran) < 0.5 * volleyShockShare(world, levy), `veteran ${volleyShockShare(world, veteran).toFixed(2)}, levy ${volleyShockShare(world, levy).toFixed(2)}`);
+  assert.ok(volleyFear(world, veteran) < volleyFear(world, levy));
+});
+
+test('volley shock: a comrade hit by a missile beside him shakes him, one far off does not', () => {
+  const world = field([0, 1]);
+  const [gunner, target, near] = world.fighters;
+  world.events.push({ time: world.time, kind: 'arrow', attacker: gunner.id, defender: target.id, point: [3, 1, 0] });
+  const far = field([0, 4]);
+  far.events.push({ time: far.time, kind: 'arrow', attacker: far.fighters[0].id, defender: far.fighters[1].id, point: [3, 1, 0] });
+  advance(world, 0.1, (current, dt) => thinkAll(current, dt));
+  advance(far, 0.1, (current, dt) => thinkAll(current, dt));
+  assert.ok(volleyShockLevel(world, near) > 0.5 * VOLLEY_SHOCK.hit * (1 - (Math.hypot(3, 1) - VOLLEY_SHOCK.near) / (VOLLEY_SHOCK.within - VOLLEY_SHOCK.near)), `beside: ${volleyShockLevel(world, near)}`);
+  assert.equal(volleyShockLevel(far, far.fighters[2]), 0);
+  assert.equal(volleyShockLevel(world, target), 0, 'not the man hit himself');
 });

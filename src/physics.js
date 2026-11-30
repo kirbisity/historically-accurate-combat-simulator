@@ -239,6 +239,8 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     player: undefined, overdraw: undefined, underFireAt: undefined, faintDue: undefined, fainted: undefined, blackout: undefined, faintGrace: undefined,
     // A near miss (physics/suppression.js): his suppression (`suppressed`, as of `suppressedAt`) and the flinch it gave him (`flinch` s left of `flinchFor`).
     suppressed: undefined, suppressedAt: undefined, flinch: undefined, flinchFor: undefined,
+    // His nerve shaken by fire (physics/suppression.js VOLLEY_SHOCK): the level, as of `volleyShockAt`.
+    volleyShock: undefined, volleyShockAt: undefined,
     // Getting up (physics/rising.js): riseTries (failed tries since he was last up), floored (given up trying for now: out of the
     // fight until he rises), crawlWeak (crawling because he could not stand; he tries again at crawlRetryAt), wobble (unsteady
     // for a moment once up: { t, seconds, size }).
