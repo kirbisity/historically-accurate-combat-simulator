@@ -65,21 +65,57 @@ test('Story mode holds both stories (no Level Mode card): the soldier\'s life an
   });
 });
 
-test('Battle Mode opens on the custom battle, then the tutorial and the historical battles, each card just its title', async () => {
-  await withPage((installMenus, byId) => {
-    const menus = installMenus({ onMenu() {}, attract() {}, level() {}, tutorial() {} });
+test('Battle Mode opens on the custom battle and the tutorial, then the wars; a war opens on its battles, each card just its title', async () => {
+  await withPage(async (installMenus, byId) => {
+    const { SCENARIOS } = await import('../src/scenarios.js');
+    const { battleBranches } = await import('../src/battlebranches.js');
+    const started = [];
+    const menus = installMenus({ onMenu() {}, attract() {}, level: (key) => started.push(key), tutorial: () => started.push('yard'), battleTutorial: () => started.push('company') });
     menus.home();
     cardTitled(byId.home, 'Battle Mode').onclick();
-    assert.equal(byId['levels-screen'].hidden, false);
-    const titles = cards(byId['levels-screen']).map(titleOf);
-    assert.deepEqual(titles.slice(0, 2), ['Custom Battle', 'Tutorial']);
-    assert.ok(titles.length > 5, titles.join());
+    const levels = byId['levels-screen'];
+    assert.equal(levels.hidden, false);
+    assert.match(levels.text, /Battle Mode/);
+    const branches = battleBranches();
+    const titles = cards(levels).map(titleOf);
+    assert.deepEqual(titles, ['Custom Battle', ...branches.map((branch) => branch.title.en)], 'the custom battle, then one card a war');
     // No paragraph of story on a card (it is behind the card's ⓘ): the kicker and the title only.
-    for (const card of cards(byId['levels-screen'])) {
-      const words = card.children.find((child) => child.className === 'words');
-      assert.ok(words.children.every((child) => child.tag === 'em' || child.tag === 'b'), titleOf(card));
-    }
-    assert.match(byId['levels-screen'].text, /Battle Mode/);
+    const plain = (root) => {
+      for (const card of cards(root)) {
+        const words = card.children.find((child) => child.className === 'words');
+        assert.ok(words.children.every((child) => child.tag === 'em' || child.tag === 'b'), titleOf(card));
+      }
+    };
+    plain(levels);
+    // Every battle in one war, once; the wokou and Qi Jiguang together, and Sarhu with Nanjing.
+    assert.deepEqual(branches.flatMap((branch) => branch.battles).sort(), Object.keys(SCENARIOS).sort());
+    assert.ok(!branches.some((branch) => branch.key === 'other'), 'every battle filed under a war');
+    const warOf = (key) => branches.find((branch) => branch.battles.includes(key)).key;
+    assert.equal(warOf('wokou'), warOf('qiJiguang'));
+    assert.equal(warOf('sarhu'), warOf('nanjing'));
+    assert.equal(battleBranches({ ...SCENARIOS, newBattle: {} }).at(-1).key, 'other', 'a battle in no war shows under Other battles');
+
+    // The one tutorial card: its switch between the yard and the battle, and one Start.
+    const tutorial = levels.all((node) => node.className?.includes?.('levels-tutorial'))[0];
+    assert.ok(tutorial, 'the tutorial card');
+    const part = (text) => tutorial.all((node) => node.tag === 'button' && node.text.trim() === text)[0];
+    part('The battle').onclick();
+    part('Start').onclick();
+    part('The yard').onclick();
+    part('Start').onclick();
+    assert.deepEqual(started, ['company', 'yard']);
+
+    // A war: its battles; Back to the wars, and the war open last is where Battle Mode opens again.
+    menus.home();
+    cardTitled(byId.home, 'Battle Mode').onclick();
+    cardTitled(levels, 'The fall of the Ming').onclick();
+    assert.deepEqual(cards(levels).map(titleOf), ['Sarhu', 'Nanjing', 'Fort Zeelandia']);
+    plain(levels);
+    menus.home();
+    cardTitled(byId.home, 'Battle Mode').onclick();
+    assert.ok(cardTitled(levels, 'Sarhu'), 'Battle Mode opens on the war open last');
+    levels.all((node) => node.tag === 'button' && node.className === 'back')[0].onclick();
+    assert.equal(cards(levels)[0] && titleOf(cards(levels)[0]), 'Custom Battle', 'Back from a war: the wars');
   });
 });
 

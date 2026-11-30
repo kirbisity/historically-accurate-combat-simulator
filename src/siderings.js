@@ -1,5 +1,6 @@
 // Side rings (Battle Mode only): a thin crisp ring with a faint glow round each man's feet, in his side's colour (the HUD's
-// red and blue, as the generals' crowns use), so friend and foe can be told apart in a crowd. Off by default; the HUD's small
+// red and blue): ours blue and theirs red whichever corner the player took (the user's rule, 2026-11-30: emblems.js sideHue),
+// by corner in a battle only watched; so friend and foe can be told apart in a crowd. Off by default; the HUD's small
 // toggle beside the sound button turns them on, and the choice is remembered.
 // Cheap at any size of battle: one instanced quad a man, pooled to the fighter count, the ring drawn in its fragment shader.
 
@@ -8,6 +9,7 @@
 import { P } from './body.js';
 import { hslOf } from './armythemes.js';
 import { GENERAL_MARK } from './generalmark.js';
+import { sideHue } from './emblems.js';
 import { onLangChange, t } from './i18n.js';
 
 export const SIDE_RINGS = {
@@ -45,9 +47,12 @@ export function ringStrength(fighter) {
   return fighter.state === 'up' ? 1 : SIDE_RINGS.down;
 }
 
-/** A side's ring colour as hex: the HUD's red or blue (generalmark.js GENERAL_MARK), whichever side the player is on. */
-export function ringHex(corner) {
-  return GENERAL_MARK.colour[corner] ?? GENERAL_MARK.colour.red;
+/**
+ * A side's ring colour as hex: the HUD's red or blue (generalmark.js GENERAL_MARK). With a side played (`us`, its corner)
+ * ours is blue and theirs red, whichever corner the player took; with none (a battle watched), each its own corner's.
+ */
+export function ringHex(corner, us = null) {
+  return GENERAL_MARK.colour[sideHue(corner, us)];
 }
 
 /** The remembered choice (false when nothing is stored, or storage is absent or blocked, as in a private window). */
@@ -124,7 +129,8 @@ export function createSideRings(view) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  const colours = { red: glowColour(ringHex('red')), blue: glowColour(ringHex('blue')) };
+  // (By the colour drawn, not the corner: sideHue picks which, ours blue and theirs red.)
+  const colours = { red: glowColour(GENERAL_MARK.colour.red), blue: glowColour(GENERAL_MARK.colour.blue) };
   const matrix = new THREE.Matrix4();
   let mesh = null;
   let alphas = [];
@@ -151,8 +157,8 @@ export function createSideRings(view) {
   };
 
   return {
-    /** `shown`: the rings are on and belong in this fight; `floor(x, z, y)` the drawn floor's height; `dt` the frame's s. */
-    update(world, { shown, floor, dt }) {
+    /** `shown`: the rings are on and belong in this fight; `floor(x, z, y)` the drawn floor's height; `dt` the frame's s; `us` the corner played (null: watched). */
+    update(world, { shown, floor, dt, us = null }) {
       if (!shown || !world) {
         if (mesh) mesh.visible = false;
         worldSeen = null;
@@ -175,7 +181,7 @@ export function createSideRings(view) {
         const z = fighter.x[P.pelvis * 3 + 2];
         matrix.makeRotationY(fighter.yaw ?? 0).setPosition(x, floor(x, z, y) + SIDE_RINGS.lift, z);
         mesh.setMatrixAt(index, matrix);
-        mesh.setColorAt(index, colours[fighter.corner] ?? colours.red);
+        mesh.setColorAt(index, colours[sideHue(fighter.corner, us)]);
         alpha.array[index] = alphas[index];
       }
       mesh.count = fighters.length;

@@ -9,8 +9,8 @@
 // fifteen times a second instead of thirty moves a pixel or two further between poses, which is under what the eye follows in a
 // crowd; the men near the camera, the man played and the men he fights are posed every frame as before.
 //
-// Each knob is kept per quality tier (levelmode/quality.js: high, medium, low; main.js reads the tier as the blood and the
-// marks do), and is data a native port reads as it is (the Unity side: an Animator's culling mode and update rate by screen
+// Each knob is kept per quality tier (levelmode/quality.js: high, medium, low; main.js reads a battle's from the device's picture
+// tier, deviceclass.js, a phone starting on low; a stage's as its blood and marks do), and is data a native port reads as it is (the Unity side: an Animator's culling mode and update rate by screen
 // size, the skinned mesh's LOD, the cloth and hair simulation's distance culling).
 
 import { NEAR_FACES } from './nearfaces.js';
@@ -48,8 +48,9 @@ export const VIEW_BUDGET = {
     restingArrowsEvery: 8,
   },
   medium: {
-    // A step coarser: a phone that has been dropped to medium is behind already, and the near men are what it is looked at for.
-    pose: [{ px: 100, every: 1 }, { px: 44, every: 2 }, { px: 20, every: 3 }, { px: 0, every: 5 }],
+    // A step coarser: a phone's best (deviceclass.js) or a desk that has been dropped to medium. The near men are what it is
+    // looked at for: every frame from 90 px (some 8 m on a phone held sideways).
+    pose: [{ px: 90, every: 1 }, { px: 40, every: 2 }, { px: 18, every: 3 }, { px: 0, every: 5 }],
     fallenEvery: 4,
     expressionPx: 12,
     soft: 3,
@@ -61,9 +62,10 @@ export const VIEW_BUDGET = {
     restingArrowsEvery: 12,
   },
   low: {
-    // The cheapest that still reads as men fighting: only the men filling a good part of the screen posed every frame, the field
-    // at half rate or less, the far mass a few times a second.
-    pose: [{ px: 120, every: 1 }, { px: 60, every: 2 }, { px: 28, every: 4 }, { px: 0, every: 6 }],
+    // A phone's start (deviceclass.js), the cheapest that still reads as men fighting: the men near the camera (100 px, some
+    // 7 m on a phone held sideways, the front rank of a fight it follows) posed every frame, the field at half rate or less,
+    // the far mass a few times a second.
+    pose: [{ px: 100, every: 1 }, { px: 50, every: 2 }, { px: 24, every: 4 }, { px: 0, every: 6 }],
     fallenEvery: 6,
     expressionPx: 16,
     soft: 2,

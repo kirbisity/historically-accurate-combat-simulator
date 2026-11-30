@@ -16,7 +16,7 @@ import { arrowSightScale } from './arrowsight.js';
 import { outfitOf } from './outfits.js';
 import { featherDevice, steelMaterial } from './wardrobe.js';
 import { buildArenaShield, buildArenaWeapon } from './arenaview.js';
-import { crowdBatch } from './crowdview.js';
+import { crowdBatch, CROWD_VIEW } from './crowdview.js';
 import { BLOOD_VIEW, bloodClear, bloodCreate, bloodDrop, bloodInfo, bloodSite, bloodSpray, bloodTier, bloodUpdate } from './bloodview.js';
 import { BATTLE_FX, BLACK_POWDER, battleFxAddGlint, battleFxArc, battleFxClear, battleFxElectricFlash, battleFxGlint, battleFxPrimary, battleFxShot, battleFxSpark, battleFxUpdate } from './battlefx.js';
 import { roundWoundFace, splitBody } from './woundview.js';
@@ -2281,9 +2281,11 @@ function drawHeld(view, fighterView, arms, weapon, time) {
       arms.weapon.matrix.makeBasis(endA.clone().cross(edge), endA, edge).setPosition(hand[0] + endA.x * grip.shift, hand[1] + endA.y * grip.shift, hand[2] + endA.z * grip.shift);
     } else arms.weapon.matrix.makeBasis(flat, along, edge).setPosition(hand[0], hand[1], hand[2]);
     arms.weapon.matrixWorldNeedsUpdate = true;
-    arms.weapon.visible = showing;
-    if (arms.weapon.userData.bow) drawString(arms.weapon, fighter);
-    if (showing) arms.weapon.userData.batch?.add(arms.weapon.matrix);
+    // (A man drawn in a far batch on the lower tiers, CROWD_VIEW.armsShadow 'withMan': his bow is the batch's copy, and his own
+    // string and nocked arrow, six draw calls of a line a pixel wide at that distance, are not drawn.)
+    arms.weapon.visible = showing && !(fighterView.draw?.batched && CROWD_VIEW.armsShadow === 'withMan');
+    if (arms.weapon.userData.bow && arms.weapon.visible) drawString(arms.weapon, fighter);
+    if (showing) arms.weapon.userData.batch?.add(arms.weapon.matrix, fighterView.draw?.shadow !== false);
     if (showing) bladeGlint(view, weapon.kind, hand, along, flat, edge);
     // A crowd member's gun is the batch's, its magazine shared: only a fighter drawn alone shows his reload's pieces.
     if (weapon.spec.shot && !fighterView.baked) drawReloadProps(fighterView, arms, weapon, flat, along, edge, showing, time);
@@ -2516,7 +2518,7 @@ function drawMounted(view, fighterView, arms, weapon, showing) {
     arms.shield.matrix.makeBasis(across, upright, facing).setPosition(disc.centre[0], disc.centre[1], disc.centre[2]);
     arms.shield.matrixWorldNeedsUpdate = true;
     arms.shield.visible = showing && fighter.state !== 'out' ? true : showing;
-    if (showing) arms.shield.userData.batch?.add(arms.shield.matrix);
+    if (showing) arms.shield.userData.batch?.add(arms.shield.matrix, fighterView.draw?.shadow !== false);
   }
 }
 
@@ -2953,7 +2955,8 @@ export function updateDebris(view, world) {
       }
       const batch = crowdBatch(view, `debris:${debris.weapon}:${debris.colour ?? ''}`, () => buildWeaponMesh(debris.weapon, view.steelEnv, debris.colour));
       restMatrix.compose(restAt.set(debris.x[0], debris.x[1], debris.x[2]), restTurn.set(debris.q[0], debris.q[1], debris.q[2], debris.q[3]), restScale);
-      batch.add(restMatrix.multiply(restGrip.makeTranslation(0, -(spec.length - spec.handle) / 2, 0)));
+      // (Lying flat, its shadow is under it: cast only where every copy casts, CROWD_VIEW.armsShadow.)
+      batch.add(restMatrix.multiply(restGrip.makeTranslation(0, -(spec.length - spec.handle) / 2, 0)), false);
       continue;
     }
     if (!mesh) {
@@ -3237,10 +3240,14 @@ function drawString(bowMesh, fighter) {
 }
 
 /**
- * Arrows in flight and spent arrows on the ground, drawn where the world has them. A spent arrow does not move: once placed it
- * is placed again (its sight scale for the camera's distance) only every `restingEvery` frames, each on its own beat
- * (viewbudget.js VIEW_BUDGET restingArrowsEvery). Nothing is made per arrow per frame, and the view's height is read from the
- * renderer once a frame, not from the page's layout once an arrow.
+ * Arrows in flight and spent arrows on the ground, drawn where the world has them (before the frame's batches are ended:
+ * main.js). Every arrow of a kind and length is a copy in one batch (crowdview.js CrowdBatch: five draw calls for them all,
+ * where each as its own model of five pieces was five calls an arrow, two hundred for the forty in the air and the ground at
+ * a battle's first clash and more with every volley, each with five geometries and materials of its own). Only where it
+ * is and how it lies are kept for each (`view.arrows`). A spent arrow does not move: once placed its copy is put in the batch
+ * where it was, and placed again (its sight scale for the camera's distance) only every `restingEvery` frames, each on its own
+ * beat (viewbudget.js VIEW_BUDGET restingArrowsEvery). Nothing is made per arrow per frame, and the view's height is read from
+ * the renderer once a frame, not from the page's layout once an arrow.
  */
 export function updateArrows(view, world, restingEvery = 1) {
   const drawn = view.arrows ?? (view.arrows = new Map());
@@ -3253,49 +3260,38 @@ export function updateArrows(view, world, restingEvery = 1) {
   for (const arrow of world.arrows ?? []) {
     if (arrow.done) continue;
     live.add(arrow);
-    let mesh = drawn.get(arrow);
-    if (!mesh) {
-      mesh = arrow.dart ? dartParts(new THREE.Group(), 0, arrow.length ?? DART.length) : arrowMesh(arrow.length ?? ARROW.length, arrow.bolt, arrow.thrown);
-      arrowsGroup(view).add(mesh);
-      drawn.set(arrow, mesh);
+    let placed = drawn.get(arrow);
+    if (!placed) {
+      const kind = arrow.dart ? 'dart' : arrow.thrown ? 'thrown' : arrow.bolt ? 'bolt' : 'arrow';
+      const length = arrow.length ?? (arrow.dart ? DART.length : ARROW.length);
+      placed = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(1, 1, 1), along: new THREE.Vector3(), alongSet: false, matrix: new THREE.Matrix4(), rested: false, beat: arrowBeats++, key: `arrow:${kind}:${length}`, build: () => (arrow.dart ? dartParts(new THREE.Group(), 0, length) : arrowMesh(length, arrow.bolt, arrow.thrown)) };
+      drawn.set(arrow, placed);
     }
-    if (arrow.landed && mesh.userData.rested && (arrowFrame + mesh.id) % restingEvery !== 0) continue;
-    mesh.userData.rested = arrow.landed;
-    // Landed before it was first drawn (frames skipped): it lies as it flew, or points down.
-    const flying = arrowFlying.set(arrow.v[0], arrow.v[1], arrow.v[2]);
-    let along = arrow.landed ? mesh.userData.along : null;
-    if (!along) along = (mesh.userData.alongOwn ??= new THREE.Vector3()).copy(flying.lengthSq() > 1e-9 ? flying.normalize() : ARROW_DOWN);
-    mesh.userData.along = along;
-    // From far off an arrow is drawn a little larger than it is, so that a volley can be followed (arrowsight.js): thicker (the shaft and the fletching across), a little
-    // longer (its nock drawn back, the head where it is).
-    const seen = arrowSightScale(view.camera.position.distanceTo(mesh.position.set(arrow.x[0], arrow.x[1], arrow.x[2])), sight);
-    mesh.scale.set(seen.across, seen.along, seen.across);
-    // The nock trails the point by the arrow's length; stuck in the ground, the head is in it.
-    mesh.position.addScaledVector(along, -(arrow.length ?? ARROW.length) * seen.along * (arrow.landed ? 0.75 : 1));
-    mesh.quaternion.setFromUnitVectors(ARROW_UP, along);
+    if (!(arrow.landed && placed.rested && (arrowFrame + placed.beat) % restingEvery !== 0)) {
+      placed.rested = arrow.landed;
+      // Landed before it was first drawn (frames skipped): it lies as it flew, or points down.
+      if (!arrow.landed || !placed.alongSet) {
+        const flying = arrowFlying.set(arrow.v[0], arrow.v[1], arrow.v[2]);
+        placed.along.copy(flying.lengthSq() > 1e-9 ? flying.normalize() : ARROW_DOWN);
+        placed.alongSet = true;
+      }
+      const along = placed.along;
+      // From far off an arrow is drawn a little larger than it is, so that a volley can be followed (arrowsight.js): thicker (the shaft and the fletching across), a little
+      // longer (its nock drawn back, the head where it is).
+      const seen = arrowSightScale(view.camera.position.distanceTo(placed.position.set(arrow.x[0], arrow.x[1], arrow.x[2])), sight);
+      placed.scale.set(seen.across, seen.along, seen.across);
+      // The nock trails the point by the arrow's length; stuck in the ground, the head is in it.
+      placed.position.addScaledVector(along, -(arrow.length ?? ARROW.length) * seen.along * (arrow.landed ? 0.75 : 1));
+      placed.quaternion.setFromUnitVectors(ARROW_UP, along);
+      placed.matrix.compose(placed.position, placed.quaternion, placed.scale);
+    }
+    // (The batch asked for each frame, not kept: a place drawn again makes its batches again.)
+    crowdBatch(view, placed.key, placed.build).add(placed.matrix);
   }
-  for (const [arrow, mesh] of drawn) {
-    if (live.has(arrow)) continue;
-    mesh.parent?.remove(mesh);
-    disposeObject(mesh);
-    drawn.delete(arrow);
-  }
-}
-
-/**
- * The group the arrows are drawn in, one in the scene: an arrow loosed or gone changes the scene's own children by none
- * (env/index.js sweeps the whole scene's figure shade again each time their count changes, and a volley changed it every
- * frame; the arrows cast no shadow and take no figure shade).
- */
-function arrowsGroup(view) {
-  if (!view.arrowsGroup || view.arrowsGroup.parent !== view.scene) {
-    view.arrowsGroup = new THREE.Group();
-    view.arrowsGroup.name = 'arrows';
-    view.scene.add(view.arrowsGroup);
-  }
-  return view.arrowsGroup;
+  for (const arrow of drawn.keys()) if (!live.has(arrow)) drawn.delete(arrow);
 }
 let arrowFrame = 0;
+let arrowBeats = 0;
 const arrowFlying = new THREE.Vector3();
 const arrowViewSize = new THREE.Vector2();
 const arrowSightView = { fovDeg: 40, heightPx: 720 };

@@ -275,6 +275,8 @@ export function customLevel(battle) {
     formation: { red: customOrder(map.arena), blue: customOrder(map.arena) },
     units,
     sideNames,
+    // (Each side's faction, for its emblem: emblems.js.)
+    factions: { ...battle.factions },
     custom: true,
     fighters: [],
     // (A battle's own count of guards for a side, kept on it by the battle tutorial: battletutorial.js, battlegeneral.js armGenerals.)

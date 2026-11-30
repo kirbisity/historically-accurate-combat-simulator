@@ -35,6 +35,17 @@ test('each side rings in the HUD colour its general\'s crown uses', () => {
   assert.notEqual(ringHex('red'), ringHex('blue'));
 });
 
+test('with a side played the rings are ours blue and theirs red, whichever corner the player took', () => {
+  for (const us of ['red', 'blue']) {
+    const them = us === 'red' ? 'blue' : 'red';
+    assert.equal(ringHex(us, us), GENERAL_MARK.colour.blue, `${us}: ours blue`);
+    assert.equal(ringHex(them, us), GENERAL_MARK.colour.red, `${us}: theirs red`);
+  }
+  // A battle only watched: each corner its own colour.
+  assert.equal(ringHex('red', null), GENERAL_MARK.colour.red);
+  assert.equal(ringHex('blue', null), GENERAL_MARK.colour.blue);
+});
+
 test('the rings are off by default, the choice is remembered, and blocked storage is survived', () => {
   const storage = memory();
   assert.equal(loadRingsOn(storage), false);
