@@ -22,3 +22,6 @@ export function addBattleThumb(card, key) {
   card.prepend(image);
   return card;
 }
+
+/** A picture's address (a battle's key, as addBattleThumb takes): its data URL in a bundle, else its file; null when a bundle has none. */
+export const battleThumbUrl = (key) => (BATTLE_THUMB_EMBED ? BATTLE_THUMB_EMBED[key] ?? null : `assets/battles/${key}.webp`);

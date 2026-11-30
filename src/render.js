@@ -258,7 +258,9 @@ const PLACE_KEPT_MB = { low: 160, high: Infinity };
 // arenaForgetPainted), never seen until the menu is back. Going back to the menu builds it again behind the menu (main.js
 // loadInto, quiet: the menu is up at once as before, the bout behind it about a second later than when it was kept:
 // 2 to 3 s from the press instead of 1 to 1.5 s, its longest frame no longer than before; M1 Pro, measured 2026-11-25).
-// `keptOn`: the tiers that keep it anyway.
+// `keptOn`: the tiers that keep it anyway. (Since 2026-11-30 no bout runs behind the menus: main.js enterMenuIdle puts the
+// scene on the ring and the posters are the menus' picture, menubackdrop.js. The Colosseum is built for the creator's
+// preview and the yard, and let go the same way once left.)
 export const MENU_BACKDROP = { place: 'colosseum', keptOn: [] };
 // The places that are one place built twice under two keys (places/pyongyang.js: 'pyongyangtown' is Pyongyang moved so
 // that Battle Mode's town fight is about the world's origin, and holds only the west gate quarter in full): one shown,

@@ -2526,3 +2526,35 @@ h4.ls-group .emblem { --emblem-size: 18px; }
 .summary-emblems .laurel::before { left: -1px; }
 .summary-emblems .laurel::after { right: -1px; transform: translateY(-50%) scaleX(-1); }
 .summary-emblems .vs { font: 600 10px var(--display); letter-spacing: 0.2em; color: var(--muted); }
+
+/* ---- The menus' picture (src/menubackdrop.js): no 3D behind a menu, the battle posters instead ----
+   Each poster full screen, drifting slowly in and across and crossfading into the next, under a warm dark veil and a vignette (the
+   gilt reads over it), a few embers rising. Without the posters (a test page): the dark ground alone. Shown while the game is the
+   menus' (body[data-game="home"]); the stage's canvas is hidden there, but for the creator's preview in its framed box. */
+#menu-backdrop { position: absolute; inset: 0; display: none; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse at 50% 38%, #2b2218 0%, #16120d 55%, #0a0907 100%); }
+#menu-backdrop.on { display: block; }
+body[data-game="home"]:not([data-overlay="wizard"]) #stage { visibility: hidden; }
+.mb-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: var(--kb-from, scale(1.1)); transition: opacity 2.4s ease-in-out; will-change: opacity, transform; }
+.mb-slide.on { opacity: 1; }
+.mb-slide.drift { animation: mb-drift 16s linear forwards; }
+@keyframes mb-drift { from { transform: var(--kb-from); } to { transform: var(--kb-to); } }
+.mb-veil { position: absolute; inset: 0; background:
+  radial-gradient(ellipse 90% 80% at 50% 46%, rgba(12, 9, 6, 0) 0%, rgba(12, 9, 6, 0.25) 60%, rgba(8, 6, 4, 0.8) 100%),
+  linear-gradient(180deg, rgba(74, 46, 18, 0.34) 0%, rgba(60, 36, 14, 0.2) 45%, rgba(12, 9, 6, 0.5) 100%); }
+/* (The screens' own grounds were made to darken a lit arena: a little lighter over the posters, which the veil has warmed and dimmed already.) */
+body[data-game="home"] .screen { background: radial-gradient(ellipse at 50% 36%, rgba(var(--pit), 0.45), rgba(var(--pit), 0.86)); }
+body[data-game="home"] #home.screen { background: linear-gradient(180deg, rgba(var(--pit), 0.84) 0, rgba(var(--pit), 0.7) 30%, rgba(var(--pit), 0.38) 58%, rgba(var(--pit), 0.7) 100%); }
+.mb-embers i { position: absolute; bottom: -12px; width: var(--mb-size); height: var(--mb-size); border-radius: 50%; background: radial-gradient(circle, rgba(255, 206, 128, 0.95), rgba(216, 150, 70, 0) 70%); opacity: 0; animation: mb-rise var(--mb-rise) linear var(--mb-delay) infinite; }
+@keyframes mb-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 0.75; } 75% { opacity: 0.3; } 100% { transform: translate(var(--mb-sway), -72vh); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mb-slide { transition: none; animation: none !important; } }
+
+/* The creator's preview (main.js preview): the one 3D picture in the menus, drawn only this box's size, beside the panel (above it on a phone). */
+body[data-game="home"][data-overlay="wizard"] {
+  --pv-w: min(36vw, 440px, calc(100vw - 584px)); --pv-h: min(76vh, 640px);
+  --pv-l: calc(552px + (100vw - 552px - var(--pv-w)) / 2); --pv-t: calc((100vh - var(--pv-h)) / 2);
+}
+@media (max-width: 760px) {
+  body[data-game="home"][data-overlay="wizard"] { --pv-w: calc(100vw - 32px); --pv-h: calc(34vh - 10px); --pv-l: 16px; --pv-t: calc(12px + env(safe-area-inset-top, 0px)); }
+}
+body[data-game="home"][data-overlay="wizard"] #stage { inset: auto; left: var(--pv-l); top: var(--pv-t); width: var(--pv-w); height: var(--pv-h); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6); outline: 1px solid rgba(var(--gilt), 0.35); }
+body[data-game="home"] .wizard::after { content: ''; position: absolute; left: var(--pv-l); top: var(--pv-t); width: var(--pv-w); height: var(--pv-h); background-image: var(--corners); pointer-events: none; }

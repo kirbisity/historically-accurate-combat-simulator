@@ -18,7 +18,7 @@ import { createExpression, expressionNear, stepExpression } from './faceexpr.js'
 import { activateLook, activateLookNow, activeLook, DEFAULT_LOOK_ID, drawFrame, OFFICIAL_LOOK_ID, flattenView, loadLook, lookById, lookIdFromSearch, lookList, LOOKS, rememberedLookId, rememberLook } from './looks.js';
 import { installLooksBench } from './looksbench.js';
 import { rigidMergeSwitch, rigidReport } from './rigidmerge.js';
-import { randomCharacter, randomGladiator, varyCharacter } from './cast.js';
+import { randomCharacter, varyCharacter } from './cast.js';
 import { addTestUnits, ratingOf, WARRIORS } from './roster.js';
 import { POLITIES, politiesIn, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
 import { emblemHtml, factionEmblem, sideFactionOf, sideHue } from './emblems.js';
@@ -63,6 +63,7 @@ import { runSteps } from './loftbody.js';
 import { createLoadProgress, LOAD, runStepsOver, stepsOf } from './loadsteps.js';
 import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from './shaderprime.js';
 import { createLoadScreen } from './loadscreen.js';
+import { installMenuBackdrop } from './menubackdrop.js';
 import { tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
@@ -1100,6 +1101,23 @@ function frame(now) {
   if (state.captureHeld) { last = now; return; }
   // (A load in hand: the loading screen is over the picture and the world is not ready; the load drives its own frames.)
   if (loading?.hold) { last = now; return; }
+  // (A menu up: nothing stepped or drawn behind it, menuIdle; only the sound told it is the menu.)
+  if (menuIdle()) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    bootScreen?.remove();
+    bootScreen = null;
+    try {
+      audio.frame(audioScene(), dt);
+    } catch (error) {
+      const key = String(error?.stack ?? error);
+      if (!frameErrors.has(key)) {
+        frameErrors.add(key);
+        console.error('HACS menu frame error (the game carries on):', error);
+      }
+    }
+    return;
+  }
   const started = performance.now();
   // (The page's boxes are read afresh this frame, once each: screenbox.js. The canvas's first, before this frame has changed
   // anything on the page, while the layout the browser made for the last frame still holds and costs nothing to read.)
@@ -1198,7 +1216,8 @@ function audioScene() {
     strike: dunnottar ? stormLastStrike() : null,
   });
   Object.assign(audioInfo.ambience, {
-    place: scene.place,
+    // (Behind the menus, the arena's crowd as when its bout ran there: nothing is drawn, but the menus keep their sound.)
+    place: menuIdle() ? 'colosseum' : scene.place,
     // The storm's rain, as hard as its look draws it (a look of no rain to speak of is dry).
     rain: look?.rain ? (look.rain.opacity > 0.12 ? look.rain.share : 0) : 0,
     night: scene.place === 'port' || stormLook() === 'squall' && dunnottar,
@@ -3639,19 +3658,47 @@ function takeSide(side) {
   }
 }
 
-/** The fight behind the menus: two random gladiators in the Colosseum, one after another. */
-function attract() {
-  runSteps(attractSteps());
-}
-
-function* attractSteps() {
+/**
+ * Back at the menus: no world built or drawn behind them (the user's call, 2026-11-30: the bout that ran behind every menu cost
+ * a whole fight's simulation and drawing). The world left is let go for an empty one (what reads state.world finds one, with
+ * nobody in it), its men's models freed, the scene put on the ring (render.js releaseOldPlaces then lets the Colosseum go and
+ * keeps a battle's place as before); the frame loop draws and steps nothing while a menu is up (menuIdle), and the menus'
+ * picture is the posters' (menubackdrop.js). The character creator's preview builds its one man when it opens (preview).
+ */
+function enterMenuIdle() {
   if (state.mode === 'play') $('#modes button[data-value="watch"]').click();
   // Back at the menus: the next part of the game entered asks for a side again.
   state.sideAsked = false;
   $('#side-pick').hidden = true;
-  yield* matchSteps({ red: [randomGladiator()], blue: [randomGladiator()], place: 'colosseum', game: 'home', next: { text: t('fight.nextBout'), textKey: 'fight.nextBout', run: attract } });
-  Object.assign(scene.orbit, { distance: 4.6, pitch: 0.12 });
+  setGame('home');
+  leaveStage();
+  state.scenario = null;
+  state.muster = null;
+  state.recorder = null;
+  state.world = createWorld([], { seed: state.seed });
+  state.before = null;
+  state.accumulator = 0;
+  clearGore(scene);
+  rebuildViews();
+  setPlace(scene, 'ring', PLACE_ARENAS.ring);
+  document.body.dataset.place = 'ring';
+  document.body.classList.remove('sheet');
+  state.finishedAt = null;
+  state.eventCursor = 0;
+  resetDrama(state.drama);
+  resetChargeFeel();
+  hideSummary();
+  $('#banner').hidden = true;
+  $('#log').replaceChildren();
+  state.paused = true;
+  menuBackdrop.update();
 }
+
+/** A menu up with nothing behind it to draw: the home and the screens from it, the story's screen; not the creator's preview (the wizard). */
+const menuIdle = () => state.game === 'home' && document.body.dataset.overlay !== 'wizard';
+
+// (Behind the creator too: its preview is only its box.)
+const menuBackdrop = installMenuBackdrop($('.arena'), { shown: () => state.game === 'home' });
 
 /** Into a battle: the level's own, or as set up (`setup`, muster.js); a setup that chose the man played goes straight to him. */
 function enterLevel(key, setup = null) {
@@ -4825,16 +4872,17 @@ function drawHeroFigure(inputs) {
   return out;
 }
 
-/** The character creator's fighter: standing alone, facing the camera, to one side of the panel. */
+/**
+ * The character creator's fighter: standing alone, facing the camera, in the framed box beside the panel (boxer.css: the
+ * canvas is drawn only that size while the wizard is up, above the panel on a phone; the only 3D drawn in the menus).
+ */
 function preview(inputs, event) {
   const place = event === 'boxing' ? 'ring' : 'colosseum';
-  const wide = innerWidth > 760;
   state.world = createWorld([{ inputs: normaliseInputs(structuredClone(inputs)), corner: 'red' }], { seed: 3, arena: PLACE_ARENAS[place] });
   clearGore(scene);
   setPlace(scene, place, PLACE_ARENAS[place]);
   const fighter = state.world.fighters[0];
-  // +z is screen left: on a wide screen the panel is on the left, so the fighter goes right.
-  placeFighter(fighter, 0, wide ? -0.75 : 0);
+  placeFighter(fighter, 0, 0);
   fighter.handsDown = true;
   fighter.yaw = -0.5;
   advance(state.world, 0.6, null, STEP);
@@ -4844,11 +4892,12 @@ function preview(inputs, event) {
   resetDrama(state.drama);
   resetChargeFeel();
   rebuildViews();
-  // On a phone the panel fills the lower part, so the camera stands back and
-  // aims below the feet: the whole fighter sits in the top third.
-  Object.assign(scene.orbit, { distance: wide ? 4.2 : 7, pitch: 0.08, yaw: 0.15 });
-  scene.orbit.target.set(0, wide ? 1 : -0.8, 0);
+  // The whole man in the box, head to feet (the camera's 40° sees about 2.5 m at this distance).
+  Object.assign(scene.orbit, { distance: 3.5, pitch: 0.08, yaw: 0.15 });
+  scene.orbit.target.set(0, 0.95, 0);
   document.body.classList.add('sheet');
+  // (The canvas has just taken the box's size: the picture made to fit it at once, not at the next resize.)
+  fit();
 }
 
 
@@ -4982,6 +5031,8 @@ function fit() {
 window.addEventListener('resize', fit);
 // The footer wraps to more rows in some modes (the sandbox's): what sits above it follows.
 new ResizeObserver(fit).observe($('.controls'));
+// The canvas itself: the creator's framed box and back to the whole screen (boxer.css).
+new ResizeObserver(fit).observe(canvas);
 buildCornerForm('red');
 buildCornerForm('blue');
 buildCornerForm('hero');
@@ -5005,11 +5056,13 @@ const stageLoadInfo = () => ({ kicker: tname(STAGE_ONE.chapter), title: tname(ST
 const nextLoadInfo = () => (state.scenario ? levelLoadInfo(state.scenario, state.muster) : state.world?.stage ? stageLoadInfo() : { title: t('load.loading') });
 
 // What the menus call (also the tests' way in as the menus go: boxer.menuGame). Each way into play goes behind the loading
-// screen (loadInto); the fight behind the menus is built after the menu is up (quiet).
+// screen (loadInto); behind the menus nothing is built (enterMenuIdle: the posters' picture instead).
 const menuGame = {
   intro: (then) => playIntro(introStage, then),
-  // (The first, as the page opens, at once: the page's start goes on with the world there.)
-  attract: () => (state.world ? loadInto(null, attractSteps, { quiet: true }) : attract()),
+  // (A load in hand is let finish, as before.)
+  attract: () => {
+    if (!loading) enterMenuIdle();
+  },
   match: (setup) => loadInto(matchLoadInfo(setup), () => matchSteps(setup)),
   sandbox: () => loadInto({ title: t('menu.home.sandbox.title') }, enterSandboxSteps),
   level: (key, setup = null) => loadInto(levelLoadInfo(key, setup), () => enterLevelSteps(key, setup)),
