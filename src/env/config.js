@@ -750,7 +750,11 @@ export const ENV = {
     // drifts and falls as well: a mote or a flake is a few pixels, and a thinned snowfall reads as a lighter one.
     // What it still leaves to the top tier is the walk of the air's shade along every sight line, which is the dear part.)
     medium: { grass: 0.5, far: 0.7, cards: 0.6, particles: 0.85, cloudShadow: true, post: 2 },
-    low: { grass: 0.2, far: 0.4, cards: 0.3, particles: 0.35, cloudShadow: false, post: 0 },
+    // `shadowNear`: the side of the finer shadow map round the fight (ENV.shadow.near, 1024) as a share of the place's
+    // own. Half on the low tier: a texel of 3 cm over the same 16 m, a quarter of the texels drawn and kept each frame; on
+    // a phone's picture (some 585 rows) a man's shadow seen from a battle's camera is a few rows long, and from close
+    // the edge's own softening (ENV.shadow.soften, never under 0.9 texel) hides the texel.
+    low: { grass: 0.2, far: 0.4, cards: 0.3, particles: 0.35, cloudShadow: false, post: 0, shadowNear: 0.5 },
   },
 
   // ---- choosing the tier ---------------------------------------------------------------------------------------------
