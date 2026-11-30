@@ -1,0 +1,412 @@
+// Regions and the factions in them (the user's call, 2026-11-30): the pickers list fighters in two levels, a region (Europe,
+// East Asia, the steppe...) and under it its factions, each a country or polity in a period (England in the Hundred Years'
+// War, the Jurchen-Manchu line from the Jin to the Qing). One table, read by every picker, the random armies, the custom
+// battle, the costs and the themes; no faction has a branch of its own anywhere.
+//
+// A faction is grouping and looks only: its fighters are the roster's (roster.js WARRIORS) and the army ranks of its periods
+// (scenarios.js ARMIES), never new units. Where a unit was shared by several peoples whose kit, training and body did not
+// differ (the knight of England, France and the Empire), it is one unit in each faction's `looks`: a design of its own kit
+// (outfits.js) and a theme's colours (armythemes.js), and a name and a card of its own (roster.js CARDS: key `unit@faction`).
+// Its stats stay its kit's and body's.
+//
+// The kits' own peoples (outfits.js FACTIONS: who made a kit, what lacing and standard its people used, what they had never
+// met) are another thing, coarser, and stay as they were: they are what the simulation reads.
+//
+// Each faction:
+//   region      its FACTION_REGIONS key
+//   label       its name (the names catalogue gives the Chinese: src/i18n/names-world.js), `glyph` its icon (uiicons.js)
+//   era         its fighting era (eras.js ERAS: ancient, medieval, earlyModern, modern, beasts)
+//   prices      its price table for the silver (PPP) cost (armycost.js ERA_PRICES key)
+//   theme       its colours in a custom battle (armythemes.js ARMY_THEMES): `main`, and `alt` for the blue side where the two
+//               mains look alike; none where its men keep their own
+//   standard    its banner's field colour
+//   blurb       { en, zh }
+//   periods     each { key, label, years, units, armies, general, alt, retainer, weight }: `units` the roster's fighters of the
+//               period (a fighter in more than one faction is named in each); `armies` the ARMIES keys (or one rank of one:
+//               'army.rank') a random army of the period is drawn from, realistic together; `general` and `retainer` (his
+//               guards) a card key or a rank ({ army, rank, style }), `alt` a second general, `weight` how often the period
+//               is rolled. A faction's general is its first period's that names one.
+//   looks       by unit: { name, design, theme } the unit's look in this faction (its card's name, its kit's design, the
+//               theme its colours come from)
+//   presets     body.js PRESETS keys of this faction no roster fighter is made from (the sandbox lists them under it)
+//   named       the user named its general (randomarmy.js NAMED_GENERALS): every period of it rolls him
+
+import { factionOf } from './outfits.js';
+
+export const FACTION_REGIONS = {
+  europe: { label: 'Europe', glyph: 'castle', blurb: { en: 'From the legions to the line infantry: kingdoms, free cities, mercenary bands and the military orders.', zh: '从罗马军团到线列步兵：诸王国、自由城邦、雇佣兵团，还有骑士团。' } },
+  eastAsia: { label: 'East Asia', glyph: 'pagoda', blurb: { en: 'The armies of China from the Han to the Ming, the Jurchen and the Manchu, and Japan from the Genpei war to Sekigahara.', zh: '从汉到明的中国军队，女真与满洲，还有从源平合战到关原之战的日本。' } },
+  steppe: { label: 'Central Asia & the Steppe', glyph: 'horse', blurb: { en: 'The horse peoples: the Xiongnu, the Huns, the Cumans, the Mongols and the Oirats.', zh: '马背上的民族：匈奴、匈人、库曼人、蒙古人与瓦剌。' } },
+  westAsia: { label: 'West Asia', glyph: 'moon', blurb: { en: 'Parthia, Saladin\'s Ayyubids and the Ottoman Turks.', zh: '帕提亚、萨拉丁的阿尤布王朝与奥斯曼土耳其。' } },
+  americas: { label: 'The Americas', glyph: 'pyramid', blurb: { en: 'The Mexica and the Inca, before and as the Spaniards came.', zh: '墨西加与印加，西班牙人来之前，和来的时候。' } },
+  civilian: { label: 'Civilians & Sport', glyph: 'city', blurb: { en: 'Not armies: the arena of Rome, the fighting sports, the masters and legends of the Chinese martial arts, and the street.', zh: '不是军队：罗马的竞技场、格斗运动、中国武术的宗师与传奇，还有街头。' } },
+  modern: { label: 'Modern', glyph: 'beacon', blurb: { en: 'Police and soldiers of today.', zh: '今天的警察和士兵。' } },
+  wild: { label: 'Primates & Machines', glyph: 'ape', blurb: { en: 'Before the first armies and after the last: apes, the Ice Age hunter, and machines.', zh: '最早的军队之前，最后的军队之后：猿猴、冰河时代的猎人，还有机器。' } },
+};
+export const REGION_KEYS = Object.keys(FACTION_REGIONS);
+
+const knightGuard = (army, rank = 'knightFoot') => ({ army, rank, style: 'longsword' });
+
+export const POLITIES = {
+  // ---- Europe ----
+  england: {
+    region: 'europe', label: 'England', glyph: 'bow', era: 'medieval', prices: 'medieval', named: true,
+    theme: { main: 'english', alt: 'knightsRed' }, standard: '#b3161b',
+    blurb: { en: 'The Hundred Years\' War: the longbowmen and men-at-arms of Agincourt, and the commons who rose in 1381.', zh: '百年战争：阿金库尔的长弓手与重甲兵，还有一三八一年揭竿而起的平民。' },
+    periods: [
+      { key: 'hundredYears', label: 'Hundred Years\' War', years: '1337–1453', units: ['plate', 'footBow', 'footSpear', 'peasant', 'unskilled', 'starved'], armies: ['england', 'lords', 'commons'], general: 'plate@england', retainer: knightGuard('lords') },
+    ],
+    looks: { plate: { name: 'English Knight', design: 4, theme: 'english' } },
+  },
+  france: {
+    region: 'europe', label: 'France', glyph: 'crown', era: 'medieval', prices: 'medieval', named: true,
+    theme: { main: 'french', alt: 'knightsRed' }, standard: '#2b3f80',
+    blurb: { en: 'The French crown: its men-at-arms of Agincourt and Joan of Arc; a century on, its gendarmes and hired Swiss in Italy.', zh: '法兰西王室：阿金库尔的重甲兵与圣女贞德；一百年后，在意大利的宪兵骑士和雇来的瑞士枪兵。' },
+    periods: [
+      { key: 'hundredYears', label: 'Hundred Years\' War', years: '1337–1453', units: ['joan', 'plate', 'footSpear'], armies: ['france1415'], general: 'plate@france', retainer: knightGuard('france1415', 'knight') },
+      { key: 'italianWars', label: 'Italian Wars', years: '1494–1559', units: [], armies: ['france1503'], general: 'plate@france', retainer: knightGuard('france1415', 'knight'), weight: 0.5 },
+    ],
+    looks: {
+      plate: { name: 'French Knight', design: 1, theme: 'french' },
+      footSpear: { name: 'French Spearman', theme: 'french' },
+    },
+  },
+  empire: {
+    region: 'europe', label: 'Holy Roman Empire', glyph: 'plume', era: 'earlyModern', prices: 'medieval', named: true,
+    standard: '#c9a227',
+    blurb: { en: 'Maximilian\'s Empire in the Italian Wars: the German harness, the Landsknechts with the pike and the zweihander.', zh: '意大利战争中马克西米利安的帝国：德意志板甲，扛长枪、抡双手大剑的德意志雇佣兵。' },
+    periods: [
+      { key: 'italianWars', label: 'Italian Wars', years: '1494–1559', units: ['maximilian', 'plate', 'hammer', 'doppelsoeldner', 'halberdier', 'arquebus'], armies: ['gonzalo.pike'], general: 'plate@empire', retainer: 'plate@empire' },
+    ],
+    looks: { plate: { name: 'German Knight', design: 0 } },
+  },
+  swiss: {
+    region: 'europe', label: 'Swiss Confederacy', glyph: 'spear', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'knightsRed' }, standard: '#c8102e',
+    blurb: { en: 'The cantons\' foot, who beat the Burgundian knights and were hired by every king after: the halberd and the pike.', zh: '各州的步兵，打败了勃艮第骑士，此后被各国君王争相雇佣：戟与长枪。' },
+    periods: [
+      { key: 'pike', label: 'Burgundian and Italian Wars', years: '1474–1522', units: ['halberdier'], armies: ['france1503.swiss'], general: 'halberdier@swiss', retainer: 'halberdier@swiss' },
+    ],
+    looks: { halberdier: { name: 'Swiss Halberdier', theme: 'knightsRed' } },
+    presets: ['pike'],
+  },
+  genoa: {
+    region: 'europe', label: 'Genoa', glyph: 'crossbow', era: 'medieval', prices: 'medieval', named: true,
+    standard: '#b3161b',
+    blurb: { en: 'The sea republic, whose crossbowmen were hired by the company across Europe, at Crécy among them.', zh: '这个海上共和国的弩手按连队受雇，遍及欧洲，克雷西之战也有他们。' },
+    periods: [
+      { key: 'companies', label: 'The crossbow companies', years: '1250–1450', units: ['crossbowman', 'plate'], general: 'plate@genoa', retainer: 'crossbowman' },
+    ],
+    looks: { plate: { name: 'Genoese Knight', design: 1 } },
+  },
+  spain: {
+    region: 'europe', label: 'Spain', glyph: 'ship', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'spaniards', alt: 'dutch' }, standard: '#a3161b',
+    blurb: { en: 'Cortés\'s conquistadors in Mexico and Peru, and Gonzalo de Córdoba\'s arquebusiers and sword-and-buckler men in Italy.', zh: '科尔特斯在墨西哥和秘鲁的征服者，还有贡萨洛·德·科尔多瓦在意大利的火绳枪手和剑盾兵。' },
+    periods: [
+      { key: 'conquest', label: 'The Conquest', years: '1519–1536', units: ['hidalgo', 'rodelero', 'arquebusier'], armies: ['spanish'], general: 'hidalgo', retainer: { army: 'spanish', rank: 'hidalgo', style: 'espada' } },
+      { key: 'italianWars', label: 'Italian Wars', years: '1495–1525', units: [], armies: ['gonzalo'], general: 'hidalgo', retainer: { army: 'spanish', rank: 'hidalgo', style: 'espada' }, weight: 0.5 },
+    ],
+  },
+  dutch: {
+    region: 'europe', label: 'Dutch Republic', glyph: 'anchor', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'dutch', alt: 'spaniards' }, standard: '#d9731f',
+    blurb: { en: 'The VOC\'s soldiers in Asia: musketeers and pikemen, the company\'s officers.', zh: '荷兰东印度公司在亚洲的兵：火枪手、长枪手和公司的军官。' },
+    periods: [
+      { key: 'voc', label: 'The VOC', years: '1602–1662', units: ['vocMusketeer', 'vocPikeman'], armies: ['dutch'], general: { army: 'dutch', rank: 'officer', style: 'espada' }, retainer: { army: 'dutch', rank: 'pikeman', style: 'spear' } },
+    ],
+  },
+  orders: {
+    region: 'europe', label: 'Crusader Orders', glyph: 'shield', era: 'medieval', prices: 'medieval', named: true,
+    theme: { main: 'hospitallers', alt: 'knightsRed' }, standard: '#9e1b1b',
+    blurb: { en: 'The Knights Templar, and the Knights Hospitaller of St John who held Rhodes.', zh: '圣殿骑士团，和守卫罗得岛的圣约翰医院骑士团。' },
+    periods: [
+      { key: 'crusades', label: 'The Crusades', years: '1119–1291', units: ['templar'] },
+      { key: 'rhodes', label: 'Rhodes and Malta', years: '1480–1565', units: ['plate'], armies: ['hospitallers'], general: 'plate@orders', retainer: knightGuard('hospitallers', 'knight') },
+    ],
+    looks: { plate: { name: 'Knight of St John', design: 2, theme: 'hospitallers' } },
+  },
+  romans: {
+    region: 'europe', label: 'Rome', glyph: 'shield', era: 'ancient', prices: 'ancient',
+    theme: { main: 'romans', alt: 'lateRomans' }, standard: '#9a1a1a',
+    blurb: { en: 'The legions of the early Empire, and Aetius\'s Romans four centuries on.', zh: '帝国初年的军团，和四百年后埃提乌斯的罗马人。' },
+    periods: [
+      { key: 'principate', label: 'Principate', years: '27 BC–AD 235', units: ['legionary', 'centurion'], armies: ['legion', 'crassus'], general: 'centurion', retainer: 'legionary' },
+      { key: 'lateEmpire', label: 'Late Empire', years: '284–476', units: [], armies: ['lateRome'], general: { army: 'lateRome', rank: 'soldier', style: 'spathaOval' }, retainer: { army: 'lateRome', rank: 'soldier', style: 'spearOval' }, weight: 0.3 },
+    ],
+  },
+  goths: {
+    region: 'europe', label: 'Goths', glyph: 'axe', era: 'ancient', prices: 'ancient',
+    theme: { main: 'visigoths', alt: 'germans' }, standard: '#2f4468',
+    blurb: { en: 'The Visigoths of 451 and the Germanic peoples under Attila.', zh: '四五一年的西哥特人，和阿提拉麾下的日耳曼诸部。' },
+    periods: [
+      { key: 'migrations', label: 'The Migrations', years: '376–493', units: [], armies: ['visigoths', 'germans'], general: { army: 'visigoths', rank: 'noble', style: 'spathaRound' }, retainer: { army: 'visigoths', rank: 'noble', style: 'spearRound' } },
+    ],
+  },
+  britain: {
+    region: 'europe', label: 'Britain and the Company', glyph: 'gun', era: 'modern', prices: 'industrial',
+    standard: '#9e1b1b',
+    // (The Madras sepoys of Gough's force are the East India Company's army, folded in here: british1841.sepoy.)
+    blurb: { en: 'The British line and the Company\'s sepoys, as they fought together at Canton.', zh: '英国线列步兵与东印度公司的土兵，一如他们在广州并肩作战。' },
+    periods: [
+      { key: 'opiumWar', label: 'Napoleonic Wars to the Opium War', years: '1800–1845', units: ['lineInfantry'], armies: ['british1841'], general: 'lineInfantry', retainer: 'lineInfantry' },
+    ],
+  },
+  frenchEmpire: {
+    region: 'europe', label: 'French Empire', glyph: 'crown', era: 'modern', prices: 'industrial',
+    standard: '#1f2f6a',
+    blurb: { en: 'Napoleon\'s army: the line in the shako, the cuirassier on his big horse.', zh: '拿破仑的军队：戴高筒军帽的线列步兵，骑高头大马的胸甲骑兵。' },
+    periods: [
+      { key: 'napoleonic', label: 'Napoleonic Wars', years: '1804–1815', units: ['cuirassier', 'lineInfantry'], general: 'cuirassier', retainer: 'lineInfantry@frenchEmpire' },
+    ],
+    looks: { lineInfantry: { name: 'French Fusilier', design: 2 } },
+  },
+  russia: {
+    region: 'europe', label: 'Russia', glyph: 'snowflake', era: 'modern', prices: 'industrial',
+    standard: '#2a4a2a',
+    blurb: { en: 'The Tsar\'s army of 1812: the musketeers of the line and the cuirassiers.', zh: '一八一二年沙皇的军队：线列火枪兵和胸甲骑兵。' },
+    periods: [
+      { key: 'napoleonic', label: 'Napoleonic Wars', years: '1805–1815', units: ['lineInfantry', 'cuirassier'], general: 'cuirassier@russia', retainer: 'lineInfantry@russia' },
+    ],
+    looks: { lineInfantry: { name: 'Russian Musketeer', design: 4 }, cuirassier: { name: 'Russian Cuirassier', design: 2 } },
+  },
+
+  // ---- East Asia ----
+  japanese: {
+    region: 'eastAsia', label: 'Japan', glyph: 'torii', era: 'earlyModern', prices: 'eastAsia', named: true,
+    theme: { main: 'konishi', alt: 'west' },
+    blurb: { en: 'Samurai and ashigaru: the great armour of the Genpei war, Sekigahara\'s east and west, and the wokou raids.', zh: '武士与足轻：源平合战的大铠，关原的东军与西军，还有倭寇的劫掠。' },
+    periods: [
+      { key: 'sengoku', label: 'Sengoku', years: '1467–1615', units: ['nanban', 'odachi', 'tosei', 'kanabo', 'oyoroi', 'teppo', 'ashigaruSpear', 'ashigaruBow', 'ronin', 'swordSaint'], armies: ['east', 'west'], general: 'nanban', alt: 'odachi', retainer: { army: 'east', rank: 'samurai', style: 'yari' } },
+      { key: 'wokou', label: 'The wokou', years: '1540–1567', units: ['wokou'], armies: ['raiders'], general: 'nanban', alt: 'odachi', retainer: { army: 'east', rank: 'samurai', style: 'yari' }, weight: 0.3 },
+      { key: 'genpei', label: 'Hōgen and Genpei wars', years: '1156–1185', units: ['tametomo', 'naginata', 'sohei', 'archer'] },
+    ],
+  },
+  ming: {
+    region: 'eastAsia', label: 'Ming China', glyph: 'pagoda', era: 'earlyModern', prices: 'eastAsia', named: true,
+    theme: { main: 'mingRed', alt: 'mingDark' }, standard: '#c0392b',
+    blurb: { en: 'The late Ming: garrison spearmen, brigandine sword-and-shield men and gunners, Qi Jiguang\'s drilled squads and Koxinga\'s iron men.', zh: '晚明：卫所枪兵，穿布面甲的刀盾手与铳手，戚继光练出的鸳鸯阵，还有国姓爷的铁人。' },
+    periods: [
+      { key: 'lateMing', label: 'Late Ming', years: '1550–1662', units: ['ironManBlade', 'ironManShield', 'mingGuandao', 'mingThreeEyed', 'mingEliteGun', 'mingEliteInfantry', 'mingEliteSpear', 'mingDangpa', 'mingShield', 'mingBrigSpear', 'mingGun', 'mingCrossbow', 'mingSpear', 'mingDao'], armies: ['ming', 'qi', 'coast', 'koxinga'], general: 'ironManBlade', retainer: 'mingGuandao' },
+    ],
+  },
+  jurchen: {
+    region: 'eastAsia', label: 'Jurchen–Manchu', glyph: 'pennon', era: 'earlyModern', prices: 'eastAsia', named: true,
+    theme: { main: 'banners', alt: 'redBanners' }, standard: '#d9a524',
+    blurb: { en: 'One line from the forests of the northeast: the Jin\'s Iron Pagoda of the 1100s, Nurhaci\'s Eight Banners and their Bayara guard, and the Qing\'s Green Standard of the Opium War.', zh: '出自东北山林的一脉：十二世纪金国的铁浮屠，努尔哈赤的八旗与巴牙喇护军，还有鸦片战争中清朝的绿营。' },
+    periods: [
+      { key: 'jin', label: 'Jin', years: '1115–1234', units: ['ironPagoda'] },
+      { key: 'laterJin', label: 'Later Jin', years: '1616–1636', units: ['bayara', 'bannerArcher', 'bannerGuandao', 'bannerSpear'], armies: ['banners'], general: 'bayara', retainer: 'bayara' },
+      { key: 'opiumWar', label: 'Qing, the Opium War', years: '1840–1885', units: ['greenStandard', 'guangxiBrave'], armies: ['qing1841'], general: 'bayara', retainer: 'bayara', weight: 0.25 },
+    ],
+  },
+  han: {
+    region: 'eastAsia', label: 'Han China', glyph: 'crossbow', era: 'ancient', prices: 'eastAsia',
+    theme: { main: 'han' }, standard: '#9a1a1a',
+    blurb: { en: 'The Han: Li Ling\'s crossbowmen against the Xiongnu, the horse of Mobei, and Guan Yu at the dynasty\'s end.', zh: '汉：李陵对匈奴的弩手，漠北之战的骑兵，还有汉末的关羽。' },
+    periods: [
+      { key: 'han', label: 'Han', years: '206 BC–AD 220', units: ['hanCrossbow', 'guanYu'], armies: ['han'], general: { army: 'han', rank: 'horse', style: 'dao' }, retainer: { army: 'han', rank: 'horse', style: 'spear' } },
+    ],
+  },
+
+  // ---- Central Asia & the steppe ----
+  mongols: {
+    region: 'steppe', label: 'Mongols', glyph: 'horse', era: 'medieval', prices: 'medieval',
+    theme: { main: 'steppe', alt: 'mongolBlue' },
+    blurb: { en: 'The Khan\'s kheshig and horse archers; two centuries on, the Oirats of Esen and Mandukhai\'s Northern Yuan.', zh: '大汗的怯薛与骑射手；两百年后，也先的瓦剌和满都海的北元。' },
+    periods: [
+      { key: 'empire', label: 'Mongol Empire', years: '1206–1368', units: ['kheshig', 'steppeShield', 'steppeArcher'] },
+      { key: 'northernYuan', label: 'Northern Yuan and the Oirats', years: '1440–1510', units: ['esen', 'mandukhai'] },
+    ],
+  },
+  cumans: {
+    region: 'steppe', label: 'Cumans', glyph: 'skull', era: 'medieval', prices: 'medieval',
+    theme: { main: 'steppe', alt: 'mongolBlue' },
+    blurb: { en: 'The Kipchaks of the western steppe: plated mail and the iron face.', zh: '西部草原的钦察人：缀甲片的锁甲和铁面具。' },
+    periods: [{ key: 'kipchak', label: 'The Kipchak steppe', years: '1060–1240', units: ['cuman'] }],
+  },
+  xiongnu: {
+    region: 'steppe', label: 'Xiongnu', glyph: 'bow', era: 'ancient', prices: 'ancient',
+    theme: { main: 'xiongnu' },
+    blurb: { en: 'The horse archers the Han fought for three centuries.', zh: '与汉朝打了三百年的骑射之民。' },
+    periods: [
+      { key: 'xiongnu', label: 'Xiongnu', years: '209 BC–AD 91', units: [], armies: ['xiongnu'], general: { army: 'xiongnu', rank: 'rider', style: 'spear' }, retainer: { army: 'xiongnu', rank: 'rider', style: 'steppeBow' } },
+    ],
+  },
+  huns: {
+    region: 'steppe', label: 'Huns', glyph: 'horse', era: 'ancient', prices: 'ancient',
+    theme: { main: 'huns' },
+    blurb: { en: 'Attila\'s horse archers and nobles at the Catalaunian Plains.', zh: '卡塔隆平原上阿提拉的骑射手与贵族。' },
+    periods: [
+      { key: 'attila', label: 'Attila', years: '370–469', units: [], armies: ['huns'], general: { army: 'huns', rank: 'noble', style: 'spatha' }, retainer: { army: 'huns', rank: 'noble', style: 'steppeBow' } },
+    ],
+  },
+
+  // ---- West Asia ----
+  parthians: {
+    region: 'westAsia', label: 'Parthia', glyph: 'bow', era: 'ancient', prices: 'ancient',
+    theme: { main: 'parthians', alt: 'parthiansUndyed' },
+    blurb: { en: 'The Parthian horse of Carrhae: cataphracts and horse archers.', zh: '卡莱之战的帕提亚骑兵：重甲骑兵与骑射手。' },
+    periods: [
+      { key: 'carrhae', label: 'Carrhae', years: '247 BC–AD 224', units: [], armies: ['parthians'], general: { army: 'parthians', rank: 'cataphract', style: 'kontos' }, retainer: { army: 'parthians', rank: 'cataphract', style: 'kontos' } },
+    ],
+  },
+  ayyubids: {
+    region: 'westAsia', label: 'Ayyubids', glyph: 'moon', era: 'medieval', prices: 'medieval',
+    standard: '#d9a524',
+    blurb: { en: 'Saladin\'s sultanate of Egypt and Syria, which took Jerusalem back in 1187.', zh: '萨拉丁的埃及与叙利亚苏丹国，一一八七年收复耶路撒冷。' },
+    periods: [{ key: 'crusades', label: 'The Crusades', years: '1171–1260', units: ['saladin'] }],
+  },
+  ottomans: {
+    region: 'westAsia', label: 'Ottomans', glyph: 'moon', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'ottomans', alt: 'ottomanRed' }, standard: '#2e6b3a',
+    blurb: { en: 'Osman\'s gazis, then the Sultan\'s azaps, Janissaries and heavy horse in mail-and-plate.', zh: '奥斯曼的加齐勇士，然后是苏丹的阿扎普、耶尼切里，和锁甲缀板的重骑。' },
+    periods: [
+      { key: 'gazis', label: 'The gazi frontier', years: '1299–1402', units: ['gaziAlp'] },
+      { key: 'classical', label: 'The classical age', years: '1453–1566', units: ['sipahi', 'janissary', 'janissaryGun', 'azapArcher', 'azapSpear'], armies: ['ottomans'], general: 'sipahi', retainer: { army: 'ottomans', rank: 'heavy', style: 'maceShield' } },
+    ],
+  },
+
+  // ---- The Americas ----
+  mexica: {
+    region: 'americas', label: 'Mexica', glyph: 'pyramid', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'mexica', alt: 'jaguarEagle' },
+    blurb: { en: 'The Aztec army: warriors in quilted cotton, jaguar and eagle knights, obsidian blades.', zh: '阿兹特克大军：穿棉甲的战士，美洲豹与雄鹰武士，黑曜石的刃。' },
+    periods: [{ key: 'triple', label: 'The Triple Alliance', years: '1428–1521', units: ['eagle', 'jaguar', 'mexica'], general: 'eagle', retainer: 'jaguar' }],
+  },
+  inca: {
+    region: 'americas', label: 'Inca', glyph: 'sun', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'inca', alt: 'incaLords' },
+    blurb: { en: 'Atahualpa\'s people at Cajamarca: lords and attendants in the woven uncu.', zh: '阿塔瓦尔帕在卡哈马卡的人：穿织纹长衫的贵族与随从。' },
+    periods: [
+      { key: 'cajamarca', label: 'Cajamarca', years: '1438–1533', units: [], armies: ['inca'], general: { army: 'inca', rank: 'lord', style: 'champi' }, retainer: { army: 'inca', rank: 'lord', style: 'champi' } },
+    ],
+  },
+
+  // ---- Not armies ----
+  // The arena of Rome: a faction of its own beside the legions (the user's call, 2026-11-30), not an army.
+  gladiators: {
+    region: 'civilian', label: 'Gladiators', glyph: 'column', era: 'ancient', prices: 'ancient',
+    blurb: { en: 'The arena of Rome: hoplomachus, murmillo, secutor, thraex, retiarius.', zh: '罗马的竞技场：重装斗士、鱼盔斗士、追击斗士、色雷斯斗士、网斗士。' },
+    periods: [{ key: 'arena', label: 'The arena', years: '105 BC–AD 404', units: ['maximus', 'commodus', 'hoplomachus', 'murmillo', 'secutor', 'thraex', 'retiarius', 'scissor', 'lorarius'], general: 'maximus', retainer: 'murmillo' }],
+  },
+  ring: {
+    region: 'civilian', label: 'Ring', glyph: 'glove', era: 'modern', prices: 'modern',
+    blurb: { en: 'Fighting sports: boxing, kickboxing, Muay Thai, MMA, sumo, judo, taekwondo.', zh: '格斗运动：拳击、踢拳、泰拳、综合格斗、相扑、柔道、跆拳道。' },
+    periods: [{ key: 'ring', label: 'Today', years: '1900–', units: ['boxer', 'kickboxer', 'muayThai', 'mix', 'brawler', 'sumo', 'judo', 'taekwondo'] }],
+  },
+  // Civilians, not a Chinese army (the user's call, 2026-11-30): the swordsman of the tales, the monk and the masters (Guan Yu, a
+  // general of the Han's end, is the Han's).
+  martialArts: {
+    region: 'civilian', label: 'Martial Arts', glyph: 'blade', era: 'medieval', prices: 'eastAsia',
+    blurb: { en: 'The Chinese martial arts, their legends and their masters: the wuxia swordsman, the Shaolin monk, tai chi and kung fu.', zh: '中国武术的传奇与宗师：武侠剑客、少林武僧、太极与功夫。' },
+    periods: [
+      { key: 'legends', label: 'Legends', years: '618–907', units: ['wuxia', 'shaolin'] },
+      { key: 'masters', label: 'Masters', years: '1900–', units: ['taichi', 'martialArtist'] },
+    ],
+  },
+  law: {
+    region: 'modern', label: 'Law', glyph: 'beacon', era: 'modern', prices: 'modern',
+    blurb: { en: 'Police, SWAT, special forces and the infantry; firefighters in aluminized suits.', zh: '警察、特警、特种部队和步兵；还有穿镀铝服的消防员。' },
+    periods: [
+      { key: 'swat', label: 'Police', years: '1970–', units: ['pistol', 'baton', 'riot', 'police', 'policeBaton', 'swatShotgun', 'firefighter'], armies: ['swat'], general: 'swatShotgun', retainer: 'pistol' },
+      { key: 'infantry', label: 'The army', years: '2000–', units: ['specialForces', 'infantry', 'flamer'], armies: ['infantry'], general: 'specialForces', retainer: 'specialForces' },
+    ],
+  },
+  street: {
+    region: 'civilian', label: 'Street', glyph: 'city', era: 'modern', prices: 'modern',
+    blurb: { en: 'Ordinary people and the underworld: brawlers, yakuza, a Victorian lord and lady.', zh: '寻常百姓与地下世界：打架的、混极道的，还有一对维多利亚时代的勋爵与夫人。' },
+    periods: [{ key: 'yakuza', label: 'The street', years: '1880–', units: ['street', 'bat', 'knife', 'ladyAshford', 'lordAshford'], armies: ['yakuza'], general: 'knife', retainer: 'knife' }],
+  },
+  primates: {
+    region: 'wild', label: 'Primates', glyph: 'ape', era: 'beasts', prices: 'ancient',
+    blurb: { en: 'Apes, monkeys and the first hunters: a silverback, a chimpanzee, a baboon, a macaque, and an Ice Age hunter.', zh: '猿猴与最早的猎人：银背大猩猩、黑猩猩、狒狒、猕猴，还有一个冰河时代的猎人。' },
+    periods: [{ key: 'wild', label: 'The wild', years: '', units: ['gorilla', 'hunter', 'chimp', 'baboon', 'macaque'] }],
+  },
+  machines: {
+    region: 'wild', label: 'Machines', glyph: 'robot', era: 'modern', prices: 'modern',
+    blurb: { en: 'Machines, and a man in one: humanoid robots, a combat bot, robot dogs and a powered exoskeleton.', zh: '机器，和机器里的一个人：人形机器人、战斗机器人、机器狗，还有动力外骨骼。' },
+    periods: [{ key: 'machines', label: 'Today', years: '2020–', units: ['combatBot', 'humanoid', 'miniHumanoid', 'dogGo2', 'dogSpot', 'dogVision60', 'exoArmoured'] }],
+  },
+};
+export const POLITY_KEYS = Object.keys(POLITIES);
+
+/**
+ * Old faction keys (saves, saved setup codes, levels, the kits' peoples of outfits.js FACTIONS) to the faction each stands
+ * for now. A key that is a faction still is itself.
+ */
+export const FACTION_ALIASES = { knights: 'england', chinese: 'ming', manchu: 'jurchen', steppe: 'mongols', napoleonic: 'britain' };
+
+/** The faction a key names: itself, or what an old key stands for now; null for a key that is neither. */
+export function polityKey(key) {
+  if (POLITIES[key]) return key;
+  return FACTION_ALIASES[key] ?? null;
+}
+
+/** A region's factions, in the table's order. */
+export const politiesIn = (region) => POLITY_KEYS.filter((key) => POLITIES[key].region === region);
+
+/** The region a faction (or an old key) is in; null for neither. */
+export const factionRegionOf = (key) => POLITIES[polityKey(key)]?.region ?? null;
+
+/** A unit's card key in a faction: `unit@faction` where the faction gives it a look of its own, else the unit's own key. */
+export const cardKeyOf = (unit, polity) => (POLITIES[polity]?.looks?.[unit] ? `${unit}@${polity}` : unit);
+
+/** A faction's fighters: { key (its card's), unit, polity, period, look } each, in its periods' order. */
+export function politySlots(polity) {
+  const spec = POLITIES[polity];
+  if (!spec) return [];
+  return spec.periods.flatMap((period) => (period.units ?? []).map((unit) => ({ key: cardKeyOf(unit, polity), unit, polity, period: period.key, look: spec.looks?.[unit] ?? null })));
+}
+
+// Each card key's faction, and each unit's own faction: the first that lists him in his own look, else the first that
+// lists him at all (the knight, in a look of every faction's: England's). Worked out once.
+const cardPolity = new Map();
+const plainHome = new Map();
+const firstHome = new Map();
+for (const polity of POLITY_KEYS) {
+  for (const slot of politySlots(polity)) {
+    cardPolity.set(slot.key, polity);
+    if (!slot.look && !plainHome.has(slot.unit)) plainHome.set(slot.unit, polity);
+    if (!firstHome.has(slot.unit)) firstHome.set(slot.unit, polity);
+  }
+}
+
+/** The faction a roster fighter (WARRIORS key) belongs to first: the one that lists him in his own look, else the first. */
+export const homePolityOf = (unit) => plainHome.get(unit) ?? firstHome.get(unit) ?? null;
+
+/** The faction of a card key (`unit@faction`, or a unit's own key: his home faction's). */
+export const polityOfCard = (key) => cardPolity.get(key) ?? homePolityOf(String(key).split('@')[0]);
+
+/** A faction's period armies' entries: 'army' or 'army.rank' (every period's, once each). */
+export function polityArmies(polity) {
+  return [...new Set((POLITIES[polity]?.periods ?? []).flatMap((period) => period.armies ?? []))];
+}
+
+/** Whether an army entry ('army' or 'army.rank') takes this rank of this army. */
+export const armyTakes = (entry, army, rank) => entry === army || entry === `${army}.${rank}`;
+
+// Each army's faction (the first whose periods draw on it), for a man known by his rank alone.
+const armyPolity = new Map();
+for (const polity of POLITY_KEYS) for (const entry of polityArmies(polity)) if (!armyPolity.has(entry)) armyPolity.set(entry, polity);
+
+/**
+ * The faction a man is of: his card's (his roster key, `rosterKey`), else his rank's army's (`rankUnit` "army.rank.style"),
+ * else the faction his kit's people stand for now (outfits.js factionOf, through FACTION_ALIASES).
+ */
+export function polityOfMan(inputs) {
+  if (!inputs) return null;
+  if (inputs.rosterKey) {
+    const polity = polityOfCard(inputs.rosterKey);
+    if (polity) return polity;
+  }
+  if (inputs.rankUnit) {
+    const [army, rank] = String(inputs.rankUnit).split('.');
+    const polity = armyPolity.get(`${army}.${rank}`) ?? armyPolity.get(army);
+    if (polity) return polity;
+  }
+  return polityKey(factionOf(inputs));
+}
+
+/** The price table (armycost.js ERA_PRICES key) of a kit's people (outfits.js FACTIONS key): the faction it stands for now. */
+export const pricesOfPeople = (people) => POLITIES[polityKey(people)]?.prices ?? null;

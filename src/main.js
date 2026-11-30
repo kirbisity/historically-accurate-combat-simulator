@@ -20,6 +20,7 @@ import { installLooksBench } from './looksbench.js';
 import { rigidMergeSwitch, rigidReport } from './rigidmerge.js';
 import { randomCharacter, randomGladiator, varyCharacter } from './cast.js';
 import { addTestUnits, ratingOf, WARRIORS } from './roster.js';
+import { POLITIES, politiesIn, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
 import { builderCharacters, WEAPON_KINDS, weaponCategoryOf } from './pickgroups.js';
 import { installMenus } from './menu.js';
 import { LEVEL_PRESETS, levelPreset } from './levelmode/presets.js';
@@ -62,7 +63,7 @@ import { createLoadProgress, LOAD, runStepsOver, stepsOf } from './loadsteps.js'
 import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from './shaderprime.js';
 import { createLoadScreen } from './loadscreen.js';
 import { tableOn } from './tableduel.js';
-import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, factionOf, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
+import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { sheetPortrait } from './portraits.js';
 import { withInfo } from './infopop.js';
@@ -3014,8 +3015,12 @@ function buildCornerForm(corner) {
   const groupSelect = form.querySelector('.preset-group');
   const characters = builderCharacters();
   const levelGroup = corner === 'hero' ? [{ group: 'level', option: keyedOption('builder.dunnottarCast', 'level') }] : [];
-  groupSelect.replaceChildren(...levelGroup.map((each) => each.option), ...FACTION_KEYS.filter((faction) => characters.some((character) => character.faction === faction))
-    .map((faction) => nameOption(FACTIONS[faction].label, faction)));
+  // (Two levels, factions.js: each region a group, its factions under it.)
+  groupSelect.replaceChildren(...levelGroup.map((each) => each.option), ...REGION_KEYS.map((region) => {
+    const group = nameOption(FACTION_REGIONS[region].label, '', { group: true });
+    group.append(...politiesIn(region).filter((faction) => characters.some((character) => character.faction === faction)).map((faction) => nameOption(POLITIES[faction].label, faction)));
+    return group;
+  }).filter((group) => group.children.length));
   const membersOf = (group) => (group === 'level'
     ? Object.entries(LEVEL_PRESETS).map(([key, preset]) => ({ key: `level:${key}`, name: preset.name }))
     : characters.filter((character) => character.faction === group));
@@ -3538,7 +3543,7 @@ function labelSides() {
     const team = state.world.fighters.filter((fighter) => fighter.corner === corner);
     const lead = leadOf(state.world.fighters, corner, state.lead[corner])?.body.inputs;
     if (!lead) continue;
-    const faction = tname(FACTIONS[factionOf(lead)]?.label ?? '');
+    const faction = tname(POLITIES[polityOfMan(lead)]?.label ?? '');
     pick.querySelector(`[data-side="${corner}"]`).innerHTML = `<em>${t('fight.playAs')}</em><b>${tname(lead.name)}</b><span>${[faction, team.length > 1 ? t('fight.fighters', { n: team.length }) : tname(STYLES[lead.style]?.label)].filter(Boolean).join(SEP)}</span>`;
   }
 }

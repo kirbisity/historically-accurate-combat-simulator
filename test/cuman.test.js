@@ -67,7 +67,7 @@ test('the mail shirt carries rows of plates in columns, mail between them, strap
 test('the Cuman is on the roster under his unit name, rated', () => {
   const konchak = WARRIORS.find((warrior) => warrior.key === 'cuman');
   assert.equal(konchak.title, 'Iron-Faced Cuman');
-  assert.equal(konchak.faction, 'steppe');
+  assert.equal(konchak.faction, 'cumans', 'a faction of his own (factions.js), his kit the steppe people\'s');
   assert.ok(RATINGS.characters.cuman.score > 0);
   assert.ok(RATINGS.types['cumanBow|cumanHeavy'] > 0);
 });

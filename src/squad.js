@@ -11,8 +11,8 @@ import { normaliseInputs } from './body.js';
 import { boltedOn, isMounted } from './horses.js';
 import { LAST_GATE, LAST_GATE_MODES, lastGateDefaultPlaces, lastGateZone } from './lastgate.js';
 import { STYLES } from './moves.js';
-import { FACTIONS } from './outfits.js';
-import { ratingOf, starsOf, WARRIORS } from './roster.js';
+import { POLITIES, POLITY_KEYS, polityKey } from './factions.js';
+import { CARDS, ratingOf, starsOf } from './roster.js';
 import { t, tname } from './i18n.js';
 
 export const SQUAD = {
@@ -34,17 +34,21 @@ export function squadCost(inputs) {
 }
 
 /**
- * The men offered for a level (`factions`: its own people, first): each roster fighter, on foot, as { key, label, faction,
- * own (one of the level's), cost, stars, shoots, make() } — the level's own first (cheapest first), then the rest of the
- * roster by faction (FACTIONS' order), cheapest first.
+ * The men offered for a level (`factions`: its own people, first; an old key stands for its faction now, factions.js):
+ * each faction's fighter (roster.js CARDS: in its look where it has one), on foot, as { key, label, faction, region, own
+ * (one of the level's), cost, stars, shoots, make() } — the level's own first (cheapest first), then the rest by region
+ * and faction (factions.js order), cheapest first.
  */
-export function squadUnits(factions = []) {
-  const order = Object.keys(FACTIONS);
-  const units = WARRIORS.filter((warrior) => !boltedOn(warrior.inputs) && ratingOf(warrior.inputs)).map((warrior) => ({
+export function squadUnits(levelFactions = []) {
+  const factions = levelFactions.map((key) => polityKey(key) ?? key);
+  const order = POLITY_KEYS;
+  const units = CARDS.filter((warrior) => !boltedOn(warrior.inputs) && ratingOf(warrior.inputs)).map((warrior) => ({
     key: warrior.key,
+    unit: warrior.unit,
     label: warrior.title,
     line: warrior.line,
     faction: warrior.faction,
+    region: POLITIES[warrior.faction].region,
     own: factions.includes(warrior.faction),
     cost: squadCost(warrior.inputs),
     stars: starsOf(warrior.inputs),
@@ -102,8 +106,10 @@ export function firstSquad(units, prefer = null, budget = SQUAD.budget) {
 /** A kept squad brought inside the rules: known units only, whole counts, within the budget and the room (the last over dropped). */
 export function settleSquad(units, picks) {
   let settled = {};
+  // (A squad kept before the factions had cards of their own names a shared unit by its own key, `plate`: its first card is meant.)
+  const keptAs = (unit) => (picks?.[unit.key] !== undefined ? picks[unit.key] : units.find((each) => each.unit === unit.unit) === unit ? picks?.[unit.unit] : 0);
   for (const unit of units) {
-    const count = Math.floor(Number(picks?.[unit.key]) || 0);
+    const count = Math.floor(Number(keptAs(unit)) || 0);
     for (let k = 0; k < count; k += 1) settled = squadStep(units, settled, unit.key, 1);
   }
   return settled;

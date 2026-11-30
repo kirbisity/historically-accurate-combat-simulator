@@ -5,24 +5,33 @@ import { isMounted } from '../src/horses.js';
 import { STYLES } from '../src/moves.js';
 import { factionOf, outfitOf } from '../src/outfits.js';
 import { seededRandom } from '../src/physics.js';
-import { WARRIORS } from '../src/roster.js';
+import { cardByKey, WARRIORS } from '../src/roster.js';
 import { ARMIES } from '../src/scenarios.js';
-import { FACTION_ARMIES, FACTION_ERAS, GENERALS, generalsOf, gradeShares, NAMED_GENERALS, RANDOM_ARMY, randomArmy, retainerOf, roleOf } from '../src/randomarmy.js';
+import { entryRanks, FACTION_ARMIES, FACTION_ERAS, GENERALS, generalsOf, gradeShares, NAMED_GENERALS, RANDOM_ARMY, randomArmy, retainerOf, roleOf } from '../src/randomarmy.js';
 
 const FIELD = { halfX: 45, halfZ: 30 };
-const ROLLED = ['chinese', 'japanese', 'knights', 'manchu', 'ottomans', 'romans', 'steppe', 'law', 'gladiators', 'mexica', 'ring'];
+const ROLLED = ['ming', 'japanese', 'england', 'france', 'spain', 'orders', 'swiss', 'jurchen', 'ottomans', 'romans', 'huns', 'mongols', 'law', 'gladiators', 'mexica', 'ring'];
 const share = (army, grade) => army.grades.filter((each) => each === grade).length / (army.cast.length - 1);
 const plated = (inputs) => outfitOf(inputs).spec.metal === 'hardenedSteel';
 
 test('the factions\' armies are ARMIES\', and every period has a general and a retainer the builder can make', () => {
-  assert.deepEqual(FACTION_ARMIES.chinese, ['ming', 'qi', 'coast', 'koxinga', 'han']);
-  for (const [faction, armies] of Object.entries(FACTION_ARMIES)) for (const army of armies) assert.ok(ARMIES[army], `${faction}: ${army}`);
-  assert.equal(GENERALS.chinese.general, 'ironManBlade');
-  assert.equal(GENERALS.chinese.retainer, 'mingGuandao');
+  assert.deepEqual(FACTION_ARMIES.ming, ['ming', 'qi', 'coast', 'koxinga']);
+  assert.deepEqual(FACTION_ARMIES.han, ['han']);
+  // (An entry is an army, or one rank of one: the Swiss pikes of the French army of 1503.)
+  assert.deepEqual(FACTION_ARMIES.swiss, ['france1503.swiss']);
+  for (const [faction, armies] of Object.entries(FACTION_ARMIES)) for (const army of armies) assert.ok(entryRanks(army).length, `${faction}: ${army}`);
+  assert.equal(GENERALS.ming.general, 'ironManBlade');
+  assert.equal(GENERALS.ming.retainer, 'mingGuandao');
   assert.equal(GENERALS.japanese.general, 'nanban');
   assert.equal(GENERALS.japanese.alt, 'odachi');
-  assert.equal(GENERALS.knights.general, 'plate');
-  assert.deepEqual(GENERALS.manchu, { general: 'bayara', retainer: 'bayara' });
+  // The European plate knight, in each faction's own look.
+  assert.equal(GENERALS.england.general, 'plate@england');
+  assert.equal(GENERALS.france.general, 'plate@france');
+  assert.equal(GENERALS.empire.general, 'plate@empire');
+  assert.deepEqual(GENERALS.jurchen, { general: 'bayara', retainer: 'bayara' });
+  // An old key is the faction it stands for now.
+  assert.equal(generalsOf('knights').general, 'plate@england');
+  for (const { general, retainer } of Object.values(GENERALS)) for (const unit of [general, retainer]) if (typeof unit === 'string') assert.ok(cardByKey(unit), unit);
   for (const faction of Object.keys(FACTION_ERAS)) assert.ok(retainerOf(faction), faction);
   for (const faction of ['ring', 'primates', 'machines']) assert.ok(WARRIORS.some((each) => each.key === generalsOf(faction).general), faction);
 });
@@ -46,7 +55,7 @@ test('tier 1: still a mix, elite a quarter at most; full plate rare but with the
         assert.ok(share(army, 'elite') <= RANDOM_ARMY.eliteMost, `${faction} ${men} ${seed}: ${share(army, 'elite')}`);
         // (A period of one kind of man, the riflemen of the infantry, can be nothing else.)
         const era = FACTION_ERAS[faction]?.find((each) => each.key === army.era);
-        const kinds = era ? era.armies.flatMap((key) => Object.values(ARMIES[key].ranks).flatMap((rank) => rank.styles)).length : Infinity;
+        const kinds = era ? era.armies.flatMap(entryRanks).flatMap(({ army: key, rank }) => ARMIES[key].ranks[rank].styles).length : Infinity;
         if (kinds > 1) assert.ok(new Set(army.units.slice(1)).size > 1, `${faction} ${men} ${seed}: a mix`);
       }
     }
@@ -161,33 +170,34 @@ test('a budget buys men until the next would pass it', () => {
   assert.ok(armyCost(more.cast) > budget);
   assert.ok(budget - armyCost(army.cast) < manCost(more.cast.at(-1)).total, 'within one man\'s cost');
   // A dearer army buys fewer men for the same silver.
-  const knights = randomArmy('knights', { budget, tier: 0.5, random: seededRandom(6), mapArena: FIELD });
+  const knights = randomArmy('england', { budget, tier: 0.5, random: seededRandom(6), mapArena: FIELD });
   assert.ok(knights.cast.length < army.cast.length);
 });
 
 test('the retainer: the Iron Man\'s general\'s retainers, the daimyō\'s samurai, plate for plate, Bayara for the Bayara', () => {
-  assert.equal(retainerOf('chinese').rosterKey, 'mingGuandao');
-  assert.equal(retainerOf('manchu').rosterKey, 'bayara');
+  assert.equal(retainerOf('ming').rosterKey, 'mingGuandao');
+  assert.equal(retainerOf('jurchen').rosterKey, 'bayara');
+  assert.equal(retainerOf('manchu').rosterKey, 'bayara', 'an old key the faction it stands for now');
   const samurai = retainerOf('japanese');
   assert.ok(['samurai', 'samuraiTosei'].includes(samurai.outfit.kind) && samurai.style === 'yari', `${samurai.outfit.kind} ${samurai.style}`);
-  assert.ok(plated(retainerOf('knights')), 'a knight in plate');
+  assert.ok(plated(retainerOf('england')), 'a knight in plate');
   for (const faction of Object.keys(FACTION_ERAS)) assert.ok(!retainerOf(faction).leads, `${faction}: a retainer leads nobody`);
   // On horse with a general on horse; the same each time for the same guard, another man for the next.
-  const rider = { ...structuredClone(WARRIORS.find((each) => each.key === 'plate').inputs), mounted: true };
-  assert.ok(isMounted(retainerOf('knights', rider)));
-  assert.ok(!isMounted(retainerOf('knights')));
-  assert.deepEqual(retainerOf('knights', null, 1), retainerOf('knights', null, 1));
-  assert.notDeepEqual(retainerOf('knights', null, 1), retainerOf('knights', null, 2));
-  // The steppe's periods each their own: the Huns' general's guards are Huns.
-  const huns = randomArmy('steppe', { men: 5, era: 'huns', random: seededRandom(1), mapArena: FIELD });
-  assert.equal(retainerOf('steppe', huns.cast[0]).rankUnit, 'huns.noble.steppeBow');
+  const rider = { ...structuredClone(cardByKey('plate@england').inputs), mounted: true };
+  assert.ok(isMounted(retainerOf('england', rider)));
+  assert.ok(!isMounted(retainerOf('england')));
+  assert.deepEqual(retainerOf('england', null, 1), retainerOf('england', null, 1));
+  assert.notDeepEqual(retainerOf('england', null, 1), retainerOf('england', null, 2));
+  // The Huns' general's guards are Huns.
+  const huns = randomArmy('huns', { men: 5, random: seededRandom(1), mapArena: FIELD });
+  assert.equal(retainerOf('huns', huns.cast[0]).rankUnit, 'huns.noble.steppeBow');
 });
 
 test('the user\'s named generals command every period of their factions, the troops of whichever period was rolled', () => {
-  const named = { chinese: ['ironManBlade'], japanese: ['nanban', 'odachi'], knights: ['plate'], manchu: ['bayara'] };
-  assert.deepEqual(NAMED_GENERALS, Object.keys(named));
+  const named = { england: ['plate@england'], france: ['plate@france'], empire: ['plate@empire'], genoa: ['plate@genoa'], orders: ['plate@orders'], japanese: ['nanban', 'odachi'], ming: ['ironManBlade'], jurchen: ['bayara'] };
+  assert.deepEqual([...NAMED_GENERALS].sort(), Object.keys(named).sort());
   for (const [faction, generals] of Object.entries(named)) {
-    for (const era of FACTION_ERAS[faction]) {
+    for (const era of FACTION_ERAS[faction] ?? []) {
       for (let seed = 1; seed <= 6; seed += 1) {
         const army = randomArmy(faction, { men: 6, era: era.key, random: seededRandom(seed), mapArena: FIELD });
         assert.equal(army.era, era.key);
@@ -196,7 +206,7 @@ test('the user\'s named generals command every period of their factions, the tro
       }
     }
   }
-  // The Han and the Qing of 1841 give the troops.
-  const han = randomArmy('chinese', { men: 10, era: 'han', random: seededRandom(1), mapArena: FIELD });
-  assert.ok(han.units.slice(1).every((unit) => unit.startsWith('han.')), han.units.join());
+  // The Qing of 1841 give the troops under the Bayara.
+  const qing = randomArmy('jurchen', { men: 10, era: 'opiumWar', random: seededRandom(1), mapArena: FIELD });
+  assert.ok(qing.units.slice(1).every((unit) => unit.startsWith('qing1841.')), qing.units.join());
 });

@@ -22,10 +22,11 @@ test('each faction\'s legend of an earlier age: the Iron Pagoda, the kheshig, th
 test('Saladin: the sultanates\' flagship (Ayyubids and Ottomans under one faction), in no level; mail under a padded coat turns an edge best, a point fairly, a blow least', async () => {
   const { FACTIONS, OUTFITS, gearTraits } = await import('../src/outfits.js');
   const { WARRIORS } = await import('../src/roster.js');
-  assert.equal(of('saladin'), 'ottomans');
+  assert.equal(of('saladin'), 'ottomans', 'his kit the sultanates\' people\'s (outfits.js FACTIONS)');
   assert.equal(FACTIONS.ottomans.label, 'Sultanates');
   assert.match(FACTIONS.ottomans.blurb.en, /Ayyubid/);
-  const flagships = WARRIORS.filter((warrior) => warrior.faction === 'ottomans' && warrior.flagship);
+  // (The pickers' factions, factions.js: the Ayyubids his own, under West Asia beside the Ottomans.)
+  const flagships = WARRIORS.filter((warrior) => warrior.faction === 'ayyubids' && warrior.flagship);
   assert.deepEqual(flagships.map((warrior) => warrior.key), ['saladin']);
   const { protection } = OUTFITS.saladin;
   assert.ok(protection.cut > protection.pierce && protection.pierce > protection.blunt);

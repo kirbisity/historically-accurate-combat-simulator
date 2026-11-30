@@ -37,7 +37,7 @@ test('the men offered: the level\'s own people first, then every other fighter o
   // The Japanese level offers the Japanese first (the ashigaru, the rōnin, the sōhei, the samurai), the rest after.
   const japanese = squadUnits(LAST_GATE_MODES.samurai.factions);
   for (const key of ['ashigaruSpear', 'ronin', 'sohei', 'oyoroi']) assert.ok(japanese.find((unit) => unit.key === key)?.own, key);
-  assert.ok(japanese.find((unit) => unit.key === 'plate') && !japanese.find((unit) => unit.key === 'plate').own, 'a knight as a mercenary');
+  assert.ok(japanese.find((unit) => unit.key === 'plate@england') && !japanese.find((unit) => unit.key === 'plate@england').own, 'a knight as a mercenary');
 });
 
 test('the budget: a squad is a handful of men whichever way it is spent; never over the points or the room', () => {
@@ -80,8 +80,11 @@ test('the squad bought is kept for the next visit; storage that throws or holds 
   const store = new Map();
   const storage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
   assert.deepEqual(readSquad('knight', units, { storage, prefer: 'footSpear' }), firstSquad(units, 'footSpear'));
-  const picks = { plate: 1, footSpear: 2 };
+  const picks = { 'plate@england': 1, footSpear: 2 };
   assert.equal(writeSquad('knight', picks, storage), true);
+  assert.deepEqual(readSquad('knight', units, { storage }), picks);
+  // A squad kept before the factions had cards of their own (the knight by his own key) reads as his first card.
+  assert.equal(writeSquad('knight', { plate: 1, footSpear: 2 }, storage), true);
   assert.deepEqual(readSquad('knight', units, { storage }), picks);
   store.set(`${SQUAD.storageKey}/knight`, '{not json');
   assert.deepEqual(readSquad('knight', units, { storage, prefer: 'footSpear' }), firstSquad(units, 'footSpear'));

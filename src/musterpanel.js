@@ -13,7 +13,8 @@
 
 import { ARMY_COST, manCost } from './armycost.js';
 import { formationsOf } from './muster.js';
-import { FACTIONS } from './outfits.js';
+import { POLITIES, polityKey } from './factions.js';
+import { kitKindsOf } from './custombattle.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
 import { portraitFor, printMatches, rankModel } from './portraits.js';
 import { WARRIORS } from './roster.js';
@@ -346,7 +347,7 @@ export function openEditor(ctx, corner, unit) {
   const sample = unitSample(ctx, corner, unit);
   const theirs = mine.men.filter((inputs) => keyOf(inputs) === unit.id);
   openSheet(ctx, 'setup-editor', ...unitEditor({
-    sample, kits: armourChoices(ctx.army.faction(corner), sample), name: panelWords(unit.label),
+    sample, kits: armourChoices(kitKindsOf(ctx.army.faction?.(corner)), sample), name: panelWords(unit.label),
     sub: t('muster.ed.onField', { arm: t(`muster.arm.${armOf(sample)}`), n: theirs.length }),
     paint: (pic) => paintPortrait(ctx, pic, unit, sample, corner),
     womenNow: womenOf(theirs), edit: mine.edits?.[unit.id],
@@ -402,7 +403,7 @@ export function openSetups(ctx) {
   const drawList = () => {
     const kept = Object.entries(savedSetups(storage)).sort((a, b) => (b[1].saved ?? 0) - (a[1].saved ?? 0));
     list.replaceChildren(...(kept.length ? kept.map(([key, entry]) => panelEl('div', { className: 'setup-kept' },
-      panelEl('div', { className: 'words' }, panelEl('b', { textContent: key }), panelEl('span', { textContent: t('muster.set.line', { n: entry.men ?? 0, faction: tname(FACTIONS[entry.faction]?.label ?? '') }) })),
+      panelEl('div', { className: 'words' }, panelEl('b', { textContent: key }), panelEl('span', { textContent: t('muster.set.line', { n: entry.men ?? 0, faction: tname(POLITIES[polityKey(entry.faction)]?.label ?? '') }) })),
       panelEl('button', { type: 'button', textContent: t('muster.set.load'), onclick: () => load(loadSavedSetup(key, storage)) }),
       panelEl('button', { type: 'button', className: 'icon', title: t('muster.set.delete', { name: key }), ariaLabel: t('muster.set.delete', { name: key }), onclick: () => { deleteSetup(key, storage); drawList(); } }, uiIcon('trash'))))
       : [panelEl('p', { className: 'note', textContent: t('muster.set.none') })]));

@@ -5,7 +5,7 @@ import { customUnitsOf } from '../src/custombattle.js';
 import { applyUnitEdit, armOf, armourChoices, kitArmourOf, fedCalories, fedOf, manUnitKeyOf, womenOf } from '../src/unitedit.js';
 
 // A Ming side: twelve garrison spearmen and four of another unit beside them.
-const units = customUnitsOf('chinese');
+const units = customUnitsOf('ming');
 const spear = units.find((unit) => unit.id === 'ming.garrison.spear') ?? units.find((unit) => unit.army && !unit.mounted);
 const other = units.find((unit) => unit.army && unit.id !== spear.id && !unit.mounted);
 const side = () => [...Array.from({ length: 12 }, (_, index) => spear.make(index)), ...Array.from({ length: 4 }, (_, index) => other.make(index))];

@@ -1,5 +1,5 @@
 // A custom battle: the player's own, in Battle Mode. He picks the ground (one of the places a battle is fought in),
-// a faction for each side (outfits.js FACTIONS), how many of each of its fighters (roster.js WARRIORS, on foot or, where
+// a faction for each side (factions.js POLITIES), how many of each of its fighters (roster.js CARDS, on foot or, where
 // his people rode, on horse) and where each man stands (the setup screen, musterview.js). Nothing here draws or fights:
 // a battle is plain data (`battle`: map, factions, each side's men by unit with their places, the man played), kept in
 // the browser between visits, and `customLevel(battle)` makes of it a level like any of scenarios.js's, which
@@ -10,14 +10,14 @@
 import { factionThemes, themedSides } from './armythemes.js';
 import { boltedOn, canRide, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
-import { FACTIONS } from './outfits.js';
-import { WARRIORS } from './roster.js';
+import { POLITIES, POLITY_KEYS, polityKey } from './factions.js';
+import { cardsOf } from './roster.js';
 import { drawUp, intoZone, MUSTER, zoneOf } from './muster.js';
 import { armyCost } from './armycost.js';
 import { applyUnitEdit, manUnitKeyOf } from './unitedit.js';
 import { OUTFITS } from './outfits.js';
 import { seededRandom } from './physics.js';
-import { armyPlaces, FACTION_ARMIES, randomArmy, rankMan, rankUnitId } from './randomarmy.js';
+import { armyPlaces, entryRanks, FACTION_ARMIES, randomArmy, rankMan, rankUnitId } from './randomarmy.js';
 import { ARMIES } from './scenarios.js';
 import { tname } from './i18n/words.js';
 import { SUBWAY_ARENA } from './props/arenasize.js';
@@ -77,10 +77,10 @@ export const CUSTOM_BATTLE = {
   // its front 0.45 of the floor's half-length, at most 21 m (0.3 and 14 until 2026-11-27: the sides start half as far apart again).
   // (A side too deep for its ground is drawn up nearer the middle: muster.js drawUp.)
   order: { spacing: 1.2, rowSpacing: 1.5, perRow: 12, shootersFront: 4, frontShare: 0.45, frontMost: 21 },
-  // A first visit: knights against samurai on the open field. A side made afresh (a first visit's, a new faction's) is a
+  // A first visit: England's knights against samurai on the open field. A side made afresh (a first visit's, a new faction's) is a
   // random army of `men` at `tier` (randomarmy.js), rolled from `seed`; the player's side's general the man played, the
   // enemy (the other side) as many men as cost what the player's side costs.
-  first: { map: 'field', factions: { red: 'knights', blue: 'japanese' }, men: 12, tier: 0.5, seed: 1 },
+  first: { map: 'field', factions: { red: 'england', blue: 'japanese' }, men: 12, tier: 0.5, seed: 1 },
   // The enemy's budget (the setup screen's cost slider) is the player's side's cost times a scale from `budget[0]` to
   // `budget[1]`, 1 by default: a quarter of his cost up to four times it.
   budget: [0.25, 4],
@@ -95,9 +95,17 @@ const CUSTOM_CORNERS = ['red', 'blue'];
 /** The ground's weathers (`weathers`: the place's own names, its default first; each one's label and icon), or [] where it has none. */
 export const customWeathersOf = (map) => CUSTOM_BATTLE.maps[map]?.weathers ?? [];
 
-/** The factions a side may be: those with fighters in the roster, in FACTIONS' order ({ key, label, glyph }). */
+/** The factions a side may be: those with fighters or a period army, in factions.js order ({ key, label, glyph, region }). */
 export function customFactions() {
-  return Object.entries(FACTIONS).filter(([key]) => WARRIORS.some((warrior) => warrior.faction === key)).map(([key, faction]) => ({ key, label: faction.label, glyph: faction.glyph }));
+  return POLITY_KEYS.filter((key) => cardsOf(key).length || FACTION_ARMIES[key]).map((key) => ({ key, label: POLITIES[key].label, glyph: POLITIES[key].glyph, region: POLITIES[key].region }));
+}
+
+/** The outfit kinds a faction's men wear: its fighters' kits and its period armies' ranks' (the unit editor's armour choices). */
+export function kitKindsOf(faction) {
+  const key = polityKey(faction);
+  const kinds = new Set(cardsOf(key).map((card) => card.inputs.outfit?.kind).filter(Boolean));
+  for (const entry of FACTION_ARMIES[key] ?? []) for (const { army, rank } of entryRanks(entry)) for (const kind of ARMIES[army].ranks[rank].kinds ?? []) kinds.add(kind);
+  return [...kinds];
 }
 
 // A rank's men are made each from a seed of his own (the unit's, and his place on his side), so a battle's men are the
@@ -107,29 +115,28 @@ const rankSeedOf = (id) => [...id].reduce((hash, char) => (hash * 31 + char.char
 /**
  * A faction's units: first each rank of its period armies (randomarmy.js FACTION_ARMIES; scenarios.js ARMIES) in each of
  * its styles, `id` "army.rank.style" (muster.js unitsOf's), `make(index)` the side's `index`th man of it, tagged with his
- * unit (`rankUnit`); then each of its fighters (WARRIORS) on foot, and again on his horse where his people rode (a robot
+ * unit (`rankUnit`); then each of its fighters (roster.js cards: in its look, `unit@faction`, where it has one) on foot, and again on his horse where his people rode (a robot
  * bolted to its legs only so), `id` "warrior" or "warrior.horse", `make()` one of them (his own inputs, tagged with his
  * roster key). Each is known again by its tag (`matches`).
  */
 export function customUnitsOf(faction) {
+  faction = polityKey(faction) ?? faction;
   const units = [];
-  for (const army of FACTION_ARMIES[faction] ?? []) {
-    for (const [rankKey, rank] of Object.entries(ARMIES[army].ranks)) {
-      for (const style of rank.styles) {
-        const id = rankUnitId(army, rankKey, style);
-        units.push({
-          id, army, rank: rankKey, style,
-          label: rank.styles.length > 1 ? `${rank.label} · ${STYLES[style]?.label ?? style}` : rank.label,
-          mounted: Boolean(rank.mounted),
-          shoots: Boolean(STYLES[style]?.ranged),
-          make: (index = 0) => rankMan(army, rankKey, style, seededRandom(rankSeedOf(id) + index)),
-          matches: (inputs) => inputs.rankUnit === id,
-        });
-      }
+  for (const { army, rank: rankKey } of (FACTION_ARMIES[faction] ?? []).flatMap(entryRanks)) {
+    const rank = ARMIES[army].ranks[rankKey];
+    for (const style of rank.styles) {
+      const id = rankUnitId(army, rankKey, style);
+      units.push({
+        id, army, rank: rankKey, style,
+        label: rank.styles.length > 1 ? `${rank.label} · ${STYLES[style]?.label ?? style}` : rank.label,
+        mounted: Boolean(rank.mounted),
+        shoots: Boolean(STYLES[style]?.ranged),
+        make: (index = 0) => rankMan(army, rankKey, style, seededRandom(rankSeedOf(id) + index)),
+        matches: (inputs) => inputs.rankUnit === id,
+      });
     }
   }
-  for (const warrior of WARRIORS) {
-    if (warrior.faction !== faction) continue;
+  for (const warrior of cardsOf(faction)) {
     const rides = canRide(warrior.inputs);
     const bolted = boltedOn(warrior.inputs);
     for (const mounted of [false, true]) {
@@ -137,6 +144,8 @@ export function customUnitsOf(faction) {
       units.push({
         id: mounted && !bolted ? `${warrior.key}.horse` : warrior.key,
         warrior: warrior.key,
+        // (A unit in the faction's look was its warrior's own unit before the factions had looks: a battle kept then names it so.)
+        ...(warrior.look ? { was: mounted && !bolted ? `${warrior.unit}.horse` : warrior.unit } : {}),
         label: warrior.title,
         mounted,
         shoots: Boolean(STYLES[warrior.inputs.style]?.ranged),
@@ -251,7 +260,7 @@ function customOrder(arena) {
 export function customLevel(battle) {
   const map = mapOf(battle);
   const units = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, [...customUnitsOf(battle.factions[corner]), ...savedUnits(battle.sides[corner], customUnitsOf(battle.factions[corner]))]]));
-  const sideNames = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, FACTIONS[battle.factions[corner]]?.label ?? corner]));
+  const sideNames = Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, POLITIES[polityKey(battle.factions[corner])]?.label ?? corner]));
   const level = {
     title: CUSTOM_BATTLE.title,
     place: map.label,
@@ -333,7 +342,8 @@ export function settleBattle(battle) {
     version: 1,
     map: battle?.map in CUSTOM_BATTLE.maps ? battle.map : first.map,
     weather: null,
-    factions: Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, factions.has(battle?.factions?.[corner]) ? battle.factions[corner] : first.factions[corner]])),
+    // (An old key, a battle kept before the factions were split by region, is the faction it stands for now: factions.js FACTION_ALIASES.)
+    factions: Object.fromEntries(CUSTOM_CORNERS.map((corner) => [corner, factions.has(polityKey(battle?.factions?.[corner])) ? polityKey(battle.factions[corner]) : first.factions[corner]])),
     sides: {},
     lead: null,
     // How many random sides the battle has rolled (freshSide's seeds: each roll another army).
@@ -347,7 +357,10 @@ export function settleBattle(battle) {
   const level = customLevel({ ...settled, sides: { red: { men: [] }, blue: { men: [] } } });
   for (const corner of CUSTOM_CORNERS) {
     const known = new Set(level.units[corner].map((unit) => unit.id));
+    // (An old unit id, the warrior's own, kept from before the factions had looks: the faction's look of him.)
+    const renamed = new Map(level.units[corner].filter((unit) => unit.was).map((unit) => [unit.was, unit.id]));
     const men = (Array.isArray(battle?.sides?.[corner]?.men) ? battle.sides[corner].men : [])
+      .map((man) => (man && !known.has(man.unit) && renamed.has(man.unit) ? { ...man, unit: renamed.get(man.unit) } : man))
       // (A man loaded from a saved setup, `inputs` his own, is kept whatever his unit: it is the setup's.)
       .filter((man) => (known.has(man?.unit) || (typeof man?.unit === 'string' && isPlainInputs(man.inputs))) && Array.isArray(man.at) && man.at.every(Number.isFinite))
       .slice(0, level.caps.side)

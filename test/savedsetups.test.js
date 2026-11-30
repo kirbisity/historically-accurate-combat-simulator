@@ -1,20 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { customUnitsOf } from '../src/custombattle.js';
-import { WARRIORS } from '../src/roster.js';
+import { cardByKey } from '../src/roster.js';
 import { deleteSetup, loadSavedSetup, savedSetups, saveSetup, SAVED_SETUPS, setupCode, setupFromCode } from '../src/savedsetups.js';
 
 /** A browser store stand-in. */
+// A code of three men (a knight and two longbowmen) as the game made them before the factions were split by region, faction `knights`.
+const OLD_CODE = 'HS1.PYiOwiHQxFgiM0DERrNxpM5oOhzEUGMsDPZ9gx1gZbLYiOBsMJ0igsgBuMJtig6ERON5iNhlEBLhkOOkSERzMp4hJtMMumpoMsNh5DNsDGI3HEGMxyk0oEUfORnkQiMNRgYzGETPBlORjNM3gYwFw2pAiMc8N5yNJliI6Gg0GQ1gxzOh5nspNhvNxnOZ3tBkmpzNZpNhssAuG9xpxvN5ris2wRuKl5ppsoM0gxoMJpORTul2ERtNJkJl5M8-zRyIZvvByhIjMY5MNwqRmMNdnhI1EJMRlMJyv8TPJl1Ws3ZsOsUi4iN51OhmNM0HUAyF_lMLy01MlrhpusHK2xjtZztFqtkcjx1k4iLsGORvudbJZlPMJj0g5PsjhmxZ0IRvHdEkkUxCRFXplRzGgIGkXoYn_Tt3VyThOk8VJP2WUNRQ3DJSVLepKUnGQaXpTVVEoDINlZVtXVfDpYQ4ihZVnWla0DDQMQwVhNmeU2DYAXJgmEYYNGJXhjGOYEaWRZNOhliGI2YahnV1jwdYQCJmWbcRaGuDIYQxl4ME1bVtxsblm0JG6S3BcNq5bSlmR6GVhXKcxznQY51EJfsbx0g92XbGd3Q6DJ3xjeEc3jjN5nsCJ7nwHJ8n0Sme39f8Ih9F2jFEDpG1YDMLFYVgMX5QVcUFqGpAsXGG4Ch4ImSG0IH-HdwmtRcMKZH0';
+
 function memoryStorage() {
   const kept = new Map();
   return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)), removeItem: (key) => kept.delete(key) };
 }
 
-const units = customUnitsOf('knights');
+const units = customUnitsOf('england');
 const rank = units.find((unit) => unit.army);
 const named = units.find((unit) => unit.warrior);
 const sideOf = () => ({
-  faction: 'knights',
+  faction: 'england',
   men: [
     ...Array.from({ length: 20 }, (_, index) => ({ unit: rank.id, inputs: rank.make(index), at: [4 + (index % 5) * 1.2, -3 + Math.floor(index / 5) * 1.01] })),
     { unit: named.id, inputs: named.make(0), at: [12.34, 0], leads: true },
@@ -28,7 +31,7 @@ test('a code reads back as the setup it was made from: every man\'s full inputs,
   assert.ok(code.startsWith(SAVED_SETUPS.mark));
   assert.match(code, /^[A-Za-z0-9._-]+$/);
   const back = setupFromCode(code);
-  assert.equal(back.faction, 'knights');
+  assert.equal(back.faction, 'england');
   assert.deepEqual(back.edits, side.edits);
   assert.equal(back.men.length, side.men.length);
   back.men.forEach((man, index) => {
@@ -68,7 +71,7 @@ test('a setup saved under a name loads back; a saved man keeps his saved inputs 
   assert.equal(saveSetup('  Vanguard ', side, storage), true);
   assert.deepEqual(Object.keys(savedSetups(storage)), ['Vanguard']);
   assert.equal(savedSetups(storage).Vanguard.men, 21);
-  const entry = WARRIORS.find((warrior) => warrior.key === named.warrior);
+  const entry = cardByKey(named.warrior);
   const height = entry.inputs.heightCm;
   try {
     entry.inputs.heightCm = height + 30;
@@ -90,4 +93,18 @@ test('a store that cannot be read or written is no setups, not an error', () => 
   assert.deepEqual(savedSetups(broken), {});
   assert.equal(saveSetup('A', sideOf(), broken), false);
   assert.equal(loadSavedSetup('A', broken), null);
+});
+
+test('a code made before the factions were split by region still loads, its old faction the one it stands for now', () => {
+  // (Made with the old key as codes then carried it: `knights` is England now, `manchu` the Jurchen-Manchu, factions.js FACTION_ALIASES.)
+  const back = setupFromCode(setupCode({ ...sideOf(), faction: 'knights' }));
+  assert.equal(back.faction, 'england');
+  assert.equal(back.men.length, 21);
+  assert.equal(back.men.at(-1).unit, named.id);
+  assert.equal(setupFromCode(setupCode({ ...sideOf(), faction: 'manchu' })).faction, 'jurchen');
+  assert.equal(setupFromCode(setupCode({ ...sideOf(), faction: 'chinese' })).faction, 'ming');
+  // A code someone saved before today, pasted back in: its men and its faction.
+  const saved = setupFromCode(OLD_CODE);
+  assert.equal(saved.faction, 'england');
+  assert.ok(saved.men.length > 0 && saved.men.every((man) => typeof man.inputs.style === 'string'));
 });

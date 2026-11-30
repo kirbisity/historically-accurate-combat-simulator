@@ -135,13 +135,15 @@ export function kitArmourOf(inputs) {
 }
 
 /**
- * The kits a unit of `faction` may be put in, cheapest to best by what each costs this man (`sample`: his kit's share of
- * manCost): { kind, key, name, kit } for each armour set of the faction (outfits.js pickableSets), no machine's; his own
- * kit first among them if it is another faction's.
+ * The kits a unit may be put in, cheapest to best by what each costs this man (`sample`: his kit's share of manCost):
+ * { kind, key, name, kit } for each armour set (outfits.js pickableSets) of the outfit kinds his faction wears (`kits`:
+ * custombattle.js kitKindsOf; or a kit people's key, outfits.js FACTIONS), no machine's; his own kit first among them if it
+ * is another faction's.
  */
-export function armourChoices(faction, sample) {
+export function armourChoices(kits, sample) {
   const own = kitArmourOf(sample);
-  const sets = pickableSets().filter((set) => set.faction === faction && !OUTFITS[set.kind].machine);
+  const worn = (set) => (Array.isArray(kits) ? kits.includes(set.kind) : set.faction === kits);
+  const sets = pickableSets().filter((set) => worn(set) && !OUTFITS[set.kind].machine);
   if (!sets.some((set) => set.kind === own.kind && set.key === own.key)) sets.unshift({ ...own, name: OUTFITS[own.kind].label });
   const costed = sets.map((set) => {
     const man = structuredClone(sample);
