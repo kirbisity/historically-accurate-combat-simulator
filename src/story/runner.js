@@ -24,6 +24,7 @@ import { thinkAll } from '../ai.js';
 import { judgeBattle } from '../battleend.js';
 import { slotAt } from '../formation.js';
 import { advance, createWorld, inFight } from '../physics.js';
+import { largeBattleOf } from '../tableduel.js';
 import { storyApplyEffects, storyChoose, storyCreditBattle, storyDie, storyEnterChapter, storyLivedThrough, storyMarkDead, storyPassChapter } from './life.js';
 import { storyGradeOf, storyRankOf } from './ranks.js';
 import { storyDeployOffer, storyDeployResolve } from './deploy.js';
@@ -276,6 +277,8 @@ export function storyBattleSetup(run, seed = 1, deploy = run.deploy) {
  */
 export function storyBattleWorld(setup, life) {
   const world = createWorld(setup.fighters, setup.options);
+  // (A chapter's battle of more than seventy men is fought as a large one, as the page fights it: tableduel.js largeBattleOf.)
+  world.largeBattle = largeBattleOf(world);
   world.perceiver = setup.player;
   storyCommandMen(world, setup, life);
   return world;

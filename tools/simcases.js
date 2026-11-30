@@ -9,12 +9,13 @@
 // - scaledBattle(key, men, seed): a battle's own cast, each side grown to half of `men` (tools/tableduel.js's, copied here so
 //   importing it does not read this process's arguments: that tool reads process.argv when imported).
 // - custom(men, seed): a custom battle on the open field of `men` in all, as main.js fights one: the setup screen's first
-//   factions and units, drawn up as the level, `world.largeBattle` set past CUSTOM_BATTLE.tableFrom (the table on), the lead
+//   factions and units, drawn up as the level, `world.largeBattle` set past TABLE_DUEL.from (tableduel.js largeBattleOf: the table on), the lead
 //   played (`world.perceiver`).
 
 import { normaliseInputs } from '../src/body.js';
 import { createWorld, seededRandom } from '../src/physics.js';
 import { battleOf } from '../src/scenarios.js';
+import { largeBattleOf } from '../src/tableduel.js';
 import { WARRIORS } from '../src/roster.js';
 import { CUSTOM_BATTLE, customLevel, customSetup, customUnitsOf, settleBattle } from '../src/custombattle.js';
 import { drawUp, leadOf, musterLevel } from '../src/muster.js';
@@ -80,7 +81,7 @@ export function custom(men, seed) {
   const cast = level.cast();
   const entries = [...cast.red.map((inputs) => ({ inputs, corner: 'red' })), ...cast.blue.map((inputs) => ({ inputs, corner: 'blue' }))];
   const world = createWorld(entries, { seed, arena: level.arena, rules: level.rules, formation: level.formation, place: level.scene, climate: level.climate, general: { corner: 'red', index: 0 } });
-  world.largeBattle = world.fighters.length > CUSTOM_BATTLE.tableFrom;
+  world.largeBattle = largeBattleOf(world);
   world.perceiver = leadOf(world.fighters, 'red', 0).id;
   return world;
 }
