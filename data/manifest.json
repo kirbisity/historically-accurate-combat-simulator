@@ -295,6 +295,17 @@
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
+  },
+  "simworker.json": {
+   "source": "src/simworker.js",
+   "tables": [
+    "SIM_WORKER"
+   ],
+   "bytes": 125,
+   "sha256": "b71e1a7b324b98c8",
+   "nonFinite": 0,
+   "omitted": 0,
+   "omittedExamples": []
   }
  }
 }

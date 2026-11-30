@@ -146,8 +146,9 @@ import { mountCameraTuner } from './camtuner.js';
 import { mountDeflectTuner } from './deflecttuner.js';
 import { memoryStats } from './memstats.js';
 import { watchContextLoss } from './contextloss.js';
-import { applyAction, createRecorder, createSim, newCommand, simLevel, stepSim, WALK_KEYS } from './sim.js';
+import { applyAction, createRecorder, createSim, newCommand, simLevel, stepSim, WALK_KEYS, worldHash } from './sim.js';
 import { blendDrawn, createDrawnRecord, drawnFits, drawnReader, fillDrawn } from './drawnrecord.js';
+import { actSimHost, createSimHost, drainSimHost, makeSimWorker, simWorkerAsked, stopSimHost, tickSimHost } from './simhost.js';
 import { drawnOf } from './drawnstate.js';
 
 // The test units, when the address asks for them (roster.js: the roster reads no page itself).
@@ -435,11 +436,13 @@ function orderSide(kind) {
   if (state.mode !== 'play' || !canCommand(state.world, me)) return;
   const locked = lockedTarget();
   const dir = locked ? [locked.x[P.pelvis * 3] - me.x[P.pelvis * 3], locked.x[P.pelvis * 3 + 2] - me.x[P.pelvis * 3 + 2]] : floorAxes().ahead;
-  const command = act({ kind: 'order', fighter: me.id, order: kind, dir, group: chosenGroup(state.world, me) });
-  if (command?.kind !== 'charge') return;
-  chargeArrow.position.set(command.at[0] + command.dir[0] * CHARGE_ARROW.ahead, 0.03, command.at[1] + command.dir[1] * CHARGE_ARROW.ahead);
-  chargeArrow.rotation.y = Math.atan2(-command.dir[1], command.dir[0]);
-  chargeArrowAt = realSeconds();
+  // (The charge's arrow drawn where the order says it goes: at once, or when the simulation's worker answers.)
+  act({ kind: 'order', fighter: me.id, order: kind, dir, group: chosenGroup(state.world, me) }, (command) => {
+    if (command?.kind !== 'charge') return;
+    chargeArrow.position.set(command.at[0] + command.dir[0] * CHARGE_ARROW.ahead, 0.03, command.at[1] + command.dir[1] * CHARGE_ARROW.ahead);
+    chargeArrow.rotation.y = Math.atan2(-command.dir[1], command.dir[0]);
+    chargeArrowAt = realSeconds();
+  });
 }
 
 /** Hold fire, or Fire at will: the other of the two, to his whole side (command.js giveFireOrder; its button, or H). */
@@ -594,6 +597,42 @@ function* newBoutSteps() {
   yield* presentWorldSteps(place, arena, scenario);
   if (state.game === 'tutorial') placeYard();
   if (battleTut.active) placeBattle();
+  // Behind boxer.simWorker: a bout the worker can fight is stepped there (simhost.js), from the same setup.
+  startSimHost(setup, scenario);
+}
+
+// ---- The simulation's worker (simhost.js, simworker.js): behind a flag, the bout stepped off the page's thread ---------------
+// (The user's call, 2026-11-30.) `?simworker=1` in the address or boxer.simWorker(true); from the next bout made.
+const SIM_WORKER_FLAG = { on: simWorkerAsked() };
+
+/**
+ * The worker for this bout, if the flag is on and the bout is one the worker can fight: made by newBout from its setup, with
+ * no page hooks in its steps (not the training yard or the battle tutorial; story mode and level mode's stages are made
+ * elsewhere), not recorded (boxer.record keeps the page's own steps), and not the fight behind the menus.
+ */
+function startSimHost(setup, scenario) {
+  stopSimHost(state.simHost);
+  state.simHost = null;
+  if (!SIM_WORKER_FLAG.on || state.recorder || !['sandbox', 'level'].includes(state.game) || battleTut.active || scenario?.stage) return;
+  const worker = makeSimWorker();
+  if (!worker) return;
+  const world = state.world;
+  state.simHost = createSimHost({
+    worker, setup: structuredClone(setup), world, orders: () => state.orders, worldHash,
+    onFail: (reason) => {
+      // Failed before a step: the page steps the bout itself from the world as made. After: the fight goes on here from the
+      // mirror, whose simulation-only state the record never carried (said in the console).
+      if (world.steps) console.error(`HACS simulation worker failed mid-fight (${reason}): stepped on the page from the drawn record`);
+      else console.warn(`HACS simulation worker not used (${reason}): stepped on the page`);
+    },
+  });
+}
+
+/** The bout's worker host while it steps this world (or is making it), else null: the page steps the bout itself. */
+function simHostFor(world) {
+  const host = state.simHost;
+  if (!host || host.world !== world || host.phase === 'failed') return null;
+  return host;
 }
 
 /** The world just made, shown: its place built (`scenario`: its weather and camera, or null for the usual ringside view), the views, the HUD, the controls fresh. */
@@ -1032,13 +1071,20 @@ function stepBout(world) {
   recorder?.stepDone(world);
 }
 
-/** One of the player's actions between steps (sim.js applyAction), recorded when the bout is; what it returns. */
-function act(action) {
+/**
+ * One of the player's actions between steps (sim.js applyAction), recorded when the bout is; what it returns, also handed to
+ * `then`. A bout in the simulation's worker applies it there before its next steps: then nothing is returned, and `then` is
+ * called when the answer comes back.
+ */
+function act(action, then = null) {
+  const host = simHostFor(state.world);
+  if (host) return actSimHost(host, action, then);
   const world = state.world;
   const recorder = state.recorder?.world === world ? state.recorder.recorder : null;
   recorder?.action(action);
   const result = applyAction(world, action, state.orders);
   recorder?.actionDone();
+  then?.(result);
   return result;
 }
 
@@ -1165,6 +1211,7 @@ function frame(now) {
   last = now;
   frameParts.steps = 0;
   frameParts.sim = 0;
+  frameParts.worker = 0;
   try {
     resolution.frame(scene, interval, adaptiveSize(state.world?.fighters.length ?? 0, Boolean(state.world?.stage)), { tiered: Boolean(state.world?.stage) });
     // The men's picture by the device's tier and the picture's rows (crowdbatch.js applyPictureTier): a stage (Level Mode) keeps its own.
@@ -1202,7 +1249,7 @@ function frame(now) {
     }
     // (This frame's parts, for the profiling tools: boxer.frameLog.)
     const drawn = performance.now();
-    frameLog.push([drawn, interval, frameParts.steps, frameParts.sim, drawn - drawing - frameParts.render, frameParts.render, drawn - started]);
+    frameLog.push([drawn, interval, frameParts.steps, frameParts.sim, drawn - drawing - frameParts.render, frameParts.render, drawn - started, frameParts.worker]);
     if (frameLog.length > FRAME_LOG_SIZE) frameLog.shift();
     // The page's boot screen (index.html) away once the first frame is drawn under the menu.
     if (bootScreen && state.world) {
@@ -1314,10 +1361,11 @@ const TICK_LOG_SIZE = 4096;
 const tickLog = [];
 // Each frame's parts (boxer.frameLog, for tools/mobilebench.mjs): [time, ms since the frame before, steps, simulation ms, views ms (the
 // drawing-side work on the page before the picture is submitted), render ms (the scene's own draw: the calls submitted, not the card's time),
-// the page's whole work ms], the last FRAME_LOG_SIZE; `frameParts` is the frame in hand.
+// the page's whole work ms, the simulation's worker's ms for the steps that came back this frame (simhost.js; 0 with the bout stepped on the
+// page)], the last FRAME_LOG_SIZE; `frameParts` is the frame in hand.
 const FRAME_LOG_SIZE = 8192;
 const frameLog = [];
-const frameParts = { steps: 0, sim: 0, render: 0 };
+const frameParts = { steps: 0, sim: 0, render: 0, worker: 0 };
 
 function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   // The training yard begins again when a man in it is out (between frames: never while one is drawn).
@@ -1329,18 +1377,34 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
     state.accumulator = 0;
     return;
   }
-  state.accumulator += seconds;
   const started = performance.now();
   let steps = 0;
-  while (state.accumulator >= STEP) {
-    keepBefore(state.world);
-    stepBout(state.world);
-    state.accumulator -= STEP;
-    steps += 1;
-    if (performance.now() - started > budget) {
-      // Out of time: what is left is dropped, not owed to the next frame.
-      state.accumulator = Math.min(state.accumulator, STEP * 0.999);
-      break;
+  // The bout stepped by the simulation's worker (simhost.js, behind boxer.simWorker): what came back applied to the mirror
+  // this world is, the frame's seconds and the step's command sent; the page's logic below reads the mirror as it reads its
+  // own world.
+  const host = simHostFor(state.world);
+  if (host) {
+    const came = drainSimHost(host);
+    if (came) {
+      steps = came.steps;
+      host.record.world = state.world;
+      host.record.remote = true;
+      state.before = host.record;
+      frameParts.worker += came.ms;
+    }
+    if (host.phase === 'running') tickSimHost(host, seconds, boutCommand(state.world));
+  } else {
+    state.accumulator += seconds;
+    while (state.accumulator >= STEP) {
+      keepBefore(state.world);
+      stepBout(state.world);
+      state.accumulator -= STEP;
+      steps += 1;
+      if (performance.now() - started > budget) {
+        // Out of time: what is left is dropped, not owed to the next frame.
+        state.accumulator = Math.min(state.accumulator, STEP * 0.999);
+        break;
+      }
     }
   }
   // (Over real time between frames, not the world's: a battle that cannot keep up runs slower than real time.)
@@ -1362,7 +1426,8 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   if (battleTut.active) return;
   // A stage has no banner (levelmode bannerWinner is none there). A duel or a small fight ends with its last man;
   // a battle is decided before that, when a side's fighting strength has gone, or at its time limit (battleend.js).
-  const verdict = state.world.stage ? null : judgeBattle(state.world);
+  // (A bout in the worker is judged there, after its steps, as here: the verdict comes back with the world's discrete changes.)
+  const verdict = state.world.stage ? null : host ? state.world.verdict ?? null : judgeBattle(state.world);
   // Behind the menus, one fight follows another.
   if (state.game === 'home' && state.finishedAt !== null && state.world.time > state.finishedAt + 3) state.next.run();
   if (verdict && state.finishedAt === null && !momentPlaying(state.drama, realSeconds())) {
@@ -1870,10 +1935,11 @@ function smoothProxies(world, since) {
 }
 
 function draw(dt, { render: drawIt = true } = {}) {
-  const since = state.paused ? 1 : state.accumulator / STEP;
+  const since = drawnShare();
   const record = state.before?.world === state.world && drawnFits(state.before, state.world) ? state.before : null;
-  // (The record's `now`: the world as it stands, before the blend moves it, for the views that read the record.)
-  if (record) fillDrawn(record, 'now', state.world);
+  // (The record's `now`: the world as it stands, before the blend moves it, for the views that read the record; the worker's
+  // record has its own, which the mirror already holds.)
+  if (record && !record.remote) fillDrawn(record, 'now', state.world);
   const restore = blendDrawn(record, state.world, since);
   drawnNow.set(record, since, state.world);
   const restoreProxies = smoothProxies(state.world, since);
@@ -1883,6 +1949,13 @@ function draw(dt, { render: drawIt = true } = {}) {
     restoreProxies();
     restore();
   }
+}
+
+/** The share of the last step the clock has gone (1 paused): the page's own accumulator, or what the worker's last tick left. */
+function drawnShare() {
+  if (state.paused) return 1;
+  const host = simHostFor(state.world);
+  return host ? host.since : state.accumulator / STEP;
 }
 
 // The view budget's frame count (viewbudget.js poseDue: each man's beat), and what it reuses each frame.
@@ -1977,7 +2050,7 @@ function safeMen(world, followed) {
 function drawWorld(dt, drawIt = true) {
   const world = state.world;
   // The moment on screen: between the last two steps, as the bodies are drawn.
-  const drawnTime = world.time - STEP + (state.paused ? STEP : state.accumulator);
+  const drawnTime = world.time - STEP + drawnShare() * STEP;
   const pelvisMid = [0, 0, 0];
   // (Read from the drawn record where the clock is, drawnNow: as the bodies are drawn.)
   for (let id = 0; id < world.fighters.length; id += 1) {
@@ -4493,6 +4566,9 @@ function* enterBattleTutorialSteps() {
   yield* enterLevelSteps(CUSTOM_BATTLE.key, customSetup(tutorialBattle()));
   // (After setGame, which ends any tutorial under way: this one begins here.)
   Object.assign(battleTut, { active: true, restartKey: null, restarts: 0 });
+  // (Its staging gives orders and places men on the page's own world, outside the steps: stepped on the page, not the worker.)
+  stopSimHost(state.simHost);
+  state.simHost = null;
   placeBattle();
   tutorial.start(BATTLE_PART);
 }
@@ -5591,6 +5667,14 @@ const boxer = window.boxer = {
     return Boolean(state.recordBouts);
   },
   recording: () => (state.recorder?.world === state.world ? state.recorder.recorder.finish(state.world) : null),
+  // The simulation's worker (simhost.js, simworker.js; the user's call, 2026-11-30): `simWorker(true)` steps the bouts made from
+  // then on in a thread of their own where they can be (`?simworker=1` in the address does it from the start), false on the page.
+  // Returns whether it is asked for and how this bout is stepped ('worker', 'starting', 'page').
+  simWorker: (on) => {
+    if (on !== undefined) SIM_WORKER_FLAG.on = Boolean(on);
+    const host = simHostFor(state.world);
+    return { on: SIM_WORKER_FLAG.on, stepped: host ? (host.phase === 'running' ? 'worker' : 'starting') : 'page' };
+  },
   // Each tick's [time, steps, ms] (the last 4096); `clear` empties it after reading.
   // Profiling: true starts timing each man's view update by kind (full, faced, crowd, far, batched, horse); false stops and
   // returns the sums ({ kind: { ms, updates, each } }, each the mean ms of one update).
