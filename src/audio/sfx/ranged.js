@@ -81,3 +81,23 @@ export function playWhizz(voice, out, params, when, gain) {
   sfxNoise(voice, band, when, seconds + 0.02);
   return when + seconds + 0.03;
 }
+
+/**
+ * A missile going close past the man played (the `whizz` event, physics/suppression.js: a near miss): an arrow's or a slow ball's
+ * whizz (whizzParams); a ball past the speed of sound cracks as well (its bow wave's N-wave: a few ms, ~140 dB a metre off its
+ * path, the "crack" of a round going over, before the thump of the gun arrives).
+ */
+export const NEAR_CRACK = { level: 140, sound: 343 };
+
+/** A near miss's sound, without a context: whizzParams' and, past the speed of sound, `crack`. */
+export function nearMissParams(event) {
+  const whizz = whizzParams(event.speed ?? 50, event.closest ?? 1);
+  const crack = (event.speed ?? 0) >= NEAR_CRACK.sound;
+  return { ...whizz, level: crack ? Math.max(whizz.level, NEAR_CRACK.level) : whizz.level, crack };
+}
+
+/** Play a near miss into `out`: the crack (if it has one) and the whizz under it. Returns the end time. */
+export function playNearMiss(voice, out, params, when, gain) {
+  if (params.crack) sfxBurst(voice, out, { when, peak: gain * 0.5, attack: 0.0002, decay: 0.006, type: 'highpass', frequency: 1200 });
+  return playWhizz(voice, out, params, when, params.crack ? gain * 0.4 : gain);
+}

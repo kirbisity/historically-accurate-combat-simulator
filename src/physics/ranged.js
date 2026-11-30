@@ -17,6 +17,7 @@ import { bardingAt } from '../horses.js';
 import { bringDown, gaitAt, harmHorse, turretLaid, turretRecoil } from './mounted.js';
 import { flamePulse } from './flame.js';
 import { missileOf, screenOnPath } from './cover.js';
+import { feelPasses, missOf, NEAR_MISS, nearMissable, underFireSpread } from './suppression.js';
 import { atRange, BALLISTICS, dragRate, flatFall, flightStep, holdover, judgedShare, traceFlight } from './ballistics.js';
 
 /**
@@ -240,8 +241,15 @@ export function bulletReference() {
 // A man whose hips are further than this (m) from a round's path has no part of him, or his shield, on it.
 const FAR_OFF_LINE = 1.6;
 
-/** The first thing a round from `from` to `to` meets: a body part or a shield; null if none. */
-export function firstHit(world, shooter, from, to) {
+// Past this (m) from a round's path, his hips are too far off it for his head or trunk to be near-missed (physics/suppression.js).
+const NEAR_OFF_LINE = NEAR_MISS.reach + 0.9;
+
+/**
+ * The first thing a round from `from` to `to` meets: a body part or a shield; null if none. `passing` (a Map, optional): each
+ * enemy of the shooter's it goes near on the way is noted in it, by id ({ fighter, miss, s }, the nearest kept: the same look
+ * at each man that finds the hit, no second pass over the field), for the near misses (physics/suppression.js feelPasses).
+ */
+export function firstHit(world, shooter, from, to, passing = null) {
   const length = vec.length(vec.sub(to, from));
   const along = vec.scale(vec.sub(to, from), 1 / length);
   let best = null;
@@ -250,7 +258,9 @@ export function firstHit(world, shooter, from, to) {
     // Far off the line (his hips more than a body's reach from it, a shield's included): nothing of him is on it.
     const hips = [other.x[P.pelvis * 3], other.x[P.pelvis * 3 + 1], other.x[P.pelvis * 3 + 2]];
     const along2 = Math.max(0, Math.min(length, vec.dot(vec.sub(hips, from), along)));
-    if (vec.length(vec.sub(hips, vec.add(from, vec.scale(along, along2)))) > FAR_OFF_LINE) continue;
+    const offLine = vec.length(vec.sub(hips, vec.add(from, vec.scale(along, along2))));
+    if (passing && offLine < NEAR_OFF_LINE && nearMissable(shooter, other)) notePass(passing, other, from, to);
+    if (offLine > FAR_OFF_LINE) continue;
     if (other.shield) {
       const disc = shieldDisc(other);
       const facing = vec.dot(along, disc.normal);
@@ -278,6 +288,14 @@ export function firstHit(world, shooter, from, to) {
     }
   }
   return best;
+}
+
+/** A man a missile goes near on its way from `from` to `to`, kept in `passing` by id: the nearest it comes to his head and trunk, and where. */
+function notePass(passing, other, from, to) {
+  const pass = missOf(other, from, to);
+  const kept = passing.get(other.id);
+  if (kept && kept.miss <= pass.miss) return;
+  passing.set(other.id, { fighter: other, ...pass });
 }
 
 /**
@@ -395,7 +413,7 @@ export function loose(world, fighter, bolt = null) {
   const weapon = fighter.weapon;
   const grip = point(fighter.x, P[`${weapon.main}Hand`]);
   const mark = punch.aim ? toWorld(fighter, punch.aim) : vec.add(grip, yawRotate([1, 0, 0], fighter.yaw));
-  const spread = missileSpread(fighter, bolt);
+  const spread = missileSpread(fighter, bolt) * underFireSpread(world, fighter);
   const random = world.random;
   const gauss = () => Math.sqrt(-2 * Math.log(1 - random() * 0.999999)) * Math.cos(2 * Math.PI * random());
   // The distance to his mark as he judges it (ballistics.js judgedShare): his arc is laid for that.
@@ -668,13 +686,15 @@ export function flyArrows(world, dt) {
       if (arrow.energy !== undefined) arrow.energy *= kept * kept;
     } else arrow.v[1] -= ARROW.gravity * dt;
     const to = vec.add(arrow.x, vec.scale(arrow.v, dt));
-    const hit = firstHit(world, world.fighters[arrow.owner], arrow.x, to);
+    const hit = firstHit(world, world.fighters[arrow.owner], arrow.x, to, NEAR_MISS.on ? ARROW_PASSING : null);
     // A horse nearer on its path than any man takes it (the riders' horses were what the archers hit most).
     const horseHit = horseOnPath(world, world.fighters[arrow.owner], arrow.x, to);
     // A screen of the works before either (physics/cover.js: a parapet's stone, a camp's daub): it stops in it, or goes on
     // through with what the screen did not take.
     const share = arrow.energy ?? ((arrow.speed ?? ARROW.speed) / ARROW.speed) ** 2;
     const screen = screenOnPath(world, arrow.x, to, missileOf({ bow: true }, share * ARROW.joules));
+    // The men it goes close by this step, short of what stops it (physics/suppression.js): a whizz, felt once a man.
+    if (ARROW_PASSING.size) arrowPasses(world, arrow, Math.min(hit?.s ?? 1, horseHit?.s ?? 1, screen?.stops ? screen.s : 1), hit?.fighter, share * ARROW.joules);
     if (screen && (!hit || screen.s < hit.s) && (!horseHit || screen.s < horseHit.s)) {
       if (screen.stops) {
         if (world.ear) soundEvent(world, 'arrowhit', { at: screen.point, speed: vec.length(arrow.v), covering: screen.wall.cover.material === 'masonry' ? 'stone' : 'ground', who: -1 });
@@ -718,6 +738,26 @@ export function flyArrows(world, dt) {
   }
   // Long gone arrows are dropped from the list now and then.
   if (world.arrows.length > 64 && world.arrows.every((arrow, index) => index > 32 || arrow.done)) world.arrows = world.arrows.filter((arrow) => !arrow.done);
+}
+
+// The men an arrow goes near in a step (firstHit's `passing`), filled and emptied each step.
+const ARROW_PASSING = new Map();
+
+/**
+ * An arrow's near misses this step: each man noted in ARROW_PASSING whose nearest to it comes within the step (not at its end:
+ * it is still coming) and short of `stopS`, not the man it hits, felt once (`arrow.passed`, the ids felt) at its speed and
+ * `joules`.
+ */
+function arrowPasses(world, arrow, stopS, hitMan, joules) {
+  const speed = vec.length(arrow.v);
+  const passed = new Map();
+  for (const pass of ARROW_PASSING.values()) {
+    if (pass.s <= 0 || pass.s >= 1 || pass.s >= stopS || pass.fighter === hitMan || arrow.passed?.includes(pass.fighter.id)) continue;
+    (arrow.passed ??= []).push(pass.fighter.id);
+    passed.set(pass.fighter.id, { ...pass, speed, joules });
+  }
+  ARROW_PASSING.clear();
+  if (passed.size) feelPasses(world, world.fighters[arrow.owner], passed);
 }
 
 /**
@@ -1100,7 +1140,7 @@ export function fire(world, fighter, weapon = fighter.weapon, aimedAt = null, ai
   const strength = fighter.body.strikeForce[handIndex];
   const recoil = WORLD.recoil;
   const steadiness = Math.min(recoil.shakiest, Math.max(recoil.steadiest, Math.sqrt(recoil.reference / Math.max(1, strength))));
-  const spread = ((shot?.spread ?? GUN.spread) + (shot?.movingSpread ?? GUN.movingSpread) * moving + GUN.unsettled * shaking) * steadiness * (fighter.stagger > 0 ? GUN.reelingSpread : 1) * (STYLES[fighter.style]?.aimJitter ? 2 : 1) * skillSpread(fighter);
+  const spread = ((shot?.spread ?? GUN.spread) + (shot?.movingSpread ?? GUN.movingSpread) * moving + GUN.unsettled * shaking) * steadiness * (fighter.stagger > 0 ? GUN.reelingSpread : 1) * (STYLES[fighter.style]?.aimJitter ? 2 : 1) * skillSpread(fighter) * underFireSpread(world, fighter);
   const gauss = () => Math.sqrt(-2 * Math.log(1 - random() * 0.999999)) * Math.cos(2 * Math.PI * random());
   // Aimed through the sights at the mark: off by the aim's error, and by
   // part of however far the barrel itself is off that line.
@@ -1161,17 +1201,36 @@ function gunRound(world, fighter, weapon, shot, projectile, muzzle, flight, aime
   // The share of its muzzle energy a screen it has come through left it.
   let screened = 1;
   let end = muzzle;
+  // The men it went close by on its way, short of where it stopped (physics/suppression.js: the near misses, felt at its end):
+  // each chord's (`chordPassing`, from firstHit's own look at each man) kept where they are before what stopped it there.
+  const passed = new Map();
+  const chordPassing = new Map();
+  const passBy = (chord, kept, stopS, hitMan = null) => {
+    for (const pass of chordPassing.values()) {
+      if (pass.s >= stopS || pass.fighter === hitMan) continue;
+      const before = passed.get(pass.fighter.id);
+      if (before && before.miss <= pass.miss) continue;
+      const speed = chord.speeds[0] + (chord.speeds[1] - chord.speeds[0]) * pass.s;
+      passed.set(pass.fighter.id, { ...pass, speed, joules: energy * kept(pass.s) });
+    }
+    chordPassing.clear();
+  };
+  const felt = () => {
+    if (passed.size) feelPasses(world, fighter, passed);
+  };
   for (const chord of gunFlight(world, projectile, muzzle, flight)) {
     end = chord.to;
     // The share of its muzzle energy it has `s` of the way along this chord (its speed there, squared).
     const kept = (s) => ((chord.speeds[0] + (chord.speeds[1] - chord.speeds[0]) * s) / projectile.velocity) ** 2 * screened;
-    const manHit = firstHit(world, fighter, chord.from, chord.to);
+    const manHit = firstHit(world, fighter, chord.from, chord.to, NEAR_MISS.on ? chordPassing : null);
     // A horse nearer on the ball's line than any man takes it.
     const horseHit = horseOnPath(world, fighter, chord.from, chord.to);
     // A screen of the works before either (physics/cover.js): the ball stops in it, or comes out with what it did not take.
     const screen = screenOnPath(world, chord.from, chord.to, missileOf(weapon.spec, energy * kept(0)));
     if (screen && (!manHit || screen.s < manHit.s) && (!horseHit || screen.s < horseHit.s)) {
       if (screen.stops) {
+        passBy(chord, kept, screen.s);
+        felt();
         shotEvent({ to: screen.point, target: 'works', point: screen.point, effects: ['into the wall'] });
         world.screened += 1;
         return;
@@ -1180,11 +1239,15 @@ function gunRound(world, fighter, weapon, shot, projectile, muzzle, flight, aime
       if (screen.left < before) screened *= screen.left / before;
     }
     if (horseHit && (!manHit || horseHit.s < manHit.s)) {
+      passBy(chord, kept, horseHit.s);
+      felt();
       shotEvent({ to: horseHit.point, target: 'horse', point: horseHit.point, effects: ['into a horse'] });
       missileInHorse(world, fighter, horseHit, flight, energy * kept(horseHit.s), { arrow: false, limbBreak: shot?.limbBreak ?? 0 });
       return;
     }
+    passBy(chord, kept, manHit ? manHit.s : 1, manHit?.fighter);
     if (!manHit) continue;
+    felt();
     const share = Math.min(1, kept(manHit.s));
     const event = { time: world.time, kind: 'shot', attacker: fighter.id, defender: manHit.fighter.id, weapon: weapon.kind, aimedAt, from: muzzle, to: manHit.point, target: manHit.target, point: manHit.point, normal: vec.scale(flight, -1), harm: 0, effects: [], energy: energy * share };
     world.events.push(event);
@@ -1192,6 +1255,7 @@ function gunRound(world, fighter, weapon, shot, projectile, muzzle, flight, aime
     else bulletHit(world, fighter, manHit, flight, event, shot ? spentShot(shot, share, share / woundAt) : null, share / woundAt);
     return;
   }
+  felt();
   shotEvent({ to: end, target: null, point: end, effects: ['missed'] });
 }
 
