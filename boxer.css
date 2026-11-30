@@ -2558,3 +2558,41 @@ body[data-game="home"][data-overlay="wizard"] {
 }
 body[data-game="home"][data-overlay="wizard"] #stage { inset: auto; left: var(--pv-l); top: var(--pv-t); width: var(--pv-w); height: var(--pv-h); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6); outline: 1px solid rgba(var(--gilt), 0.35); }
 body[data-game="home"] .wizard::after { content: ''; position: absolute; left: var(--pv-l); top: var(--pv-t); width: var(--pv-w); height: var(--pv-h); background-image: var(--corners); pointer-events: none; }
+
+/* ---- Battle Mode in two levels (menu.js levels): the custom battle and the tutorial on top, the wars below, a war's battles behind it ---- */
+.choices.levels.levels-top { margin-bottom: 18px; }
+.choices.levels.levels-top .levels-tutorial { grid-column: span 2; }
+.levels-tutorial { grid-template-rows: auto auto 1fr; cursor: default; }
+.levels-tutorial:hover { transform: none; }
+.levels-tutorial .words .note { display: block; font: 13px/1.4 var(--body); color: var(--muted); text-wrap: pretty; }
+.tutorial-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; align-self: end; }
+.tutorial-switch { border-color: rgba(var(--gilt), 0.45); }
+.tutorial-switch .tutorial-part { padding: 7px 14px; background: transparent; color: var(--muted); box-shadow: none; }
+.tutorial-switch .tutorial-part.on { background: rgba(var(--gilt), 0.16); color: var(--gold); }
+.tutorial-start { margin-left: auto; padding: 7px 22px; background: var(--gold); color: var(--on-gold); border-color: transparent; font-weight: 600; letter-spacing: 0.02em; }
+.tutorial-start:hover { background: #e6c478; border-color: transparent; }
+.branch-card .branch-emblems { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; pointer-events: none; }
+.branch-card .branch-emblems .emblem { --emblem-size: 28px; }
+.branch-card:not(.has-thumb) .branch-emblems { position: static; order: -1; }
+.branch-card:not(.has-thumb) .glyph { display: none; }
+@media (max-width: 760px) {
+  .choices.levels.levels-top { margin-bottom: 12px; }
+  .choices.levels.levels-top .levels-tutorial { grid-column: span 1; padding: 10px; gap: 4px; }
+  .levels-tutorial .words .note { display: none; }
+  .tutorial-foot { flex-direction: column; align-items: stretch; gap: 6px; }
+  .tutorial-switch .tutorial-part { flex: 1; padding: 6px 4px; font-size: 12px; }
+  .tutorial-start { margin-left: 0; padding: 7px 10px; }
+  .branch-card .branch-emblems .emblem { --emblem-size: 22px; }
+  .branch-card .branch-emblems { top: 6px; left: 6px; }
+}
+.branch-card .branch-count { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: var(--r-pill); background: rgba(var(--pit), 0.82); border: 1px solid rgba(var(--gilt), 0.45); color: var(--gold); font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; pointer-events: none; }
+.levels-tutorial .glyph { justify-self: start; }
+@media (max-width: 760px) {
+  .branch-card .branch-count { top: 6px; right: 6px; padding: 2px 7px; font-size: 9.5px; letter-spacing: 0.06em; }
+}
+/* Both levels from the top, so the header stays put between the wars and a war's few battles (centred in their row). */
+#levels-screen { align-content: start; }
+.choices.levels.branch-battles { grid-template-columns: repeat(auto-fit, minmax(200px, 250px)); justify-content: center; }
+@media (max-width: 760px) {
+  .choices.levels.branch-battles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
