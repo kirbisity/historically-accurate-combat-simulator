@@ -48,7 +48,7 @@ import { EXPRESSION_CHANNELS } from './faceexpr.js';
 import { HELM_HEAD_BREADTH, HELM_SPAN } from './helmforms.js';
 import { fighterSkin, photoFaceFor, skinScatter } from './photoface.js';
 import { capsules, capsuleEnds, halfPoints, point, WORLD } from './physics.js';
-import { BONE, BONES, bindPoints, boneFrames, coherentFrames, frameMatrix, fromFrame, toFrame } from './rig.js';
+import { BONE, BONES, bindPoints, boneFrames, coherentFrames, frameInto, frameMatrix, fromFrame, toFrame } from './rig.js';
 import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKey, crowdShapeKey, frameAt, HEAD_VARIANT, keptOf, onlyVariant, simplifyTemplate, stretchedInverses, topologyOf, withoutVariant } from './crowdview.js';
 import { chooseDraw, crowdLod } from './crowdlod.js';
 import { batchMan, beginCrowdBodies, disposeCrowdBodies, unbatchMan, warmCrowdBody } from './crowdbatch.js';
@@ -4578,16 +4578,8 @@ export function updateFighterView(fighterView, dt, time) {
     }
     if (same) return;
   }
-  // A crowd fighter standing posed in the ranks (a proxy) is redrawn every
-  // other frame: his pose barely moves, and a big battle has a hundred of him.
-  // (Not the frame he comes back from off screen: his last pose is long gone.)
-  if (fighterView.baked && fighter.detail === 'proxy' && !fighterView.stale) {
-    fighterView.restFrame = !fighterView.restFrame;
-    if (fighterView.restFrame) {
-      addBanner(fighterView);
-      return;
-    }
-  }
+  // (How often a man is posed at all, a crowd's proxies among them, is main.js's to say: viewbudget.js. A frame he rests,
+  // holdFighterView keeps what he carries where it was.)
   const points = PARTICLES.map((_, index) => point(fighter.x, index));
   // (Cut through the trunk, woundview.js splitBody: his own bones are posed by the lower part, a second set by the upper.)
   const split = fighter.halves ? fighterView.trunkSplit : null;
@@ -4595,14 +4587,16 @@ export function updateFighterView(fighterView, dt, time) {
   const frames = coherentFrames(boneFrames(split ? halfPoints(fighter.halves[0]) : points, fighter.body), fighterView.stale ? null : split ? split.lowerFrames : fighterView.frames);
   fighterView.frames = frames;
   fighterView.stale = false;
-  frames.forEach((frame, index) => {
-    const matrix = frameMatrix(frame);
-    fighterView.bones[index].matrixWorld.fromArray(matrix);
+  // (Each bone's matrix written in place: no arrays made for a hundred men's seventeen bones a frame.)
+  const skeletonShown = fighterView.baked ? Boolean(fighterView.particles) : fighterView.skeletonBuilt;
+  for (let index = 0; index < frames.length; index += 1) {
+    const world = fighterView.bones[index].matrixWorld;
+    frameInto(frames[index], world.elements);
     // The bone pieces are in the scene only once the bone layer is built (a crowd man's with his other layers).
-    if (fighterView.baked ? !fighterView.particles : !fighterView.skeletonBuilt) return;
-    fighterView.skeleton[index].matrix.fromArray(matrix);
+    if (!skeletonShown) continue;
+    fighterView.skeleton[index].matrix.copy(world);
     fighterView.skeleton[index].matrixWorldNeedsUpdate = true;
-  });
+  }
   if (split) {
     split.lowerFrames = frames;
     split.upperFrames = coherentFrames(boneFrames(halfPoints(fighter.halves[1]), fighter.body), fighterView.stale ? null : split.upperFrames);
@@ -4632,8 +4626,10 @@ export function updateFighterView(fighterView, dt, time) {
     object.matrix.fromArray(frameMatrix({ ...fighterView.frames[bone], origin: points[at] }));
     object.matrixWorldNeedsUpdate = true;
   }
-  // Each hand in what it is doing (a crowd man's are baked as he stood: none among his attachments).
-  updateHands(fighterView, frames);
+  // Each hand in what it is doing (a crowd man's are baked as he stood: none among his attachments). A man drawn in full but
+  // settled by the view budget (main.js: small on the screen, his hand a few pixels) keeps the grip it had: a hand's shape
+  // changed is a hand built again (wardrobe.js geometryOf).
+  if (!fighterView.settled) updateHands(fighterView, frames);
   if (fighter.damageVersion !== fighterView.damageVersion) paintDamage(fighterView);
   // A baked crowd fighter has no flesh, face or cloth of his own to move (but the face a near one is given: faceCrowdMan).
   if (fighterView.baked) {
@@ -4647,6 +4643,17 @@ export function updateFighterView(fighterView, dt, time) {
     return;
   }
   const step = Math.min(dt, 1 / 30);
+  // A man drawn in full but not among the nearest few on the screen (main.js, VIEW_BUDGET soft): his flesh, hair, cloth and
+  // face keep the hang they had, settled; only his armour's wear, which can drop a piece, goes on.
+  if (fighterView.settled) {
+    if (!fighterView.headDetached && fighterView.expressionShown && fighterView.head.setExpression) {
+      fighterView.head.setExpression(NEUTRAL_EXPRESSION);
+      fighterView.expressionShown = false;
+    }
+    updateArmourWear(fighterView, fighter);
+    if (fighterView.layer === 'physics') updatePhysicsLayer(fighterView);
+    return;
+  }
   // (The fat's masses first: their offsets go into the body's shell with its dents.)
   fighterView.slosh?.update(dt, frames);
   for (const entry of fighterView.shells) entry.shell.update(step);
@@ -4783,6 +4790,21 @@ function showBody(body, shown, ink, shadow, skinLayer) {
   if (skinLayer) body.mesh.castShadow = shadow;
 }
 
+/**
+ * A man resting this frame (main.js, viewbudget.js: not on his beat): his body keeps last frame's bones, and what is drawn of
+ * him in the crowd's batches (his weapon, a second blade, his shield, his banner) is put in them again where it was, with the
+ * body it was posed with. (A batch is filled afresh every frame: crowdview.js CrowdBatch.)
+ */
+export function holdFighterView(fighterView) {
+  const arms = fighterView.arms;
+  if (arms && fighterView.layers.skin.visible) {
+    if (arms.weapon?.visible) arms.weapon.userData.batch?.add(arms.weapon.matrix);
+    if (arms.second?.weapon?.visible) arms.second.weapon.userData.batch?.add(arms.second.weapon.matrix);
+    if (arms.shield?.visible) arms.shield.userData.batch?.add(arms.shield.matrix);
+  }
+  if (fighterView.baked) addBanner(fighterView);
+}
+
 /** A baked crowd fighter's banner, into its side's batch for this frame. */
 function addBanner(fighterView) {
   if (!fighterView.layers.skin.visible) return;
@@ -4866,12 +4888,15 @@ function reddenBrokenBones(fighterView) {
 export function updateProps(view, fighterViews, world) {
   updateWorksView(view, world);
   dropLooseHelmets(view, world);
+  // (Each man's view by his id, once a frame: a battle's hundred men each with a worn prop were a hundred searches of a hundred.)
+  propOwners.length = 0;
+  if (world.props?.length) for (const entry of fighterViews) propOwners[entry.fighter.id] = entry;
   for (const prop of world.props ?? []) {
     if (prop.kind === 'helmet') {
       flyHelmet(view, fighterViews, world, prop);
       continue;
     }
-    const owner = fighterViews.find((entry) => entry.fighter.id === prop.owner);
+    const owner = propOwners[prop.owner];
     const worn = owner?.headProps?.find((entry) => entry.kind === prop.kind);
     if (!worn) continue;
     worn.worn.visible = prop.attached && owner.layers.skin.visible && !owner.headDetached;
@@ -4892,6 +4917,8 @@ export function updateProps(view, fighterViews, world) {
     worn.loose.rotation.set(...prop.turn);
   }
 }
+
+const propOwners = [];
 
 /**
  * A helmet knocked off (physics.js knockHelmetOff, a `kind: 'helmet'` prop): the worn one is lifted off his head as it

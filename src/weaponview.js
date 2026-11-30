@@ -2977,12 +2977,8 @@ export function updateDebris(view, world) {
 export function clearGore(view, { keepBlood = false } = {}) {
   battleFxClear(view);
   if (view.machineFx) machineFxClear(view.machineFx);
-  for (const shot of view.shots ?? []) {
-    view.scene.remove(shot.tracer);
-    shot.tracer.geometry.dispose();
-    shot.tracer.material.dispose();
-  }
   view.shots = [];
+  if (view.tracers) view.tracers.mesh.count = 0;
   for (const mesh of view.pieces?.values() ?? []) {
     view.scene.remove(mesh);
     disposeObject(mesh);
@@ -3028,7 +3024,9 @@ export function spawnBlood(view, at, direction, count, speed = 2.2, ml = 0.8) {
 
 // ---- Shots ------------------------------------------------------------------
 
-const SHOT = { tracerSeconds: 0.08 };
+// A shot's streak: how long it shows (s), its radius (m: a ricochet's is drawn three quarters of it), and the most drawn at once
+// (a volley of a few hundred guns' streaks, each a fraction of a second: the oldest past this are not drawn).
+const SHOT = { tracerSeconds: 0.08, tracerRadius: 0.004, tracersMost: 256 };
 
 /** A shot: the flash at the muzzle, a streak to where it went, smoke, and what it hit. */
 export function spawnShot(view, event) {
@@ -3036,12 +3034,8 @@ export function spawnShot(view, event) {
   const from = toVector(event.from);
   const to = toVector(event.to);
   const length = from.distanceTo(to);
-  const tracer = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, length, 4, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.85, depthWrite: false }));
-  tracer.position.copy(from).lerp(to, 0.5);
   const ahead = to.clone().sub(from).normalize();
-  tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ahead);
-  view.scene.add(tracer);
-  shots.push({ tracer, age: 0 });
+  shots.push(tracerShot(from.clone().lerp(to, 0.5), ahead, length, 1));
   // One flash and one cloud per firing: a shotgun's nine pellets are nine events at one moment.
   const firing = `${event.attacker}:${event.time}`;
   if (view.lastFiring !== firing) {
@@ -3059,29 +3053,72 @@ export function spawnShot(view, event) {
     const incoming = ahead;
     const normal = toVector(event.normal).normalize();
     const away = incoming.clone().sub(normal.clone().multiplyScalar(2 * incoming.dot(normal))).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).multiplyScalar(0.6)).normalize();
-    const ricochet = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1.2, 4, 1, true), tracer.material.clone());
-    ricochet.position.copy(to).addScaledVector(away, 0.6);
-    ricochet.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), away);
-    view.scene.add(ricochet);
-    shots.push({ tracer: ricochet, age: 0 });
+    shots.push(tracerShot(to.clone().addScaledVector(away, 0.6), away, 1.2, 0.75));
   } else if (event.plate) spawnSparks(view, event.point, 8);
   else if (event.harm > 0.02) spawnBlood(view, event.point, event.normal, Math.min(24, 6 + Math.round(event.harm * 20)), 2.2);
   else if (event.target) spawnSparks(view, event.point, 8, { flash: false });
 }
 
+/**
+ * A streak's place (its middle, along `ahead`, `length` m, `thickness` times the tracer's own): a matrix kept for its life,
+ * drawn as one copy of the view's tracers (tracersOf).
+ */
+function tracerShot(middle, ahead, length, thickness) {
+  const matrix = new THREE.Matrix4().compose(middle, new THREE.Quaternion().setFromUnitVectors(TRACER_UP, ahead), new THREE.Vector3(thickness, length, thickness));
+  return { matrix, age: 0 };
+}
+const TRACER_UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * The view's streaks of shot, all of them one instanced mesh (a volley of thirty guns was thirty meshes, each with its own
+ * cylinder and material made in the frame it fired and let go a few frames later: thirty draw calls at the clash). Each copy
+ * fades by its own share (`aFade`, an attribute the material's shader multiplies its opacity by), as each streak's own
+ * material faded before. Made the first time a shot is drawn; again if the scene it was in has gone.
+ */
+function tracersOf(view) {
+  if (view.tracers?.mesh.parent === view.scene) return view.tracers;
+  const most = SHOT.tracersMost;
+  const geometry = new THREE.CylinderGeometry(SHOT.tracerRadius, SHOT.tracerRadius, 1, 4, 1, true);
+  const fade = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
+  fade.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('aFade', fade);
+  const material = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.85, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float aFade;\nvarying float vFade;\n${shader.vertexShader.replace('void main() {', 'void main() {\n\tvFade = aFade;')}`;
+    shader.fragmentShader = `varying float vFade;\n${shader.fragmentShader.replace(/}\s*$/, '\tgl_FragColor.a *= vFade;\n}')}`;
+  };
+  material.customProgramCacheKey = () => 'shot-tracer-fade';
+  const mesh = new THREE.InstancedMesh(geometry, material, most);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.userData.shared = true;
+  view.scene.add(mesh);
+  view.tracers = { mesh, fade };
+  return view.tracers;
+}
+
 /** Fade the streaks out; move the smoke on and fill the effect batches (every frame, from the first). */
 export function updateShots(view, dt) {
   battleFxUpdate(view, dt, view.blood?.sparks);
-  if (!view.shots?.length) return;
-  view.shots = view.shots.filter((shot) => {
+  if (!view.shots?.length && !view.tracers?.mesh.count) return;
+  const shots = (view.shots ??= []);
+  let kept = 0;
+  for (const shot of shots) {
     shot.age += dt;
-    shot.tracer.material.opacity = 0.85 * Math.max(0, 1 - shot.age / SHOT.tracerSeconds);
-    if (shot.age < SHOT.tracerSeconds) return true;
-    view.scene.remove(shot.tracer);
-    shot.tracer.geometry.dispose();
-    shot.tracer.material.dispose();
-    return false;
-  });
+    if (shot.age < SHOT.tracerSeconds) shots[kept++] = shot;
+  }
+  shots.length = kept;
+  const { mesh, fade } = tracersOf(view);
+  const count = Math.min(kept, SHOT.tracersMost);
+  for (let index = 0; index < count; index += 1) {
+    const shot = shots[kept - count + index];
+    mesh.setMatrixAt(index, shot.matrix);
+    fade.array[index] = Math.max(0, 1 - shot.age / SHOT.tracerSeconds);
+  }
+  mesh.count = count;
+  mesh.instanceMatrix.needsUpdate = true;
+  fade.needsUpdate = true;
 }
 
 // ---- Arrows -----------------------------------------------------------------
@@ -3134,20 +3171,46 @@ function arrowMesh(length = ARROW.length, bolt = false, thrown = false) {
   // A pilum thrown: the whole javelin in flight.
   if (thrown) return pilumParts(new THREE.Group(), 0, length);
   // A crossbow's bolt: short and thick, a square iron head, two stiff vanes of leather or wood.
+  // (Its shapes and paints made once for each length and kind and shared by every arrow so: a volley of a hundred is not a
+  // hundred sets of each, made in the frame it is loosed and let go in the frame it is gone. `shared`: toon.js disposeObject
+  // leaves them.)
+  const parts = arrowParts(length, bolt);
   const group = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(bolt ? 0.006 : 0.004, bolt ? 0.006 : 0.004, length, 5), surface(0xc8a878, { roughness: 0.7 }));
+  const shaft = new THREE.Mesh(parts.shaft, parts.wood);
   shaft.position.y = length / 2;
-  const head = new THREE.Mesh(new THREE.ConeGeometry(bolt ? 0.011 : 0.009, bolt ? 0.04 : 0.05, bolt ? 4 : 6), surface(0x3a3c40, { roughness: 0.4 }));
+  const head = new THREE.Mesh(parts.head, parts.iron);
   head.position.y = length + 0.02;
+  shaft.userData.shared = head.userData.shared = true;
   group.add(shaft, head);
   const vanes = bolt ? [0, Math.PI] : [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3];
   for (const turn of vanes) {
-    const vane = new THREE.Mesh(new THREE.PlaneGeometry(bolt ? 0.018 : 0.022, bolt ? 0.06 : 0.09), new THREE.MeshBasicMaterial({ color: bolt ? 0x6a4a2a : 0xf0ece4, side: THREE.DoubleSide }));
+    const vane = new THREE.Mesh(parts.vane, parts.fletch);
+    vane.userData.shared = true;
     vane.position.set(Math.cos(turn) * 0.011, bolt ? 0.045 : 0.07, Math.sin(turn) * 0.011);
     vane.rotation.y = -turn;
     group.add(vane);
   }
   return group;
+}
+
+const ARROW_PARTS = new Map();
+
+/** An arrow's (or a bolt's) shapes and paints, made the first time each length and kind is loosed. */
+function arrowParts(length, bolt) {
+  const key = `${bolt ? 'bolt' : 'arrow'}:${length}`;
+  let parts = ARROW_PARTS.get(key);
+  if (!parts) {
+    parts = {
+      shaft: new THREE.CylinderGeometry(bolt ? 0.006 : 0.004, bolt ? 0.006 : 0.004, length, 5),
+      head: new THREE.ConeGeometry(bolt ? 0.011 : 0.009, bolt ? 0.04 : 0.05, bolt ? 4 : 6),
+      vane: new THREE.PlaneGeometry(bolt ? 0.018 : 0.022, bolt ? 0.06 : 0.09),
+      wood: surface(0xc8a878, { roughness: 0.7 }),
+      iron: surface(0x3a3c40, { roughness: 0.4 }),
+      fletch: new THREE.MeshBasicMaterial({ color: bolt ? 0x6a4a2a : 0xf0ece4, side: THREE.DoubleSide }),
+    };
+    ARROW_PARTS.set(key, parts);
+  }
+  return parts;
 }
 
 /** The bowstring through the drawing hand (in the bow's own frame), and the arrow on it. */
@@ -3173,38 +3236,71 @@ function drawString(bowMesh, fighter) {
   }
 }
 
-/** Arrows in flight and spent arrows on the ground, drawn where the world has them. */
-export function updateArrows(view, world) {
+/**
+ * Arrows in flight and spent arrows on the ground, drawn where the world has them. A spent arrow does not move: once placed it
+ * is placed again (its sight scale for the camera's distance) only every `restingEvery` frames, each on its own beat
+ * (viewbudget.js VIEW_BUDGET restingArrowsEvery). Nothing is made per arrow per frame, and the view's height is read from the
+ * renderer once a frame, not from the page's layout once an arrow.
+ */
+export function updateArrows(view, world, restingEvery = 1) {
   const drawn = view.arrows ?? (view.arrows = new Map());
-  const live = new Set();
+  const live = (view.arrowsLive ??= new Set());
+  live.clear();
+  arrowFrame += 1;
+  const sight = arrowSightView;
+  sight.fovDeg = view.camera.fov;
+  sight.heightPx = view.renderer?.getSize?.(arrowViewSize).y || 720;
   for (const arrow of world.arrows ?? []) {
     if (arrow.done) continue;
     live.add(arrow);
     let mesh = drawn.get(arrow);
     if (!mesh) {
       mesh = arrow.dart ? dartParts(new THREE.Group(), 0, arrow.length ?? DART.length) : arrowMesh(arrow.length ?? ARROW.length, arrow.bolt, arrow.thrown);
-      view.scene.add(mesh);
+      arrowsGroup(view).add(mesh);
       drawn.set(arrow, mesh);
     }
+    if (arrow.landed && mesh.userData.rested && (arrowFrame + mesh.id) % restingEvery !== 0) continue;
+    mesh.userData.rested = arrow.landed;
     // Landed before it was first drawn (frames skipped): it lies as it flew, or points down.
-    const flying = toVector(arrow.v);
-    const along = (arrow.landed ? mesh.userData.along : null) ?? (flying.lengthSq() > 1e-9 ? flying.normalize() : new THREE.Vector3(0, -1, 0));
+    const flying = arrowFlying.set(arrow.v[0], arrow.v[1], arrow.v[2]);
+    let along = arrow.landed ? mesh.userData.along : null;
+    if (!along) along = (mesh.userData.alongOwn ??= new THREE.Vector3()).copy(flying.lengthSq() > 1e-9 ? flying.normalize() : ARROW_DOWN);
     mesh.userData.along = along;
     // From far off an arrow is drawn a little larger than it is, so that a volley can be followed (arrowsight.js): thicker (the shaft and the fletching across), a little
     // longer (its nock drawn back, the head where it is).
-    const seen = arrowSightScale(view.camera.position.distanceTo(mesh.position.set(arrow.x[0], arrow.x[1], arrow.x[2])), { fovDeg: view.camera.fov, heightPx: view.renderer?.domElement?.clientHeight || 720 });
+    const seen = arrowSightScale(view.camera.position.distanceTo(mesh.position.set(arrow.x[0], arrow.x[1], arrow.x[2])), sight);
     mesh.scale.set(seen.across, seen.along, seen.across);
     // The nock trails the point by the arrow's length; stuck in the ground, the head is in it.
     mesh.position.addScaledVector(along, -(arrow.length ?? ARROW.length) * seen.along * (arrow.landed ? 0.75 : 1));
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along);
+    mesh.quaternion.setFromUnitVectors(ARROW_UP, along);
   }
   for (const [arrow, mesh] of drawn) {
     if (live.has(arrow)) continue;
-    view.scene.remove(mesh);
+    mesh.parent?.remove(mesh);
     disposeObject(mesh);
     drawn.delete(arrow);
   }
 }
+
+/**
+ * The group the arrows are drawn in, one in the scene: an arrow loosed or gone changes the scene's own children by none
+ * (env/index.js sweeps the whole scene's figure shade again each time their count changes, and a volley changed it every
+ * frame; the arrows cast no shadow and take no figure shade).
+ */
+function arrowsGroup(view) {
+  if (!view.arrowsGroup || view.arrowsGroup.parent !== view.scene) {
+    view.arrowsGroup = new THREE.Group();
+    view.arrowsGroup.name = 'arrows';
+    view.scene.add(view.arrowsGroup);
+  }
+  return view.arrowsGroup;
+}
+let arrowFrame = 0;
+const arrowFlying = new THREE.Vector3();
+const arrowViewSize = new THREE.Vector2();
+const arrowSightView = { fovDeg: 40, heightPx: 720 };
+const ARROW_UP = new THREE.Vector3(0, 1, 0);
+const ARROW_DOWN = new THREE.Vector3(0, -1, 0);
 
 /**
  * Sparks off steel meeting steel or turned by plate: flecks of metal torn

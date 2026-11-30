@@ -36,7 +36,7 @@ export const NEAR_FACES = {
 };
 
 /** A fresh state: the men built in full for being near (their ids) and when the last was built (s). */
-export const createNearFaces = () => ({ near: new Set(), lastAt: -Infinity });
+export const createNearFaces = () => ({ near: new Set(), lastAt: -Infinity, byId: new Map() });
 
 /**
  * One frame's decision. `men`: [{ id, distance (m, his head from the camera), ahead (the cosine of his angle off the
@@ -52,7 +52,9 @@ export function nearFaceStep(state, men, now, config = NEAR_FACES) {
     if (!first.done) { state.near.delete(first.value); change.demote = first.value; }
     return change;
   }
-  const byId = new Map();
+  // (The same map each frame: a battle's hundred men are not a new map a frame.)
+  const byId = (state.byId ??= new Map());
+  byId.clear();
   for (const man of men) byId.set(man.id, man);
   // A man gone from the fight's drawing, or past the far line, goes back first: the furthest of them.
   let furthest = null;

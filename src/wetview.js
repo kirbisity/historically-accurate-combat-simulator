@@ -578,6 +578,9 @@ export function wetUpdate(view, world, fighterViews, dt) {
         state.held.fresh = false;
       }
     }
+    // (Not drawn this frame, or resting on the view budget's beat with the bones he had (main.js, viewbudget.js): his marks and
+    // wet segments stay where they were drawn with them, the water on him stepped all the same.)
+    if (!fighterView.group.visible || fighterView.rested) continue;
     // The marks blows left on him (markview.js), where his bones are now; none drawn far from the camera.
     marksPose(fighter, fighterView.frames, wet.uniforms, world.time, fighterView.group.visible && (fighter.x[24] - view.camera.position.x) ** 2 + (fighter.x[26] - view.camera.position.z) ** 2 < markFar() ** 2);
     wet.uniforms.uWetOn.value = state.any ? 1 : 0;
