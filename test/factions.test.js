@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { PRESETS } from '../src/body.js';
 import { ARMY_THEMES } from '../src/armythemes.js';
 import { manCost } from '../src/armycost.js';
-import { FACTION_ALIASES, FACTION_REGIONS, POLITIES, POLITY_KEYS, cardKeyOf, homePolityOf, polityKey, polityOfMan, politiesIn, REGION_KEYS } from '../src/factions.js';
+import { FACTION_ALIASES, FACTION_REGIONS, POLITIES, POLITY_KEYS, cardKeyOf, homePolityOf, polityKey, polityOfMan, politiesIn, REGION_ALIASES, REGION_KEYS, regionKey } from '../src/factions.js';
+import { EMBLEM_INDEX } from '../src/emblems-data.js';
+import { emblemSpec, emblemHtml, sideFactionOf } from '../src/emblems.js';
 import { OUTFITS, outfitOf } from '../src/outfits.js';
 import { portraitPrint } from '../src/portraits.js';
 import { CARDS, cardByKey, WARRIORS } from '../src/roster.js';
@@ -48,8 +50,10 @@ test('the user\'s placements: the Iron Pagoda with the banners and the Green Sta
   assert.equal(factionOfUnit('guanYu'), 'han');
   assert.equal(factionOfUnit('esen'), 'mongols');
   assert.equal(factionOfUnit('cuman'), 'cumans');
-  for (const unit of ['wuxia', 'shaolin', 'taichi', 'martialArtist']) assert.equal(POLITIES[factionOfUnit(unit)].region, 'civilian', unit);
-  assert.equal(POLITIES[factionOfUnit('maximus')].region, 'civilian');
+  for (const unit of ['wuxia', 'shaolin', 'taichi', 'martialArtist']) assert.equal(factionOfUnit(unit), 'street', unit);
+  assert.equal(POLITIES.street.region, 'nonHistorical');
+  assert.equal(factionOfUnit('maximus'), 'gladiators');
+  assert.equal(POLITIES.gladiators.region, 'europe');
   assert.equal(factionOfUnit('legionary'), 'romans');
   assert.equal(POLITIES.ottomans.region, 'westAsia');
   assert.equal(POLITIES.orders.label, 'Crusader Orders');
@@ -79,7 +83,7 @@ test('the knight is one unit with a look per faction: its own card, name and des
 });
 
 test('old faction keys stand for a faction now; a man\'s faction is his card\'s, his rank\'s army\'s, else his kit\'s people\'s', () => {
-  assert.deepEqual(FACTION_ALIASES, { knights: 'england', chinese: 'ming', manchu: 'jurchen', steppe: 'mongols', napoleonic: 'britain' });
+  assert.deepEqual(FACTION_ALIASES, { knights: 'england', chinese: 'ming', manchu: 'jurchen', steppe: 'mongols', napoleonic: 'britain', martialArts: 'street' });
   for (const key of ['japanese', 'ottomans', 'gladiators', 'ring', 'romans', 'mexica', 'inca', 'law', 'street', 'goths', 'parthians', 'primates', 'machines']) assert.equal(polityKey(key), key);
   assert.equal(polityKey('atlantis'), null);
   assert.equal(polityOfMan({ rosterKey: 'plate@france' }), 'france');
@@ -106,4 +110,44 @@ test('every faction with a period army or fighters rolls a random army; the Swis
   assert.equal(swiss.units[0], 'halberdier@swiss');
   assert.ok(swiss.units.slice(1).every((unit) => unit.startsWith('france1503.swiss.')), swiss.units.join());
   assert.ok(Object.keys(ARMIES).length);
+});
+
+test('the regions are the user\'s sheet of 2026-11-30: Gladiators in Europe, one Non-historical region of five factions', () => {
+  assert.deepEqual(REGION_KEYS, ['europe', 'eastAsia', 'steppe', 'westAsia', 'americas', 'nonHistorical']);
+  assert.equal(FACTION_REGIONS.steppe.label, 'Central Asia');
+  assert.deepEqual(politiesIn('nonHistorical'), ['street', 'ring', 'law', 'machines', 'primates']);
+  assert.deepEqual(politiesIn('nonHistorical').map((key) => POLITIES[key].label), ['Civilians', 'Ring sports', 'Modern', 'Machines', 'Primates']);
+  assert.equal(POLITIES.frenchEmpire.label, 'Napoleonic France');
+  // Old region keys still name a region (a save, a code), and an old faction key its faction.
+  for (const old of ['civilian', 'modern', 'wild']) assert.equal(regionKey(old), 'nonHistorical', old);
+  assert.equal(regionKey('europe'), 'europe');
+  assert.equal(regionKey('atlantis'), null);
+  assert.ok(Object.keys(REGION_ALIASES).every((key) => !FACTION_REGIONS[key]));
+  assert.equal(polityKey('martialArts'), 'street');
+});
+
+test('every faction and region has an accent colour and an emblem in the sheet, or a drawn shield with its charge', () => {
+  const cells = new Set(EMBLEM_INDEX.keys);
+  const hex = /^#[0-9A-F]{6}$/i;
+  for (const [key, spec] of Object.entries(FACTION_REGIONS)) {
+    assert.match(spec.colour, hex, key);
+    assert.ok(cells.has(spec.emblem), `${key}: ${spec.emblem}`);
+  }
+  for (const [key, spec] of Object.entries(POLITIES)) {
+    assert.match(spec.colour, hex, key);
+    if (spec.emblem === null) assert.ok(spec.charge, `${key}: a charge on its shield`);
+    else assert.ok(cells.has(spec.emblem), `${key}: ${spec.emblem}`);
+    for (const period of spec.periods) if (period.emblem) assert.ok(cells.has(period.emblem), `${key}.${period.key}`);
+  }
+  // Only Russia waits for an emblem of its own.
+  assert.deepEqual(POLITY_KEYS.filter((key) => !POLITIES[key].emblem), ['russia']);
+  assert.equal(emblemSpec('region:wild').cell, 'region-nonHistorical', 'an old region key');
+  assert.equal(emblemSpec('knights').cell, 'england', 'an old faction key');
+  assert.equal(emblemSpec('japanese', 'wokou').cell, 'wokou', 'a period\'s own');
+  assert.equal(emblemSpec('atlantis'), null);
+  assert.match(emblemHtml('russia'), /drawn-shield/);
+  assert.match(emblemHtml('england', { ring: 'blue' }), /ringed ring-blue/);
+  assert.equal(emblemHtml('atlantis'), '');
+  assert.equal(sideFactionOf([{ rosterKey: 'plate@france' }, { rosterKey: 'joan' }, { rosterKey: 'plate' }]), 'france');
+  assert.equal(sideFactionOf([]), null);
 });

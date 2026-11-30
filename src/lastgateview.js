@@ -8,6 +8,7 @@
 
 import { LAST_GATE, LAST_GATE_MODES, lastGateClock, lastGatePosterWords, lastGateShareText } from './lastgate.js';
 import { POLITIES, FACTION_REGIONS, REGION_KEYS, politiesIn, polityKey } from './factions.js';
+import { factionEmblem, regionEmblem } from './emblems.js';
 import { readSquad, SQUAD, squadCanAdd, squadSpent, squadStep, squadUnits, writeSquad } from './squad.js';
 import { getLang, onLangChange, pick, SEP, t, tname } from './i18n.js';
 import { uiIcon, withIcon } from './uiicons.js';
@@ -233,13 +234,13 @@ export function lastStandBuilder(root, options) {
         lgEl('button', { type: 'button', className: 'step', textContent: '+', ariaLabel: t('squad.more', { unit: name }), disabled: !squadCanAdd(units, picks, unit.key), onclick: () => { picks = squadStep(units, picks, unit.key, 1); changed(); } }));
     };
     // Two levels (factions.js): a region's heading, then each of its factions' under it; the level's own factions by themselves.
-    const group = (faction, members, tag = 'h3') => (members.length ? [lgEl(tag, { className: 'ls-group', icon: POLITIES[faction]?.glyph, textContent: lgFaction(faction) }), ...members.map(row)] : []);
+    const group = (faction, members, tag = 'h3') => (members.length ? [lgEl(tag, { className: 'ls-group' }, factionEmblem(faction), lgFaction(faction)), ...members.map(row)] : []);
     const ownFactions = spec.factions.map((faction) => polityKey(faction) ?? faction);
     const own = ownFactions.flatMap((faction) => group(faction, units.filter((unit) => unit.faction === faction)));
     const toggle = lgEl('button', { type: 'button', className: 'ls-others', textContent: others ? t('squad.mercsOpen') : t('squad.mercsShut'), ariaExpanded: String(others), onclick: () => { others = !others; draw(); } });
     const region = (key) => {
       const members = politiesIn(key).filter((faction) => !ownFactions.includes(faction)).flatMap((faction) => group(faction, units.filter((unit) => unit.faction === faction), 'h4'));
-      return members.length ? [lgEl('h3', { className: 'ls-group ls-region', icon: FACTION_REGIONS[key].glyph, textContent: tname(FACTION_REGIONS[key].label) }), ...members] : [];
+      return members.length ? [lgEl('h3', { className: 'ls-group ls-region' }, regionEmblem(key), tname(FACTION_REGIONS[key].label)), ...members] : [];
     };
     const rest = others ? REGION_KEYS.flatMap(region) : [];
     const scroll = list.scrollTop;

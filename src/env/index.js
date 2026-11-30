@@ -288,7 +288,9 @@ function envApplyTier(state) {
   // (A land that is mostly bare draws a share of the blades, config.js `grass.share`: most of a desert's would stand
   // at no height on bare ground and still be worked through.)
   const sward = state.own.grass?.share ?? 1;
-  if (parts.grass) envGrassQuality(parts.grass, quality.grass * sward, quality.far * sward);
+  // (And by the picture's rows, envSetDetail: a small picture has fewer pixels for the same sward, so fewer, wider blades cover it alike.)
+  const rows = envChosen.reach ?? 1;
+  if (parts.grass) envGrassQuality(parts.grass, quality.grass * sward * rows, quality.far * sward * rows);
   if (parts.trees) envTreesQuality(parts.trees, quality.cards);
   envParticlesSet(parts.particles, state.own.drift, state.weather, quality.particles);
   envAirToUniforms(state.air, state.weather, quality, state.own);
@@ -394,7 +396,8 @@ export function envApply({ place, view, spec, group }) {
   view.env = { on: true, place, own, group, air, weather, wind, probe, sunPower, tone, shafts: 0, radius, box, fill, wet, falling: 0, time: undefined };
   envUniforms().uEnvOn.value = 1;
   if (!envChosen.started) {
-    // A phone or a tablet starts a tier down; the controller raises it if the frames allow.
+    // A phone or a tablet starts a tier down; the controller raises it if the frames allow. (Where the page has told
+    // the device's class, envSetDevice, it has started already, on the class's tier.)
     envChosen.started = true;
     if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) envChosen.tier = ENV.adapt.touchStart;
   }
@@ -717,7 +720,8 @@ function envCarryFiner(view, state, near) {
     view.shadowSkip = (shadowLight) => envFinerSkip(view, shadowLight);
   }
   light.visible = true;
-  const size = near.size;
+  // (Its side by the tier, ENV.quality `shadowNear`: a share of the place's own.)
+  const size = Math.max(256, Math.round(near.size * (ENV.quality[envChosen.tier].shadowNear ?? 1)));
   if (light.shadow.mapSize.x !== size) setShadowMapSize(light, size);
   const camera = light.shadow.camera;
   const wide = sun.shadow.camera;
@@ -977,6 +981,30 @@ export function envSetTier(view, tier) {
 }
 
 /**
+ * The device's class (deviceclass.js: the tier it starts on, the best it is ever given): the open air starts there, and
+ * envAdapt never raises it past the best. `view` null before any place is shown.
+ */
+export function envSetDevice(view, { start, best }) {
+  envChosen.started = true;
+  envChosen.best = best;
+  Object.assign(envChosen, { smoothed: 0, slow: 0, fast: 0 });
+  return envSetTier(view, start);
+}
+
+/**
+ * The share of the tier's grass a small picture draws (deviceclass.js detailReach: the picture's rows over the rows the
+ * reaches were written for, 1 on the high tier and on a desk's screen): the blades drawn are that share of the tier's, each
+ * wider by one over its square root as a tier's own share is (grass.js envGrassQuality), so the ground is as covered and a
+ * blade about as many pixels wide as on the big picture. The grass still runs through the fight; a phone's 585 rows draw
+ * 0.54 of the low tier's blades, 130 thousand triangles where there were 240 thousand.
+ */
+export function envSetDetail(view, reach) {
+  if (envChosen.reach === reach) return;
+  envChosen.reach = reach;
+  if (view?.env?.on) envApplyTier(view.env);
+}
+
+/**
  * Once a frame: keep the env's quality tier at what the device draws in time. `ms` the frame's interval, `mode` the
  * quality setting ('auto', or 'high' / 'low' pinning the tier). In auto the tier steps down after frames have run
  * long for ENV.adapt.slowSeconds and up again after they have run short for `fastSeconds`; a step up that had to
@@ -1003,7 +1031,7 @@ export function envAdapt(view, ms, mode) {
     envSetTier(view, tiers[at + 1]);
     envChosen.slow = 0;
     envChosen.fast = 0;
-  } else if (envChosen.fast > Math.max(tune.fastSeconds, envChosen.wait) && at > 0) {
+  } else if (envChosen.fast > Math.max(tune.fastSeconds, envChosen.wait) && at > Math.max(0, tiers.indexOf(envChosen.best ?? tiers[0]))) {
     envSetTier(view, tiers[at - 1]);
     envChosen.wait = Math.max(envChosen.wait, tune.fastSeconds);
     envChosen.sinceUp = 0;

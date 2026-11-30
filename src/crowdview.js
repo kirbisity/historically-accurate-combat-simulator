@@ -23,6 +23,13 @@ export const CROWD_VIEW = {
   inkDistance: 16,
   // Copies an instanced batch starts with room for (it doubles when full).
   batchCapacity: 64,
+  // A batch's pieces that differ only in colour are joined into one mesh, their colours in its vertices (joinedPieces): the
+  // same picture in fewer draw calls. The switch is for comparing the two in one page.
+  joinPieces: true,
+  // What a crowd's weapons, shields and banners cast (deviceclass.js PICTURE_TIERS `armsShadow`): 'all', every copy wherever its
+  // man is (the picture as designed); 'withMan', only the copies whose man casts his own shadow (within `shadowDistance`, in
+  // the shadow map), the rest drawn in a second mesh of the batch that casts none.
+  armsShadow: 'all',
   // Beyond this (m) a man is drawn with his far body, a fifth of the
   // triangles: at 12 m he is a hundred pixels tall and the lost detail is
   // finer than that. Kept far until 1.5 m inside it (`lodMargin`), so a man
@@ -743,49 +750,78 @@ export class CrowdBatch {
     source.traverseVisible((mesh) => {
       if (mesh.isMesh && !mesh.userData.outline) meshes.push(mesh);
     });
+    const pieces = [];
     for (const mesh of meshes) {
       const geometry = mesh.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toSource, mesh.matrixWorld));
-      this.parts.push({ geometry, material: mesh.material, castShadow: mesh.castShadow, instanced: null });
+      pieces.push({ geometry, material: mesh.material, castShadow: mesh.castShadow, instanced: null });
     }
+    this.parts = CROWD_VIEW.joinPieces ? joinedPieces(pieces) : pieces;
     this.allocate();
   }
 
   allocate() {
     for (const part of this.parts) {
-      const old = part.instanced;
-      part.instanced = new THREE.InstancedMesh(part.geometry, part.material, this.capacity);
-      // Grown in the middle of a frame: the copies already placed carry over (else they draw at the origin for a frame).
-      if (old) {
-        part.instanced.instanceMatrix.array.set(old.instanceMatrix.array);
-        this.scene.remove(old);
-        old.dispose?.();
-      }
-      part.instanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      part.instanced.castShadow = part.castShadow;
-      // The copies are all over the field: never culled as one.
-      part.instanced.frustumCulled = false;
-      part.instanced.count = 0;
-      this.scene.add(part.instanced);
+      part.instanced = this.remade(part, part.instanced, part.castShadow);
+      // (The copies that cast no shadow, where some do not: made the first time one is asked for.)
+      if (part.plain) part.plain = this.remade(part, part.plain, false);
     }
+  }
+
+  /** A part's instanced mesh at the batch's capacity, the copies of `old` (grown in the middle of a frame) carried over (else they draw at the origin for a frame). */
+  remade(part, old, castShadow) {
+    const instanced = new THREE.InstancedMesh(part.geometry, part.material, this.capacity);
+    if (old) {
+      instanced.instanceMatrix.array.set(old.instanceMatrix.array);
+      instanced.count = old.count;
+      this.scene.remove(old);
+      old.dispose?.();
+    } else instanced.count = 0;
+    instanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    instanced.castShadow = castShadow;
+    // The copies are all over the field: never culled as one.
+    instanced.frustumCulled = false;
+    this.scene.add(instanced);
+    return instanced;
   }
 
   begin() {
     this.count = 0;
+    this.plainCount = 0;
   }
 
-  add(matrix) {
-    if (this.count === this.capacity) {
-      this.capacity *= 2;
-      this.allocate();
+  /** A copy at `matrix`; `shadow` false: one that casts none (CROWD_VIEW.armsShadow 'withMan': its man casts none). */
+  add(matrix, shadow = true) {
+    if (!shadow && CROWD_VIEW.armsShadow === 'withMan' && this.parts.some((part) => part.castShadow)) {
+      if (this.plainCount === this.capacity) this.grow();
+      for (const part of this.parts) (part.plain ??= this.remade(part, null, false)).setMatrixAt(this.plainCount, matrix);
+      this.plainCount += 1;
+      return;
     }
+    if (this.count === this.capacity) this.grow();
     for (const part of this.parts) part.instanced.setMatrixAt(this.count, matrix);
     this.count += 1;
+  }
+
+  grow() {
+    this.capacity *= 2;
+    // (The counts as they stand this frame, for the copies carried over.)
+    for (const part of this.parts) {
+      part.instanced.count = this.count;
+      if (part.plain) part.plain.count = this.plainCount;
+    }
+    this.allocate();
   }
 
   end() {
     for (const part of this.parts) {
       part.instanced.count = this.count;
-      part.instanced.instanceMatrix.needsUpdate = true;
+      // (Nothing in it: not drawn at all, where an instanced mesh of no copies is still a call.)
+      part.instanced.visible = this.count > 0;
+      if (this.count) part.instanced.instanceMatrix.needsUpdate = true;
+      if (!part.plain) continue;
+      part.plain.count = this.plainCount;
+      part.plain.visible = this.plainCount > 0;
+      if (this.plainCount) part.plain.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -793,9 +829,101 @@ export class CrowdBatch {
     for (const part of this.parts) {
       this.scene.remove(part.instanced);
       part.instanced.dispose?.();
+      if (part.plain) {
+        this.scene.remove(part.plain);
+        part.plain.dispose?.();
+      }
       part.geometry.dispose();
     }
   }
+}
+
+// What two materials must have alike to be drawn as one (pieceKind): everything three reads off a material but its colour.
+const PIECE_ALIKE = ['type', 'side', 'transparent', 'opacity', 'roughness', 'metalness', 'envMapIntensity', 'flatShading', 'emissiveIntensity', 'depthWrite', 'depthTest', 'blending', 'alphaTest', 'shininess', 'wireframe', 'fog', 'toneMapped', 'clearcoat', 'clearcoatRoughness', 'polygonOffset', 'polygonOffsetFactor', 'visible', 'premultipliedAlpha', 'dithering'];
+const PIECE_MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'bumpMap', 'emissiveMap', 'aoMap', 'lightMap', 'displacementMap', 'specularMap', 'matcap'];
+
+/**
+ * What kind of piece a batch's part is, for joining (joinedPieces): parts of one kind differ only in their plain colour.
+ * Null for a part that must stay its own: one with a picture on it, colours in its vertices already, a shader of its own,
+ * or anything kept on it (`userData`) that is not plain data.
+ */
+function pieceKind(part) {
+  const material = part.material;
+  if (!material || Array.isArray(material) || !material.color || material.vertexColors || material.isShaderMaterial || material.skinning || material.morphTargets) return null;
+  if (PIECE_MAPS.some((name) => material[name])) return null;
+  if (part.geometry.attributes.color || part.geometry.morphAttributes?.position || !part.geometry.attributes.normal) return null;
+  let kept;
+  try {
+    kept = JSON.stringify(material.userData ?? {});
+  } catch {
+    return null;
+  }
+  return [...PIECE_ALIKE.map((name) => material[name]), material.envMap?.uuid ?? null, material.gradientMap?.uuid ?? null, material.emissive?.getHex?.() ?? null, material.specular?.getHex?.() ?? null,
+    String(material.onBeforeCompile), String(material.customProgramCacheKey), kept, part.castShadow].join('|');
+}
+
+/**
+ * A batch's pieces joined where they differ only in colour (a spear's shaft and its butt, a blade, its guard and its pommel):
+ * one geometry with each piece's colour in its vertices, drawn by one material the same as theirs but white and reading
+ * the vertices' colours, which three multiplies in exactly where it multiplied the material's own. One draw call, and one
+ * more in each shadow map, where there was one a piece: a matchlock of nine pieces is two. Pieces that cannot be joined
+ * (pieceKind) stay as they are, in their order.
+ */
+export function joinedPieces(pieces) {
+  const groups = new Map();
+  const out = [];
+  for (const piece of pieces) {
+    const kind = pieceKind(piece);
+    if (kind === null) {
+      out.push(piece);
+      continue;
+    }
+    if (!groups.has(kind)) {
+      groups.set(kind, []);
+      out.push(groups.get(kind));
+    }
+    groups.get(kind).push(piece);
+  }
+  return out.map((entry) => {
+    if (!Array.isArray(entry)) return entry;
+    if (entry.length === 1) return entry[0];
+    const vertices = entry.reduce((sum, piece) => sum + piece.geometry.attributes.position.count, 0);
+    const position = new Float32Array(vertices * 3);
+    const normal = new Float32Array(vertices * 3);
+    const colour = new Float32Array(vertices * 3);
+    const index = [];
+    let at = 0;
+    for (const piece of entry) {
+      const from = piece.geometry.attributes;
+      const count = from.position.count;
+      for (let vertex = 0; vertex < count; vertex += 1) {
+        position.set([from.position.getX(vertex), from.position.getY(vertex), from.position.getZ(vertex)], (at + vertex) * 3);
+        normal.set([from.normal.getX(vertex), from.normal.getY(vertex), from.normal.getZ(vertex)], (at + vertex) * 3);
+        colour.set([piece.material.color.r, piece.material.color.g, piece.material.color.b], (at + vertex) * 3);
+      }
+      // (Only what the piece drew: its range of its index, or of its vertices.)
+      const own = piece.geometry.index;
+      const range = piece.geometry.drawRange;
+      const total = own ? own.count : count;
+      const end = Math.min(total, range.start + range.count);
+      for (let corner = range.start; corner < end; corner += 1) index.push(at + (own ? own.getX(corner) : corner));
+      at += count;
+      piece.geometry.dispose();
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    geometry.setIndex(vertices > 65535 ? new THREE.BufferAttribute(Uint32Array.from(index), 1) : new THREE.BufferAttribute(Uint16Array.from(index), 1));
+    const first = entry[0].material;
+    const material = first.clone();
+    material.color.set(0xffffff);
+    material.vertexColors = true;
+    material.onBeforeCompile = first.onBeforeCompile;
+    material.customProgramCacheKey = first.customProgramCacheKey;
+    material.userData = JSON.parse(JSON.stringify(first.userData ?? {}));
+    return { geometry, material, castShadow: entry[0].castShadow, instanced: null, joined: entry.length };
+  });
 }
 
 /** Start and finish a frame of every crowd batch in a view. */

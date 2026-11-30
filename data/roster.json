@@ -2854,7 +2854,7 @@
      },
      "accessories": []
     },
-    "faction": "martialArts",
+    "faction": "street",
     "line": "Wuxia · Jian"
    },
    {
@@ -3060,7 +3060,7 @@
      },
      "accessories": []
     },
-    "faction": "martialArts",
+    "faction": "street",
     "line": "Jeet kune do · Kung fu suit"
    },
    {
@@ -3371,7 +3371,7 @@
      },
      "accessories": []
     },
-    "faction": "martialArts",
+    "faction": "street",
     "line": "Staff · Shaolin monk"
    },
    {
@@ -3656,7 +3656,7 @@
      },
      "accessories": []
     },
-    "faction": "martialArts",
+    "faction": "street",
     "line": "Tai chi · Kung fu suit"
    },
    {

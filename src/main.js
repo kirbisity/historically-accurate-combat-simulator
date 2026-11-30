@@ -18,9 +18,10 @@ import { createExpression, expressionNear, stepExpression } from './faceexpr.js'
 import { activateLook, activateLookNow, activeLook, DEFAULT_LOOK_ID, drawFrame, OFFICIAL_LOOK_ID, flattenView, loadLook, lookById, lookIdFromSearch, lookList, LOOKS, rememberedLookId, rememberLook } from './looks.js';
 import { installLooksBench } from './looksbench.js';
 import { rigidMergeSwitch, rigidReport } from './rigidmerge.js';
-import { randomCharacter, randomGladiator, varyCharacter } from './cast.js';
+import { randomCharacter, varyCharacter } from './cast.js';
 import { addTestUnits, ratingOf, WARRIORS } from './roster.js';
 import { POLITIES, politiesIn, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
+import { emblemHtml, factionEmblem, sideFactionOf, sideHue } from './emblems.js';
 import { builderCharacters, WEAPON_KINDS, weaponCategoryOf } from './pickgroups.js';
 import { installMenus } from './menu.js';
 import { LEVEL_PRESETS, levelPreset } from './levelmode/presets.js';
@@ -38,7 +39,7 @@ import { fightUiWireToggle } from './fightui/toggle.js';
 import { cameraRoom, createFollowCam } from './followcam.js';
 import { createCameraRig } from './camerarig.js';
 import { BONE } from './rig.js';
-import { adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
+import { ADAPTIVE_RESOLUTION, adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
 import { sceneryLodOn, sceneryLodStats, setSceneryLod } from './scenerylod.js';
 import { createTapper, createWatchCam, focusOn, frameAll, pickMan, stepAuto, stepFree, zoomBy, zoomLimits } from './watchcam.js';
 import { createKnightWatch, forgetTutorial, installTutorial, markTutorialDone, TUTORIAL, TUTORIAL_STEPS, tutorialDone, tutorialWanted, YARD_PART } from './tutorial.js';
@@ -54,13 +55,14 @@ import { createPerilMarks } from './perilmark.js';
 import { createExecuteMarks } from './executemark.js';
 import { createYardKit } from './yardkit.js';
 import { leadOf, musterLevel } from './muster.js';
-import { CUSTOM_BATTLE, customLevel, customSetup } from './custombattle.js';
+import { CUSTOM_BATTLE, customLevel, customSetup, customUnitsOf, freshSide, settleBattle } from './custombattle.js';
 import { BATTLE_STEPS, BATTLE_STEPS_ZH, createBattleRun, createBattleWatch, mistakeWords, newestOrder, restartStepFor, tutorialBattle } from './battletutorial.js';
 import { createBattleGuide, flankRoad } from './battleguide.js';
 import { runSteps } from './loftbody.js';
 import { createLoadProgress, LOAD, runStepsOver, stepsOf } from './loadsteps.js';
 import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from './shaderprime.js';
 import { createLoadScreen } from './loadscreen.js';
+import { installMenuBackdrop } from './menubackdrop.js';
 import { tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
@@ -75,8 +77,9 @@ import { blastEvent, createBlastScreen, fragmentEvent, updateThrown } from './bl
 import { artilleryFired, artilleryHit, updateArtillery } from './artilleryview.js';
 import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
-import { CROWD_BATCH, fillCrowdBodies } from './crowdbatch.js';
-import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
+import { applyPictureTier, CROWD_BATCH, fillCrowdBodies, PICTURE_NOW } from './crowdbatch.js';
+import { deviceClassOf, PICTURE_TIERS, pictureTierOf, readDeviceSignals } from './deviceclass.js';
+import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, selectHorseDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
 import { placeMounted } from './physics/mounted.js';
@@ -127,7 +130,7 @@ import { updateClothWind } from './clothwind.js';
 import { wetHold, wetInfo, wetnessOf, wetTier, wetUpdate } from './wetview.js';
 import { markOfBlow, marksOf, markSpatter, markTier } from './markview.js';
 import { lodgeBlade } from './physics/lodge.js';
-import { envAdapt, envInfo, envSetEnabled, envSetWeather, envUpdate } from './env/index.js';
+import { envAdapt, envInfo, envSetDetail, envSetDevice, envSetEnabled, envSetWeather, envUpdate } from './env/index.js';
 import { envDress } from './env/air.js';
 import { updateGroundDust } from './grounddust.js';
 import { mergeFallen } from './fallenview.js';
@@ -261,7 +264,8 @@ const hitFeelView = createHitFeelView(scene, { layer: $('#hit-vignette'), dimLay
 // What a meeting of steel throws into the scene and the streak behind a fast blade (combatfx.js), by the same settings.
 const combatFx = createCombatFx(scene, hitFeel.settings);
 /** The quality tier the combat's effects are drawn at: the one chosen, or (on auto) the one the frame times have settled on. */
-const combatFxTier = () => (qualityMode === 'auto' ? resolution.tier ?? 'high' : qualityMode);
+// (A stage's tier is its ladder's rung, adaptres.js; a battle's is the device's, deviceclass.js: a desk's 'high' unless the settings hold another.)
+const combatFxTier = () => (state.world?.stage ? (qualityMode === 'auto' ? resolution.tier ?? 'high' : qualityMode) : pictureTier());
 // The player's weapon arts made an event of (artdrama.js): toned down for a visitor who asks for less motion.
 const artDrama = createArtDrama({ reduced: Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) });
 const artDramaView = createArtDramaView(scene, { flash: $('#art-flash'), caption: $('#art-name'), audio, vibrate: (ms) => navigator.vibrate?.(ms) });
@@ -335,6 +339,8 @@ const afflictionView = installAfflictions($('#sick'), $('#frost'), $('#stage'));
 const fightControls = installFightControls($('#fight-ui'), {
   world: () => state.world,
   player: () => player(),
+  // (The faction of the side played, for the general's emblem on the player's status: emblems.js.)
+  ownFaction: () => battleFactions(state.world)?.[state.playSide] ?? null,
   orders: () => state.orders,
   // (What changes the world between steps goes through the simulation's actions, recorded: sim.js applyAction.)
   act: (action) => act(action),
@@ -575,9 +581,10 @@ function* newBoutSteps() {
   yield 'world';
   // Battle Mode (a set battle or the custom battle, not a level-mode stage): the generals' bump and their guards (battlegeneral.js).
   const battleMode = state.game === 'level' && Boolean(scenario) && !scenario.stage;
-  // (The simulation's budget goes by the quality held as the bout is made, detailload.js SIM_BUDGET: 'auto' is 'high' until a
-  // device class picks its starting tier. Part of the setup, never changed mid-bout: the fight's outcome reads no clock.)
-  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode, simQuality: qualityMode === 'auto' ? 'high' : qualityMode });
+  // (The simulation's budget goes by the tier held as the bout is made, detailload.js SIM_BUDGET: the quality held in the
+  // settings, else the device's own start, deviceclass.js. Part of the setup, never changed mid-bout: the fight's outcome
+  // reads no clock.)
+  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode, simQuality: pictureTier() });
   // (A custom battle of more than CUSTOM_BATTLE tableFrom men is fought as a large one, tableduel.js tableOn: createSim.)
   state.world = createSim(setup, scenario);
   // (boxer.record: the bout's setup and everything that reaches it, step by step, for a replay headless: sim.js createRecorder.)
@@ -651,7 +658,11 @@ function rebuildViews({ progressive = false } = {}) {
   if ((scene.crowdTemplates?.size ?? 0) > CROWD_TEMPLATE_CAP) clearCrowdTemplates(scene);
   const crowd = state.world.fighters.length > CROWD_DRAWING;
   // (In a stage the man played is the one lead: the first man met on the other side is no better drawn than the rest of his garrison.)
-  const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id));
+  // (On the lower tiers, deviceclass.js PICTURE_TIERS `leads`, only the man played is a model of his own, and nobody while
+  // the battle is watched: a full model is fifty to a hundred draw calls wherever it stands, and the men near the camera
+  // are given their faces by distance either way, keepNearFaces. keepPlayedFull builds him in full when a man is taken.)
+  const bothLeads = state.world.stage || !crowd || PICTURE_TIERS[pictureTier()].leads === 'both';
+  const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : bothLeads ? ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id) : state.mode === 'play' && player() ? [player().id] : []);
   // (Kept: a man the player wakes as after a death joins them, drawn again in full: keepHandOff.)
   state.viewLeads = leads;
   state.nearFaces = createNearFaces();
@@ -671,6 +682,15 @@ function rebuildViews({ progressive = false } = {}) {
   state.viewQueue = order.slice(now.length);
   state.buildView = build;
   showMustering();
+}
+
+/** The man played in a crowd drawn as a model of his own, if he is not yet (a side taken after the armies were built, on a tier that builds no lead in full until then). */
+function keepPlayedFull() {
+  if (!state.crowded || state.mode !== 'play' || state.viewQueue?.length || !state.viewLeads) return;
+  const me = player();
+  if (!me || state.viewLeads.has(me.id)) return;
+  state.viewLeads.add(me.id);
+  rebuildFighterView(me.id);
 }
 
 /** A few more of an army's models, within this frame's budget; done, the fight goes on. */
@@ -1048,7 +1068,17 @@ function setWalking(on) {
 let last = performance.now();
 // A battle is drawn at no more than ratio 1.5, and with fewer pixels when the graphics card cannot keep up (adaptres.js: down to half the screen's
 // ratio, a duel to three quarters). On unless turned off in the settings, remembered.
-const resolution = createAdaptiveResolution();
+// The device's class (deviceclass.js): a phone, a tablet or a desk by its pointer and its screen (`?device=phone` in the address, or
+// boxer.deviceClass('phone'), puts one on by hand). It gives the tier a battle's men are drawn on (PICTURE_TIERS: `pictureTier`),
+// the tier the open air starts on and the best it is raised to (env/index.js envSetDevice), and a battle's most pixels and fewest
+// rows (the adaptive resolution's own figures, a class's in place of a desk's).
+const deviceSignals = readDeviceSignals(window);
+let device = deviceClassOf(deviceSignals);
+const resolutionConfig = { ...ADAPTIVE_RESOLUTION, battleRatioMost: device.battleRatioMost, minRows: device.minRows };
+const resolution = createAdaptiveResolution(resolutionConfig);
+envSetDevice(null, device);
+/** The tier a battle's men are drawn on now: the quality held in the settings, else the device's own start. */
+const pictureTier = () => pictureTierOf(device, qualityMode);
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));
 // The quality of a stage's picture (levelmode/quality.js): 'auto' (the frame times pick the rung of the ladder: pixels, then tiers), or one held: 'high', 'low'. Remembered.
 let qualityMode = readQuality(typeof localStorage === 'undefined' ? null : localStorage);
@@ -1099,6 +1129,23 @@ function frame(now) {
   if (state.captureHeld) { last = now; return; }
   // (A load in hand: the loading screen is over the picture and the world is not ready; the load drives its own frames.)
   if (loading?.hold) { last = now; return; }
+  // (A menu up: nothing stepped or drawn behind it, menuIdle; only the sound told it is the menu.)
+  if (menuIdle()) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    bootScreen?.remove();
+    bootScreen = null;
+    try {
+      audio.frame(audioScene(), dt);
+    } catch (error) {
+      const key = String(error?.stack ?? error);
+      if (!frameErrors.has(key)) {
+        frameErrors.add(key);
+        console.error('HACS menu frame error (the game carries on):', error);
+      }
+    }
+    return;
+  }
   const started = performance.now();
   // (The page's boxes are read afresh this frame, once each: screenbox.js. The canvas's first, before this frame has changed
   // anything on the page, while the layout the browser made for the last frame still holds and costs nothing to read.)
@@ -1107,19 +1154,25 @@ function frame(now) {
   const interval = now - last;
   const dt = Math.min(0.1, interval / 1000);
   last = now;
+  frameParts.steps = 0;
+  frameParts.sim = 0;
   try {
     resolution.frame(scene, interval, adaptiveSize(state.world?.fighters.length ?? 0, Boolean(state.world?.stage)), { tiered: Boolean(state.world?.stage) });
+    // The men's picture by the device's tier and the picture's rows (crowdbatch.js applyPictureTier): a stage (Level Mode) keeps its own.
+    applyPictureTier(scene, state.world?.stage ? 'high' : pictureTier(), scene.renderer.domElement.height, FULL_MODELS.on);
+    envSetDetail(scene, PICTURE_NOW.reach);
     // The open air's own tier (env/index.js): how much grass, leaf and drift this device draws in time.
     envAdapt(scene, interval, qualityMode);
     // A V7 skin's maps by the stage's tier (render.js setSkinQuality): on 'low', no normal or roughness map.
-    setSkinQuality(state.views, state.world?.stage ? resolution.tier ?? 'high' : 'high');
+    setSkinQuality(state.views, state.world?.stage ? resolution.tier ?? 'high' : pictureTier());
     // The water on the fighters by the same tier (wetview.js): no beads on 'low', no runs on 'medium'.
-    wetTier(state.world?.stage ? resolution.tier ?? 'high' : qualityMode === 'low' ? 'low' : 'high');
+    wetTier(state.world?.stage ? resolution.tier ?? 'high' : pictureTier());
     // The blood's budgets by the tier (bloodview.js): fewer drops, stains and pools on 'medium' and 'low'.
     goreTier(scene, combatFxTier());
     markTier(combatFxTier());
     // A big moment slows the simulation, not the drawing.
     buildQueuedViews();
+    keepPlayedFull();
     // While an army is still being drawn, the fight waits for it.
     // (A hit-stop of the player's blow is the frame's pace too, hitfeel.js: the physics step is never changed, and the
     // test hooks, boxer.advance and boxer.playFrames, never have one.)
@@ -1131,11 +1184,17 @@ function frame(now) {
     if (bootScreen && state.world && bootLinking()) return;
     // (The graphics card's own time for the drawing, where the browser has a timer: the adaptive resolution's measure of the pixels' cost.)
     resolution.gpuBegin(scene.renderer);
+    const drawing = performance.now();
+    frameParts.render = 0;
     try {
       draw(dt);
     } finally {
       resolution.gpuEnd();
     }
+    // (This frame's parts, for the profiling tools: boxer.frameLog.)
+    const drawn = performance.now();
+    frameLog.push([drawn, interval, frameParts.steps, frameParts.sim, drawn - drawing - frameParts.render, frameParts.render, drawn - started]);
+    if (frameLog.length > FRAME_LOG_SIZE) frameLog.shift();
     // The page's boot screen (index.html) away once the first frame is drawn under the menu.
     if (bootScreen && state.world) {
       bootScreen.remove();
@@ -1197,7 +1256,8 @@ function audioScene() {
     strike: dunnottar ? stormLastStrike() : null,
   });
   Object.assign(audioInfo.ambience, {
-    place: scene.place,
+    // (Behind the menus, the arena's crowd as when its bout ran there: nothing is drawn, but the menus keep their sound.)
+    place: menuIdle() ? 'colosseum' : scene.place,
     // The storm's rain, as hard as its look draws it (a look of no rain to speak of is dry).
     rain: look?.rain ? (look.rain.opacity > 0.12 ? look.rain.share : 0) : 0,
     night: scene.place === 'port' || stormLook() === 'squall' && dunnottar,
@@ -1234,6 +1294,12 @@ let detailPinned = null;
 // Each tick's steps and ms (boxer.tickLog: the spread of the simulation's cost over frames, for the profiling tools), the last TICK_LOG_SIZE.
 const TICK_LOG_SIZE = 4096;
 const tickLog = [];
+// Each frame's parts (boxer.frameLog, for tools/mobilebench.mjs): [time, ms since the frame before, steps, simulation ms, views ms (the
+// drawing-side work on the page before the picture is submitted), render ms (the scene's own draw: the calls submitted, not the card's time),
+// the page's whole work ms], the last FRAME_LOG_SIZE; `frameParts` is the frame in hand.
+const FRAME_LOG_SIZE = 8192;
+const frameLog = [];
+const frameParts = { steps: 0, sim: 0, render: 0 };
 
 function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   // The training yard begins again when a man in it is out (between frames: never while one is drawn).
@@ -1262,6 +1328,8 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   // (Over real time between frames, not the world's: a battle that cannot keep up runs slower than real time.)
   const now = performance.now();
   tickLog.push([now, steps, now - started]);
+  frameParts.steps += steps;
+  frameParts.sim += now - started;
   if (tickLog.length > TICK_LOG_SIZE) tickLog.shift();
   consumeEvents();
   keepHandOff(state.world);
@@ -1389,6 +1457,25 @@ function sideName(corner) {
   return name || t(corner === 'red' ? 'fight.redTeam' : 'fight.blueTeam');
 }
 
+/**
+ * The corner the player fights for in Battle Mode (his side: ours drawn blue, theirs red, emblems.js sideHue), or null in a
+ * battle only watched (each side its own corner's colour).
+ */
+const usCorner = () => (state.mode === 'play' && state.world?.battleMode ? state.playSide : null);
+
+// Each battle's sides' factions (for their emblems): the custom battle's own, else the faction most of a side's men are of.
+const sideFactionsOf = new WeakMap();
+function battleFactions(world) {
+  if (!world?.battleMode) return null;
+  let factions = sideFactionsOf.get(world);
+  if (!factions) {
+    const level = levelNow();
+    factions = Object.fromEntries(['red', 'blue'].map((corner) => [corner, level?.factions?.[corner] ?? sideFactionOf(world.fighters.filter((fighter) => fighter.corner === corner).map((fighter) => fighter.body.inputs))]));
+    sideFactionsOf.set(world, factions);
+  }
+  return factions;
+}
+
 /** An element with a class and its text (or children). */
 function summaryEl(tag, className, content = '') {
   const el = document.createElement(tag);
@@ -1419,39 +1506,62 @@ function showSummary(world, verdict) {
   const title = state.scenario ? tname(levelNow()?.title) : null;
   $('#banner-eyebrow').textContent = [title, clock(world.time), verdict.how === 'time' ? t('fight.timeUp') : null].filter(Boolean).join(SEP);
   $('#banner-eyebrow').hidden = false;
-  if (winner) $('#banner-text').replaceChildren(summaryEl('span', `summary-winner ${winner}`, names[winner]), t('fight.holdField'));
+  // Each side in its colour: ours blue and theirs red with a side played, each its corner's when only watched (emblems.js).
+  const us = usCorner();
+  const hue = (corner) => sideHue(corner, us);
+  if (winner) $('#banner-text').replaceChildren(summaryEl('span', `summary-winner ${hue(winner)}`, names[winner]), t('fight.holdField'));
   else $('#banner-text').replaceChildren(t('fight.drawnField'));
   const won = (corner) => (corner === winner ? ' won' : '');
   // The brief: a line a side, what it lost (a nought left out; nothing lost, "unbroken").
   const brief = summaryEl('div', 'summary-brief', ['red', 'blue'].map((corner) => {
     const lost = [['killed', t('fight.brief.killed')], ['wounded', t('fight.brief.wounded')], ['fled', t('fight.brief.fled')]].filter(([field]) => tally[corner][field] > 0);
     return summaryEl('div', 'brief-side', [
-      summaryEl('span', `brief-name ${corner}${won(corner)}`, names[corner]),
+      summaryEl('span', `brief-name ${hue(corner)}${won(corner)}`, names[corner]),
       summaryEl('span', 'brief-figures', lost.length ? lost.map(([field, label]) => `${tally[corner][field]} ${label}`).join(SEP) : t('fight.brief.unbroken')),
     ]);
   }));
   // The tally: each side's figures either side of the labels down the middle, the winner's column the brighter, a nought faint.
-  const cells = [summaryEl('span', `tally-side red${won('red')}`, names.red), summaryEl('span', 'tally-label', ''), summaryEl('span', `tally-side blue${won('blue')}`, names.blue)];
-  const figure = (corner, field) => summaryEl('b', `tally-figure ${corner}${won(corner)}${tally[corner][field] ? '' : ' nil'}`, String(tally[corner][field]));
+  const cells = [summaryEl('span', `tally-side ${hue('red')}${won('red')}`, names.red), summaryEl('span', 'tally-label', ''), summaryEl('span', `tally-side ${hue('blue')}${won('blue')}`, names.blue)];
+  const figure = (corner, field) => summaryEl('b', `tally-figure ${hue(corner)}${won(corner)}${tally[corner][field] ? '' : ' nil'}`, String(tally[corner][field]));
   for (const [field, label] of tallyRows(tally)) cells.push(figure('red', field), summaryEl('span', 'tally-label', label), figure('blue', field));
   const verdictLine = loser
-    ? summaryEl('div', 'summary-verdict', [summaryEl('span', loser, names[loser]), ` ${howBeaten(tally[loser])}`])
+    ? summaryEl('div', 'summary-verdict', [summaryEl('span', hue(loser), names[loser]), ` ${howBeaten(tally[loser])}`])
     : summaryEl('div', 'summary-verdict', t('fight.neitherBroke'));
   const full = [verdictLine, summaryEl('div', 'tally', cells)];
   const facts = notableFacts(world);
   if (facts.length) {
     full.push(summaryEl('div', 'summary-facts', facts.map((fact) => summaryEl('span', 'summary-fact', fact.who
-      ? [summaryEl('span', 'fact-label', fact.label), summaryEl('b', fact.who.corner, tname(fact.name)), summaryEl('b', '', String(fact.count))]
+      ? [summaryEl('span', 'fact-label', fact.label), summaryEl('b', hue(fact.who.corner), tname(fact.name)), summaryEl('b', '', String(fact.count))]
       : [summaryEl('span', 'fact-label', fact.label), summaryEl('b', '', String(fact.count))]))));
   }
   $('#battle-summary').replaceChildren(brief, summaryEl('div', 'summary-full', full));
+  $('#summary-emblems')?.remove();
+  $('#banner-text').before(summaryEmblems(world, winner, hue));
   $('#battle-summary').hidden = false;
   $('#banner').classList.add('summary-mode');
   $('#banner').classList.remove('expanded');
 }
 
+/**
+ * Both sides' emblems over the headline, each ringed in its side's colour (ours blue, theirs red): the winner's large, in a
+ * gilt glow between laurels; the loser's small and dimmed; a draw, both alike. In the order of the tally's columns.
+ */
+function summaryEmblems(world, winner, hue) {
+  const factions = battleFactions(world) ?? {};
+  const row = summaryEl('div', 'summary-emblems');
+  row.id = 'summary-emblems';
+  for (const corner of ['red', 'blue']) {
+    const fate = winner === corner ? 'won' : winner ? 'lost' : '';
+    const emblem = factionEmblem(factions[corner], { ring: hue(corner), className: fate });
+    if (!emblem) continue;
+    row.append(fate === 'won' ? summaryEl('span', 'laurel', [emblem]) : emblem);
+  }
+  return row;
+}
+
 /** The banner back to a plain one (a duel's). */
 function hideSummary() {
+  $('#summary-emblems')?.remove();
   if (!$('#banner-eyebrow').hidden) bannerRedraw = null;
   $('#banner').classList.remove('summary-mode', 'expanded');
   $('#banner-eyebrow').hidden = true;
@@ -1831,6 +1941,7 @@ function drawWorld(dt, drawIt = true) {
   const duel = world.fighters.length <= 2;
   for (const fighter of world.fighters) drawnOf(fighter).softSwing = Boolean(fighter.player) || duel;
   for (const view of state.horseViews ?? []) updateHorseView(view, world, state.paused ? 0 : dt * state.speed * fightPace());
+  selectHorseDraw(scene, state.horseViews);
   keepNearFaces();
   const safe = safeMen(world, followed);
   selectCrowdDraw(scene, state.views, safe, world.stage ? STAGE_CROWD_VIEW : CROWD_VIEW);
@@ -1876,10 +1987,11 @@ function drawWorld(dt, drawIt = true) {
   }
   updateProps(scene, state.views, world);
   updateDebris(scene, world);
+  // (Before the batches are ended: every arrow is a copy in its kind's batch.)
+  updateArrows(scene, world);
   endCrowdBatches(scene);
   // The far men's batches filled from their bones, posed above (crowdbatch.js).
   fillCrowdBodies(scene, CROWD_BATCH_PAINT);
-  updateArrows(scene, world);
   updateNets(scene, world, dt * (state.paused ? 0 : state.speed));
   updateThrown(scene, world);
   updateArtillery(scene, world);
@@ -1903,11 +2015,11 @@ function drawWorld(dt, drawIt = true) {
   fightMarksClock += dt * (state.paused ? 0 : state.speed * fightPace());
   fightMarks.update(state.mode === 'play' ? world : null, fightMarksClock);
   // (Not over a story scene's figures: nobody there leads a side.)
-  generalMarks.update(story.filming ? null : world);
+  generalMarks.update(story.filming ? null : world, { us: usCorner(), factions: battleFactions(world) });
   // (The toggle only where the rings belong; the rings only when it is on.)
   const battleRings = ringsBelong(world, { filming: story.filming });
   ringToggle.show(battleRings);
-  sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt });
+  sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt, us: usCorner() });
   // The red "!" over a man whose blow at the man played cannot be deflected (perilmark.js).
   perilMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
   // The red dot on the face of a man broken open by the player's big deflect: his to execute (executemark.js).
@@ -1917,7 +2029,9 @@ function drawWorld(dt, drawIt = true) {
   storyPlaceMark.update(world, state.game === 'story' ? story.placeMark() : null);
   // A cut-off piece's program (its man's material, unskinned) built while he is new, not on the frame of the cut (render.js warmSevered).
   warmSevered(scene, state.views);
+  const submitted = performance.now();
   if (drawIt) render(scene);
+  frameParts.render += performance.now() - submitted;
   updateIcons(state.drama, scene, world, canvas, realSeconds());
   renderHud();
   fightControls.update();
@@ -2042,6 +2156,12 @@ function renderHud() {
     const general = card.querySelector('.gen');
     const commands = mine && isCommander(world, fighter);
     if (general.hidden === commands) general.hidden = !commands;
+    // (His faction's emblem in our blue ring where the crown was, emblems.js; the crown where his faction is not known.)
+    const faction = commands ? battleFactions(world)?.[corner] ?? null : null;
+    if (commands && general.dataset.faction !== String(faction)) {
+      general.dataset.faction = String(faction);
+      general.querySelector('.gen-mark').innerHTML = emblemHtml(faction, { ring: 'blue' }) || uiIconHtml('crown', 'glyph label-glyph');
+    }
     // The sandbox shows each lead's fighting rating (roster.js: ∝ inferred K/D; Maximus is 100).
     const rating = state.game === 'sandbox' ? ratingOf(fighter.body.inputs) : null;
     hudText(card.querySelector('.name'), rating ? `${tname(fighter.body.inputs.name)} · ${rating}` : tname(fighter.body.inputs.name));
@@ -2100,6 +2220,11 @@ function hudText(element, text) {
 
 // A fight-log line's drawn mark (uiicons.js), by name.
 const logIcon = (name) => uiIconHtml(name, 'glyph log-glyph');
+// A general's mark in the log: his side's faction emblem ringed in its colour (ours blue, theirs red), else the crown.
+const generalLogMark = (world, id) => {
+  const corner = world.fighters[id]?.corner;
+  return emblemHtml(battleFactions(world)?.[corner], { ring: sideHue(corner, usCorner()), className: 'log-emblem' }) || logIcon('crown');
+};
 
 function logEvent(event) {
   const world = state.world;
@@ -2137,8 +2262,8 @@ function logEvent(event) {
   else if (event.kind === 'quiverEmpty' || event.kind === 'ammoEmpty' || event.kind === 'resupplied') text = `${logIcon(event.kind === 'resupplied' ? 'crate' : 'bow')} ${who(event.fighter)}${tail()}`;
   else if (event.kind === 'arrow') text = `${logIcon('bow')} ${who(event.attacker)} → ${who(event.defender)}${tail()}`;
   else if (event.kind === 'shot') text = `${logIcon('gun')} ${who(event.attacker)} ${L('fires', '开火')}${event.defender !== undefined ? ` → ${who(event.defender)}` : ''}${tail()}`;
-  else if (event.kind === 'generalFell') text = `${logIcon('crown')} ${L(`${who(event.fighter)}, the ${world.fighters[event.fighter].corner} general, has fallen`, `${L('', world.fighters[event.fighter].corner === 'red' ? '红方' : '蓝方')}主将 ${who(event.fighter)} 阵亡`)}`;
-  else if (event.kind === 'newGeneral') text = `${logIcon('crown')} ${L(`${who(event.fighter)} takes command`, `${who(event.fighter)} 接掌指挥`)}`;
+  else if (event.kind === 'generalFell') text = `${generalLogMark(world, event.fighter)} ${L(`${who(event.fighter)}, the ${world.fighters[event.fighter].corner} general, has fallen`, `${L('', world.fighters[event.fighter].corner === 'red' ? '红方' : '蓝方')}主将 ${who(event.fighter)} 阵亡`)}`;
+  else if (event.kind === 'newGeneral') text = `${generalLogMark(world, event.fighter)} ${L(`${who(event.fighter)} takes command`, `${who(event.fighter)} 接掌指挥`)}`;
   else if (event.kind === 'panic' || event.kind === 'rally') text = `${logIcon(event.kind === 'panic' ? 'panic' : 'flame')} ${who(event.fighter)} ${fx()}`;
   else if (event.kind === 'staggered') text = `${logIcon('reel')} ${L(`${who(event.fighter)} staggers`, `${who(event.fighter)} 踉跄`)}${tail()}`;
   else if (event.kind === 'killed' || event.kind === 'died') text = `${logIcon('skull')} ${who(event.fighter)}${tail()}`;
@@ -3011,6 +3136,10 @@ function buildCornerForm(corner) {
   // also has the Dunnottar cast, the Forger first.
   const presetSelect = form.querySelector('.preset');
   const groupSelect = form.querySelector('.preset-group');
+  // The faction chosen's emblem beside its list (emblems.js: an option cannot show a picture).
+  const badge = Object.assign(document.createElement('span'), { className: 'preset-emblem' });
+  groupSelect.before(badge);
+  const showBadge = () => badge.replaceChildren(...[factionEmblem(groupSelect.value)].filter(Boolean));
   const characters = builderCharacters();
   const levelGroup = corner === 'hero' ? [{ group: 'level', option: keyedOption('builder.dunnottarCast', 'level') }] : [];
   // (Two levels, factions.js: each region a group, its factions under it.)
@@ -3043,10 +3172,11 @@ function buildCornerForm(corner) {
     const group = key ? groupOf(key) : groupSelect.value || groupSelect.options[0]?.value;
     groupSelect.value = group;
     fillPresets(group);
+    showBadge();
     if (!key) presetSelect.prepend(keyedOption('builder.ownPick', ''));
     presetSelect.value = key ?? '';
   };
-  groupSelect.addEventListener('change', () => applyPreset(membersOf(groupSelect.value)[0].key));
+  groupSelect.addEventListener('change', () => { showBadge(); applyPreset(membersOf(groupSelect.value)[0].key); });
   presetSelect.addEventListener('change', () => { if (presetSelect.value) applyPreset(presetSelect.value); });
   const fields = form.querySelector('.fields');
   fields.replaceChildren(...FIELDS.map((field) => {
@@ -3576,19 +3706,47 @@ function takeSide(side) {
   }
 }
 
-/** The fight behind the menus: two random gladiators in the Colosseum, one after another. */
-function attract() {
-  runSteps(attractSteps());
-}
-
-function* attractSteps() {
+/**
+ * Back at the menus: no world built or drawn behind them (the user's call, 2026-11-30: the bout that ran behind every menu cost
+ * a whole fight's simulation and drawing). The world left is let go for an empty one (what reads state.world finds one, with
+ * nobody in it), its men's models freed, the scene put on the ring (render.js releaseOldPlaces then lets the Colosseum go and
+ * keeps a battle's place as before); the frame loop draws and steps nothing while a menu is up (menuIdle), and the menus'
+ * picture is the posters' (menubackdrop.js). The character creator's preview builds its one man when it opens (preview).
+ */
+function enterMenuIdle() {
   if (state.mode === 'play') $('#modes button[data-value="watch"]').click();
   // Back at the menus: the next part of the game entered asks for a side again.
   state.sideAsked = false;
   $('#side-pick').hidden = true;
-  yield* matchSteps({ red: [randomGladiator()], blue: [randomGladiator()], place: 'colosseum', game: 'home', next: { text: t('fight.nextBout'), textKey: 'fight.nextBout', run: attract } });
-  Object.assign(scene.orbit, { distance: 4.6, pitch: 0.12 });
+  setGame('home');
+  leaveStage();
+  state.scenario = null;
+  state.muster = null;
+  state.recorder = null;
+  state.world = createWorld([], { seed: state.seed });
+  state.before = null;
+  state.accumulator = 0;
+  clearGore(scene);
+  rebuildViews();
+  setPlace(scene, 'ring', PLACE_ARENAS.ring);
+  document.body.dataset.place = 'ring';
+  document.body.classList.remove('sheet');
+  state.finishedAt = null;
+  state.eventCursor = 0;
+  resetDrama(state.drama);
+  resetChargeFeel();
+  hideSummary();
+  $('#banner').hidden = true;
+  $('#log').replaceChildren();
+  state.paused = true;
+  menuBackdrop.update();
 }
+
+/** A menu up with nothing behind it to draw: the home and the screens from it, the story's screen; not the creator's preview (the wizard). */
+const menuIdle = () => state.game === 'home' && document.body.dataset.overlay !== 'wizard';
+
+// (Behind the creator too: its preview is only its box.)
+const menuBackdrop = installMenuBackdrop($('.arena'), { shown: () => state.game === 'home' });
 
 /** Into a battle: the level's own, or as set up (`setup`, muster.js); a setup that chose the man played goes straight to him. */
 function enterLevel(key, setup = null) {
@@ -4762,16 +4920,17 @@ function drawHeroFigure(inputs) {
   return out;
 }
 
-/** The character creator's fighter: standing alone, facing the camera, to one side of the panel. */
+/**
+ * The character creator's fighter: standing alone, facing the camera, in the framed box beside the panel (boxer.css: the
+ * canvas is drawn only that size while the wizard is up, above the panel on a phone; the only 3D drawn in the menus).
+ */
 function preview(inputs, event) {
   const place = event === 'boxing' ? 'ring' : 'colosseum';
-  const wide = innerWidth > 760;
   state.world = createWorld([{ inputs: normaliseInputs(structuredClone(inputs)), corner: 'red' }], { seed: 3, arena: PLACE_ARENAS[place] });
   clearGore(scene);
   setPlace(scene, place, PLACE_ARENAS[place]);
   const fighter = state.world.fighters[0];
-  // +z is screen left: on a wide screen the panel is on the left, so the fighter goes right.
-  placeFighter(fighter, 0, wide ? -0.75 : 0);
+  placeFighter(fighter, 0, 0);
   fighter.handsDown = true;
   fighter.yaw = -0.5;
   advance(state.world, 0.6, null, STEP);
@@ -4781,11 +4940,12 @@ function preview(inputs, event) {
   resetDrama(state.drama);
   resetChargeFeel();
   rebuildViews();
-  // On a phone the panel fills the lower part, so the camera stands back and
-  // aims below the feet: the whole fighter sits in the top third.
-  Object.assign(scene.orbit, { distance: wide ? 4.2 : 7, pitch: 0.08, yaw: 0.15 });
-  scene.orbit.target.set(0, wide ? 1 : -0.8, 0);
+  // The whole man in the box, head to feet (the camera's 40° sees about 2.5 m at this distance).
+  Object.assign(scene.orbit, { distance: 3.5, pitch: 0.08, yaw: 0.15 });
+  scene.orbit.target.set(0, 0.95, 0);
   document.body.classList.add('sheet');
+  // (The canvas has just taken the box's size: the picture made to fit it at once, not at the next resize.)
+  fit();
 }
 
 
@@ -4919,6 +5079,8 @@ function fit() {
 window.addEventListener('resize', fit);
 // The footer wraps to more rows in some modes (the sandbox's): what sits above it follows.
 new ResizeObserver(fit).observe($('.controls'));
+// The canvas itself: the creator's framed box and back to the whole screen (boxer.css).
+new ResizeObserver(fit).observe(canvas);
 buildCornerForm('red');
 buildCornerForm('blue');
 buildCornerForm('hero');
@@ -4942,11 +5104,13 @@ const stageLoadInfo = () => ({ kicker: tname(STAGE_ONE.chapter), title: tname(ST
 const nextLoadInfo = () => (state.scenario ? levelLoadInfo(state.scenario, state.muster) : state.world?.stage ? stageLoadInfo() : { title: t('load.loading') });
 
 // What the menus call (also the tests' way in as the menus go: boxer.menuGame). Each way into play goes behind the loading
-// screen (loadInto); the fight behind the menus is built after the menu is up (quiet).
+// screen (loadInto); behind the menus nothing is built (enterMenuIdle: the posters' picture instead).
 const menuGame = {
   intro: (then) => playIntro(introStage, then),
-  // (The first, as the page opens, at once: the page's start goes on with the world there.)
-  attract: () => (state.world ? loadInto(null, attractSteps, { quiet: true }) : attract()),
+  // (A load in hand is let finish, as before.)
+  attract: () => {
+    if (!loading) enterMenuIdle();
+  },
   match: (setup) => loadInto(matchLoadInfo(setup), () => matchSteps(setup)),
   sandbox: () => loadInto({ title: t('menu.home.sandbox.title') }, enterSandboxSteps),
   level: (key, setup = null) => loadInto(levelLoadInfo(key, setup), () => enterLevelSteps(key, setup)),
@@ -5299,6 +5463,36 @@ const boxer = window.boxer = {
     if (clear) tickLog.length = 0;
     return kept;
   },
+  // Each frame's [time, interval ms, steps, simulation ms, views ms, render ms, work ms] (the last 8192); `clear` empties it after reading.
+  frameLog: (clear) => {
+    const kept = frameLog.slice();
+    if (clear) frameLog.length = 0;
+    return kept;
+  },
+  // A custom battle made and entered from code, watched (or played as `side`), the same each time for the same `seed` (tools/mobilebench.mjs,
+  // shots): `men` a side of each of `factions` on `map` (custombattle.js CUSTOM_BATTLE.maps), each a random army rolled from the seed at `tier`,
+  // its `horse` men farthest out on the flanks changed for its first mounted units (a random army has few riders or none).
+  // Returns how many stand on each side, how many ride and how many shoot.
+  customBattle: ({ map = CUSTOM_BATTLE.first.map, factions = CUSTOM_BATTLE.first.factions, men = 50, horse = 0, tier = CUSTOM_BATTLE.first.tier, seed = 1, side = 'watch' } = {}) => {
+    skipIntro();
+    menus.close();
+    const sides = Object.fromEntries(['red', 'blue'].map((corner, index) => {
+      const made = freshSide(map, factions[corner], corner, { men, tier, seed: seed * 2 + index });
+      const riders = customUnitsOf(factions[corner]).filter((unit) => unit.mounted);
+      const flanks = made.men.map((man, at) => at).filter((at) => !made.men[at].leads).sort((a, b) => Math.abs(made.men[b].at[1]) - Math.abs(made.men[a].at[1]));
+      if (riders.length) flanks.slice(0, horse).forEach((at, nth) => { made.men[at] = { ...made.men[at], unit: riders[nth % Math.min(3, riders.length)].id }; });
+      return [corner, made];
+    }));
+    const battle = settleBattle({ map, factions, sides, lead: null, tier });
+    // (The bout's own seed: newBoutSteps takes the next one.)
+    state.seed = seed - 1;
+    state.sideAsked = false;
+    enterLevel(CUSTOM_BATTLE.key, customSetup(battle));
+    if (!$('#side-pick').hidden) $(`#side-pick [data-side="${side}"]`).click();
+    boxer.finishBuilding();
+    const fighters = state.world.fighters;
+    return { men: fighters.length, red: fighters.filter((fighter) => fighter.corner === 'red').length, mounted: fighters.filter((fighter) => isMounted(fighter.body.inputs)).length, shooters: fighters.filter((fighter) => STYLES[fighter.style]?.ranged).length };
+  },
   // A large battle's circle of men in full (detailload.js): the share now, the modelled cost a step (smoothed, ms of the
   // reference machine), the step's counts and the quality its budget is read by. `detailLoad(share)` holds a share (1: never
   // shrunk), null lets the cost model choose again.
@@ -5330,6 +5524,17 @@ const boxer = window.boxer = {
   env: (on) => {
     if (on !== undefined) envSetEnabled(scene, on);
     return envInfo(scene);
+  },
+  // The device's class (deviceclass.js): what it was taken for and why, the tier its men are drawn on now and with what share of the
+  // written reaches; `deviceClass('phone' | 'tablet' | 'desktop')` puts a class on by hand (null: back to the device's own).
+  deviceClass: (kind) => {
+    if (kind !== undefined) {
+      device = deviceClassOf(deviceSignals, kind);
+      Object.assign(resolutionConfig, { battleRatioMost: device.battleRatioMost, minRows: device.minRows });
+      envSetDevice(scene, device);
+      holdQuality(scene);
+    }
+    return { ...device, signals: deviceSignals, picture: { ...PICTURE_NOW }, tier: pictureTier() };
   },
   // The quality of the stage's picture: 'auto' (a ladder of pixels and tiers walked by the frame times), 'high' (everything, full pixels) or 'low' (the cheapest
   // picture, the fewest pixels); remembered. No argument: what it is doing now ({ mode, tier, ratio, ... }).

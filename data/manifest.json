@@ -216,8 +216,8 @@
    "tables": [
     "WARRIORS"
    ],
-   "bytes": 85152,
-   "sha256": "6a902f4623e23de6",
+   "bytes": 85132,
+   "sha256": "485f0de7ad94a276",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []

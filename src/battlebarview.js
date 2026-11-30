@@ -1,5 +1,5 @@
-// Battle Mode's strength bar on the page (spec goal 7, mock-up E): across the top, the player's side on the left in its own
-// colour and the enemy's on the right; above the bar each side's name and its men at the start (YOU and ENEMY at the ends),
+// Battle Mode's strength bar on the page (spec goal 7, mock-up E): across the top, the player's side on the left in blue (ours
+// blue, theirs red; watched, each its corner's colour) and the enemy's on the right; above the bar each side's name and its men at the start (YOU and ENEMY at the ends),
 // under it each side's fit and lost, and the player's own kills under the front. The numbers are battlebar.js's; here only
 // the drawing. It is drawn every frame, so each piece of text or width is written only when it has changed: a write to the
 // page, even of the same thing, makes the next frame lay the page out again.
@@ -7,6 +7,7 @@
 import { t } from './i18n.js';
 import { uiIconHtml } from './uiicons.js';
 import { barLayout } from './battlebar.js';
+import { sideHue } from './emblems.js';
 
 const MARKUP = `
   <div class="sb-row sb-ends">
@@ -64,8 +65,10 @@ export function installBattleBar(root) {
       shown(root, true);
       const { mine, theirs, kills } = counts;
       const theirCorner = mineCorner === 'red' ? 'blue' : 'red';
-      style(root, '--mine', `var(--${mineCorner})`);
-      style(root, '--theirs', `var(--${theirCorner})`);
+      // Ours blue and theirs red while a man is played (emblems.js sideHue, as the side rings); watched, each its corner's.
+      const us = playing ? mineCorner : null;
+      style(root, '--mine', `var(--${sideHue(mineCorner, us)})`);
+      style(root, '--theirs', `var(--${sideHue(theirCorner, us)})`);
       text(el.you, playing ? t('bar.you') : '');
       text(el.mineName, `${names.mine} · ${mine.start}`);
       text(el.foeName, `${theirs.start} · ${names.theirs}`);

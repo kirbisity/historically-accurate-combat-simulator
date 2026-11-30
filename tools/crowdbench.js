@@ -5,6 +5,9 @@
 //
 // Usage: node --expose-gc tools/crowdbench.js <N> [seconds=20] [flags]
 //   --scenario=sarhu|wokou|...   a set battle's own cast scaled to N men (tools/simcases.js scaledBattle; sarhu by default)
+//   --scenario=S1|S3             the phone bench's battles (tools/mobilebench.mjs: 51 v 51 on the open field, England and
+//                                Japan, twelve horse; the same of Ming and Jurchen on the Sarhu hills), watched as it watches
+//                                them, or with --play the red general played (standing, or fighting with --autopilot)
 //   --scenario=custom            a custom battle on the open field as the page fights one (sim.js createSim: Battle Mode's
 //                                generals and guards, the large-battle tiers past CUSTOM_BATTLE.tableFrom men), each side
 //                                N/2 men of its faction in the shares of --mix
@@ -49,7 +52,7 @@ const { STYLES } = await imp('moves.js');
 const physics = await imp('physics.js');
 const { createSim, newCommand, thinkStep, worldHash, SIM_STEP } = await imp('sim.js');
 const { newOrders } = await imp('control.js');
-const { CUSTOM_BATTLE, customLevel, customSetup, customUnitsOf, settleBattle } = await imp('custombattle.js');
+const { CUSTOM_BATTLE, customLevel, customSetup, customUnitsOf, freshSide, settleBattle } = await imp('custombattle.js');
 const { drawUp, leadOf, musterLevel } = await imp('muster.js');
 const { scaledBattle } = await import(new URL('./simcases.js', import.meta.url).href);
 
@@ -90,6 +93,32 @@ function customWorld() {
   return { world, played: leadOf(world.fighters, 'red', 0).id, camera: level.camera };
 }
 
+// The phone bench's own battles (tools/mobilebench.mjs SCENARIOS, made as main.js boxer.customBattle makes them): 47 a side
+// rolled as random armies from the seed, the six farthest out on each flank changed for the faction's first mounted units,
+// each general's guards added on top (51 a side); watched, as that bench watches them, unless --play.
+const MOBILE = {
+  S1: { map: 'field', factions: { red: 'england', blue: 'japanese' }, men: 47, horse: 6 },
+  S3: { map: 'sarhu', factions: { red: 'ming', blue: 'jurchen' }, men: 47, horse: 6 },
+};
+function mobileWorld(spec) {
+  const { map, factions, men, horse } = spec;
+  const sides = Object.fromEntries(['red', 'blue'].map((corner, index) => {
+    const made = freshSide(map, factions[corner], corner, { men, tier: CUSTOM_BATTLE.first.tier, seed: seed * 2 + index });
+    const riders = customUnitsOf(factions[corner]).filter((unit) => unit.mounted);
+    const flanks = made.men.map((man, at) => at).filter((at) => !made.men[at].leads).sort((a, b) => Math.abs(made.men[b].at[1]) - Math.abs(made.men[a].at[1]));
+    if (riders.length) flanks.slice(0, horse).forEach((at, nth) => { made.men[at] = { ...made.men[at], unit: riders[nth % Math.min(3, riders.length)].id }; });
+    return [corner, made];
+  }));
+  const battle = settleBattle({ map, factions, sides, lead: null, tier: CUSTOM_BATTLE.first.tier });
+  const muster = customSetup(battle);
+  if (option('setup-out', null)) writeFileSync(option('setup-out', null), JSON.stringify(muster));
+  const level = musterLevel(customLevel(battle), muster);
+  const cast = level.cast();
+  const entries = [...cast.red.map((inputs) => ({ inputs, corner: 'red' })), ...cast.blue.map((inputs) => ({ inputs, corner: 'blue' }))];
+  const world = createSim({ entries, seed, place: level.scene, general: { corner: 'red', index: 0 }, battleMode: true, scenario: CUSTOM_BATTLE.key, muster, simQuality: option('quality', 'high') }, level);
+  return { world, played: leadOf(world.fighters, 'red', 0).id, camera: level.camera };
+}
+
 function setWorld() {
   const world = scaledBattle(scenario, N, seed);
   if (flag('large')) world.largeBattle = true;
@@ -98,7 +127,7 @@ function setWorld() {
 }
 
 const t0 = performance.now();
-const { world, played, camera } = scenario === 'custom' ? customWorld() : setWorld();
+const { world, played, camera } = MOBILE[scenario] ? mobileWorld(MOBILE[scenario]) : scenario === 'custom' ? customWorld() : setWorld();
 const buildMs = performance.now() - t0;
 const after = mem();
 
@@ -125,7 +154,7 @@ function viewOf(man) {
   return { eye: [x - ahead[0] * VIEW.followBack, z - ahead[1] * VIEW.followBack], ahead, half: VIEW.half, at: [x, z] };
 }
 
-const watch = flag('watch');
+const watch = flag('watch') || (Boolean(MOBILE[scenario]) && !flag('play'));
 const noAi = flag('no-ai');
 const command = newCommand();
 const orders = newOrders();

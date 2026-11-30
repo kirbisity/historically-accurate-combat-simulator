@@ -14,11 +14,14 @@ import { openInfoPop, withInfo } from './infopop.js';
 import { originOf, REGION_ORIGINS, regionName, regionTone, setShade, settleOrigin, skinShadeOf, toneSpan } from './faceregions.js';
 import { photoFaceRegions } from './photoface.js';
 import { battleOf, SCENARIOS } from './scenarios.js';
-import { addBattleThumb } from './battlethumbs.js';
+import { addBattleThumb, battleThumbUrl } from './battlethumbs.js';
+import { battleBranches } from './battlebranches.js';
+import { tutorialDone } from './tutorial.js';
 import { musterScreen } from './musterview.js';
 import { customBattleScreen } from './custombattleview.js';
 import { CUSTOM_BATTLE, kitKindsOf } from './custombattle.js';
 import { POLITIES, politiesIn, polityKey, polityOfMan, FACTION_REGIONS, REGION_KEYS } from './factions.js';
+import { factionEmblem, regionEmblem } from './emblems.js';
 import { CARDS, cardsOf, lineShown, ratingOf, starsOf, styleName } from './roster.js';
 import { WEAPONS } from './weapons.js';
 import { randomPair } from './randomfight.js';
@@ -117,11 +120,11 @@ function screen(id, title, subtitle, onBack) {
  * A choice: glyph (the name of its drawn icon), kicker and title, kept small (its line of text is its tooltip, and a battle's whole story is behind
  * its info button: `withStory`). Without `onClick`, not open yet: shown, dimmed, and saying so.
  */
-function choice({ glyph, kicker, title, text, onClick, tone = '' }) {
+function choice({ glyph, kicker, title, text, onClick, tone = '', quiet = false }) {
   const open = Boolean(onClick);
   return el('button', { className: `choice ${tone}${open ? '' : ' soon'}`, type: 'button', title: text ?? '', onclick: onClick ?? null, ariaDisabled: open ? null : 'true' },
     uiIcon(glyph),
-    el('span', { className: 'words' }, kicker ? el('em', { textContent: kicker }) : null, el('b', { textContent: title }), text ? el('span', { className: 'note', textContent: text }) : null));
+    el('span', { className: 'words' }, kicker ? el('em', { textContent: kicker }) : null, el('b', { textContent: title }), text && !quiet ? el('span', { className: 'note', textContent: text }) : null));
 }
 
 /** A choice with its story (`title`, `kicker`, the paragraphs of `lines`) a tap away behind its info button (infopop.js). */
@@ -351,25 +354,88 @@ export function installMenus(game) {
   }
 
   // ---- Battle Mode: the levels --------------------------------------------------
-  // A battle is one tap from here as the level has it; its Set up button opens the setup (musterview.js): the armies, their order, the man played;
-  // behind its info button its story. The custom battle first (custombattleview.js): the player's own ground, sides and men.
+  // Two levels: the wars (battlebranches.js), below the custom battle and the tutorial, and a war's battles. A battle is one tap from
+  // there as the level has it; its Set up button opens the setup (musterview.js): the armies, their order, the man played; behind its
+  // info button its story. The custom battle first (custombattleview.js): the player's own ground, sides and men.
+  // The war open last is kept for the session (and, as a nicety, in this browser), so Battle Mode opens on it again after a battle.
+  const BRANCH_KEY = 'gladiator.battleBranch';
+  let openBranch = (() => { try { return globalThis.localStorage?.getItem(BRANCH_KEY) ?? null; } catch { return null; } })();
+  const keepBranch = (key) => {
+    openBranch = key;
+    try { if (key) globalThis.localStorage?.setItem(BRANCH_KEY, key); else globalThis.localStorage?.removeItem(BRANCH_KEY); } catch { /* kept for the session only */ }
+  };
+  // The tutorial's part picked on its card: the yard (every control) until it is done, then the battle (a company to lead).
+  let tutorialPart = null;
+
   function levels() {
+    const branch = battleBranches().find((each) => each.key === openBranch);
+    if (branch) return branchScreen(branch);
+    keepBranch(null);
     redraw = levels;
     const body = screen('levels-screen', t('menu.home.battle.title'), t('menu.levels.lede'), home);
-    const custom = addBattleThumb(choice({ glyph: 'swords', kicker: t('menu.levels.custom.kicker'), title: tname(CUSTOM_BATTLE.title), text: t('menu.levels.custom.text'), onClick: customBattle, tone: 'gold' }), CUSTOM_BATTLE.key);
-    // The training yard: every control, one at a time.
-    const yard = choice({ glyph: 'target', kicker: t('menu.levels.yard.kicker'), title: t('menu.levels.yard.title'), text: t('menu.levels.yard.text'), onClick: () => { close(); game.tutorial(); }, tone: 'gold' });
-    const card = ([key, level]) => {
-      const play = choice({ glyph: { rebellion: 'wheat', pride: 'glove', port: 'ship', agincourt: 'bow', cerignola: 'flame', canton: 'flame', sanyuanli: 'rain', sekigahara: 'torii', pyongyang: 'pagoda', cajamarca: 'sun', zeelandia: 'anchor', nanjing: 'pagoda', wokou: 'pennon', qiJiguang: 'shield', rhodes: 'moon' }[key] ?? 'banner', kicker: tname(pick(level.place)).split(' · ').pop(), title: tname(level.title), text: pick(level.blurb), onClick: () => { close(); game.level(key); } });
+    const custom = addBattleThumb(choice({ glyph: 'swords', kicker: t('menu.levels.custom.kicker'), title: tname(CUSTOM_BATTLE.title), text: t('menu.levels.custom.text'), onClick: customBattle, tone: 'gold', quiet: true }), CUSTOM_BATTLE.key);
+    const tutorial = tutorialCard();
+    body.append(el('div', { className: 'choices levels levels-top' }, custom, tutorial), el('div', { className: 'choices levels branches' }, ...battleBranches().map(branchCard)));
+    show('levels-screen');
+  }
+
+  /** The tutorial as one card: a switch between its two parts, the yard and the battle, and one Start. */
+  function tutorialCard() {
+    tutorialPart ??= tutorialDone() ? 'battle' : 'yard';
+    const PARTS = {
+      yard: { glyph: 'target', kicker: 'menu.levels.yard.kicker', text: 'menu.levels.yard.text', start: () => game.tutorial() },
+      battle: { glyph: 'banner', kicker: 'menu.levels.battleTutorial.title', text: 'menu.levels.battleTutorial.text', start: () => game.battleTutorial() },
+    };
+    const card = el('div', { className: 'choice gold levels-tutorial' });
+    const draw = () => {
+      const part = PARTS[tutorialPart];
+      const tab = (key) => el('button', { type: 'button', className: `tutorial-part${key === tutorialPart ? ' on' : ''}`, ariaPressed: String(key === tutorialPart), textContent: t(`menu.levels.tutorial.${key}`), onclick: () => { tutorialPart = key; draw(); } });
+      card.replaceChildren(
+        uiIcon(part.glyph),
+        el('span', { className: 'words' }, el('em', { textContent: t(part.kicker) }), el('b', { textContent: t('menu.levels.yard.title') }), el('span', { className: 'note', textContent: t(part.text) })),
+        el('div', { className: 'tutorial-foot' },
+          el('div', { className: 'seg tutorial-switch', role: 'group' }, tab('yard'), tab('battle')),
+          el('button', { type: 'button', className: 'tutorial-start', textContent: t('menu.levels.tutorial.start'), onclick: () => { close(); part.start(); } })));
+    };
+    draw();
+    return card;
+  }
+
+  /** A war's card: its title, years and number of battles, its sides' emblems, and its first battle's poster (or the next one that has one). */
+  function branchCard(branch) {
+    const count = t(branch.battles.length === 1 ? 'menu.levels.count.one' : 'menu.levels.count', { n: branch.battles.length });
+    const years = pick(branch.years);
+    const card = choice({ glyph: 'banner', kicker: years || count, title: pick(branch.title), text: pick(branch.blurb), onClick: () => { keepBranch(branch.key); branchScreen(branch); }, quiet: true });
+    card.classList.add('branch-card');
+    const shown = [...branch.battles, branch.poster].filter((key) => key && battleThumbUrl(key));
+    if (shown.length) {
+      addBattleThumb(card, shown[0]);
+      const image = card.children[0];
+      let at = 0;
+      if (image?.className === 'thumb') image.onerror = () => {
+        at += 1;
+        if (at < shown.length) image.src = battleThumbUrl(shown[at]);
+        else { card.classList.remove('has-thumb'); image.remove(); }
+      };
+    }
+    card.append(el('span', { className: 'branch-emblems' }, ...branch.emblems.map((key) => factionEmblem(key))), el('span', { className: 'branch-count', textContent: count }));
+    return card;
+  }
+
+  /** A war's battles, each as its card (its poster, its story behind the info button, Set up for a battle of armies); Back to the wars. */
+  function branchScreen(branch) {
+    redraw = levels;
+    const body = screen('levels-screen', pick(branch.title), pick(branch.blurb), () => { keepBranch(null); levels(); });
+    const card = (key) => {
+      const level = SCENARIOS[key];
+      const play = choice({ glyph: { rebellion: 'wheat', pride: 'glove', port: 'ship', agincourt: 'bow', cerignola: 'flame', canton: 'flame', sanyuanli: 'rain', sekigahara: 'torii', pyongyang: 'pagoda', cajamarca: 'sun', zeelandia: 'anchor', nanjing: 'pagoda', wokou: 'pennon', qiJiguang: 'shield', rhodes: 'moon' }[key] ?? 'banner', kicker: tname(pick(level.place)).split(' · ').pop(), title: tname(level.title), text: pick(level.blurb), onClick: () => { close(); game.level(key); }, quiet: true });
       addBattleThumb(play, key);
       const told = withStory(play, { title: tname(level.title), kicker: tname(pick(level.place)), lines: [pick(level.blurb), pick(level.roster)] });
       // (The card's kicker is the date alone, to fit one line; the info button has the place too.) A battle of armies (a `cast`) can be set up; a duel cannot.
       if (!level.cast) return told;
       return el('div', { className: 'level-card' }, told, el('button', { className: 'level-setup', type: 'button', icon: 'cog', textContent: t('menu.levels.setup'), title: t('menu.levels.setupTitle', { title: tname(level.title) }), onclick: () => muster(key) }));
     };
-    // The tutorial's second part: a company to lead (battletutorial.js).
-    const company = choice({ glyph: 'banner', kicker: t('menu.levels.battleTutorial.kicker'), title: t('menu.levels.battleTutorial.title'), text: t('menu.levels.battleTutorial.text'), onClick: () => { close(); game.battleTutorial(); }, tone: 'gold' });
-    body.append(el('div', { className: 'choices levels' }, custom, yard, company, ...Object.entries(SCENARIOS).map(card)));
+    body.append(el('div', { className: 'choices levels branch-battles' }, ...branch.battles.map(card)));
     show('levels-screen');
   }
 
@@ -420,8 +486,9 @@ export function installMenus(game) {
       };
       // The regions' row (a region opens on its first faction), and under it the chosen region's factions.
       const regions = el('div', { className: 'dw-tabs dw-regions', role: 'tablist' }, ...shownRegions.map((key) => {
-        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(FACTION_REGIONS[key].blurb) }, uiIcon(FACTION_REGIONS[key].glyph), el('b', { textContent: tname(FACTION_REGIONS[key].label) }));
+        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(FACTION_REGIONS[key].blurb) }, regionEmblem(key) ?? uiIcon(FACTION_REGIONS[key].glyph), el('b', { textContent: tname(FACTION_REGIONS[key].label) }));
         tab.dataset.region = key;
+        tab.style.setProperty('--faction', FACTION_REGIONS[key].colour);
         tab.onclick = () => { if (POLITIES[faction[corner]].region !== key) pickFaction(shownFactions(key)[0]); };
         return tab;
       }));
@@ -482,8 +549,9 @@ export function installMenus(game) {
       const region = POLITIES[faction[corner]].region;
       for (const tab of side.regions.children) tab.classList.toggle('on', tab.dataset.region === region);
       side.tabs.replaceChildren(...shownFactions(region).map((key) => {
-        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(POLITIES[key].blurb) }, uiIcon(POLITIES[key].glyph), el('b', { textContent: tname(POLITIES[key].label) }));
+        const tab = el('button', { type: 'button', className: 'dw-tab', role: 'tab', title: pick(POLITIES[key].blurb) }, factionEmblem(key) ?? uiIcon(POLITIES[key].glyph), el('b', { textContent: tname(POLITIES[key].label) }));
         tab.dataset.faction = key;
+        tab.style.setProperty('--faction', POLITIES[key].colour);
         tab.classList.toggle('on', key === faction[corner]);
         tab.onclick = () => side.pickFaction(key);
         return tab;
@@ -542,7 +610,7 @@ export function installMenus(game) {
       // Under his name: on horseback or not, his armour, and making your own instead, side by side.
       // (A faction's card says its period too, factions.js: the Iron Pagoda the Jin's of 1115-1234, the banners the Later Jin's.)
       const period = !custom[corner] && POLITIES[shown.faction]?.periods.find((each) => each.key === shown.period);
-      const periodLine = period ? el('span', { className: 'dw-period', textContent: `${tname(period.label)}${period.years ? ` ${period.years}` : ''}` }) : null;
+      const periodLine = period ? el('span', { className: 'dw-period' }, ...(period.emblem ? [factionEmblem(shown.faction, { period: period.key })] : []), `${tname(period.label)}${period.years ? ` ${period.years}` : ''}`) : null;
       side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), ...(periodLine ? [periodLine] : []), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
       if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited ? 'menu.versus.edited' : 'menu.versus.yours') }));
     }
@@ -879,7 +947,8 @@ export function installMenus(game) {
     function stepStyle(content) {
       const groups = FACTION_KEYS.map((faction) => [faction, styles.filter((key) => STYLE_FACTION(key) === faction)]).filter(([, keys]) => keys.length);
       content.append(...groups.map(([faction, keys]) => el('div', { className: 'style-group' },
-        el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
+        // (A people that is a faction still shows its emblem: emblems.js; a coarser one, its line icon.)
+        POLITIES[faction] ? el('b', { className: 'style-faction' }, factionEmblem(faction), tname(FACTIONS[faction].label)) : el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
         el('div', { className: 'cards compact' }, ...keys.map(styleCard)))));
     }
     function styleCard(key) {
@@ -967,7 +1036,7 @@ export function installMenus(game) {
         ] : []),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.head') }), buttons(headgearOptions(outfit.kind), () => inputs.accessories?.[0] ?? 'none', (item) => { gearTouched = true; inputs.accessories = item === 'none' ? [] : [item]; }, (item) => (item === 'none' ? t('wizard.nothing') : tname(HEADGEAR[item].label)))),
         ...FACTION_KEYS.map((faction) => [faction, sets.filter((each) => each.faction === faction)]).filter(([, group]) => group.length).map(([faction, group]) => el('div', { className: 'style-group' },
-          el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
+          POLITIES[faction] ? el('b', { className: 'style-faction' }, factionEmblem(faction), tname(FACTIONS[faction].label)) : el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
           el('div', { className: 'set-cards' }, ...group.map((each) => {
             const card = setCard(each.kind, each.key);
             const tile = setCardElement(card, () => game.setPortrait?.(each.kind, each.key), { tile: true, tag: 'button', chosen: each.kind === worn.kind && each.key === worn.set });

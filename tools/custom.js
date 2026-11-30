@@ -90,13 +90,12 @@ const noMusic = (source) => {
 // The menus without their ways into the tutorial and the intro (neither page has them); `story` false: without Story either.
 const menuWithout = ({ story }) => (source) => {
   const cut = (text, what, by = '') => rewrite('src/menu.js', [[lineOf('src/menu.js', what)(text), by]])(text);
-  // (Both parts of the tutorial: the yard and the battle, among the home's links and on the battles list.)
+  // (Both parts of the tutorial: the yard and the battle, among the home's links and as the one tutorial card atop the battles list.)
   let text = cut(source, "textContent: t('menu.home.tutorial')");
   text = cut(text, "textContent: t('menu.home.battleTutorial')");
-  text = cut(text, "const company = choice({ glyph: 'banner'", '    const company = null;\n');
+  text = cut(text, 'const tutorial = tutorialCard();', '    const tutorial = null;\n');
   // (The intro's button is the last in Settings' More row: the row's closing brackets kept when it goes.)
   text = cut(text, 'game.intro(home)', '      )));\n');
-  text = cut(text, "const yard = choice({ glyph: 'target'", '    const yard = null;\n');
   return story ? text : cut(text, 'onClick: () => stories(),');
 };
 
