@@ -283,6 +283,18 @@
     "SCENARIOS.sanyuanli.cast (function)",
     "SCENARIOS.sekigahara.cast (function)"
    ]
+  },
+  "drawnrecord.json": {
+   "source": "src/drawnrecord.js",
+   "tables": [
+    "DRAWN_RECORD",
+    "MAN_FLAGS"
+   ],
+   "bytes": 7524,
+   "sha256": "dbd9cf11091d7e97",
+   "nonFinite": 0,
+   "omitted": 0,
+   "omittedExamples": []
   }
  }
 }
