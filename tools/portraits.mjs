@@ -1,4 +1,4 @@
-// The pre-drawn portraits (src/portraits.js): every Deadliest Warrior man (roster.js WARRIORS), every army rank's sample man
+// The pre-drawn portraits (src/portraits.js): every Deadliest Warrior man (roster.js WARRIORS, and each faction's look of a shared unit: CARDS), every army rank's sample man
 // (scenarios.js ARMIES, portraits.js rankModel) and every armour set's model (outfits.js pickableSets, main.js setModel),
 // each drawn alone in his guard as a card draws him live (main.js drawPortrait, 300×380), shrunk and packed into two WebP
 // sheets in assets/portraits/: `small.webp` (64×80, everyone) and `card.webp` (150×190, the Deadliest Warrior men), and
@@ -88,13 +88,15 @@ await evaluate('boxer.skipIntro(); true');
 // In the page: the men to draw, in sheet order (the warriors first, so the card sheet's are the small sheet's first too),
 // each with his print; the sheets as canvases; `__portraitDraw(from, to)` to draw some of them into their cells.
 const count = await evaluate(`(async () => {
-  const { WARRIORS } = await import('/src/roster.js');
+  const { CARDS, WARRIORS } = await import('/src/roster.js');
   const { ARMIES } = await import('/src/scenarios.js');
   const { pickableSets } = await import('/src/outfits.js');
   const { portraitPrint, rankModel } = await import('/src/portraits.js');
   const sizes = ${JSON.stringify(SIZES)};
   const men = [
     ...WARRIORS.map((warrior) => ({ key: warrior.key, inputs: warrior.inputs, card: true })),
+    // Each faction's look of a shared unit (factions.js `looks`; roster.js CARDS, key `unit@faction`): a card of its own.
+    ...CARDS.filter((card) => card.look).map((card) => ({ key: card.key, inputs: card.inputs, card: true })),
     ...Object.entries(ARMIES).flatMap(([army, { ranks }]) => Object.entries(ranks).map(([rank, spec]) => ({ key: 'rank:' + army + '/' + rank, inputs: rankModel(spec) }))),
     ...pickableSets().map((set) => ({ key: 'set:' + set.kind + '/' + set.key, inputs: boxer.setModel(set.kind, set.key) })),
   ];

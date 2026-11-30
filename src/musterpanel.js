@@ -17,7 +17,7 @@ import { POLITIES, polityKey } from './factions.js';
 import { kitKindsOf } from './custombattle.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
 import { portraitFor, printMatches, rankModel } from './portraits.js';
-import { WARRIORS } from './roster.js';
+import { cardByKey } from './roster.js';
 import { ARMIES } from './scenarios.js';
 import { getLang, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
@@ -83,7 +83,7 @@ const sheetCurrent = new Map();
  */
 function sheetStillCurrent(unit, key) {
   if (!sheetCurrent.has(key)) {
-    const model = unit.warrior ? WARRIORS.find((each) => each.key === unit.warrior)?.inputs : ARMIES[unit.army]?.ranks?.[unit.rank] && rankModel(ARMIES[unit.army].ranks[unit.rank]);
+    const model = unit.warrior ? cardByKey(unit.warrior)?.inputs : ARMIES[unit.army]?.ranks?.[unit.rank] && rankModel(ARMIES[unit.army].ranks[unit.rank]);
     sheetCurrent.set(key, Boolean(model) && printMatches(key, model));
   }
   return sheetCurrent.get(key);
