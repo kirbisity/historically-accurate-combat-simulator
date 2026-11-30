@@ -55,7 +55,7 @@ export const BATTLE_TUTORIAL = {
 };
 
 // The shapes the Formation menu offers that are not the line (command.js ORDER_SHAPES).
-const OTHER_SHAPES = ['wedge', 'square', 'original'];
+const OTHER_SHAPES = ['wedge', 'square', 'crescent', 'original'];
 
 /**
  * The steps, in order: a title, what to do by touch and by mouse and keys, and when it is done (from the step's progress:
@@ -71,8 +71,8 @@ export const BATTLE_STEPS = [
   },
   {
     key: 'toggle', title: 'Change formation',
-    touch: 'Try another shape from <b>Formation</b>: a <b>Wedge</b>, a <b>Square</b> or the <b>Original</b>. Then back into <b>Line</b>, and let them dress their ranks.',
-    mouse: 'Try another shape: <b>X</b> (Wedge), <b>B</b> (Square) or <b>=</b> (Original). Then back into <b>Z</b> (Line), and let them dress their ranks.',
+    touch: 'Try another shape from <b>Formation</b>: a <b>Wedge</b>, a <b>Square</b>, a <b>Crescent</b> or the <b>Original</b>. Then back into <b>Line</b>, and let them dress their ranks.',
+    mouse: 'Try another shape: <b>X</b> (Wedge), <b>B</b> (Square), <b>;</b> (Crescent) or <b>=</b> (Original). Then back into <b>Z</b> (Line), and let them dress their ranks.',
     done: (progress) => progress.otherShape && progress.lineFormed,
     stage: 'line',
   },

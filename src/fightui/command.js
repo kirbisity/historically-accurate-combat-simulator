@@ -17,7 +17,7 @@ export const FIGHT_UI_COMMAND = {
   // The call of a new order stays this long (s).
   callSeconds: 1.6,
   // What each order calls out.
-  calls: { rally: 'To me!', advance: 'Advance!', fallback: 'Fall back!', charge: 'Charge!', hold: 'Hold!', free: 'As you were', form: 'Back to formation!', line: 'Form line!', wedge: 'Form wedge!', square: 'Form square!', original: 'Back to the first formation!' },
+  calls: { rally: 'To me!', advance: 'Advance!', fallback: 'Fall back!', charge: 'Charge!', hold: 'Hold!', free: 'As you were', form: 'Back to formation!', line: 'Form line!', wedge: 'Form wedge!', square: 'Form square!', crescent: 'Form crescent!', original: 'Back to the first formation!' },
 };
 
 // Each order's icon: plain strokes in the pill's colour (16 px).
@@ -34,10 +34,11 @@ const FIGHT_UI_COMMAND_ICONS = {
   // Out, each his own way.
   free: '<path d="M7 7L3 3m0 3V3h3M9 7l4-4m0 3V3h-3M8 9.5V14m-2-2l2 2 2-2"/>',
   // Men in their places: two ranks of dots, an arrow back to them.
-  // The shapes, as dots: two ranks; a point and its widening ranks; a hollow square.
+  // The shapes, as dots: two ranks; a point and its widening ranks; a hollow square; a bow, its horns up (forward).
   line: '<g fill="currentColor" stroke="none"><circle cx="2.5" cy="6" r="1.2"/><circle cx="6.2" cy="6" r="1.2"/><circle cx="9.8" cy="6" r="1.2"/><circle cx="13.5" cy="6" r="1.2"/><circle cx="2.5" cy="10.5" r="1.2"/><circle cx="6.2" cy="10.5" r="1.2"/><circle cx="9.8" cy="10.5" r="1.2"/><circle cx="13.5" cy="10.5" r="1.2"/></g>',
   wedge: '<g fill="currentColor" stroke="none"><circle cx="8" cy="3" r="1.2"/><circle cx="5.8" cy="7" r="1.2"/><circle cx="10.2" cy="7" r="1.2"/><circle cx="3.6" cy="11" r="1.2"/><circle cx="8" cy="11" r="1.2"/><circle cx="12.4" cy="11" r="1.2"/></g>',
   square: '<g fill="currentColor" stroke="none"><circle cx="3" cy="3" r="1.2"/><circle cx="8" cy="3" r="1.2"/><circle cx="13" cy="3" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/><circle cx="3" cy="13" r="1.2"/><circle cx="8" cy="13" r="1.2"/><circle cx="13" cy="13" r="1.2"/></g>',
+  crescent: '<g fill="currentColor" stroke="none"><circle cx="2.2" cy="4" r="1.2"/><circle cx="3.6" cy="8.4" r="1.2"/><circle cx="6.2" cy="11.6" r="1.2"/><circle cx="9.8" cy="11.6" r="1.2"/><circle cx="12.4" cy="8.4" r="1.2"/><circle cx="13.8" cy="4" r="1.2"/></g>',
   // The formation the side began in: a loop back round to ranks of dots.
   original: '<path d="M13.5 8A5.5 5.5 0 1 1 8 2.5M6.3 .8l2 1.7-2 1.7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="7" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="6" cy="10.5" r="1.1"/><circle cx="10" cy="10.5" r="1.1"/></g>',
   // A bow drawn (Fire at will) and the same with a bar through it (Hold fire).

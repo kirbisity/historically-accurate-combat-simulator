@@ -409,3 +409,62 @@ test('Original: given to an arm, only that arm goes; the rally gesture comes wit
   for (const fighter of men) assert.equal(Boolean(command.places[fighter.id]), fighter.commandArm === 'shot' && !fighter.mount, `fighter ${fighter.id} (${fighter.commandArm})`);
   assert.equal(standingOrder(world, 'red', 'foot'), 'free', 'the foot not told');
 });
+
+test('the crescent: one thin rank for a moderate side, bowed with its horns forward, centred before him', async () => {
+  const { COMMAND: spec, shapeLayout } = await import('../src/command.js');
+  const { local, fronts } = shapeLayout('crescent', 30);
+  assert.equal(local.length, 30);
+  assert.equal(new Set(fronts).size, 1, 'one rank');
+  const across = local.map((place) => place[1]);
+  assert.ok(Math.abs(mean(across)) < 1e-9, 'centred on him across the front');
+  const middle = local.reduce((best, place) => (Math.abs(place[1]) < Math.abs(best[1]) ? place : best));
+  const horns = [local.reduce((a, b) => (b[1] > a[1] ? b : a)), local.reduce((a, b) => (b[1] < a[1] ? b : a))];
+  assert.ok(middle[0] > 0, 'its middle ahead of him: he behind it');
+  for (const horn of horns) assert.ok(horn[0] > middle[0] + 3, `a horn forward of its middle (${horn[0].toFixed(2)} against ${middle[0].toFixed(2)})`);
+  // Each man a line's file from the next round the bow.
+  const sorted = [...local].sort((a, b) => a[1] - b[1]);
+  const steps = sorted.slice(1).map((place, index) => apart(place, sorted[index]));
+  assert.ok(steps.every((step) => Math.abs(step - spec.shape.file) < 0.1), `file spacing: ${Math.min(...steps).toFixed(2)}-${Math.max(...steps).toFixed(2)} m`);
+  // A great host takes a second rank rather than an endless bow, the front (inner) rank ahead of the rear.
+  const big = shapeLayout('crescent', 120);
+  assert.equal(new Set(big.fronts).size, 2);
+  const widthOf = (places) => Math.max(...places.map((place) => place[1])) - Math.min(...places.map((place) => place[1]));
+  assert.ok(widthOf(big.local) < 60, `${widthOf(big.local).toFixed(1)} m horn to horn`);
+});
+
+test('the crescent in the field: his men in their places round the bow before him, the horns toward the enemy', async () => {
+  const { world, player } = orderBattle('wokou', 2);
+  const toward = towardEnemy(world, player);
+  const way = [toward[0] / Math.hypot(...toward), toward[1] / Math.hypot(...toward)];
+  const ahead = (place) => (place[0] - at(player)[0]) * way[0] + (place[1] - at(player)[1]) * way[1];
+  const places = Object.values(giveOrder(world, player, 'crescent', { dir: way }).places);
+  assert.equal(standingOrder(world, 'red'), 'crescent');
+  assert.ok(places.every((place) => ahead(place) > 0.5), 'all before him');
+  const nearest = Math.min(...places.map(ahead));
+  assert.ok(Math.max(...places.map(ahead)) > nearest + 1, 'the horns forward of the middle');
+});
+
+test('a wedge or a square of more than fifty: blocks of up to fifty, as equal as may be, side by side with a gap', async () => {
+  const { blockSizes, shapeLayout, SHAPE_BLOCK_MEN, COMMAND: spec } = await import('../src/command.js');
+  assert.equal(SHAPE_BLOCK_MEN, 50);
+  assert.deepEqual(blockSizes(110), [37, 37, 36]);
+  assert.deepEqual(blockSizes(50), [50]);
+  assert.deepEqual(blockSizes(51), [26, 25]);
+  assert.deepEqual(blockSizes(100), [50, 50]);
+  assert.deepEqual(blockSizes(101), [34, 34, 33]);
+  assert.deepEqual(blockSizes(12), [12]);
+  for (const kind of ['wedge', 'square']) {
+    const { local } = shapeLayout(kind, 110);
+    assert.equal(local.length, 110);
+    const across = local.map((place) => place[1]).sort((a, b) => a - b);
+    // The blocks parted by gaps across the front at least the gap wide: two of them for three blocks.
+    const gaps = across.slice(1).map((z, index) => z - across[index]).filter((step) => step > spec.shape.blockGap - 0.01);
+    assert.equal(gaps.length, 2, `${kind}: three blocks`);
+    assert.ok(Math.abs(across[0] + across[across.length - 1]) < 1e-6, `${kind}: the row centred on him`);
+  }
+  // The line, the crescent: one front however many.
+  for (const kind of ['line', 'crescent']) {
+    const across = shapeLayout(kind, 110).local.map((place) => place[1]).sort((a, b) => a - b);
+    assert.ok(across.slice(1).every((z, index) => z - across[index] < spec.shape.blockGap), `${kind}: no blocks`);
+  }
+});
