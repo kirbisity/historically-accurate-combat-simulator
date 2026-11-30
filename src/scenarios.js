@@ -94,17 +94,20 @@ function sekigaharaSide(random, army, colours) {
 }
 
 // Pyongyang, 1593: the Ming army storms the city held by Konishi
-// Yukinaga. Nineteen Ming foot and forty Japanese (and three Japanese horse); the Ming regulars
-// only — brigandine and elite — led by an elite with the guandao; gun and bow
-// men behind on both sides. Li Rusong's Liaodong horse ride with them (below):
-// the Ming came south with the northern cavalry the Japanese did not have; here
-// the Japanese hold the city with more men than the Ming bring to this part of the wall.
+// Yukinaga. Thirty-seven a side: twenty-four Ming foot and thirteen horse, thirty-four Japanese foot and three horse; the
+// Ming regulars only — brigandine and elite — led by an elite with the guandao; gun and bow men behind on both sides. Li
+// Rusong's Liaodong horse ride with them (below): the Ming came south with the northern cavalry the Japanese did not have.
+// The Ming brought far more men to Pyongyang (some 40,000 with the Koreans, against Konishi's ~15,000), but a breach, a
+// gate or a street takes only so many abreast, and the larger army could not bring all of its men to bear at the wall: so
+// as many of each where the lines meet. (Was thirty Ming against forty-three Japanese, the Japanese holding the city with
+// more men than the Ming brought to that part of the wall; even now, each side's mix kept in proportion: the user's call,
+// 2026-11-30.)
 // (With them some of the southern infantry, Qi Jiguang's drilled Zhejiang men who came with Song Yingchang and stormed the
 // walls beside the northern troops: the user's call, 2026-11-19.)
 const PYONGYANG_MING = {
-  elite: { guandao: 2, threeEyed: 1 },
-  brigandine: { swordShield: 5, spear: 4, matchlock: 3 },
-  eliteInfantry: { langxian: 1, swordShield: 2, matchlock: 1 },
+  elite: { guandao: 3, threeEyed: 1 },
+  brigandine: { swordShield: 6, spear: 5, matchlock: 4 },
+  eliteInfantry: { langxian: 1, swordShield: 3, matchlock: 1 },
 };
 // Each rank's men as made (cast.js mingSoldier): the southern infantry in their own kit and build.
 const PYONGYANG_MING_RANK = { eliteInfantry: { people: 'qi', design: 0 } };
@@ -112,14 +115,14 @@ const PYONGYANG_MING_RANK = { eliteInfantry: { people: 'qi', design: 0 } };
 // (Guns more, bows fewer: Konishi's men held the walls with the teppō, the Korean and Ming accounts of 1592-93 full of its
 // volleys and few of arrows; was 13 guns and 8 bows: the user's call, 2026-11-19.)
 const PYONGYANG_JAPANESE = {
-  samurai: { katana: 4, naginata: 1, spear: 1 },
-  ashigaru: { spear: 17, matchlock: 14, archerYumi: 3 },
+  samurai: { katana: 3, naginata: 1, spear: 1 },
+  ashigaru: { spear: 14, matchlock: 12, archerYumi: 3 },
 };
 // (A few guns fewer, and a few mounted samurai: the Japanese had horse, if far less of it than the Ming; was 18 guns and no
 // horse: the user's call, 2026-11-19.)
 const PYONGYANG_JAPANESE_HORSE = { spear: 2, katana: 1 };
 // The Ming horse: northern heavy cavalry, sabres and spears with a few three-eyed guns; the Japanese had none in the field.
-const PYONGYANG_HORSE = { dao: 4, spear: 5, threeEyed: 2 };
+const PYONGYANG_HORSE = { dao: 5, spear: 6, threeEyed: 2 };
 
 /** Blades and polearms first (the front ranks), bows and guns last. */
 // Where the bows and guns open a battle: in the front rows, shooting, the
@@ -1550,7 +1553,7 @@ export const SCENARIOS = {
   pyongyang: {
     title: 'Pyongyang',
     place: 'Pyongyang, Joseon · 8 February 1593',
-    blurb: { en: 'The Ming army retakes the city from the Japanese. Nineteen Ming foot — elites in plated brigandine with guandao and guns, brigandine men with sword and shield, spear and gun, and a few of the drilled southern infantry with the wolf-brush spear — and eleven of Li Rusong\'s horsemen in iron lamellar on the flank, against forty Japanese samurai and ashigaru and three mounted samurai.', zh: '明军从日军手里夺回平壤。明军步卒十九人——精锐披钉甲，使大刀、放火铳；布面甲兵持刀牌、长枪、鸟铳；还有几名操练有素的南兵，持狼筅——侧翼是李如松的十一名铁札甲骑兵，对阵日本武士和足轻四十人，另有骑马武士三人。' },
+    blurb: { en: 'The Ming army retakes the city from the Japanese. Twenty-four Ming foot — elites in plated brigandine with guandao and guns, brigandine men with sword and shield, spear and gun, and a few of the drilled southern infantry with the wolf-brush spear — and thirteen of Li Rusong\'s horsemen in iron lamellar on the flank, against thirty-four Japanese samurai and ashigaru and three mounted samurai.', zh: '明军从日军手里夺回平壤。明军步卒二十四人——精锐披钉甲，使大刀、放火铳；布面甲兵持刀牌、长枪、鸟铳；还有几名操练有素的南兵，持狼筅——侧翼是李如松的十三名铁札甲骑兵，对阵日本武士和足轻三十四人，另有骑马武士三人。' },
     // Fought in the town (places/pyongyang-city.js PY_TOWN_FIGHT): on the broad street where the market street crosses it,
     // the Ming come on from the west gate quarter they broke into, the Japanese out through their barricade's gateway
     // before the governor's quarter to throw them back; a junction 20 m wide between the yard walls, the houses solid
@@ -1560,7 +1563,7 @@ export const SCENARIOS = {
     climate: 'pyongyang',
     arena: { halfX: 14, halfZ: 9, get terrain() { return pyongyangTownTerrain(); } },
     camera: { yaw: -0.5, pitch: 0.42, distance: 15, maxDistance: 19 },
-    roster: { en: 'Thirty Ming (eleven on horse) · forty-three Japanese (three on horse)', zh: '明军三十人（十一骑） · 日军四十三人（三骑）' },
+    roster: { en: 'Thirty-seven Ming (thirteen on horse) · thirty-seven Japanese (three on horse)', zh: '明军三十七人（十三骑） · 日军三十七人（三骑）' },
     formation: { red: { front: 5, spacing: 1.3, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.3 }, blue: { front: 5, spacing: 1.3, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.3 } },
     cast: (random) => pyongyangSides(random),
     wings: {
