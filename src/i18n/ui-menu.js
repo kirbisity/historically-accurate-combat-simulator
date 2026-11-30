@@ -21,6 +21,7 @@ export const UI_MENU = {
   'menu.home.sandbox.title': { en: 'Sandbox', zh: '沙盒' },
   'menu.home.sandbox.text': { en: 'Every setting: teams, bodies grown from diet and training, every layer.', zh: '什么都能调：阵营、靠饮食和训练长出来的身体、每一层透视。' },
   'menu.home.tutorial': { en: 'Tutorial', zh: '教学' },
+  'menu.home.battleTutorial': { en: 'Battle tutorial', zh: '战阵教学' },
   'menu.home.intro': { en: '▶ Watch the intro', zh: '▶ 观看开场' },
   'menu.home.settings': { en: 'Settings', zh: '设置' },
   // ---- Settings

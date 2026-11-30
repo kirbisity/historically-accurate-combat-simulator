@@ -15,6 +15,9 @@ const TUTORIAL_KEEP_CLEAR = '.fu-orders, .fu-arms, .fight-button, footer.control
 
 export const TUTORIAL = {
   clearGap: 8, // px between the card and the buttons it drops under (keepClear)
+  // s a step's card shows as a box before the box fades and only its words stay over the fight (a mistake's and the
+  // finish's cards keep theirs: they wait on a button).
+  fadeAfter: 4,
   // rad of view turned to finish looking about.
   lookFor: 1.6,
   // m walked, and within how far of the partner (m), to finish moving.
@@ -493,9 +496,12 @@ export function installTutorial(root, baseHooks) {
   let last = null;
   // The mistake on the card now (the run's), or null.
   let mistakeShown = null;
+  let shownAt = null;
 
   function show() {
     const step = run?.step;
+    card.classList.remove('faded');
+    shownAt = hooks.now();
     card.classList.toggle('finished', !step);
     card.classList.remove('done');
     card.classList.toggle('mistake', Boolean(mistakeShown));
@@ -644,6 +650,7 @@ export function installTutorial(root, baseHooks) {
       const dt = Math.min(0.1, now - (last ?? now));
       last = now;
       keepClear();
+      if (run.step && !run.finished && !mistakeShown && shownAt !== null && now - shownAt > TUTORIAL.fadeAfter) card.classList.add('faded');
       if (run.finished) {
         // (A part that offers the next waits on the player: the button is the point of the card.)
         if (!part.next && now - finishedAt > TUTORIAL.finishSeconds) hooks.exit();

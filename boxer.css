@@ -780,6 +780,14 @@ body[data-game="tutorial"] .hud, body[data-game="tutorial"] .log { display: none
 .tutorial-card.finished .next, .tutorial-card.mistake .retry { background: var(--gold); color: var(--on-gold); border-color: transparent; }
 .tutorial-card.mistake { border-color: var(--red, #d0503a); }
 .tutorial-card.mistake .title { color: var(--red, #e06a50); }
+/* After a few seconds (TUTORIAL.fadeAfter) a step's box fades and its words stay over the fight as a text overlay, shadowed to
+   read on the grass and the sky; the buttons stay, quieter. A new step, a mistake or the finish brings the box back. */
+.tutorial-card { transition: border-color 0.3s, background-color 0.9s, box-shadow 0.9s, backdrop-filter 0.9s; }
+.tutorial-card.faded { background-color: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+.tutorial-card.faded .count, .tutorial-card.faded .title, .tutorial-card.faded .text, .tutorial-card.faded .tick { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.75); }
+.tutorial-card.faded .count { color: var(--fg); }
+.tutorial-card.faded .actions button { opacity: 0.6; background: rgba(var(--pit), 0.45); }
+.tutorial-card.faded .actions button:hover, .tutorial-card.faded .actions button:focus-visible { opacity: 1; }
 body[data-tutorial-step="line"] .fu-formation, body[data-tutorial-step="line"] .fu-shapes [data-order="line"],
 body[data-tutorial-step="toggle"] .fu-formation, body[data-tutorial-step="toggle"] .fu-shapes button,
 body[data-tutorial-step="march"] [data-order="advance"], body[data-tutorial-step="march"] [data-order="fallback"], body[data-tutorial-step="march"] [data-order="hold"],

@@ -148,8 +148,8 @@ export function installMenus(game) {
   const close = () => show(null);
 
   // ---- Home ------------------------------------------------------------
-  // The four ways to play, in order, and Settings below them. Everything else (the faces, the attack controls, the tutorial,
-  // the intro, Level Mode and the Sandbox) is a tool or a setting, not a way to play: it lives in Settings (settings(), below).
+  // The four ways to play, in order, and below them small links: the tutorial, the battle tutorial, the sandbox and Settings.
+  // The rest (the faces, the attack controls, the intro, Level Mode) lives in Settings (settings(), below).
   function home() {
     game.attract();
     redraw = home;
@@ -161,7 +161,11 @@ export function installMenus(game) {
       choice({ glyph: 'banner', kicker: t('menu.home.battle.kicker'), title: t('menu.home.battle.title'), text: t('menu.home.battle.text'), onClick: levels, tone: 'gold' }),
       choice({ glyph: 'skull', kicker: t('menu.home.versus.kicker'), title: t('menu.home.versus.title'), text: t('menu.home.versus.text'), onClick: versus }),
       choice({ glyph: 'shield', kicker: t('menu.home.gate.kicker'), title: tname(LAST_GATE.title), text: t('menu.home.gate.text'), onClick: () => lastGate(), tone: 'mist' })),
+      // The tutorial (the yard, then the battle), the battle part alone, and the sandbox: small links beside Settings.
       el('div', { className: 'home-links' },
+        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('menu.home.battleTutorial'), onclick: () => { close(); game.battleTutorial(); } }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'cog', textContent: t('menu.home.settings'), onclick: settings })));
     show('home');
   }
@@ -247,14 +251,10 @@ export function installMenus(game) {
     if (game.hitFeel) panel.append(hitFeelPanel(game.hitFeel.settings, game.hitFeel.save));
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
     // More: what is built but is not one of the four ways to play. Level Mode is the Dunnottar stage, which is listed with the
-    // stories, so it opens that list (its Back to Settings again); the sandbox, the tutorial and the intro start as they always did.
+    // stories, so it opens that list (its Back to Settings again); the intro starts as it always did.
     panel.append(el('section', { className: 'audio-mixer more-row', ariaLabel: t('settings.more') }, el('h2', { textContent: t('settings.more') }),
       el('div', { className: 'more-links' },
         el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('settings.more.level'), title: t('settings.more.levelText'), onclick: () => stories(settings) }),
-        el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
-        // The tutorial's two parts, either one picked: the yard, or the battle (battletutorial.js).
-        el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('tutorial.pickYard'), onclick: () => { close(); game.tutorial(); } }),
-        el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('tutorial.pickBattle'), onclick: () => { close(); game.battleTutorial(); } }),
         // The intro (intro.js) again: the legends, then back to the menu.
         el('button', { className: 'replay-intro', type: 'button', textContent: t('menu.home.intro'), onclick: () => { close(); game.intro(home); } }))));
     body.append(panel);

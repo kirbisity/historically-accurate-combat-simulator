@@ -93,7 +93,7 @@ test('an unwired stage hook breaks nothing', async () => {
   });
 });
 
-test('Settings reaches the sound, the face customizer, the controls, Level Mode and the Sandbox', async () => {
+test('Settings reaches the sound, the face customizer, the controls and Level Mode; the home links the Sandbox and the tutorials', async () => {
   await withPage((installMenus, byId) => {
     const calls = [];
     const menus = installMenus({ onMenu() {}, attract() {}, tutorial() {}, sandbox: () => calls.push('sandbox'), audio: null });
@@ -106,7 +106,11 @@ test('Settings reaches the sound, the face customizer, the controls, Level Mode 
     assert.ok(screen.all((node) => node.className?.includes?.('controls-seg')).length, 'the controls choice');
     assert.equal(buttons('Body').length + buttons('Buttons').length, 2);
     assert.equal(buttons('Face').length, 1, 'the face customizer');
-    buttons('Sandbox')[0].onclick();
+    assert.equal(buttons('Sandbox').length, 0, 'the Sandbox is on the home, not in Settings');
+    menus.home();
+    const homeButton = (text) => byId.home.all((node) => node.tag === 'button' && node.text.trim() === text);
+    assert.equal(homeButton('Tutorial').length + homeButton('Battle tutorial').length, 2, 'the tutorials linked on the home');
+    homeButton('Sandbox')[0].onclick();
     assert.deepEqual(calls, ['sandbox']);
     menus.home();
     byId.home.all((node) => node.tag === 'button' && /Settings/.test(node.text))[0].onclick();
