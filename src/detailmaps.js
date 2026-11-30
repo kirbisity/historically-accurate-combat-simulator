@@ -21,7 +21,10 @@ export function detailMapsWanted(hash = '') {
 // showed nothing of the place. Kept armour is brighter than that (white harness was burnished, and scoured with
 // sand and oil): at 0.55 of the baked figure a plate shows the sky where it is turned up, the ground's colour
 // where it is turned down and the walls or the wood on its sides, and the sun as a highlight. By eye in the arena.
-export const DETAIL_MAPS = { on: detailMapsWanted(typeof location !== 'undefined' ? location.hash ?? '' : ''), polish: 0.55 };
+// `sideShare`: the share of each picture's side the card is given (detailtex.js detailSized; main.js sets it from the device's
+// class, deviceclass.js `detailSide`): 1, the pictures as packed; 0.5, each drawn down to half its side before it is uploaded,
+// a quarter of its memory (the cloth atlas, 2048 a side, is 22 MB with its mipmaps, each armour tile at 1024 is 5.6).
+export const DETAIL_MAPS = { on: detailMapsWanted(typeof location !== 'undefined' ? location.hash ?? '' : ''), polish: 0.55, sideShare: 1 };
 
 /**
  * The armour tiles. `band`: each kind's texture coordinates are offset by its band in u (a whole number of tiles, so the picture

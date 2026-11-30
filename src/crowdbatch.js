@@ -86,6 +86,11 @@ export const CROWD_PAINT = {
   // batch is drawn from, a girth of a few centimetres more is a pixel. 8: a lean man and a well-fed one (20 to 28) are one
   // batch, a starved man (16) or a very fat one (32) another.
   bmiStep: 8,
+  // Whether the designs of one kit (a kit's few variants of cut: a longer skirt, another collar, a hood) are batches apart.
+  // False: one batch a kit, drawn in the design of its first man; from a batch's distance (sixteen metres on a phone,
+  // eighteen and more on a tablet) a design differs from the next by a few pixels of hem, and each was a batch of one or
+  // two men (a hundred-man battle of two factions had 57 batches for 29 units).
+  designs: false,
 };
 
 // Texels a man takes in the bone texture: four (a matrix's columns) for each bone, then his paints.
@@ -126,7 +131,8 @@ function paintKey(fighterView, rest, kept, helmed) {
   const same = paints.map(([, hex]) => paints.findIndex(([, other]) => other === hex));
   const over = paints.slice(CROWD_PAINT.slots - 1).map(([, hex]) => hex);
   // (The outfit with each colour's place kept and its value left out.)
-  const cut = JSON.stringify(outfit, (name, value) => (isPaint(value) ? 'paint' : value));
+  // (And without which design of the kit it is, CROWD_PAINT.designs: the batch's first man's is drawn.)
+  const cut = JSON.stringify(outfit, (name, value) => (isPaint(value) ? 'paint' : name === 'design' && !CROWD_PAINT.designs ? undefined : value));
   return JSON.stringify(['paint', fighter.corner, Math.round(fighter.body.composition.bmi / CROWD_PAINT.bmiStep), kept, helmed, others, cut, same, over, fighterView.template?.lacquer ?? null]);
 }
 
@@ -544,6 +550,7 @@ function allocateProps(view, batch, capacity) {
       old.dispose?.();
     }
     part.instanced.frustumCulled = false;
+    part.instanced.matrixAutoUpdate = false;
     part.instanced.castShadow = false;
     part.instanced.count = 0;
     part.instanced.userData.crowdBatch = true;

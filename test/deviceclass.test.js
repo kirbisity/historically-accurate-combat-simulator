@@ -22,6 +22,8 @@ test('each class starts on its tier and is capped at its best; a weak desk start
   assert.equal(deviceClassOf(signals({ coarse: true, screen: [844, 390] })).best, 'medium');
   assert.equal(deviceClassOf(signals({ coarse: true, screen: [1180, 820] })).start, 'medium');
   assert.equal(deviceClassOf(signals()).start, 'high');
+  assert.equal(deviceClassOf(signals({ coarse: true, screen: [844, 390] })).detailSide, 0.5, 'a phone is given the detail pictures at half their side');
+  assert.equal(deviceClassOf(signals()).detailSide, 1);
   assert.equal(deviceClassOf(signals({ memoryGb: 4 })).start, 'medium');
   assert.equal(deviceClassOf(signals({ cores: 4 })).start, 'medium');
   assert.equal(deviceClassOf(signals({ memoryGb: null, cores: null })).start, 'high', 'a machine that does not say is taken as a desk');

@@ -778,6 +778,8 @@ export class CrowdBatch {
     } else instanced.count = 0;
     instanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     instanced.castShadow = castShadow;
+    // (It stands at the scene's origin for good: its own matrix is not composed again each frame.)
+    instanced.matrixAutoUpdate = false;
     // The copies are all over the field: never culled as one.
     instanced.frustumCulled = false;
     this.scene.add(instanced);
