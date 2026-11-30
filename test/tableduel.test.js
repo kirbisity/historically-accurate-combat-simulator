@@ -4,7 +4,10 @@ import { P } from '../src/body.js';
 import { thinkAll } from '../src/ai.js';
 import { step } from '../src/physics.js';
 import { RATINGS } from '../src/ratings.js';
-import { fightingStrength, keepTable, TABLE_DUEL, tableEligible } from '../src/tableduel.js';
+import { fightingStrength, keepTable, largeBattleOf, TABLE_DUEL, tableEligible, tableOn } from '../src/tableduel.js';
+import { createSim } from '../src/sim.js';
+import { seededRandom } from '../src/physics.js';
+import { battleOf } from '../src/scenarios.js';
 import { scaledBattle } from '../tools/tableduel.js';
 
 const at = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
@@ -92,4 +95,21 @@ test('with the table off, a battle has nobody at it; on, far exchanges are decid
   } finally {
     TABLE_DUEL.enabled = before;
   }
+});
+
+test('any battle of more than seventy men is fought as a large one, a smaller one as before', () => {
+  assert.equal(TABLE_DUEL.from, 70);
+  assert.equal(largeBattleOf({ fighters: { length: 70 } }), false);
+  assert.equal(largeBattleOf({ fighters: { length: 71 } }), true);
+  const made = (key) => {
+    const level = battleOf(key);
+    const cast = level.cast(seededRandom(1));
+    const entries = [...cast.red.map((inputs) => ({ inputs, corner: 'red' })), ...cast.blue.map((inputs) => ({ inputs, corner: 'blue' }))];
+    return createSim({ entries, seed: 1, place: level.scene, scenario: key }, level);
+  };
+  // (Before Pyongyang's walls, seventy-three men: a set battle with the tiers. Sarhu's sixty-one: without.)
+  const big = made('pyongyang');
+  assert.ok(big.fighters.length > 70 && big.largeBattle && tableOn(big));
+  const small = made('sarhu');
+  assert.ok(small.fighters.length <= 70 && !small.largeBattle && !tableOn(small));
 });

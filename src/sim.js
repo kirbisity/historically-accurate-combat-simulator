@@ -26,7 +26,7 @@
 
 import { thinkAll } from './ai.js';
 import { worldDetailShare } from './detailload.js';
-import { tableOn } from './tableduel.js';
+import { largeBattleOf, tableOn } from './tableduel.js';
 import { armGenerals } from './battlegeneral.js';
 import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
 import { breakRun, directFighter, keyStick, playerCrawl, swingAt, toggleCrawl } from './control.js';
@@ -68,8 +68,8 @@ export function simLevel(setup) {
  * A bout's world from its setup: `entries` (each { inputs, corner }, as createWorld takes them), `seed`, `place`, the
  * battle's key `scenario` and its `muster` (or none), `general` (the man played's corner and index in a battle),
  * `battleMode` (Battle Mode's generals and guards: battlegeneral.js armGenerals), whether the bout is played with the
- * battle's large-battle tiers (`largeBattle`, worked out here when not given: a custom battle of more than
- * CUSTOM_BATTLE.tableFrom men), and the quality tier its simulation budget is read by (`simQuality`: detailload.js
+ * battle's large-battle tiers (`largeBattle`, worked out here when not given: any battle of more than TABLE_DUEL.from
+ * men, tableduel.js largeBattleOf), and the quality tier its simulation budget is read by (`simQuality`: detailload.js
  * SIM_BUDGET). Returns the world; the level it was made from is `simLevel(setup)`.
  */
 export function createSim(setup, level = simLevel(setup)) {
@@ -80,7 +80,8 @@ export function createSim(setup, level = simLevel(setup)) {
   // custom battle's guards are men on the field.)
   // (A custom battle's guards are their general's faction's retainers: randomarmy.js guardRetainer.)
   if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom), retainer: guardRetainer, guards: level?.guards ?? null });
-  world.largeBattle = setup.largeBattle ?? (Boolean(level?.custom) && world.fighters.length > CUSTOM_BATTLE.tableFrom);
+  // (Any battle, set or the player's own: the user's call, 2026-11-30. Not a level-mode stage, whose sections sleep by their own rules.)
+  world.largeBattle = setup.largeBattle ?? (Boolean(level) && !level.stage && largeBattleOf(world));
   // The quality tier the simulation's budget is read by (detailload.js SIM_BUDGET: 'high', 'medium', 'low'; none: 'high'):
   // part of the setup, so a replay and every machine in a shared fight shed load alike.
   world.simQuality = setup.simQuality ?? 'high';

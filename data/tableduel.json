@@ -4,6 +4,7 @@
  "tables": {
   "TABLE_DUEL": {
    "enabled": false,
+   "from": 70,
    "far": 12,
    "reach": 2.6,
    "meanSeconds": 18,
