@@ -36,6 +36,7 @@ import { exposureOf } from './physics/cover.js';
 import { heatStrain } from './physics/heat.js';
 import { ammoLeft, bowArcFouled, comradeInLane, emptied, sightFrom } from './physics/ranged.js';
 import { rayBlocked } from './physics/terrain.js';
+import { flinchShare, NEAR_MISS } from './physics/suppression.js';
 import { dismount, dismountReady, horseHealth, turretLaid } from './physics/mounted.js';
 import { displayMoves, startDisplay } from './physics/display.js';
 
@@ -4389,7 +4390,8 @@ function decide(world, fighter, dt) {
   if (incoming && !fighter.reacted && !fighter.punch && !(fighter.committed > 0) && seenFor >= fighter.reactAt) {
     fighter.reacted = true;
     // Reeling from a blow, he is slow to cover up.
-    const reeling = staggerShare(fighter, WORLD.stagger.defend);
+    // Flinching from a near miss (physics/suppression.js): his guard comes up the less, at its start most.
+    const reeling = staggerShare(fighter, WORLD.stagger.defend) * (1 - NEAR_MISS.defend * flinchShare(fighter));
     // A heavy blow is watched for, and got out of the way of, more than a light one.
     const heavy = 1 + AI.evadeHeavy.defend * heaviness(striker, incoming, fighter);
     // An enemy's wolf-brush between his eyes and the striker: he sees the blow late (physics/brush.js BRUSH.screen).

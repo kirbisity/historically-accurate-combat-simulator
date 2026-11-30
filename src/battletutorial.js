@@ -55,7 +55,7 @@ export const BATTLE_TUTORIAL = {
 };
 
 // The shapes the Formation menu offers that are not the line (command.js ORDER_SHAPES).
-const OTHER_SHAPES = ['wedge', 'square', 'original'];
+const OTHER_SHAPES = ['wedge', 'square', 'crescent', 'original'];
 
 /**
  * The steps, in order: a title, what to do by touch and by mouse and keys, and when it is done (from the step's progress:
@@ -71,8 +71,8 @@ export const BATTLE_STEPS = [
   },
   {
     key: 'toggle', title: 'Change formation',
-    touch: 'Try another shape from <b>Formation</b>: a <b>Wedge</b>, a <b>Square</b> or the <b>Original</b>. Then back into <b>Line</b>, and let them dress their ranks.',
-    mouse: 'Try another shape: <b>X</b> (Wedge), <b>B</b> (Square) or <b>=</b> (Original). Then back into <b>Z</b> (Line), and let them dress their ranks.',
+    touch: 'Try another shape from <b>Formation</b>: a <b>Wedge</b>, a <b>Square</b>, a <b>Crescent</b> or the <b>Original</b>. Then back into <b>Line</b>, and let them dress their ranks.',
+    mouse: 'Try another shape: <b>X</b> (Wedge), <b>B</b> (Square), <b>;</b> (Crescent) or <b>=</b> (Original). Then back into <b>Z</b> (Line), and let them dress their ranks.',
     done: (progress) => progress.otherShape && progress.lineFormed,
     stage: 'line',
   },
@@ -85,8 +85,8 @@ export const BATTLE_STEPS = [
   },
   {
     key: 'fire', title: 'Hold your fire',
-    touch: 'The spearmen come on. Your men <b>hold their fire</b> (the fire button is lit). A matchlock is no use far off: let them come, and tap <b>Fire at will</b> when they are <b>about fourteen paces</b> away. Too soon wastes the volley; too late and they are on you.',
-    mouse: 'The spearmen come on. Your men <b>hold their fire</b> (H is lit). A matchlock is no use far off: let them come, and press <b>H</b> (Fire at will) when they are <b>about fourteen paces</b> away. Too soon wastes the volley; too late and they are on you.',
+    touch: 'The spearmen come on. Your men <b>hold their fire</b> (the fire button is lit). A matchlock is no use far off: let them come, and tap <b>Fire at will</b> when they are <b>about fourteen paces</b> away. Close in, even the balls that miss make them flinch. Too soon wastes the volley; too late and they are on you.',
+    mouse: 'The spearmen come on. Your men <b>hold their fire</b> (H is lit). A matchlock is no use far off: let them come, and press <b>H</b> (Fire at will) when they are <b>about fourteen paces</b> away. Close in, even the balls that miss make them flinch. Too soon wastes the volley; too late and they are on you.',
     done: (progress) => progress.fire === 'good',
     stage: 'enemyAdvance',
     restartFrom: 'fire',
@@ -121,8 +121,8 @@ export const BATTLE_STEPS_ZH = {
   },
   fire: {
     title: '压住火力',
-    touch: '枪兵压上来了。你的人<b>不许开火</b>（开火键亮着）。铁炮离远了没用：放他们过来，等到<b>大约十四步</b>远时点<b>自由开火</b>。开早了白费一轮齐射，开晚了他们就冲到眼前了。',
-    mouse: '枪兵压上来了。你的人<b>不许开火</b>（H 亮着）。铁炮离远了没用：放他们过来，等到<b>大约十四步</b>远时按 <b>H</b>（自由开火）。开早了白费一轮齐射，开晚了他们就冲到眼前了。',
+    touch: '枪兵压上来了。你的人<b>不许开火</b>（开火键亮着）。铁炮离远了没用：放他们过来，等到<b>大约十四步</b>远时点<b>自由开火</b>。离得近了，连打偏的弹丸都能吓得他们一缩。开早了白费一轮齐射，开晚了他们就冲到眼前了。',
+    mouse: '枪兵压上来了。你的人<b>不许开火</b>（H 亮着）。铁炮离远了没用：放他们过来，等到<b>大约十四步</b>远时按 <b>H</b>（自由开火）。离得近了，连打偏的弹丸都能吓得他们一缩。开早了白费一轮齐射，开晚了他们就冲到眼前了。',
   },
   charge: {
     title: '背后突击',
