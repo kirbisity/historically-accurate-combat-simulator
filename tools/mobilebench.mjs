@@ -211,7 +211,8 @@ const IN_PAGE = `(() => {
       const gl = renderer.getContext();
       const lights = [];
       boxer.scene.scene.traverse((object) => {
-        if (object.isLight && object.castShadow && object.intensity > 0 && object.visible) lights.push({ kind: object.type, map: [object.shadow.mapSize.x, object.shadow.mapSize.y], auto: object.shadow.autoUpdate !== false });
+        // (A light of no colour that casts is the sun's finer map, env/index.js envCarryFiner: a second pass all the same.)
+        if (object.isLight && object.castShadow && object.visible && (object.intensity > 0 || object.name === 'sun-finer')) lights.push({ kind: object.type, map: [object.shadow.mapSize.x, object.shadow.mapSize.y], auto: object.shadow.autoUpdate !== false });
       });
       let casters = 0;
       let casterTriangles = 0;
@@ -360,7 +361,7 @@ function table(results) {
     lines.push(`  views        p50 ${views.p50}  p90 ${views.p90}${barred ? mark(views.p90, BAR.views) : ''}  p99 ${views.p99}  max ${views.max}`);
     lines.push(`  render       p50 ${render.p50}  p90 ${render.p90}${barred ? mark(render.p90, BAR.render) : ''}  p99 ${render.p99}  max ${render.max}   (draw calls submitted on the page; not the card's time)`);
     lines.push(`  draw calls   p50 ${calls.p50}  p90 ${calls.p90}${mark(calls.p90, BAR.calls)}  max ${calls.max}      triangles p50 ${Math.round(triangles.p50 / 1000)}k  p90 ${Math.round(triangles.p90 / 1000)}k${mark(triangles.p90, BAR.triangles)}  max ${Math.round(triangles.max / 1000)}k`);
-    lines.push(`  buffer ${after.buffer.join('x')} (${round(after.buffer[0] * after.buffer[1] / 1e6, 2)} Mpx, ratio ${after.pixelRatio} of ${after.devicePixelRatio}, antialias ${after.antialias})   quality ${after.quality.mode}/${after.quality.tier}, open air ${after.env.tier ?? '-'}, device class ${after.deviceClass?.kind ?? '-'}   gpuMs ${after.quality.gpuMs ?? '-'}`);
+    lines.push(`  buffer ${after.buffer.join('x')} (${round(after.buffer[0] * after.buffer[1] / 1e6, 2)} Mpx, ratio ${after.pixelRatio} of ${after.devicePixelRatio}, antialias ${after.antialias})   quality ${after.quality.mode}/${after.quality.tier}, open air ${after.env.tier ?? '-'}, device class ${after.deviceClass?.kind ?? '-'}${after.deviceClass ? ` (men on ${after.deviceClass.tier}, reach ${after.deviceClass.picture?.reach})` : ''}   gpuMs ${after.quality.gpuMs ?? '-'}`);
     lines.push(`  shadows ${after.shadow.kind}, ${after.shadow.lights.map((light) => light.map.join('x')).join(' + ') || 'none'} (${round(after.shadow.texels / 1e6, 2)} M texels), ${after.shadow.casters} casters of ${after.meshesVisible} meshes shown, ${Math.round(after.shadow.casterTriangles / 1000)}k caster triangles`);
     lines.push(`  men drawn: ${after.men.all - after.men.culled} of ${after.men.all} (batched ${after.men.batched}, far body ${after.men.far}, full model ${after.men.full}, casting ${after.men.shadowed})`);
     lines.push(`  programs ${after.programs}  textures ${after.textures}  geometries ${after.geometries}   JS heap ${result.heapMb} MB${mark(result.heapMb, BAR.heapMb)}   GPU memory (counted): geometry ${after.memory?.geometryMb} MB + textures ${after.memory?.textureMb} MB`);
