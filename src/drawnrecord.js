@@ -820,37 +820,59 @@ export function slowChanges(tracker, world) {
 }
 
 /** A changed value laid onto the mirror's at `parts`: a plain object or array merged in place (so what holds it keeps it), else set. */
-function layOnto(object, parts, value, skip = NO_SKIP) {
+function layOnto(object, parts, value, skip = NO_SKIP, own = NO_OWN) {
   let at = object;
   for (let index = 0; index < parts.length - 1; index += 1) {
     if (at[parts[index]] === null || at[parts[index]] === undefined) at[parts[index]] = {};
     at = at[parts[index]];
   }
   const key = parts[parts.length - 1];
-  at[key] = mergeValue(at[key], value, skip);
+  at[key] = mergeValue(at[key], value, skip, own);
 }
+const NO_OWN = new Set();
 const NO_SKIP = new Set();
+
+/** A value put at `parts` (the links to it made where missing), replacing what was there. */
+function setAt(object, parts, value) {
+  let at = object;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    if (at[parts[index]] === null || at[parts[index]] === undefined) at[parts[index]] = {};
+    at = at[parts[index]];
+  }
+  at[parts[parts.length - 1]] = value;
+}
 // (Merged keeping every key the mirror's value has: an entry that sends only some of its value's keys.)
 const KEEP_ALL = { has: () => true, size: 1 };
 const plain = (value) => value !== null && typeof value === 'object' && !ArrayBuffer.isView(value) && !(value instanceof Set) && !(value instanceof Map) && (Object.getPrototypeOf(value) === Object.prototype || Array.isArray(value));
 /** `next` (decoded) merged into `held` where both are plain objects or both arrays: `held` kept, its fields made `next`'s. */
-function mergeValue(held, next, skip = NO_SKIP) {
+function mergeValue(held, next, skip = NO_SKIP, own = NO_OWN) {
+  // (One of the world's own objects, a reference (a man's horse, the arena), is put in place, never merged into another.)
+  if (own.has(next) || own.has(held)) return next;
   if (!plain(held) || !plain(next) || Array.isArray(held) !== Array.isArray(next)) return next;
   if (Array.isArray(held)) {
-    for (let index = 0; index < next.length; index += 1) held[index] = mergeValue(held[index], next[index]);
+    for (let index = 0; index < next.length; index += 1) held[index] = mergeValue(held[index], next[index], NO_SKIP, own);
     held.length = next.length;
     return held;
   }
   for (const key of Object.keys(held)) if (!(key in next) && typeof held[key] !== 'function' && !skip.has(key)) delete held[key];
-  for (const key of Object.keys(next)) held[key] = mergeValue(held[key], next[key]);
+  for (const key of Object.keys(next)) held[key] = mergeValue(held[key], next[key], NO_SKIP, own);
   return held;
 }
 
 /** The slow channel's changes (slowChanges) applied to the mirror world. */
 export function applyDrawnSlow(world, slow) {
   if (!slow) return;
+  // (The world's own objects: what a reference resolves to.)
+  const own = new Set([world, world.arena, ...world.fighters, ...(world.horses ?? []), ...world.debris, ...(world.arrows ?? [])]);
   const lay = (object, changes, list) => {
-    for (const entry of SLOW[list]) if (entry.path in changes) layOnto(object, entry.parts, decodeDrawn(changes[entry.path], world), entry.only ? KEEP_ALL : entry.skip);
+    for (const entry of SLOW[list]) {
+      if (!(entry.path in changes)) continue;
+      const value = decodeDrawn(changes[entry.path], world);
+      // (An entry compared by identity is a table many share, a weapon's grip: put in its place, never merged into the one the
+      // mirror holds, which is the page's own shared table.)
+      if (entry.identity) setAt(object, entry.parts, value);
+      else layOnto(object, entry.parts, value, entry.only ? KEEP_ALL : entry.skip, own);
+    }
   };
   // New loose items first (a man's change may refer to the debris his weapon became).
   const lists = [['debris', world.debris], ['arrows', (world.arrows ??= [])], ['props', (world.props ??= [])]];
