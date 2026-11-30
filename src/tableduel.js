@@ -13,6 +13,7 @@ import { RATINGS } from './ratings.js';
 import { outfitOf } from './outfits.js';
 import { STYLES } from './moves.js';
 import { crowdNear } from './crowdgrid.js';
+import { WORLD } from './physics/config.js';
 
 /**
  * The far tiers' cheaper thinking and stepping, with the table (each its own switch, to weigh them apart):
@@ -23,8 +24,19 @@ import { crowdNear } from './crowdgrid.js';
  * found last (within that long, the line to it still clear for him), before looking along the lines for another (ai.js clearMark).
  * `poseBeat`: a pose on foot has his timers (bleeding, breath, cooldowns) run on his own beat, for the time since (physics.js
  * stepWorld), not every step.
+ * `shotPose`: a man on foot shooting whom the player does not watch close to is not kept in the physics for his shot (physics.js
+ * farShot), nor the man he shoots at, unperceived, for being shot at. `unseenEvery` s: how often a man on foot in an exchange the
+ * player does not perceive (physics.js 'unseen': stepped at half the rate) thinks, where a man in an exchange he watches thinks
+ * every step: 0.05 s is a twentieth of a second, a quarter of the quickest a man answers what he sees (some 0.2 s), and the
+ * think is handed the time since his last, as every man on a beat is.
+ * `poseFar`: a pose on foot the player does not perceive, ghost or not (a man in the ranks behind the front, a bowman shooting
+ * from afar), is worked out on the ghosts' beat (WORLD.tiers.ghostEvery, 10 Hz) and drawn eased between, where a pose he
+ * perceives is at WORLD.tiers.proxyEvery (30 Hz): measured, the custom battle of 110 men, working out the poses (their intent,
+ * their parts, their timers) was a quarter of the step with the general standing behind his line.
+ * `horseFar`: a horse the player does not watch close to (its rider unperceived or past WORLD.tiers.unseen.far of the man
+ * played), its rider not in full, steps with the coarse men whatever is near it (physics/mounted.js horseEngaged).
  */
-const LEAN = { fearMap: true, foeFrom: 10, focusEvery: 1, farEvery: 0.4, markFor: 0.5, poseBeat: true };
+const LEAN = { fearMap: true, foeFrom: 10, focusEvery: 1, farEvery: 0.4, markFor: 0.5, poseBeat: true, shotPose: true, unseenEvery: 0.05, poseFar: true, horseFar: true };
 
 /**
  * `far` m: how far from the man played and from the camera's eye an exchange must be, besides unperceived (out of the camera's
@@ -53,12 +65,14 @@ export const TABLE_DUEL = { enabled: false, far: 12, reach: 2.6, meanSeconds: 18
 export const tableOn = (world) => TABLE_DUEL.enabled || Boolean(world.largeBattle);
 
 /**
- * `far` and `inFull` as the world has them now: shrunk by its `detailShare` (detailload.js: the step times; 1, or none set, as
- * TABLE_DUEL has them): `far` by the share, `inFull` by its square (the men in a circle).
+ * `far` and `inFull` as the world has them now: shrunk by its `detailShare` (detailload.js: the modelled cost of its steps
+ * against its budget; 1, or none set, as TABLE_DUEL has them): `far` by the share, `inFull` by its square (the men in a circle).
+ * And `watch` m: how far from the man played an exchange he perceives is still stepped in full (WORLD.tiers.unseen.far, physics.js
+ * markSeenExchanges), by the share as `far` is.
  */
 export function fullCircle(world) {
   const share = world.detailShare ?? 1;
-  return { far: TABLE_DUEL.far * share, inFull: Math.round(TABLE_DUEL.inFull * share * share) };
+  return { far: TABLE_DUEL.far * share, inFull: Math.round(TABLE_DUEL.inFull * share * share), watch: WORLD.tiers.unseen.far * share };
 }
 
 // Strengths by `style|kind` (a rated character's own), and for a pairing not rated (men of the armies not on the roster, a man
@@ -108,21 +122,36 @@ export function fightingStrength(fighter) {
 }
 
 const hips = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
+
+/**
+ * Where on the floor the fight is watched from ([x, z]), or null with nobody watching: the man played's hips while he is in
+ * it; with him out of it, or nobody played, in a large battle (tableOn) with the camera's view handed in, what the camera
+ * looks at (`world.view.at`). So a large battle watched, or gone on with after the man played has fallen, keeps its far tiers
+ * (the poses, the ghosts, the table) round the place the player is looking at, rather than every man going back to full
+ * physics and full thought the moment there is no man to measure from (measured, the custom battle of 110 men watched: 27 ms
+ * a step against 11 played). A fallen man played with no camera's view still counts where he lies, as before.
+ */
+export function watchPlace(world) {
+  const man = world.perceiver === undefined || world.perceiver === null ? null : world.fighters[world.perceiver] ?? null;
+  if (man && man.state !== 'out' && !man.fled) return hips(man);
+  if (tableOn(world) && world.view?.at) return world.view.at;
+  return man ? hips(man) : null;
+}
 const apartFrom = (fighter, [x, z]) => Math.hypot(fighter.x[P.pelvis * 3] - x, fighter.x[P.pelvis * 3 + 2] - z);
 
 /**
  * Whether a man may fight by the table now: on his feet (a rider in a steady saddle), free, unperceived, and far from the man played
- * and the camera. (A rider at the table or a ghost is a pose carried by his horse, physics.js carryProxyRider; the horse stays in the
+ * (or, with none in the fight, from what the camera looks at: watchPlace) and the camera. (A rider at the table or a ghost is a pose carried by his horse, physics.js carryProxyRider; the horse stays in the
  * physics, its weight into the men it meets included: physics/mounted.js rideDown. He still thinks every step, steering it.)
  */
 export function tableEligible(world, fighter) {
   if (fighter.mount && (fighter.mount.state !== 'up' || fighter.mount.air)) return false;
   if (fighter.player || fighter.state !== 'up' || !fighter.unperceived || fighter.climbing || fighter.caught || fighter.holding !== undefined) return false;
   if (fighter.clinch || fighter.pin || fighter.finisher || fighter.netted || fighter.crawling || fighter.fled || fighter.dormant || fighter.hidden || fighter.driven) return false;
-  const man = world.perceiver === undefined || world.perceiver === null ? null : world.fighters[world.perceiver];
-  if (!man) return false;
+  const place = watchPlace(world);
+  if (!place) return false;
   const { far } = fullCircle(world);
-  if (apartFrom(fighter, hips(man)) < far) return false;
+  if (apartFrom(fighter, place) < far) return false;
   if (world.view?.eye && apartFrom(fighter, world.view.eye) < far) return false;
   return true;
 }

@@ -92,7 +92,8 @@
     "through": 8,
     "face": 0.45,
     "halted": 0.5,
-    "ready": 4
+    "ready": 4,
+    "side": 1.2
    },
    "robot": {
     "turretStand": 3,

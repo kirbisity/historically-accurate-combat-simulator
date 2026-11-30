@@ -14,8 +14,8 @@
     "THROWABLES",
     "NET"
    ],
-   "bytes": 71758,
-   "sha256": "a18984a2caffd330",
+   "bytes": 72370,
+   "sha256": "3b63277213d8dd8e",
    "nonFinite": 7,
    "omitted": 0,
    "omittedExamples": []
@@ -25,8 +25,8 @@
    "tables": [
     "ARMOR_KINDS"
    ],
-   "bytes": 69907,
-   "sha256": "7e9d3736ba5227c8",
+   "bytes": 69906,
+   "sha256": "4a01c0c24998bf56",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -38,8 +38,8 @@
     "FACTIONS",
     "HEADGEAR"
    ],
-   "bytes": 253346,
-   "sha256": "0611370661088631",
+   "bytes": 253348,
+   "sha256": "8e25e2e060ca54df",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -67,8 +67,8 @@
     "PARTICLES",
     "SEGMENTS"
    ],
-   "bytes": 56146,
-   "sha256": "9c70df508b3e6b0c",
+   "bytes": 56205,
+   "sha256": "18a7ed5a5526e97c",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -78,8 +78,8 @@
    "tables": [
     "WORLD"
    ],
-   "bytes": 29847,
-   "sha256": "6651bc59ab0812f6",
+   "bytes": 30087,
+   "sha256": "d7a77ccd8f5c1c2d",
    "nonFinite": 1,
    "omitted": 0,
    "omittedExamples": []
@@ -89,8 +89,8 @@
    "tables": [
     "AI"
    ],
-   "bytes": 9589,
-   "sha256": "3a8669c2ef0b2111",
+   "bytes": 9685,
+   "sha256": "dbce683d55ae784a",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -124,8 +124,8 @@
    "tables": [
     "RIDING"
    ],
-   "bytes": 1645,
-   "sha256": "f817d494fb22db3f",
+   "bytes": 1662,
+   "sha256": "374a8739a0c4a51f",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -135,8 +135,8 @@
    "tables": [
     "COMMAND"
    ],
-   "bytes": 529,
-   "sha256": "b0808c4cbe2f30d2",
+   "bytes": 886,
+   "sha256": "c3af6ddc04963022",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -158,8 +158,21 @@
    "tables": [
     "TABLE_DUEL"
    ],
-   "bytes": 448,
-   "sha256": "9b608e45015c847f",
+   "bytes": 534,
+   "sha256": "6952bbd6add8df9c",
+   "nonFinite": 0,
+   "omitted": 0,
+   "omittedExamples": []
+  },
+  "detailload.json": {
+   "source": "src/detailload.js",
+   "tables": [
+    "SIM_COST",
+    "SIM_BUDGET",
+    "DETAIL_LOAD"
+   ],
+   "bytes": 514,
+   "sha256": "d4d227b68133357a",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -192,8 +205,8 @@
     "CAST",
     "PERIOD_BUILD"
    ],
-   "bytes": 7064,
-   "sha256": "2d54eddfd31e1e78",
+   "bytes": 7067,
+   "sha256": "b736287f2ccc2d66",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -203,8 +216,8 @@
    "tables": [
     "WARRIORS"
    ],
-   "bytes": 85128,
-   "sha256": "dcc371bd724080ee",
+   "bytes": 85152,
+   "sha256": "6a902f4623e23de6",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -238,8 +251,8 @@
    "tables": [
     "CUSTOM_BATTLE"
    ],
-   "bytes": 5219,
-   "sha256": "5e5e25017e1ab2b7",
+   "bytes": 5256,
+   "sha256": "db2a7dd416776fec",
    "nonFinite": 0,
    "omitted": 2,
    "omittedExamples": [
@@ -252,8 +265,8 @@
    "tables": [
     "SCENARIOS"
    ],
-   "bytes": 55730,
-   "sha256": "6c0ecd512cdad0f2",
+   "bytes": 56160,
+   "sha256": "a886a45fcc6318bc",
    "nonFinite": 0,
    "omitted": 27,
    "omittedExamples": [

@@ -126,11 +126,15 @@ The simulation takes everything from outside as data at a step, so the JS is a c
 user's call, 2026-11-26).
 
 - **Setup.** `createSim(setup)` makes a bout's world from plain data: the entries, the seed, the place, the battle's key and
-  muster, the general.
+  muster, the general, and the quality tier its simulation budget is read by (`simQuality`: high, medium or low).
 - **Steps.** `stepSim(world, command, orders, hooks)` is one fixed step of 1/60 s. The command (`newCommand`) carries:
   - the man played;
-  - the camera's view (perception stays camera-based in single player, as an input);
-  - a big battle's detail share (from the page's step cost, as an input);
+  - the camera's view (perception stays camera-based in single player, as an input; a large battle keeps it with nobody
+    played, and its far tiers go by what the camera looks at);
+  - a big battle's detail share only where the page pins one for a review. Its load shedding is the simulation's own
+    (`src/detailload.js`): a cost model of each step from its counts of men and horses by tier (`SIM_COST`), against the
+    budget of the setup's quality tier (`SIM_BUDGET`). No clock is read, so the same seed and inputs fight the same battle
+    on any machine;
   - the modes' holds;
   - the movement keys with the camera's floor axes and the run's throttle;
   - walk mode's keys and look.

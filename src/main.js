@@ -39,7 +39,6 @@ import { cameraRoom, createFollowCam } from './followcam.js';
 import { createCameraRig } from './camerarig.js';
 import { BONE } from './rig.js';
 import { adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
-import { keepDetailLoad, newDetailLoad } from './detailload.js';
 import { sceneryLodOn, sceneryLodStats, setSceneryLod } from './scenerylod.js';
 import { createTapper, createWatchCam, focusOn, frameAll, pickMan, stepAuto, stepFree, zoomBy, zoomLimits } from './watchcam.js';
 import { createKnightWatch, forgetTutorial, installTutorial, markTutorialDone, TUTORIAL, TUTORIAL_STEPS, tutorialDone, tutorialWanted, YARD_PART } from './tutorial.js';
@@ -576,13 +575,13 @@ function* newBoutSteps() {
   yield 'world';
   // Battle Mode (a set battle or the custom battle, not a level-mode stage): the generals' bump and their guards (battlegeneral.js).
   const battleMode = state.game === 'level' && Boolean(scenario) && !scenario.stage;
-  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode });
+  // (The simulation's budget goes by the quality held as the bout is made, detailload.js SIM_BUDGET: 'auto' is 'high' until a
+  // device class picks its starting tier. Part of the setup, never changed mid-bout: the fight's outcome reads no clock.)
+  Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode, simQuality: qualityMode === 'auto' ? 'high' : qualityMode });
   // (A custom battle of more than CUSTOM_BATTLE tableFrom men is fought as a large one, tableduel.js tableOn: createSim.)
   state.world = createSim(setup, scenario);
   // (boxer.record: the bout's setup and everything that reaches it, step by step, for a replay headless: sim.js createRecorder.)
   state.recorder = state.recordBouts ? { world: state.world, recorder: createRecorder(setup, { orders: () => state.orders, world: state.world, hashEvery: state.recordBouts.hashEvery }) } : null;
-  // (Its circle of men in full starts whole, and shrinks if the steps cannot keep up: detailload.js, tick.)
-  detailLoad = newDetailLoad();
   yield* presentWorldSteps(place, arena, scenario);
   if (state.game === 'tutorial') placeYard();
   if (battleTut.active) placeBattle();
@@ -970,8 +969,11 @@ function boutCommand(world) {
   const me = state.mode === 'play' ? player() : null;
   command.player = me ? me.id : null;
   command.autopilot = Boolean(state.autopilot);
-  command.view = me ? cameraView() : null;
-  command.detailShare = state.detailShareFor?.world === world ? state.detailShareFor.share : undefined;
+  // (A large battle is handed the view with nobody played too: its far tiers go by what is watched, tableduel.js watchPlace.)
+  command.view = me || tableOn(world) ? cameraView() : null;
+  // (A large battle's circle of men in full is the simulation's own to shrink, by its cost model: detailload.js. Only a share
+  // held for a review is handed in.)
+  command.detailShare = detailPinned ?? undefined;
   if (state.game === 'story') {
     command.held = [...story.held()];
     command.scene = story.holding();
@@ -1015,11 +1017,11 @@ function act(action) {
   return result;
 }
 
-/** What the camera takes in on the floor (ai.js AI.perceive): where it stands, the way it looks, half its width (rad). */
+/** What the camera takes in on the floor (ai.js AI.perceive): where it stands, the way it looks, half its width (rad), what it looks at. */
 function cameraView() {
   const camera = scene.camera;
   const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-  return { eye: [camera.position.x, camera.position.z], ahead: floorAxes().ahead, half };
+  return { eye: [camera.position.x, camera.position.z], ahead: floorAxes().ahead, half, at: [scene.orbit.target.x, scene.orbit.target.z] };
 }
 
 /** The camera's own axes on the floor: the way it looks, and its right. */
@@ -1225,9 +1227,8 @@ function audioScene() {
 // to catch up and stalling the page (each frame longer than the last).
 const SIM_BUDGET_MS = 20;
 
-// A large battle's circle of men in full (detailload.js): shrunk while its steps cost more than a frame can give them.
-let detailLoad = newDetailLoad();
-// A share held (boxer.detailLoad(share), for a review): null, the step times choose.
+// A large battle's circle of men in full (detailload.js): a share held (boxer.detailLoad(share), for a review); null, the
+// simulation's cost model chooses.
 let detailPinned = null;
 
 // Each tick's steps and ms (boxer.tickLog: the spread of the simulation's cost over frames, for the profiling tools), the last TICK_LOG_SIZE.
@@ -1262,9 +1263,6 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   const now = performance.now();
   tickLog.push([now, steps, now - started]);
   if (tickLog.length > TICK_LOG_SIZE) tickLog.shift();
-  // (Handed to the world in the next steps' commands, sim.js thinkStep: the world reads no clock.)
-  if (steps && tableOn(state.world)) state.detailShareFor = { world: state.world, share: detailPinned ?? keepDetailLoad(detailLoad, (now - started) / steps, Math.min(0.25, (now - (detailLoad.at ?? now)) / 1000)) };
-  detailLoad.at = now;
   consumeEvents();
   keepHandOff(state.world);
   if (state.world.stage?.level) drainLevel();
@@ -5301,11 +5299,12 @@ const boxer = window.boxer = {
     if (clear) tickLog.length = 0;
     return kept;
   },
-  // A large battle's circle of men in full (detailload.js): the share now and the smoothed ms a step. `detailLoad(share)` holds a
-  // share (1: never shrunk), null lets the step times choose again.
+  // A large battle's circle of men in full (detailload.js): the share now, the modelled cost a step (smoothed, ms of the
+  // reference machine), the step's counts and the quality its budget is read by. `detailLoad(share)` holds a share (1: never
+  // shrunk), null lets the cost model choose again.
   detailLoad: (share) => {
     if (share !== undefined) detailPinned = share;
-    return { ...detailLoad, share: state.world.detailShare ?? 1, pinned: detailPinned, on: tableOn(state.world) };
+    return { ...state.world.detailLoad, share: state.world.detailShare ?? 1, pinned: detailPinned, on: tableOn(state.world), quality: state.world.simQuality, counts: { ...state.world.stepLoad } };
   },
   // Adaptive resolution (adaptres.js): on or off (off: the full pixel ratio, kept; remembered), and what it is doing now; no argument: just that.
   adaptiveResolution: (on) => {

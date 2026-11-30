@@ -30,7 +30,7 @@
    },
    "cohesion": {
     "radius": 1.6,
-    "radiusPerSqrt": 1.2,
+    "radiusPerSqrt": 1.8,
     "ramp": 2.5,
     "strafe": 0.8,
     "holdBack": 0.9,
@@ -445,9 +445,10 @@
    },
    "mateSpacing": 1,
    "elbowRoom": {
-    "room": 2.2,
+    "room": 3.3,
     "push": 2.5,
-    "hold": 0.9
+    "hold": 0.9,
+    "queue": 8
    },
    "lineOfFire": 0.4,
    "shotLineOfFire": 0.9,
@@ -513,6 +514,11 @@
    },
    "numbersConfidence": 0.45,
    "engageSlots": 3,
+   "attackRing": {
+    "frontage": 1.8,
+    "most": 5,
+    "longest": 4.5
+   },
    "squad": {
     "together": 1,
     "held": 2.5,

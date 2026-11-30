@@ -32,6 +32,7 @@ export const TABLES = {
   'command.js': ['COMMAND'],
   'formation.js': ['DRILL', 'WINGS'],
   'tableduel.js': ['TABLE_DUEL'],
+  'detailload.js': ['SIM_COST', 'SIM_BUDGET', 'DETAIL_LOAD'],
   'control.js': ['CONTROL'],
   'pose.js': ['POSE'],
   'cast.js': ['CAST', 'PERIOD_BUILD'],

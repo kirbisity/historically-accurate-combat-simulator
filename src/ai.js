@@ -914,7 +914,9 @@ function thinkEachMan(world, dt, playerIds) {
     const shooter = tableOn(world) && TABLE_DUEL.shooterEvery > 0 && staggered && !exchanging && !fighter.mount && STYLES[fighter.style]?.ranged && tableEligible(world, fighter);
     // (And far from the fighting, on foot with no missile: on a slower beat still, TABLE_DUEL farEvery.)
     const far = !fighter.ghost && !shooter && staggered && !exchanging && !seen && !fighter.mount && !STYLES[fighter.style]?.ranged && farFromFoes(world, fighter);
-    const every = fighter.ghost && !fighter.mount ? TABLE_DUEL.ghostEvery : shooter ? TABLE_DUEL.shooterEvery : !staggered || fighter.mount || exchanging ? 0 : seen ? AI.idleThinkEvery : far ? TABLE_DUEL.farEvery : AI.perceive.idleEvery;
+    // (And in an exchange the player does not perceive, on foot, with the table on: on TABLE_DUEL `unseenEvery`.)
+    const unseen = tableOn(world) && staggered && fighter.detail === 'unseen' && !fighter.ghost && !fighter.mount ? TABLE_DUEL.unseenEvery : 0;
+    const every = fighter.ghost && !fighter.mount ? TABLE_DUEL.ghostEvery : shooter ? TABLE_DUEL.shooterEvery : !staggered || fighter.mount || exchanging ? unseen : seen ? AI.idleThinkEvery : far ? TABLE_DUEL.farEvery : AI.perceive.idleEvery;
     if (every === 0) {
       // Cleared, so that once he is staggered he takes up his own beat, in his slot (owedBeforeSlot).
       fighter.aiOwed = undefined;
@@ -961,13 +963,21 @@ function owedBeforeSlot(world, fighter, every, dt) {
 /**
  * What the player perceives this think (AI.perceive): the man played (`world.perceiver`) where he stands, the view (the
  * camera's, `world.view` { eye: [x, z], ahead: [x, z], half: rad }, or his own eyes'), and the men he is fighting. Null
- * with nobody played, or him out of it: then every man is thought for in full.
+ * with nobody played, or him out of it, and no large battle's camera to go by: then every man is thought for in full.
  */
+const NOBODY_ENGAGED = new Set();
+
 function perceptionOf(world) {
   const id = world.perceiver;
   const man = id === undefined || id === null ? null : world.fighters[id];
-  if (!man || man.state === 'out' || man.fled) return null;
   const spec = AI.perceive;
+  if (!man || man.state === 'out' || man.fled) {
+    // A large battle watched, or gone on with after the man played fell (tableduel.js watchPlace): what the camera takes in,
+    // about the place it looks at; nobody is fighting the watcher.
+    const camera = world.view;
+    if (!tableOn(world) || !camera?.at) return null;
+    return { id: -1, at: camera.at, eye: camera.eye, ahead: camera.ahead, cos: Math.cos(Math.min(Math.PI, camera.half + spec.frameSlack)), engaged: NOBODY_ENGAGED };
+  }
   const at = [man.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2]];
   const facing = yawRotate([1, 0, 0], man.yaw);
   const camera = world.view;

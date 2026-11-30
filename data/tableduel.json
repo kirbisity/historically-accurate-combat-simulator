@@ -21,7 +21,11 @@
    "focusEvery": 1,
    "farEvery": 0.4,
    "markFor": 0.5,
-   "poseBeat": true
+   "poseBeat": true,
+   "shotPose": true,
+   "unseenEvery": 0.05,
+   "poseFar": true,
+   "horseFar": true
   }
  }
 }

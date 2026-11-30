@@ -4676,7 +4676,7 @@
     ]
    },
    "lineInfantry": {
-    "skill": 0.4,
+    "skill": 0.45,
     "faction": "napoleonic",
     "label": "Line infantry",
     "movement": "good",
@@ -5334,7 +5334,7 @@
     ]
    },
    "mingGarrison": {
-    "skill": 0.25,
+    "skill": 0.3,
     "faction": "chinese",
     "label": "Ming — garrison",
     "family": "chinese",
@@ -5486,7 +5486,7 @@
     ]
    },
    "mingBrigandine": {
-    "skill": 0.35,
+    "skill": 0.4,
     "faction": "chinese",
     "label": "Ming — brigandine",
     "family": "chinese",
@@ -5722,7 +5722,7 @@
     ]
    },
    "mingEliteInfantry": {
-    "skill": 0.54,
+    "skill": 0.6,
     "faction": "chinese",
     "label": "Ming — elite infantry",
     "family": "chinese",
@@ -5744,7 +5744,7 @@
       "head": {
        "blunt": 0.58,
        "cut": 0.87,
-       "pierce": 0.58,
+       "pierce": 0.78,
        "deflects": true
       },
       "lForearm": {
@@ -5898,7 +5898,7 @@
     ]
    },
    "ironMan": {
-    "skill": 0.6,
+    "skill": 0.65,
     "faction": "chinese",
     "bulletRating": 1000,
     "plated": true,
@@ -6070,7 +6070,7 @@
    "mingElite": {
     "horse": "mingBorder",
     "barding": "mingFront",
-    "skill": 0.5,
+    "skill": 0.55,
     "faction": "chinese",
     "bulletRating": 900,
     "plated": true,
@@ -7704,7 +7704,7 @@
    },
    "mingIronLamellar": {
     "horse": "steppe",
-    "skill": 0.4,
+    "skill": 0.45,
     "faction": "chinese",
     "label": "Ming — iron lamellar cavalry",
     "movement": "good",
@@ -12582,7 +12582,7 @@
   },
   "FACTIONS": {
    "knights": {
-    "label": "Knights",
+    "label": "European",
     "glyph": "castle",
     "standard": {
      "weapon": "banner",

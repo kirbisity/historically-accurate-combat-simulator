@@ -28,7 +28,13 @@
     "rank": 1.15,
     "deep": 2,
     "deepFrom": 14,
-    "ahead": 1.2
+    "ahead": 1.2,
+    "crescent": {
+     "arc": 2.0943951023931953,
+     "longest": 60,
+     "before": 1.2
+    },
+    "blockGap": 4.5
    },
    "march": {
     "advance": 0.8,

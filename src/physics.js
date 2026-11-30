@@ -56,7 +56,7 @@ import { isMounted } from './horses.js';
 import { stepFlame } from './physics/flame.js';
 import { envLieOf } from './env/lie.js';
 import { crowdNearest, withCrowdGrid } from './crowdgrid.js';
-import { TABLE_DUEL, tableOn } from './tableduel.js';
+import { fullCircle, TABLE_DUEL, tableOn, watchPlace } from './tableduel.js';
 import { wayOnFoot } from './physics/groundplan.js';
 import { collideWorks, faceBetween, faceOutside, FIELDWORKS, floorFor, footSink, keepRootOff, looseFloor, mireStep, reliefAt, slogCost, spentPace, stepOnWorks, worksOf } from './physics/fieldworks.js';
 import { chooseHorseDetail, collideHorses, createHorse, mountFootprint, goalFromFootwork, horseTimers, keepSeat, unhorse, loseHorse, mountedBehind, riderFacing, ridingLean, saddleReach, mountJump, mountJumpBlocked, mountJumpOf, seatMass, seatRider, SEATED_PARTICLES, stepHorse, stepTurret, strikeHorses, turnCarried } from './physics/mounted.js';
@@ -4939,6 +4939,8 @@ function stepWorld(world, dt) {
   chooseDetail(world);
   const h = dt / WORLD.substeps;
   const stride = coarseStride(world);
+  // The men the substeps have anything to do for, and each one's rate, once a step (physicalMen): a big battle is mostly poses.
+  const bodies = physicalMen(world, stride);
   for (let substep = 0; substep < WORLD.substeps; substep += 1) {
     const time = world.time + substep * h;
     // Horses move on their own (rigid bodies), and carry their riders. A coarse horse (chooseHorseDetail) steps with the coarse men.
@@ -4947,42 +4949,53 @@ function stepWorld(world, dt) {
       if (horse.stepped) stepHorse(world, horse, horse.detail === 'coarse' ? stride * h : h);
     }
     moving.length = 0;
+    movingSpan.length = 0;
     // (A man cut through the trunk is two limp bodies, stepped below: stepHalves.)
-    for (const fighter of world.fighters) if (!fighter.halves && !asleep(fighter) && steppingNow(fighter, substep, stride)) moving.push(fighter);
-    for (const fighter of moving) {
-      const own = spanOf(fighter, h, stride);
+    for (let at = 0; at < bodies.length; at += 1) {
+      const fighter = bodies[at];
+      const every = stepEvery[bodyIndex[at]];
+      if (every === 0 || substep % every !== every - 1 || fighter.halves || asleep(fighter)) continue;
+      moving.push(fighter);
+      movingSpan.push(every === 1 ? h : every * h);
+    }
+    for (let at = 0; at < moving.length; at += 1) {
+      const fighter = moving[at];
+      const own = movingSpan[at];
       if (isLimp(fighter)) relaxedTone(fighter, own);
       integrate(fighter, own, time);
       if (fighter.mount) seatRider(fighter, own);
     }
-    for (const fighter of moving) {
-      const own = spanOf(fighter, h, stride);
+    for (let at = 0; at < moving.length; at += 1) {
+      const fighter = moving[at];
+      const own = movingSpan[at];
       solveConstraints(fighter, own);
       solveJointLimits(world, fighter, own);
       if (fighter.weapon?.held) updateWeapon(fighter, own);
       if (fighter.offWeapon?.held) updateWeapon(fighter, own, fighter.offWeapon);
     }
-    for (const fighter of world.fighters) if (fighter.clinch) holdClinch(world, fighter);
-    for (const fighter of world.fighters) if (fighter.pin) holdPin(world, fighter, h);
+    for (let at = 0; at < bodies.length; at += 1) if (bodies[at].clinch) holdClinch(world, bodies[at]);
+    for (let at = 0; at < bodies.length; at += 1) if (bodies[at].pin) holdPin(world, bodies[at], h);
     collideFighters(world, h, time, substep);
     if (world.horses.length) {
       strikeHorses(world, time);
       collideHorses(world, h);
     }
     stepWhips(world, h);
-    for (const fighter of world.fighters) {
+    for (let at = 0; at < bodies.length; at += 1) {
+      const fighter = bodies[at];
       if (fighter.halves) {
         if (!fighter.dormant) stepHalves(world, fighter, h, time);
         continue;
       }
-      if (fighter.detail === 'proxy') continue;
+      if (posed[bodyIndex[at]]) continue;
       if (asleep(fighter)) {
         fighter.prev.set(fighter.x);
         fighter.v.fill(0);
         continue;
       }
-      if (!steppingNow(fighter, substep, stride)) continue;
-      const own = spanOf(fighter, h, stride);
+      const every = stepEvery[bodyIndex[at]];
+      if (every === 0 || substep % every !== every - 1) continue;
+      const own = every === 1 ? h : every * h;
       collideGround(world, fighter, own, world.arena);
       for (let index = 0; index < fighter.v.length; index += 1) fighter.v[index] = (fighter.x[index] - fighter.prev[index]) / own;
       stopAtLimits(fighter);
@@ -5043,19 +5056,67 @@ function stepWorld(world, dt) {
   world.lastDt = dt;
 }
 
-/**
- * A coarse fighter steps on one substep in `stride`, that much further; an unseen one (an exchange the player does not
- * perceive) on one in WORLD.tiers.unseen.stride, on the coarse men's beat; a proxy not at all.
- */
-function steppingNow(fighter, substep, stride) {
-  if (fighter.detail === 'full') return true;
-  if (fighter.detail === 'coarse') return substep % stride === stride - 1;
-  return fighter.detail === 'unseen' && substep % WORLD.tiers.unseen.stride === WORLD.tiers.unseen.stride - 1;
+// The step's men as flat arrays by man (his place in world.fighters), filled once a step after chooseDetail (physicalMen) and
+// read by every substep, in place of asking each man's `detail` by name eight times a step in each of the substep's loops:
+// - `stepEvery`: the substeps between his steps, each that many substeps long: 1 a man in full, WORLD.tiers.unseen.stride an
+//   unseen one (an exchange the player does not perceive), the fight's coarse stride a coarse one; 0 one the substeps do not
+//   move (a pose; a dormant man of a level whose detail was never chosen). He steps on the last substep of each `stepEvery`.
+// - `posed`: 1 a pose (a proxy): out of the contacts, not stepped, not put to sleep.
+// - `bodies` and `bodyIndex`: the men the substeps have anything to do for, in the order of world.fighters, and each one's
+//   place there: every man not a pose, and any pose holding, held or cut in two (his hold and his halves are still worked).
+// (A native port's shape: NativeArray<byte> by man and a NativeList<int> of the active, filled by the tier job.)
+let stepEvery = new Uint8Array(0);
+let posed = new Uint8Array(0);
+const bodies = [];
+const bodyIndex = [];
+const movingSpan = [];
+
+/** The substeps between a man's steps by his detail (see stepEvery): what steppingNow and spanOf answered man by man. */
+function stepEveryOf(detail, stride) {
+  return detail === 'full' ? 1 : detail === 'coarse' ? stride : detail === 'unseen' ? WORLD.tiers.unseen.stride : 0;
 }
 
-/** The time a fighter's substep spans: `stride` of them for a coarse one, WORLD.tiers.unseen.stride for an unseen one. */
-function spanOf(fighter, h, stride) {
-  return fighter.detail === 'coarse' ? stride * h : fighter.detail === 'unseen' ? WORLD.tiers.unseen.stride * h : h;
+/** Fill the step's flat arrays (stepEvery, posed, bodies) from each man's detail as chooseDetail left it; returns `bodies`. */
+function physicalMen(world, stride) {
+  const fighters = world.fighters;
+  const count = fighters.length;
+  if (stepEvery.length < count) {
+    stepEvery = new Uint8Array(count * 2);
+    posed = new Uint8Array(count * 2);
+  }
+  bodies.length = 0;
+  bodyIndex.length = 0;
+  // The step's counts, for the cost model (detailload.js modelledCost): how many men of each rate, how many horses of each.
+  const load = (world.stepLoad ??= { full: 0, unseen: 0, coarse: 0, pose: 0, horseFull: 0, horseCoarse: 0 });
+  load.full = 0;
+  load.unseen = 0;
+  load.coarse = 0;
+  load.pose = 0;
+  load.horseFull = 0;
+  load.horseCoarse = 0;
+  for (const horse of world.horses) {
+    if (horse.detail === 'coarse') load.horseCoarse += 1;
+    else if (horse.state !== 'down') load.horseFull += 1;
+  }
+  for (let index = 0; index < count; index += 1) {
+    const fighter = fighters[index];
+    const pose = fighter.detail === 'proxy';
+    posed[index] = pose ? 1 : 0;
+    stepEvery[index] = stepEveryOf(fighter.detail, stride);
+    // (A man left lying, or of a level's sleeping section, costs nothing.)
+    if (!gone(fighter)) {
+      if (pose) load.pose += 1;
+      else if (fighter.detail === 'full') load.full += 1;
+      else if (fighter.detail === 'unseen') load.unseen += 1;
+      else load.coarse += 1;
+    }
+    // (The contacts' lists of a man not among the bodies are left empty: collideCrowd fills only the bodies'.)
+    if (crowdNeighbours[index]) crowdNeighbours[index].length = 0;
+    if (pose && !fighter.halves && !fighter.clinch && !fighter.pin) continue;
+    bodies.push(fighter);
+    bodyIndex.push(index);
+  }
+  return bodies;
 }
 
 /**
@@ -5664,10 +5725,19 @@ function chooseDetail(world) {
     const grid = fillGrid(detailGrid, world.fighters, WORLD.tiers.engageRange);
     const targeted = targetedIds;
     targeted.clear();
-    for (const fighter of world.fighters) if (fighter.punch) targeted.add(fighter.punch.target);
     // Played as one man (ai.js AI.perceive sets each man's `unperceived` at his think): the exchanges he perceives.
-    const played = world.perceiver !== undefined && world.perceiver !== null;
+    // (Or watched, in a large battle, from what the camera looks at: tableduel.js watchPlace.)
+    const played = watchPlace(world) !== null;
     if (played) markSeenExchanges(world);
+    // A large battle's shots from afar (TABLE_DUEL shotPose): see farShot.
+    const shotPose = played && tableOn(world) && TABLE_DUEL.shotPose;
+    for (const fighter of world.fighters) {
+      if (!fighter.punch) continue;
+      // (A man shot at from afar whom the player does not perceive is struck at by nothing yet: the arrow strikes him where
+      // he stands, pose or not, physics/ranged.js flyArrows, and from the hit he is in the physics, `hitMemory`.)
+      if (shotPose && fighter.punch.spec.path === 'aim' && world.fighters[fighter.punch.target]?.unperceived === true) continue;
+      targeted.add(fighter.punch.target);
+    }
     for (let index = 0; index < world.fighters.length; index += 1) {
       const fighter = world.fighters[index];
       if (fighter.dormant) continue;
@@ -5683,7 +5753,7 @@ function chooseDetail(world) {
       let lastHit = -Infinity;
       for (const at of fighter.hitAt) lastHit = Math.max(lastHit, at);
       // In an exchange now: striking, struck at, just hit, holding or held, getting up.
-      const exchanging = world.keepFull?.has(fighter.id) || fighter.punch || fighter.rush || fighter.clinch || fighter.pin || fighter.pickup
+      const exchanging = world.keepFull?.has(fighter.id) || (fighter.punch && !(shotPose && farShot(fighter))) || fighter.rush || fighter.clinch || fighter.pin || fighter.pickup
         || targeted.has(fighter.id) || lastHit > world.time - WORLD.tiers.hitMemory || fighter.state === 'rising';
       // (A rider whose horse is going down or is in the air is in full: he may be thrown.)
       const unsteady = fighter.mount && (fighter.mount.state !== 'up' || fighter.mount.air);
@@ -5699,8 +5769,13 @@ function chooseDetail(world) {
   }
   // A dormant man is a pose that is never worked out: out of the contacts like any proxy, and not drawn.
   if (world.awake !== undefined) for (const fighter of world.fighters) if (fighter.dormant) fighter.detail = 'proxy';
+  // A large battle played as one man (the table on): a pose on foot the player does not perceive is worked out on the ghosts'
+  // beat (TABLE_DUEL `poseFar`; proxyEveryOf), and a horse he does not watch close to steps with the coarse men whatever is
+  // near it (`horseFar`; physics/mounted.js chooseHorseDetail).
+  const lean = tier >= 3 && tableOn(world) && watchPlace(world) !== null;
+  for (const fighter of world.fighters) fighter.poseFar = (lean && TABLE_DUEL.poseFar && fighter.detail === 'proxy' && fighter.unperceived === true && !fighter.mount) || undefined;
   // (The horses after their riders: a horse goes by its rider's detail, and by the enemy near it.)
-  if (world.horses.length) chooseHorseDetail(world, tier);
+  if (world.horses.length) chooseHorseDetail(world, tier, lean && TABLE_DUEL.horseFar ? horseWatched : null);
   // Back into the physics from a pose: moving as the pose was. (A pose touches no one: a man may have walked into it. This
   // step that overlap is put right as a placement, not a speed: pushApart.)
   for (let index = 0; index < world.fighters.length; index += 1) {
@@ -5711,6 +5786,20 @@ function chooseDetail(world) {
       fighter.unposedAt = world.steps;
     }
   }
+}
+
+/**
+ * Whether a man's stroke is a shot the player does not watch close to (a large battle played as one man: TABLE_DUEL
+ * `shotPose`): on foot, an aimed shot (a bow drawn, a gun levelled), himself not watched (not perceived, or past
+ * WORLD.tiers.unseen.far of the man played). A shot is no exchange of contacts: nothing of it meets a body but the missile,
+ * which is flown on its own (physics/ranged.js). So the shooter is not kept in the physics for it: he is whatever a man not
+ * striking would be where he stands, a pose with no enemy near him (his body eased to the aim his muscles want, the bow
+ * drawn and loosed on the pose's own beat, the arrow leaving the hand where the pose has it) and a coarse man with one near.
+ * (Measured, the custom battle of 110 men, the general standing: eleven of the sixteen men stepped at 240 Hz were bowmen and
+ * gunners shooting from past 15 m.)
+ */
+function farShot(fighter) {
+  return fighter.punch.spec.path === 'aim' && !fighter.mount && !watched(fighter);
 }
 
 // The men who must be stepped in full for whom they are in an exchange with (markSeenExchanges): kept from step to step.
@@ -5744,11 +5833,13 @@ function watched(fighter) {
 function markSeenExchanges(world) {
   seenExchanges.clear();
   const fighters = world.fighters;
-  const player = fighters[world.perceiver];
-  watchFar = player ? WORLD.tiers.unseen.far : Infinity;
-  if (player) {
-    watchX = player.x[P.pelvis * 3];
-    watchZ = player.x[P.pelvis * 3 + 2];
+  // (Where he stands, or what the camera looks at with nobody in the fight to stand: tableduel.js watchPlace.)
+  const place = watchPlace(world);
+  // (In a large battle the reach he watches exchanges within shrinks with the circle of men in full: tableduel.js fullCircle.)
+  watchFar = place ? (tableOn(world) ? fullCircle(world).watch : WORLD.tiers.unseen.far) : Infinity;
+  if (place) {
+    watchX = place[0];
+    watchZ = place[1];
   }
   for (const fighter of fighters) {
     if (fighter.punch) markExchange(fighters, fighter, fighter.punch.target);
@@ -5839,9 +5930,23 @@ function proxyBeat(world, fighter) {
   return (world.steps + fighter.id) % proxyEveryOf(fighter) === 0;
 }
 
-/** How many steps apart a proxy is posed: WORLD.tiers.proxyEvery, a ghost on foot (tableduel.js) `ghostEvery`. */
+/**
+ * How many steps apart a proxy is posed: WORLD.tiers.proxyEvery; a ghost on foot (tableduel.js), and in a large battle any
+ * pose on foot the player does not perceive (`poseFar`, chooseDetail), `ghostEvery`.
+ */
 function proxyEveryOf(fighter) {
-  return fighter.ghost && !fighter.mount ? WORLD.tiers.ghostEvery : WORLD.tiers.proxyEvery;
+  return (fighter.ghost || fighter.poseFar) && !fighter.mount ? WORLD.tiers.ghostEvery : WORLD.tiers.proxyEvery;
+}
+
+/**
+ * Whether the player watches a horse close to (chooseHorseDetail's `watched`): its rider perceived and within
+ * WORLD.tiers.unseen.far of the man played (watched), or, loose, the horse itself within that of him (markSeenExchanges
+ * left where he stands).
+ */
+function horseWatched(world, horse) {
+  const rider = horse.rider === null ? null : world.fighters[horse.rider];
+  if (rider?.mount === horse) return watched(rider);
+  return (horse.at[0] - watchX) ** 2 + (horse.at[1] - watchZ) ** 2 < watchFar * watchFar;
 }
 
 /**
@@ -7709,11 +7814,14 @@ function collideCrowd(world, time, substep) {
   const hipX = crowdHipX;
   const hipZ = crowdHipZ;
   const beyond = crowdBeyond;
-  for (let index = 0; index < count; index += 1) {
-    const fighter = fighters[index];
+  // (Only the bodies': a pose touches nothing, so nothing asks where its hips are or how far it reaches.)
+  for (let at = 0; at < bodies.length; at += 1) {
+    const index = bodyIndex[at];
+    if (posed[index]) continue;
+    const fighter = bodies[at];
     hipX[index] = fighter.x[P.pelvis * 3];
     hipZ[index] = fighter.x[P.pelvis * 3 + 2];
-    if (fighter.detail !== 'proxy') fighter.reachBound = reachBound(fighter);
+    fighter.reachBound = reachBound(fighter);
     // A weapon reaching past what a body can (a lance's point, ~2.8 m out) widens the range by as much:
     // otherwise its point could never meet a man before he was inside it.
     beyond[index] = beyondBody(fighter);
@@ -7740,26 +7848,32 @@ function collideCrowd(world, time, substep) {
   // In a big fight a hand or blade not striking (guarding, hanging) is
   // tested on every other substep; the strike in flight on every one.
   const idleEvery = fightTier(world) >= 3 ? 2 : 1;
-  for (let a = 0; a < count; a += 1) {
+  for (let at = 0; at < bodies.length; at += 1) {
+    const a = bodyIndex[at];
     const list = (crowdNeighbours[a] ??= []);
     list.length = 0;
-    if (fighters[a].detail === 'proxy') continue;
+    if (posed[a]) continue;
     const mine = candidates[a];
+    const everyA = stepEvery[a];
+    const steppingA = everyA !== 0 && substep % everyA === everyA - 1;
     // (Among the grid's candidates: a long weapon's extra reach counts out to contactMargin.)
     for (let k = 0; k < mine.length; k += 1) {
       const b = mine[k];
+      if (posed[b]) continue;
       if (!((hipX[a] - hipX[b]) ** 2 + (hipZ[a] - hipZ[b]) ** 2 < (WORLD.contactRange + beyond[a] + beyond[b]) ** 2)) continue;
       // (On the substeps either of them moves: two coarse men's, an unseen pair's, every one with a man in full.)
-      if (fighters[b].detail !== 'proxy' && (coarseSubstep || steppingNow(fighters[a], substep, stride) || steppingNow(fighters[b], substep, stride))) list.push(b);
+      const everyB = stepEvery[b];
+      if (coarseSubstep || steppingA || (everyB !== 0 && substep % everyB === everyB - 1)) list.push(b);
     }
   }
-  for (let a = 0; a < count; a += 1) {
+  for (let at = 0; at < bodies.length; at += 1) {
+    const a = bodyIndex[at];
     const list = crowdNeighbours[a];
     if (!list.length) continue;
     const attacker = fighters[a];
     const limbs = strikers(attacker);
     // (An unseen man's on the substeps he moves on: one in two already, and not the even ones the others' are tested on.)
-    const idleTested = attacker.detail === 'unseen' ? steppingNow(attacker, substep, stride) : substep % idleEvery === 0;
+    const idleTested = attacker.detail === 'unseen' ? stepEvery[a] !== 0 && substep % stepEvery[a] === stepEvery[a] - 1 : substep % idleEvery === 0;
     for (let k = 0; k < list.length; k += 1) {
       const defender = fighters[list[k]];
       // (His own side's men only when aimed at: as above.)
@@ -7773,7 +7887,8 @@ function collideCrowd(world, time, substep) {
       }
     }
   }
-  for (let a = 0; a < count; a += 1) {
+  for (let at = 0; at < bodies.length; at += 1) {
+    const a = bodyIndex[at];
     const list = crowdNeighbours[a];
     for (let k = 0; k < list.length; k += 1) {
       const b = list[k];

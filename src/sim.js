@@ -7,7 +7,8 @@
 // - stepSim(world, command, orders, hooks): one fixed step (SIM_STEP, 1/60 s): the command applied, the AI's think, the
 //   player's orders carried out, then the physics' step. A command (newCommand) holds the man played, the camera's view
 //   (single-player perception stays the camera's, the user's call, 2026-11-26: it enters here, recorded, never read from the
-//   page), the detail share of a big battle (load shedding, from the page's measured step cost: recorded the same way), the
+//   page), a big battle's detail share where the page pins one (its load shedding is the simulation's own, from a cost model
+//   of its steps against the budget of the setup's quality tier: detailload.js, no clock), the
 //   modes' holds (a story scene's figures, the sandbox's stand-still side) and the inputs the player's steering is made of
 //   (the keys held as directions, the camera's floor axes, the run's throttle).
 // - applyAction(world, action, orders): what the player does between steps (a defence, a side's order, a crawl, walk mode, a
@@ -24,6 +25,8 @@
 // rest are simulation modules and run here.
 
 import { thinkAll } from './ai.js';
+import { worldDetailShare } from './detailload.js';
+import { tableOn } from './tableduel.js';
 import { armGenerals } from './battlegeneral.js';
 import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
 import { breakRun, directFighter, keyStick, playerCrawl, swingAt, toggleCrawl } from './control.js';
@@ -64,9 +67,10 @@ export function simLevel(setup) {
 /**
  * A bout's world from its setup: `entries` (each { inputs, corner }, as createWorld takes them), `seed`, `place`, the
  * battle's key `scenario` and its `muster` (or none), `general` (the man played's corner and index in a battle),
- * `battleMode` (Battle Mode's generals and guards: battlegeneral.js armGenerals), and whether the bout is played with the
+ * `battleMode` (Battle Mode's generals and guards: battlegeneral.js armGenerals), whether the bout is played with the
  * battle's large-battle tiers (`largeBattle`, worked out here when not given: a custom battle of more than
- * CUSTOM_BATTLE.tableFrom men). Returns the world; the level it was made from is `simLevel(setup)`.
+ * CUSTOM_BATTLE.tableFrom men), and the quality tier its simulation budget is read by (`simQuality`: detailload.js
+ * SIM_BUDGET). Returns the world; the level it was made from is `simLevel(setup)`.
  */
 export function createSim(setup, level = simLevel(setup)) {
   const arena = level?.arena ?? PLACE_ARENAS[setup.place];
@@ -77,6 +81,9 @@ export function createSim(setup, level = simLevel(setup)) {
   // (A custom battle's guards are their general's faction's retainers: randomarmy.js guardRetainer.)
   if (setup.battleMode) armGenerals(world, { playerCorner: setup.general?.corner ?? null, playerIndex: setup.general?.index ?? 0, custom: Boolean(level?.custom), retainer: guardRetainer, guards: level?.guards ?? null });
   world.largeBattle = setup.largeBattle ?? (Boolean(level?.custom) && world.fighters.length > CUSTOM_BATTLE.tableFrom);
+  // The quality tier the simulation's budget is read by (detailload.js SIM_BUDGET: 'high', 'medium', 'low'; none: 'high'):
+  // part of the setup, so a replay and every machine in a shared fight shed load alike.
+  world.simQuality = setup.simQuality ?? 'high';
   return world;
 }
 
@@ -87,8 +94,10 @@ export function createSim(setup, level = simLevel(setup)) {
  * - `mode`: the game it is ('intro' thinks for nobody, 'tutorial' has the yard's partner, 'story' its scenes' holds);
  * - `player`: the id of the man played, or null (watching);
  * - `autopilot`: the AI plays the man played (a trailer's capture);
- * - `view`: what the camera takes in on the floor, { eye: [x, z], ahead: [x, z], half (rad) } (ai.js AI.perceive), or null;
- * - `detailShare`: a big battle's share of its circle of men in full (detailload.js), or undefined to leave it;
+ * - `view`: what the camera takes in on the floor, { eye: [x, z], ahead: [x, z], half (rad), at: [x, z] what it looks at }
+ *   (ai.js AI.perceive; tableduel.js watchPlace), or null;
+ * - `detailShare`: a big battle's share of its circle of men in full pinned by the page (detailload.js), or undefined: the
+ *   simulation's own, from its cost model;
  * - `held`: the ids a story scene holds where it put them (they think nothing);
  * - `standStill`: the sandbox's still side ('red', 'blue', 'crawl:red'...), or '';
  * - `scene`: the man played is a story scene's (it poses him: the hook `scene`);
@@ -170,8 +179,10 @@ export function walkMode(world, fighter, on) {
  * movement keys steered him, for the tutorial).
  */
 export function thinkStep(world, command, orders, dt, hooks = {}) {
-  // (A big battle's detail share first, as the page's measure of the last frame's steps left it: detailload.js.)
+  // A big battle's detail share first (detailload.js): what the cost of its last steps, by the model, leaves it against its
+  // quality's budget; or the share the page pins (boxer.detailLoad, for a review).
   if (command.detailShare !== undefined) world.detailShare = command.detailShare;
+  else if (tableOn(world)) world.detailShare = worldDetailShare(world, dt);
   // A level-mode stage: the sections around the player awake, the rest dormant (levelmode/stage.js); then his own
   // systems (levelmode/level.js): an action in hand, tonics at work, a death, the boss's second phase.
   if (world.stage) {
@@ -186,7 +197,8 @@ export function thinkStep(world, command, orders, dt, hooks = {}) {
   // (ai.js AI.perceive: him and the camera's view).
   world.keepFull = new Set(players);
   world.perceiver = played ? played.id : undefined;
-  world.view = played ? command.view : null;
+  // (A large battle keeps the camera's view with nobody played too: its far tiers go by what is watched, tableduel.js watchPlace.)
+  world.view = played || tableOn(world) ? command.view : null;
   // The man played has the stamina overdraft (physics/overdraft.js); an AI fighter never does.
   for (const fighter of world.fighters) if (Boolean(fighter.player) !== players.has(fighter.id)) fighter.player = players.has(fighter.id);
   // Standing still: no thinking at all; he stays where he is, guard down, and takes what comes.

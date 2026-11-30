@@ -301,7 +301,7 @@
     "accessories": [],
     "look": {
      "skinTone": "light",
-     "hairStyle": "cleanShort",
+     "hairStyle": "pageboy",
      "hairColor": "#8a6a3a",
      "facialHair": "beard",
      "eyeColor": "grey"
@@ -345,7 +345,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "stubble",
      "eyeColor": "brown"
@@ -368,7 +368,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "stubble",
      "eyeColor": "brown"
@@ -390,7 +390,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -412,7 +412,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -434,7 +434,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -456,7 +456,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "stubble",
      "eyeColor": "brown"
@@ -478,7 +478,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -500,7 +500,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -522,7 +522,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -544,7 +544,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -566,7 +566,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -588,7 +588,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -637,7 +637,7 @@
      "hairColor": "#120d0a",
      "facialHair": "none",
      "eyeColor": "brown",
-     "faceRegion": "china"
+     "faceRegion": "chinese"
     }
    },
    "taekwondo": {
@@ -746,7 +746,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -770,7 +770,7 @@
     "sidearm": "saber",
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "long",
+     "hairStyle": "kegul",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -792,7 +792,7 @@
     "accessories": [],
     "look": {
      "skinTone": "tan",
-     "hairStyle": "cleanShort",
+     "hairStyle": "buzz",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -814,7 +814,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "cleanShort",
+     "hairStyle": "pageboy",
      "hairColor": "#2a1a10",
      "facialHair": "stubble",
      "eyeColor": "brown"
@@ -836,7 +836,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "none",
      "eyeColor": "brown"
@@ -858,7 +858,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -886,7 +886,7 @@
      "facialHair": "none",
      "eyeColor": "brown",
      "faceShape": null,
-     "faceRegion": "china",
+     "faceRegion": "chinese",
      "skinShade": 1.4
     }
    },
@@ -894,11 +894,11 @@
     "name": "Takayama Ukon",
     "style": "yari",
     "sex": "male",
-    "heightCm": 167,
-    "frame": "medium",
+    "heightCm": 174,
+    "frame": "large",
     "age": 35,
     "exercise": 0.7,
-    "calories": 3720,
+    "calories": 4300,
     "outfit": {
      "kind": "samuraiTosei",
      "design": 8
@@ -910,7 +910,7 @@
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown",
-     "faceRegion": "japan"
+     "faceRegion": "japanese"
     }
    },
    "swordSaint": {
@@ -934,7 +934,7 @@
      "hairColor": "#120d0a",
      "facialHair": "stubble",
      "eyeColor": "brown",
-     "faceRegion": "japan"
+     "faceRegion": "japanese"
     }
    },
    "guanYu": {
@@ -955,7 +955,7 @@
     "look": {
      "skinTone": "tan",
      "faceColor": "#b06c48",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "longBeard",
      "eyeColor": "brown"
@@ -977,7 +977,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "long",
+     "hairStyle": "kegul",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -999,7 +999,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "long",
+     "hairStyle": "nativeBraids",
      "hairColor": "#120d0a",
      "facialHair": "none",
      "eyeColor": "brown"
@@ -1021,7 +1021,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "long",
+     "hairStyle": "kegul",
      "hairColor": "#120d0a",
      "facialHair": "none",
      "eyeColor": "brown"
@@ -1044,7 +1044,7 @@
     "sidearm": "mace",
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "long",
+     "hairStyle": "kegul",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -1066,7 +1066,7 @@
     "accessories": [],
     "look": {
      "skinTone": "light",
-     "hairStyle": "long",
+     "hairStyle": "kegul",
      "hairColor": "#4a3020",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -1112,7 +1112,7 @@
     "accessories": [],
     "look": {
      "skinTone": "tan",
-     "hairStyle": "cleanShort",
+     "hairStyle": "buzz",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -1134,7 +1134,7 @@
     "accessories": [],
     "look": {
      "skinTone": "tan",
-     "hairStyle": "cleanShort",
+     "hairStyle": "buzz",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -1156,7 +1156,7 @@
     "accessories": [],
     "look": {
      "skinTone": "tan",
-     "hairStyle": "cleanShort",
+     "hairStyle": "buzz",
      "hairColor": "#120d0a",
      "facialHair": "beard",
      "eyeColor": "brown"
@@ -1178,7 +1178,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "bun",
+     "hairStyle": "topknot",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown"
@@ -1289,7 +1289,7 @@
     "accessories": [],
     "look": {
      "skinTone": "light",
-     "hairStyle": "cleanShort",
+     "hairStyle": "sidePart",
      "hairColor": "#5a4a3a",
      "facialHair": "mustache",
      "eyeColor": "blue"
@@ -1314,7 +1314,7 @@
     ],
     "look": {
      "skinTone": "light",
-     "hairStyle": "bun",
+     "hairStyle": "victorianUpdo",
      "hairColor": "#4a2a1a",
      "facialHair": "none",
      "eyeColor": "green"
@@ -1414,9 +1414,9 @@
     "heightCm": 176,
     "frame": "medium",
     "age": 24,
-    "exercise": 0.82,
-    "calories": 4150,
-    "skill": 0.55,
+    "exercise": 0.88,
+    "calories": 4400,
+    "skill": 0.6,
     "outfit": {
      "kind": "lineInfantry",
      "design": 0
@@ -1459,8 +1459,8 @@
     "heightCm": 168,
     "frame": "medium",
     "age": 30,
-    "exercise": 0.2,
-    "calories": 1800,
+    "exercise": 0.13,
+    "calories": 1650,
     "skill": 0.25,
     "outfit": {
      "kind": "greenStandard",
@@ -1469,23 +1469,23 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "mustache",
      "eyeColor": "brown",
-     "faceRegion": "china"
+     "faceRegion": "chinese"
     }
    },
    "guangxiBrave": {
     "name": "Wei Ah-sheng",
     "style": "dao",
     "sex": "male",
-    "heightCm": 169,
+    "heightCm": 167,
     "frame": "medium",
     "age": 27,
-    "exercise": 0.75,
-    "calories": 3500,
-    "skill": 0.5,
+    "exercise": 0.47,
+    "calories": 2370,
+    "skill": 0.4,
     "outfit": {
      "kind": "greenStandard",
      "design": 4
@@ -1493,11 +1493,11 @@
     "accessories": [],
     "look": {
      "skinTone": "tan",
-     "hairStyle": "buzz",
+     "hairStyle": "queue",
      "hairColor": "#120d0a",
      "facialHair": "none",
      "eyeColor": "brown",
-     "faceRegion": "china"
+     "faceRegion": "chinese"
     }
    },
    "infantry": {
@@ -1594,11 +1594,11 @@
     "name": "Makara Naotaka",
     "style": "odachi",
     "sex": "male",
-    "heightCm": 172,
-    "frame": "large",
+    "heightCm": 169,
+    "frame": "medium",
     "age": 34,
     "exercise": 0.68,
-    "calories": 4150,
+    "calories": 3900,
     "outfit": {
      "kind": "samuraiTosei",
      "design": 1
@@ -1716,7 +1716,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "caesar",
      "hairColor": "#2a1a10",
      "facialHair": "none",
      "eyeColor": "brown"
@@ -1738,7 +1738,7 @@
     "accessories": [],
     "look": {
      "skinTone": "lightTan",
-     "hairStyle": "buzz",
+     "hairStyle": "caesar",
      "hairColor": "#5a4a3a",
      "facialHair": "none",
      "eyeColor": "brown"
@@ -1763,7 +1763,7 @@
     "accessories": [],
     "look": {
      "skinTone": "light",
-     "hairStyle": "cleanShort",
+     "hairStyle": "pageboy",
      "hairColor": "#3a2416",
      "facialHair": "none",
      "eyeColor": "brown"
@@ -2031,7 +2031,7 @@
     "accessories": [],
     "look": {
      "skinTone": "tan",
-     "hairStyle": "cleanShort",
+     "hairStyle": "sakayaki",
      "hairColor": "#2a1a10",
      "facialHair": "stubble",
      "eyeColor": "hazel"

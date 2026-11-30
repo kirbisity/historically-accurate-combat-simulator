@@ -1712,17 +1712,22 @@ export function collideHorses(world, h) {
 /**
  * Each horse's detail this step (WORLD.tiers `horse`): in a big fight (tier 3 up) a horse out of it — no enemy man or
  * horse near, its rider not in full, standing on the ground — is 'coarse' and steps on a coarse man's substeps; any
- * other is in 'full'. (Its rider's detail is chosen first: chooseDetail.)
+ * other is in 'full'. (Its rider's detail is chosen first: chooseDetail.) `watched`: see horseEngaged.
  */
-export function chooseHorseDetail(world, tier) {
-  for (const horse of world.horses) horse.detail = tier >= 3 && horse.state === 'up' && !horse.air && !horseEngaged(world, horse) ? 'coarse' : 'full';
+export function chooseHorseDetail(world, tier, watched = null) {
+  for (const horse of world.horses) horse.detail = tier >= 3 && horse.state === 'up' && !horse.air && !horseEngaged(world, horse, watched) ? 'coarse' : 'full';
 }
 
 /** Whether a horse is in the fight: its rider in full, or an enemy man (not out) or horse (not down) within reach of it soon (WORLD.tiers `horse`). */
-function horseEngaged(world, horse) {
+function horseEngaged(world, horse, watched = null) {
   const spec = WORLD.tiers.horse;
   const rider = horse.rider === null ? null : world.fighters[horse.rider];
   if (rider?.mount === horse && rider.detail === 'full') return true;
+  // A large battle played as one man (`watched(world, horse)` given: physics.js horseWatched): a horse the player does not
+  // watch close to, its rider not in full, is out of his fight whatever is near it. It still meets the men and horses in its
+  // way on the substeps it steps on (collideHorses), 120 Hz: at a gallop's 10 m/s it goes 8 cm between them, a quarter of
+  // the least width of a man's trunk, so nothing of a body is passed through unmet.
+  if (watched && !watched(world, horse)) return false;
   const range = spec.range + spec.lead * Math.abs(horse.speed);
   for (const fighter of crowdNear(world, [[horse.at[0], horse.at[1], range]]) ?? world.fighters) {
     if (fighter.corner === horse.corner || fighter.state === 'out' || fighter.dormant || fighter.mount) continue;

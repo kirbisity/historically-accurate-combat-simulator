@@ -150,7 +150,7 @@
     },
     "formation": {
      "red": {
-      "front": 12,
+      "front": 18,
       "facing": "ahead",
       "layout": [
        [
@@ -327,7 +327,7 @@
       }
      },
      "blue": {
-      "front": 24,
+      "front": 36,
       "spacing": 5,
       "rowSpacing": 6,
       "perRow": 8,
@@ -379,7 +379,7 @@
     },
     "formation": {
      "red": {
-      "front": 20,
+      "front": 30,
       "facing": "ahead",
       "layout": [
        [
@@ -508,7 +508,7 @@
       }
      },
      "blue": {
-      "front": 20,
+      "front": 30,
       "layout": [
        [
         0,
@@ -1328,8 +1328,8 @@
      "maxDistance": 27
     },
     "roster": {
-     "en": "Fourteen of the British line and four Madras sepoys · thirty-six of the Green Standard: twenty matchlocks, ten spears, six swords",
-     "zh": "英军线列步兵十四人、马德拉斯土兵四人 · 绿营三十六人：鸟枪二十、长矛十、腰刀六"
+     "en": "Fourteen of the British line and four Madras sepoys · a banner officer and thirty-six of the Green Standard: twenty matchlocks, ten spears, six swords",
+     "zh": "英军线列步兵十四人、马德拉斯土兵四人 · 八旗军官一名、绿营三十六人：鸟枪二十、长矛十、腰刀六"
     },
     "formation": {
      "red": {
@@ -1351,7 +1351,8 @@
       "perRow": 12,
       "loose": 0.4,
       "drill": {
-       "advance": false
+       "advance": false,
+       "atWill": true
       }
      }
     },
@@ -1369,8 +1370,8 @@
     "title": "Sanyuanli",
     "place": "Sanyuanli, north of Canton · 30 May 1841",
     "blurb": {
-     "en": "The British on the heights have dug into the villagers' family graves and plundered their villages. The gong has gone round a hundred and three of them, and the men have come out under the temple's banner with spears, hoes, swords and carrying poles. A storm breaks over the paddies. Fourteen sepoys of the 37th Madras Native Infantry and two of the line are cut off in it, and close up together. Their powder is wet: most of their muskets will not fire. Fifty-two villagers come on through the rain.\nIn 1841 two companies of marines with percussion muskets came and brought the sepoys out. Not here.",
-     "zh": "高地上的英军掘了乡民的祖坟，又抢了村子。铜锣传遍一百零三乡，各乡男丁聚到古庙的旗下，拿着长矛、锄头、刀和扁担出来。水田上空下起暴雨。马德拉斯第三十七土著步兵团的土兵十四人、英军两人被困在雨里，挤成一团。他们的火药湿了：多半的枪打不响。五十二个乡民冒雨围了上来。\n一八四一年，两连带着火帽枪的英国海军陆战队赶来，把这队土兵接了出去。这里没有。"
+     "en": "The British on the heights have dug into the villagers' family graves and plundered their villages. The gong has gone round a hundred and three of them, and the men have come out under the temple's banner with spears, hoes, swords and carrying poles. A storm breaks over the paddies. Fourteen sepoys of the 37th Madras Native Infantry and two of the line are cut off in it, and close up together. Their powder is wet: most of their muskets will not fire. Forty-four villagers come on through the rain.\nIn 1841 two companies of marines with percussion muskets came and brought the sepoys out. Not here.",
+     "zh": "高地上的英军掘了乡民的祖坟，又抢了村子。铜锣传遍一百零三乡，各乡男丁聚到古庙的旗下，拿着长矛、锄头、刀和扁担出来。水田上空下起暴雨。马德拉斯第三十七土著步兵团的土兵十四人、英军两人被困在雨里，挤成一团。他们的火药湿了：多半的枪打不响。四十四个乡民冒雨围了上来。\n一八四一年，两连带着火帽枪的英国海军陆战队赶来，把这队土兵接了出去。这里没有。"
     },
     "scene": "sengoku",
     "weather": {
@@ -1398,8 +1399,8 @@
      "maxDistance": 25
     },
     "roster": {
-     "en": "Fourteen Madras sepoys and two of the British line, in the rain · fifty-two villagers: spears, hoes, swords and carrying poles",
-     "zh": "马德拉斯土兵十四人、英军线列步兵两人，困于雨中 · 乡民五十二人：长矛、锄头、刀、扁担"
+     "en": "Fourteen Madras sepoys and two of the British line, in the rain · a banner officer and forty-three villagers: spears, hoes, swords and carrying poles",
+     "zh": "马德拉斯土兵十四人、英军线列步兵两人，困于雨中 · 八旗军官一名、乡民四十三人：长矛、锄头、刀、扁担"
     },
     "formation": {
      "red": {
@@ -1572,13 +1573,39 @@
      "formation": {
       "red": {
        "wings": {
-        "side": 1
+        "side": 1,
+        "out": 1,
+        "abreast": 2
        }
       },
       "blue": {
        "wings": {
-        "side": -1
+        "side": -1,
+        "out": 1,
+        "abreast": 2
        }
+      }
+     },
+     "zones": {
+      "red": {
+       "x": [
+        -25.4,
+        -3
+       ],
+       "z": [
+        -9.2,
+        9.2
+       ]
+      },
+      "blue": {
+       "x": [
+        3,
+        25.4
+       ],
+       "z": [
+        -9.2,
+        9.2
+       ]
       }
      }
     },

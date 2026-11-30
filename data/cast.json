@@ -115,35 +115,35 @@
     },
     "brigandine": {
      "heightCm": 171,
-     "weightKg": 69,
-     "exercise": 0.68
+     "weightKg": 71,
+     "exercise": 0.78
     },
     "elite": {
      "heightCm": 174,
-     "weightKg": 73,
-     "exercise": 0.75
+     "weightKg": 75,
+     "exercise": 0.85
     }
    },
    "mingSouth": {
     "garrison": {
      "heightCm": 168,
-     "weightKg": 63,
-     "exercise": 0.5
+     "weightKg": 65,
+     "exercise": 0.6
     },
     "brigandine": {
      "heightCm": 170,
-     "weightKg": 66,
-     "exercise": 0.65
+     "weightKg": 68,
+     "exercise": 0.75
     },
     "elite": {
      "heightCm": 175,
-     "weightKg": 74,
-     "exercise": 0.8
+     "weightKg": 75,
+     "exercise": 0.88
     },
     "ironMan": {
      "heightCm": 176,
-     "weightKg": 78,
-     "exercise": 0.84
+     "weightKg": 79,
+     "exercise": 0.9
     },
     "raider": {
      "heightCm": 165,
@@ -153,7 +153,7 @@
    },
    "qi": {
     "brigandine": {
-     "skill": 0.5,
+     "skill": 0.55,
      "heightCm": 170,
      "weightKg": 69,
      "exercise": 0.8
@@ -164,7 +164,7 @@
      "exercise": 0.8
     },
     "elite": {
-     "skill": 0.55,
+     "skill": 0.6,
      "heightCm": 175,
      "weightKg": 74,
      "exercise": 0.8
@@ -392,13 +392,13 @@
    "british1841": {
     "line": {
      "heightCm": 174,
-     "weightKg": 70,
-     "exercise": 0.8
+     "weightKg": 73,
+     "exercise": 0.86
     },
     "officer": {
      "heightCm": 176,
-     "weightKg": 73,
-     "exercise": 0.7
+     "weightKg": 76,
+     "exercise": 0.76
     }
    },
    "madras": {
@@ -412,8 +412,8 @@
     "greenStandard": {
      "skill": 0.25,
      "heightCm": 168,
-     "weightKg": 54,
-     "exercise": 0.2
+     "weightKg": 45,
+     "exercise": 0.13
     },
     "villager": {
      "skill": 0.15,
@@ -426,14 +426,14 @@
       ]
      ],
      "heightCm": 168,
-     "weightKg": 60,
-     "exercise": 0.65
+     "weightKg": 55,
+     "exercise": 0.45
     },
     "brave": {
-     "skill": 0.5,
-     "heightCm": 169,
-     "weightKg": 67,
-     "exercise": 0.75
+     "skill": 0.4,
+     "heightCm": 167,
+     "weightKg": 53,
+     "exercise": 0.47
     }
    },
    "swiss": {
