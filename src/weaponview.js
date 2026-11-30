@@ -2947,7 +2947,9 @@ export function updateDebris(view, world) {
     // At rest on the floor, it is drawn with every other of its kind in one
     // instanced batch: a battle's dropped weapons cost a few draw calls, not
     // one per piece per weapon.
-    if (debris.resting && !spec.bow) {
+    // (A bow at rest too on the lower tiers, CROWD_VIEW.armsShadow 'withMan': its stave, string and grip lying still are ten
+    // draw calls a bow for as long as the battle lasts, and every fallen archer leaves one.)
+    if (debris.resting && (!spec.bow || CROWD_VIEW.armsShadow === 'withMan')) {
       if (mesh) {
         view.scene.remove(mesh);
         disposeObject(mesh);

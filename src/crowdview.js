@@ -736,6 +736,9 @@ export function stretchedInverses(templateFrames, ownFrames, headScale) {
  * a crowd, drawn as one instanced mesh per material. Each frame: `begin`,
  * an `add` for each copy shown, `end`.
  */
+// (Made at its first use: this file is read where there is no three, in the tests of its plain decisions.)
+let crowdWhite = null;
+
 export class CrowdBatch {
   constructor(scene, source, capacity = CROWD_VIEW.batchCapacity) {
     this.scene = scene;
@@ -773,6 +776,11 @@ export class CrowdBatch {
     if (old) {
       instanced.instanceMatrix.array.set(old.instanceMatrix.array);
       instanced.count = old.count;
+      // (And the copies' own tints, where the batch has them: `add`'s `tint`.)
+      if (old.instanceColor) {
+        instanced.instanceColor = new THREE.BufferAttribute(new Float32Array(this.capacity * 3).fill(1), 3);
+        instanced.instanceColor.array.set(old.instanceColor.array);
+      }
       this.scene.remove(old);
       old.dispose?.();
     } else instanced.count = 0;
@@ -791,17 +799,26 @@ export class CrowdBatch {
     this.plainCount = 0;
   }
 
-  /** A copy at `matrix`; `shadow` false: one that casts none (CROWD_VIEW.armsShadow 'withMan': its man casts none). */
-  add(matrix, shadow = true) {
-    if (!shadow && CROWD_VIEW.armsShadow === 'withMan' && this.parts.some((part) => part.castShadow)) {
-      if (this.plainCount === this.capacity) this.grow();
-      for (const part of this.parts) (part.plain ??= this.remade(part, null, false)).setMatrixAt(this.plainCount, matrix);
-      this.plainCount += 1;
-      return;
+  /**
+   * A copy at `matrix`; `shadow` false: one that casts none (CROWD_VIEW.armsShadow 'withMan': its man casts none). `tint`
+   * (a THREE.Color): the copy's steel drawn in the batch's steel times it (a horse's armour in its rider's finish); a batch
+   * given one must be given one for every copy.
+   */
+  add(matrix, shadow = true, tint = null) {
+    const plain = !shadow && CROWD_VIEW.armsShadow === 'withMan' && this.parts.some((part) => part.castShadow);
+    if ((plain ? this.plainCount : this.count) === this.capacity) this.grow();
+    const at = plain ? this.plainCount : this.count;
+    for (const part of this.parts) {
+      const target = plain ? (part.plain ??= this.remade(part, null, false)) : part.instanced;
+      target.setMatrixAt(at, matrix);
+      if (tint) {
+        // (Made here at the batch's capacity: three's own is made at the mesh's count, which is none until the frame's end.)
+        target.instanceColor ??= new THREE.BufferAttribute(new Float32Array(this.capacity * 3).fill(1), 3);
+        target.setColorAt(at, part.material.metalness >= CROWD_VIEW.steelMetalness ? tint : (crowdWhite ??= new THREE.Color(1, 1, 1)));
+      }
     }
-    if (this.count === this.capacity) this.grow();
-    for (const part of this.parts) part.instanced.setMatrixAt(this.count, matrix);
-    this.count += 1;
+    if (plain) this.plainCount += 1;
+    else this.count += 1;
   }
 
   grow() {
@@ -820,10 +837,12 @@ export class CrowdBatch {
       // (Nothing in it: not drawn at all, where an instanced mesh of no copies is still a call.)
       part.instanced.visible = this.count > 0;
       if (this.count) part.instanced.instanceMatrix.needsUpdate = true;
+      if (this.count && part.instanced.instanceColor) part.instanced.instanceColor.needsUpdate = true;
       if (!part.plain) continue;
       part.plain.count = this.plainCount;
       part.plain.visible = this.plainCount > 0;
       if (this.plainCount) part.plain.instanceMatrix.needsUpdate = true;
+      if (this.plainCount && part.plain.instanceColor) part.plain.instanceColor.needsUpdate = true;
     }
   }
 

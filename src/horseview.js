@@ -24,6 +24,8 @@ import { HORSE_BASE_DATA } from './horsebase-data.js';
 import { horseBaseFit, horseBaseMesh } from './horsebase.js';
 import { SoftShell } from './soft.js';
 import { softSwingOf } from './drawnstate.js';
+import { CROWD_BATCH, patchBatchMaterial } from './crowdbatch.js';
+import { crowdBatch } from './crowdview.js';
 
 const HORSE_LOOK = {
   outline: 0.005,
@@ -1260,4 +1262,233 @@ export function disposeHorseView(view, horseView) {
       disposeObject(piece.holder);
     }
   }
+}
+
+// ---- Far horses as copies of one body ---------------------------------------------------------------------------------------
+//
+// A crowd's horse far from the camera is drawn as a copy in one batch (the men's way: crowdbatch.js): every horse's body is
+// the one base mesh on the same fifteen bones, so the batch is the first far horse's body, each copy posed by its own
+// bones (a row of a small float texture, written each frame from the bones updateBaseHorse has set) and set to its own
+// size by its own bone inverses. One draw call for every far horse's body, where each was its own skinned mesh.
+// One coat picture serves them all already; a copy's coat is the batch's first horse's markings (its vertex colours: the
+// blaze, the socks, the dark points) tinted to the copy's own coat colour, so far horses keep their different colours and
+// share their markings (the user's call, 2026-11-30). Its saddle, harness and armour are drawn likewise, as copies of the
+// first such horse's (horseTackCopies): the horses of a side are of one breed, armour and size. On the tiers whose far men are painted copies (CROWD_BATCH.looks
+// 'paint': medium and low); the high tier draws every horse its own.
+
+export const HORSE_BATCH = {
+  // The switch, for comparing the two in one page.
+  on: true,
+  // Copies the batch starts with room for (it doubles when full), and the rows its bone texture grows by.
+  capacity: 16,
+  rowsStep: 32,
+  // The most a copy's coat may be lightened over the batch's first horse's (a grey drawn from a black's markings): past it
+  // the dark points of the first would glare.
+  tintMost: 4,
+};
+
+const HORSE_BONES = 15;
+const HORSE_ROW_TEXELS = HORSE_BONES * 4;
+const horseBatchScale = new THREE.Matrix4();
+const horseBatchInverse = new THREE.Matrix4();
+const horseBatchColour = new THREE.Color();
+
+/** The mean of a horse's coat colours (its body's vertex colours), as its materials draw colours (`linear`: decoded). */
+function horseCoatMean(horseView, linear) {
+  const held = horseView.coatMean;
+  if (held?.linear === linear) return held.rgb;
+  const colours = horseView.base.mesh.geometry.attributes.color.array;
+  const sum = [0, 0, 0];
+  for (let at = 0; at < colours.length; at += 3) {
+    horseBatchColour.setRGB(colours[at], colours[at + 1], colours[at + 2]);
+    if (linear) horseBatchColour.convertSRGBToLinear();
+    sum[0] += horseBatchColour.r;
+    sum[1] += horseBatchColour.g;
+    sum[2] += horseBatchColour.b;
+  }
+  const rgb = sum.map((value) => value / (colours.length / 3));
+  horseView.coatMean = { linear, rgb };
+  return rgb;
+}
+
+/**
+ * A horse's tack and armour as the rigid sets they move in: what hangs on its trunk, its neck, its head and each piece of
+ * each leg ({ at: the group that carries them, meshes }), found once a horse. The horses of one side are of one breed,
+ * armour, style and size, so each set is the same on all of them but for where it stands.
+ */
+function horseTackStations(horseView) {
+  if (horseView.tackStations) return horseView.tackStations;
+  const carriers = [horseView.frame, horseView.neck, horseView.head];
+  for (const leg of Object.values(horseView.legs ?? {})) for (const piece of Object.values(leg)) if (piece.holder.visible) carriers.push(piece.holder);
+  const stations = carriers.map((at) => ({ at, meshes: at.children.filter((child) => child.isMesh && child.visible && !child.userData.outline) })).filter((station) => station.meshes.length);
+  const spec = horseView.model.spec;
+  // (What makes two horses' tack the same pieces: everything of the model but the coat and the seed it was dealt from.)
+  // (Nor its armour's steel, the rider's finish: a copy's is the batch's tinted to its own, horseTackCopies.)
+  const finish = horseView.horse.finish ? { ...horseView.horse.finish, steel: undefined, cloth: undefined } : null;
+  horseView.tackKey = JSON.stringify([spec.breed, spec.barding, spec.style, spec.corner, spec.caparison, spec.withers, finish, stations.map((station) => station.meshes.length)]);
+  horseView.tackStations = stations;
+  return stations;
+}
+
+/** A far horse's tack into this frame's batches (crowdview.js CrowdBatch: a set of every horse alike is one batch, its pieces joined by material), each set where its own carrier stands. */
+function horseTackCopies(view, horseView) {
+  const stations = horseTackStations(horseView);
+  const steel = horseView.horse.finish?.steel ?? null;
+  stations.forEach((station, index) => {
+    const batch = crowdBatch(view, `horse:${horseView.tackKey}:${index}`, () => {
+      const source = new THREE.Group();
+      for (const mesh of station.meshes) {
+        const copy = new THREE.Mesh(mesh.geometry, mesh.material);
+        copy.matrix.copy(mesh.matrix);
+        copy.matrixAutoUpdate = false;
+        if (mesh.matrixAutoUpdate) mesh.updateMatrix();
+        copy.matrix.copy(mesh.matrix);
+        source.add(copy);
+      }
+      return source;
+    });
+    // Its steel in its rider's finish: the batch's first horse's times the ratio of the two (the armour's material is
+    // the finish's steel multiplied in, so the product is the copy's own colour; never more than HORSE_BATCH.tintMost).
+    batch.steel ??= steel;
+    let tint = null;
+    if (steel && batch.steel) {
+      const own = horseBatchColour.set(steel);
+      const theirs = horseTackColour.set(batch.steel);
+      const ratio = (a, b) => (b > 1e-3 ? Math.min(HORSE_BATCH.tintMost, a / b) : 1);
+      tint = horseTackTint.setRGB(ratio(own.r, theirs.r), ratio(own.g, theirs.g), ratio(own.b, theirs.b));
+    }
+    batch.add(station.at.matrixWorld, false, tint ?? (batch.steel ? horseTackTint.setRGB(1, 1, 1) : null));
+  });
+}
+const horseTackColour = new THREE.Color();
+const horseTackTint = new THREE.Color();
+
+function disposeHorseBatch(view) {
+  const batch = view.horseBatch;
+  if (!batch) return;
+  view.horseBatch = null;
+  view.scene.remove(batch.mesh);
+  for (const name of batch.shared) batch.mesh.geometry.deleteAttribute(name);
+  batch.mesh.geometry.setIndex(null);
+  batch.mesh.geometry.dispose();
+  batch.mesh.material.dispose();
+  batch.texture?.dispose();
+}
+
+/** The batch, made from `rep`'s body (its vertices, its bones' weights, its coat's markings; never copied, and let go with it). */
+function makeHorseBatch(view, rep) {
+  const source = rep.base.mesh.geometry;
+  const geometry = new THREE.InstancedBufferGeometry();
+  const shared = Object.keys(source.attributes);
+  for (const name of shared) geometry.setAttribute(name, source.attributes[name]);
+  geometry.setIndex(source.index);
+  // (The tint is laid on every point of a coat: the batch's shader tints where this is 1, as it tints a man's bare skin.)
+  geometry.setAttribute('wetSkin', new THREE.BufferAttribute(new Uint8Array(source.attributes.position.count).fill(255), 1, true));
+  const batch = { rep, shared, capacity: HORSE_BATCH.capacity, rows: 0, texture: null, frame: 0, uniforms: { uCrowdBones: { value: null }, uCrowdBonesSize: { value: new THREE.Vector2(HORSE_ROW_TEXELS, 1) } } };
+  batch.slots = new THREE.InstancedBufferAttribute(new Float32Array(batch.capacity), 1).setUsage(THREE.DynamicDrawUsage);
+  batch.tints = new THREE.InstancedBufferAttribute(new Float32Array(batch.capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('crowdSlot', batch.slots);
+  geometry.setAttribute('crowdTint', batch.tints);
+  geometry.instanceCount = 0;
+  const material = surface(0xffffff, { vertexColors: true });
+  material.map = rep.base.mesh.material.map;
+  material.color.copy(rep.base.mesh.material.color);
+  patchBatchMaterial(material, batch.uniforms);
+  batch.mesh = new THREE.Mesh(geometry, material);
+  batch.mesh.frustumCulled = false;
+  batch.mesh.matrixAutoUpdate = false;
+  batch.mesh.castShadow = false;
+  batch.mesh.userData.crowdBatch = true;
+  view.scene.add(batch.mesh);
+  view.horseBatch = batch;
+  return batch;
+}
+
+/** Room for `horses` rows in the batch's bone texture. */
+function horseBatchRows(batch, horses) {
+  if (batch.rows >= horses && batch.texture) return;
+  batch.rows = Math.ceil(horses / HORSE_BATCH.rowsStep) * HORSE_BATCH.rowsStep;
+  batch.texture?.dispose();
+  batch.texture = new THREE.DataTexture(new Float32Array(HORSE_ROW_TEXELS * batch.rows * 4), HORSE_ROW_TEXELS, batch.rows, THREE.RGBAFormat, THREE.FloatType);
+  batch.texture.magFilter = THREE.NearestFilter;
+  batch.texture.minFilter = THREE.NearestFilter;
+  batch.texture.generateMipmaps = false;
+  batch.uniforms.uCrowdBones.value = batch.texture;
+  batch.uniforms.uCrowdBonesSize.value.set(HORSE_ROW_TEXELS, batch.rows);
+}
+
+/**
+ * Once a frame, the horses posed (updateHorseView): each crowd horse past the men's batch distance from the camera
+ * (CROWD_BATCH.distance, kept until `margin` inside it) is drawn as a copy in the batch and its own body hidden; nearer, its
+ * own again, from the same bones. `paint`: render.js's maker of the men's batches, for the open air's shade on the batch's
+ * material as the horses' own have it.
+ */
+export function batchFarHorses(view, horseViews, paint) {
+  const wanted = HORSE_BATCH.on && CROWD_BATCH.on && CROWD_BATCH.looks === 'paint';
+  let batch = view.horseBatch;
+  if (batch && (!wanted || !horseViews?.includes(batch.rep))) {
+    disposeHorseBatch(view);
+    batch = null;
+  }
+  const eye = view.camera.position;
+  let count = 0;
+  for (const horseView of horseViews ?? []) {
+    const base = horseView.base;
+    // (A horse drawn in full, with its soft flesh and ink, is one of a few: its own.)
+    if (!base?.mesh || base.soft || !horseView.horse?.at) continue;
+    const at = horseView.horse.at;
+    const distance = Math.hypot(at[0] - eye.x, at[1] - eye.z, eye.y - 1);
+    const far = wanted && horseView.group.visible && distance > (horseView.batched ? CROWD_BATCH.distance - CROWD_BATCH.margin : CROWD_BATCH.distance);
+    if (horseView.batched !== far) {
+      horseView.batched = far;
+      base.mesh.visible = !far;
+      // (Its tack with it: drawn as copies while far, horseTackCopies, its own pieces on a layer no camera draws.)
+      for (const station of horseTackStations(horseView)) for (const mesh of station.meshes) mesh.layers.mask = far ? 0 : 1;
+    }
+    if (!far) continue;
+    horseTackCopies(view, horseView);
+    batch ??= makeHorseBatch(view, horseView);
+    horseBatchRows(batch, horseViews.length);
+    if (count === batch.capacity) {
+      batch.capacity *= 2;
+      const slots = new THREE.InstancedBufferAttribute(new Float32Array(batch.capacity), 1).setUsage(THREE.DynamicDrawUsage);
+      const tints = new THREE.InstancedBufferAttribute(new Float32Array(batch.capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      slots.array.set(batch.slots.array);
+      tints.array.set(batch.tints.array);
+      batch.mesh.geometry.setAttribute('crowdSlot', slots);
+      batch.mesh.geometry.setAttribute('crowdTint', tints);
+      batch.slots = slots;
+      batch.tints = tints;
+    }
+    // Its bones by its own inverses, set to the batch's body: that body is the first horse's size, a copy's its own.
+    if (horseView.batchInverses?.rep !== batch.rep) {
+      const share = horseView.horse.withers / batch.rep.horse.withers;
+      horseBatchScale.makeScale(share, share, share);
+      const array = new Float32Array(HORSE_BONES * 16);
+      base.mesh.skeleton.boneInverses.forEach((inverse, bone) => horseBatchInverse.multiplyMatrices(inverse, horseBatchScale).toArray(array, bone * 16));
+      horseView.batchInverses = { rep: batch.rep, array };
+    }
+    const row = horseViews.indexOf(horseView);
+    const data = batch.texture.image.data;
+    for (let bone = 0; bone < HORSE_BONES; bone += 1) {
+      horseBatchInverse.fromArray(horseView.batchInverses.array, bone * 16).premultiply(base.bones[bone].matrixWorld).toArray(data, (row * HORSE_ROW_TEXELS + bone * 4) * 4);
+    }
+    const linear = Boolean(batch.mesh.material.userData.linearised);
+    const own = horseCoatMean(horseView, linear);
+    const theirs = horseCoatMean(batch.rep, linear);
+    batch.slots.array[count] = row;
+    for (let axis = 0; axis < 3; axis += 1) batch.tints.array[count * 3 + axis] = theirs[axis] > 1e-3 ? Math.min(HORSE_BATCH.tintMost, own[axis] / theirs[axis]) : 1;
+    count += 1;
+  }
+  if (!batch) return 0;
+  batch.frame += 1;
+  batch.mesh.visible = count > 0;
+  batch.mesh.geometry.instanceCount = count;
+  if (count) {
+    batch.texture.needsUpdate = true;
+    batch.slots.needsUpdate = true;
+    batch.tints.needsUpdate = true;
+    if (batch.frame % 30 === 1) paint?.shade(view, [batch.mesh.material]);
+  }
+  return count;
 }

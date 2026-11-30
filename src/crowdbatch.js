@@ -331,7 +331,7 @@ vColor.rgb *= mix( vec3( 1.0 ), crowdTint, wetSkin );
 #endif`;
 
 /** A batch's material given its bones from the shared texture (the base patch: every other is laid over it); `painted`: and each copy's own paints. */
-function patchBatchMaterial(material, uniforms, painted = false) {
+export function patchBatchMaterial(material, uniforms, painted = false) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

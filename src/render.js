@@ -4815,9 +4815,38 @@ export function selectHorseDraw(view, horseViews) {
       });
       found(horseView.group);
       if (horseView.base?.mesh && horseView.base.mesh.parent !== horseView.group) found(horseView.base.mesh);
+      // (Its legs' pieces are the scene's own, placed each frame from the gait: horseview.js.)
+      for (const leg of Object.values(horseView.legs ?? {})) for (const piece of Object.values(leg)) found(piece.holder);
     }
     for (const mesh of horseView.shadowCasters) mesh.castShadow = !far;
   }
+}
+
+/**
+ * What lies or flies loose on the field (weaponview.js `view.pieces`: a weapon dropped and not yet at rest, a shield, a
+ * broken piece; `view.looseHelmets`: a helmet knocked off), likewise on the tiers where a weapon casts only with its man:
+ * past CROWD_VIEW.shadowDistance from the camera it casts no shadow (a dropped matchlock is ten pieces, each a draw call
+ * more in every shadow map; some ten things lay loose at a hundred-man battle's clash, fifty calls of shadow).
+ */
+export function selectLooseDraw(view) {
+  const byDistance = CROWD_VIEW.armsShadow === 'withMan' && crowdLod.enabled;
+  const eye = view.camera.position;
+  const one = (object) => {
+    if (!object?.isObject3D) return;
+    const state = (object.userData.looseShadow ??= { far: false, casters: null });
+    const far = byDistance && pastLimit(object.position.distanceTo(eye), state.far, CROWD_VIEW.shadowDistance, CROWD_VIEW.lodMargin);
+    if (far === state.far) return;
+    state.far = far;
+    if (!state.casters) {
+      state.casters = [];
+      object.traverse((mesh) => {
+        if (mesh.isMesh && mesh.castShadow) state.casters.push(mesh);
+      });
+    }
+    for (const mesh of state.casters) mesh.castShadow = !far;
+  };
+  for (const piece of view.pieces?.values() ?? []) one(piece);
+  for (const helmet of view.looseHelmets?.values?.() ?? []) one(helmet.object);
 }
 
 /**
