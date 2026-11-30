@@ -34,9 +34,11 @@
 //     spot where the order found him; each fights only a man within reach.
 //   As you were (`free`): the order taken back, the side's own way again
 //     (its formation, its standard). Every battle begins so.
-//   Line, Wedge, Square (`line`, `wedge`, `square`: ORDER_SHAPES): his men drawn up in that shape where he stands, faced the
-//     way he looks (or at the man he is locked on): a line two or three deep with him in the middle of its front rank,
-//     its shooters in front; a wedge with its point a step before him; a hollow square round him, every side facing out.
+//   Line, Wedge, Square, Crescent (`line`, `wedge`, `square`, `crescent`: ORDER_SHAPES): his men drawn up in that shape
+//     where he stands, faced the way he looks (or at the man he is locked on): a line two or three deep with him in the
+//     middle of its front rank, its shooters in front; a wedge with its point a step before him; a hollow square round him,
+//     every side facing out; a thin crescent before him, its horns forward. A wedge or a square of more than SHAPE_BLOCK_MEN
+//     men is formed as several of them side by side (BLOCK_SHAPES).
 //     Each man goes to his place and keeps it shoulder to shoulder (the room a man keeps out of the ranks, ai.js
 //     AI.elbowRoom, is not kept in them), fighting only a man who comes within reach. It stays where it was drawn up
 //     till another order.
@@ -92,7 +94,22 @@ export const COMMAND = {
   // The drawn-up shapes (ORDER_SHAPES): a man's room in the file (m, shoulder to shoulder with a weapon: close order) and a rank's
   // depth behind the one before; a line is `deep` ranks (`deepFrom` men or more, one rank more); a wedge's point `ahead` m
   // before him; a square's side long enough for its men round it.
-  shape: { file: 0.95, rank: 1.15, deep: 2, deepFrom: 14, ahead: 1.2 },
+  shape: {
+    file: 0.95, rank: 1.15, deep: 2, deepFrom: 14, ahead: 1.2,
+    // The crescent: one thin rank bowed round toward the enemy, its horns forward to close on his flanks, as at Cannae (216
+    // BC: Hannibal's centre bowed out, the Libyan foot on the wings, Polybius 3.113-116), in the Mongol and Ottoman
+    // crescent of horsemen and foot (the tulughma; Mohacs, 1526), the Japanese crane's wing (kakuyoku no jin), and the Zulu
+    // impondo zankomo, the buffalo's horns (Isandlwana, 1879). `arc` (rad) the bow from horn to horn (120 degrees: horns
+    // well forward without curling into a ring); one rank till it would be longer than `longest` m round (about 60 men,
+    // some 50 m from horn to horn: as wide as a voice and a flag carry along it), then the fewest ranks under that;
+    // the middle of its rear rank `before` m ahead of him, he behind it.
+    crescent: { arc: (2 * Math.PI) / 3, longest: 60, before: 1.2 },
+    // Blocks (BLOCK_SHAPES) side by side across the front, this far apart (m): room for each to wheel and face about on
+    // its own, as the Roman legion kept intervals between its maniples (Polybius 18.30-32, Livy 8.8) and pike squares
+    // stood apart rather than in one mass (the Swiss at Marignano, 1515; the Spanish tercios); scaled down to blocks
+    // of a few dozen, about five men's room.
+    blockGap: 4.5,
+  },
   // The march (Advance, Fall back, and To me where there is a formation to keep): every man's place moved by one offset.
   march: {
     // Advance (m/s): a steady walk in step, about a drilled pace of 0.75 m at 65 to the minute, the drill's own advance
@@ -129,7 +146,12 @@ export const COMMAND = {
 };
 
 // The shapes a side may be drawn up in, each its places ([x, z] in the frame of the way it faces: x ahead, z to the left).
-export const ORDER_SHAPES = ['line', 'wedge', 'square', 'original'];
+export const ORDER_SHAPES = ['line', 'wedge', 'square', 'crescent', 'original'];
+
+// The shapes drawn up as blocks: past SHAPE_BLOCK_MEN men, several of them side by side (ceil(men / SHAPE_BLOCK_MEN),
+// as equal as may be), not one great wedge or square. The line and the crescent are one front whatever their length.
+export const BLOCK_SHAPES = ['wedge', 'square'];
+export const SHAPE_BLOCK_MEN = 50;
 
 // The arms, in the order the player steps through them ([ and ]): `orders`, where given, the only ones an arm takes.
 export const COMMAND_GROUPS = [
@@ -154,6 +176,8 @@ export const COMMAND_ORDERS = [
   { kind: 'line', label: 'Line', key: 'z' },
   { kind: 'wedge', label: 'Wedge', key: 'x' },
   { kind: 'square', label: 'Square', key: 'b' },
+  // (Its key a free one: the letters are all moves or orders, and ; takes none from the fight.)
+  { kind: 'crescent', label: 'Crescent', key: ';' },
   // Back to the formation the side began in: only where the world kept it (startPlaces).
   { kind: 'original', label: 'Original', key: '=', start: true },
 ];
@@ -335,16 +359,81 @@ function orderHorse(world, corner, kind) {
  * The places of a shape (ORDER_SHAPES) for every man of his side who hears him (in `group`), [x, z] in the world: the shape's
  * places laid out in the frame of the way it faces (`way`, from where he stands), then each taken by the nearest man still
  * without one, the front places first (so no man walks through the ranks to the back of them). A line's front rank to its
- * shooters first.
+ * shooters first (a crescent's too, where it is more than one rank deep); in a wedge or a square, parted into blocks
+ * (shapeLayout), each man to the nearest place whatever his arm, as in one block.
  */
 function shapePlaces(world, by, kind, way, group = 'all') {
-  const spec = COMMAND.shape;
   const men = world.fighters.filter((fighter) => fighter.corner === by.corner && fighter !== by && fighter.state !== 'out' && !fighter.mount && hearsOrders(world, fighter) && (group === 'all' || groupOf(fighter) === group));
   const at = commandAt(by);
   const left = [-way[1], way[0]];
   // The formation the side began in: each man his own starting place, he himself standing in his (a man it did not begin with has none).
   if (kind === 'original') return startPlaces(world, by, way, men);
-  const count = men.length;
+  const { local, fronts } = shapeLayout(kind, men.length);
+  const places = local.map(([x, z]) => [at[0] + way[0] * x + left[0] * z, at[1] + way[1] * x + left[1] * z]);
+  // The front places first; the shooters to the front rank of a line, and of a crescent more than one rank deep.
+  const order = places.map((place, index) => ({ place, ahead: fronts[index] })).sort((a, b) => b.ahead - a.ahead);
+  const shotFirst = kind === 'line' || (kind === 'crescent' && new Set(fronts).size > 1);
+  const shot = (fighter) => (shotFirst && groupOf(fighter) === 'shot' ? 0 : 1);
+  const waiting = [...men].sort((a, b) => shot(a) - shot(b));
+  const result = {};
+  for (const { place } of order) {
+    // The nearest man of the first kind still waiting (the shot, for a line's front).
+    const kindNow = shot(waiting[0]);
+    let best = -1;
+    let bestApart = Infinity;
+    waiting.forEach((fighter, index) => {
+      if (shot(fighter) !== kindNow) return;
+      const apart = commandApart(commandAt(fighter), place);
+      if (apart < bestApart) {
+        best = index;
+        bestApart = apart;
+      }
+    });
+    if (best < 0) break;
+    result[waiting[best].id] = place;
+    waiting.splice(best, 1);
+  }
+  return result;
+}
+
+/** How `count` men are parted into blocks of at most SHAPE_BLOCK_MEN, as equal as may be (110: [37, 37, 36]). */
+export function blockSizes(count) {
+  if (count <= 0) return [];
+  const blocks = Math.ceil(count / SHAPE_BLOCK_MEN);
+  return Array.from({ length: blocks }, (_, index) => Math.floor(count / blocks) + (index < count % blocks ? 1 : 0));
+}
+
+/**
+ * The places of a shape for `count` men about the man who orders it, [x, z] in the frame of the way it faces (x ahead, z to
+ * the left; `local`), and each place's rank as a number, greater to the front (`fronts`: the order they are filled in). A
+ * block shape (BLOCK_SHAPES) of more men than SHAPE_BLOCK_MEN is several blocks side by side, COMMAND.shape.blockGap apart,
+ * the row of them centred on him.
+ */
+export function shapeLayout(kind, count) {
+  const sizes = BLOCK_SHAPES.includes(kind) ? blockSizes(count) : [count];
+  if (sizes.length <= 1) return oneShape(kind, count);
+  const blocks = sizes.map((size) => oneShape(kind, size));
+  const spans = blocks.map(({ local }) => [Math.min(...local.map((place) => place[1])), Math.max(...local.map((place) => place[1]))]);
+  const gap = COMMAND.shape.blockGap;
+  const width = spans.reduce((sum, [low, high]) => sum + high - low, 0) + gap * (blocks.length - 1);
+  // From the right (-z) to the left, each block moved along the front to its place in the row.
+  let edge = -width / 2;
+  const local = [];
+  const fronts = [];
+  blocks.forEach((block, index) => {
+    const [low, high] = spans[index];
+    const shift = edge - low;
+    for (const [x, z] of block.local) local.push([x, z + shift]);
+    fronts.push(...block.fronts);
+    edge += high - low + gap;
+  });
+  return { local, fronts };
+}
+
+/** One shape's places for `count` men (shapeLayout), not parted into blocks. */
+function oneShape(kind, count) {
+  if (kind === 'crescent') return crescentShape(count);
+  const spec = COMMAND.shape;
   const local = [];
   if (kind === 'line') {
     // Ranks of equal length, he in the middle of the front one (a gap left for him).
@@ -381,30 +470,40 @@ function shapePlaces(world, by, kind, way, group = 'all') {
     ring.sort((a, b) => b[0] - a[0]);
     local.push(...ring.slice(0, count));
   }
-  const places = local.map(([x, z]) => [at[0] + way[0] * x + left[0] * z, at[1] + way[1] * x + left[1] * z]);
-  // The front places first; a line's shooters to its front rank.
-  const order = places.map((place, index) => ({ place, ahead: local[index][0] })).sort((a, b) => b.ahead - a.ahead);
-  const shot = (fighter) => (kind === 'line' && groupOf(fighter) === 'shot' ? 0 : 1);
-  const waiting = [...men].sort((a, b) => shot(a) - shot(b));
-  const result = {};
-  for (const { place } of order) {
-    // The nearest man of the first kind still waiting (the shot, for a line's front).
-    const kindNow = shot(waiting[0]);
-    let best = -1;
-    let bestApart = Infinity;
-    waiting.forEach((fighter, index) => {
-      if (shot(fighter) !== kindNow) return;
-      const apart = commandApart(commandAt(fighter), place);
-      if (apart < bestApart) {
-        best = index;
-        bestApart = apart;
-      }
-    });
-    if (best < 0) break;
-    result[waiting[best].id] = place;
-    waiting.splice(best, 1);
-  }
-  return result;
+  return { local, fronts: local.map(([x]) => x) };
+}
+
+/**
+ * The crescent (COMMAND.shape.crescent): its ranks arcs about one centre ahead of him, the front rank the inner one (the
+ * hollow faces the enemy), each the same bow from horn to horn, the men about a file's room apart round it; as few ranks as
+ * keep each no longer than `longest`; the middle of its rear rank `before` m ahead of him.
+ */
+function crescentShape(count) {
+  const spec = COMMAND.shape;
+  const { arc, longest, before } = spec.crescent;
+  const local = [];
+  const fronts = [];
+  if (count <= 0) return { local, fronts };
+  const length = count * spec.file;
+  const deep = Math.max(1, Math.ceil(length / longest));
+  // The inner radius that gives the ranks together the length of every man's room (the outer ranks the longer).
+  const inner = Math.max(spec.file, (length / arc - (spec.rank * deep * (deep - 1)) / 2) / deep);
+  const radii = Array.from({ length: deep }, (_, rank) => inner + rank * spec.rank);
+  const total = radii.reduce((sum, radius) => sum + radius, 0);
+  // The men parted among the ranks by their length round, the rest to the front.
+  const counts = radii.map((radius) => Math.floor((count * radius) / total));
+  for (let rank = 0, rest = count - counts.reduce((sum, men) => sum + men, 0); rest > 0; rank = (rank + 1) % deep, rest -= 1) counts[rank] += 1;
+  const centre = before + radii[deep - 1];
+  radii.forEach((radius, rank) => {
+    const men = counts[rank];
+    for (let index = 0; index < men; index += 1) {
+      // Evenly round the bow, the horns half a man's room in from its ends (one man: the middle).
+      const angle = men > 1 ? -arc / 2 + (arc * (index + 0.5)) / men : 0;
+      local.push([centre - radius * Math.cos(angle), radius * Math.sin(angle)]);
+      fronts.push(-rank);
+    }
+  });
+  return { local, fronts };
 }
 
 /**

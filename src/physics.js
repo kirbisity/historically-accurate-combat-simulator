@@ -51,6 +51,7 @@ import { recordStartPlaces } from './command.js';
 import { handling } from './handling.js';
 import { ARM_CUTS, brokenLevel, feelShock, LEG_CUTS, MAIMING, openArtery, playerStun, shockOf, stepVessels } from './maiming.js';
 import { painShare, stepWhips, whipDrive } from './physics/whip.js';
+import { flinchPose, flinchShare, NEAR_MISS } from './physics/suppression.js';
 import { isMounted } from './horses.js';
 import { stepFlame } from './physics/flame.js';
 import { envLieOf } from './env/lie.js';
@@ -236,6 +237,8 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     tending: undefined,
     // The player's stamina overdraft (physics/overdraft.js): player (the man played), faintDue (a cost would pass the floor), fainted (down in a faint), blackout (the screen's black, 0..1), faintGrace (s after waking).
     player: undefined, overdraw: undefined, underFireAt: undefined, faintDue: undefined, fainted: undefined, blackout: undefined, faintGrace: undefined,
+    // A near miss (physics/suppression.js): his suppression (`suppressed`, as of `suppressedAt`) and the flinch it gave him (`flinch` s left of `flinchFor`).
+    suppressed: undefined, suppressedAt: undefined, flinch: undefined, flinchFor: undefined,
     // Getting up (physics/rising.js): riseTries (failed tries since he was last up), floored (given up trying for now: out of the
     // fight until he rises), crawlWeak (crawling because he could not stand; he tries again at crawlRetryAt), wobble (unsteady
     // for a moment once up: { t, seconds, size }).
@@ -2809,6 +2812,8 @@ export function throwPunch(world, fighter, type, zone = null, { heavy = false, a
   // (Told to hold his fire, command.js giveFireOrder, or the fight's first seconds, command.js keepOrders `openingHoldUntil`: no arrow, bolt or ball
   // loosed; the man played is his own master.)
   if (spec?.path === 'aim' && (fighter.holdFire || world.time < (world.openingHoldUntil ?? 0)) && !fighter.player) return false;
+  // Flinching from a near miss (physics/suppression.js): no blow begun and no shot, until it passes (the man played: his own master).
+  if (fighter.flinch > 0 && !fighter.player) return false;
   if (!spec || spec.kind !== 'strike' || (!target && !at) || fighter.punch || fighter.committed > 0 || fighter.throwing || fighter.state !== 'up' || (fighter.crawling && !fromKnees) || fighter.netted || fighter.pain || (fighter.stamina < drain && !overdraws(fighter)) || (spec.bash && !fighter.shield)) return false;
   // From the saddle only what is before him (WORLD.mount.arc: inRiderArc): nothing behind, nor square beside him.
   if (fighter.mount && !inRiderArc(fighter, at ?? point(target.x, P.pelvis), spec.limb?.[0])) return false;
@@ -3445,6 +3450,8 @@ function updateIntent(world, fighter, dt) {
   if (fighter.kneel) kneelPose(fighter, intent);
   if (fighter.crawling) crawlPose(fighter, intent, dt);
   if (fighter.pain) painPose(fighter, intent);
+  // Flinching from a near miss (physics/suppression.js): hunched, his head down.
+  if (fighter.flinch > 0) flinchPose(fighter, intent);
   if (fighter.tending) tendingPose(fighter, intent);
   if (fighter.netted) {
     // Bound: the arms pinned in close to the chest, the weapon with them.
@@ -5270,6 +5277,13 @@ function moveRoot(world, fighter, dt) {
   // In the net: short steps, stumbling.
   if (fighter.netted) drive *= NET.step;
   if (fighter.netted && runPace !== null) runPace *= NET.step;
+  // Flinching from a near miss (physics/suppression.js): he does not go forward at its start, then by less as it passes. (The
+  // man played goes where he is told: his body only hunches.)
+  if (fighter.flinch > 0 && !fighter.player) {
+    const held = 1 - NEAR_MISS.halt * flinchShare(fighter);
+    if (drive > 0) drive *= held;
+    if (runPace !== null) runPace *= held;
+  }
   if (fighter.rush) {
     // A charge (the bull rush of a bout, from a step or two away): at what the legs can reach in it.
     fighter.rush.t += dt;
@@ -6056,6 +6070,7 @@ function updateTimers(world, fighter, dt) {
   fighter.committed = Math.max(0, (fighter.committed ?? 0) - dt);
   fighter.stun = Math.max(0, fighter.stun - dt);
   fighter.stagger = Math.max(0, (fighter.stagger ?? 0) - dt);
+  if (fighter.flinch > 0) fighter.flinch = Math.max(0, fighter.flinch - dt);
   // Broken open by a big deflect (physics/deflect.js breakOpen): no guard held, no stroke begun, while it lasts.
   if (fighter.brokenOpen > 0) {
     fighter.brokenOpen = Math.max(0, fighter.brokenOpen - dt);

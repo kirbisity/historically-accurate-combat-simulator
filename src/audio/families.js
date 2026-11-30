@@ -7,7 +7,7 @@ import { clashParams, playClash } from './sfx/clash.js';
 import { clatterParams, fallParams, playClatter, playFall } from './sfx/fall.js';
 import { horseParams, playHorse } from './sfx/horse.js';
 import { arrowHitParams, impactParams, playImpact } from './sfx/impact.js';
-import { drawParams, playShot, shotParams } from './sfx/ranged.js';
+import { drawParams, nearMissParams, playNearMiss, playShot, shotParams } from './sfx/ranged.js';
 import { playSpark, sparkParams } from './sfx/spark.js';
 import { playStep, stepParams } from './sfx/step.js';
 import { playSwing, swingParams } from './sfx/swing.js';
@@ -37,6 +37,8 @@ export const SOUND_FAMILIES = {
   horse: { params: horseParams, play: playHorse, bus: 'effects' },
   shot: { params: shotParams, play: playShot, bus: 'effects', boost: 4 },
   arrowhit: { params: arrowHitParams, play: playImpact, bus: 'effects', boost: 4 },
+  // A ball or an arrow close past the man played (physics/suppression.js): its crack or its whizz.
+  whizz: { params: nearMissParams, play: playNearMiss, bus: 'effects' },
   mech: { params: mechParams, play: playMech, bus: 'effects' },
   thunder: { params: thunderParams, play: playThunder, bus: 'ambience' },
   // A robot shorting out (machinefx.js): the recorded shock.

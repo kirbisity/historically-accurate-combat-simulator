@@ -36,6 +36,7 @@ import { exposureOf } from './physics/cover.js';
 import { heatStrain } from './physics/heat.js';
 import { ammoLeft, bowArcFouled, comradeInLane, emptied, sightFrom } from './physics/ranged.js';
 import { rayBlocked } from './physics/terrain.js';
+import { flinchShare, NEAR_MISS } from './physics/suppression.js';
 import { dismount, dismountReady, horseHealth, turretLaid } from './physics/mounted.js';
 import { displayMoves, startDisplay } from './physics/display.js';
 
@@ -79,9 +80,8 @@ export const AI = {
   // out ahead of him, an easing of the advance (`holdBack`, share of the
   // forward step given up). Never within `engaged` m of reach of his man:
   // the exchange decides then. Choosing whom to fight, a man near my leader
-  // counts as `focus` m nearer for each m he is nearer him. (`radiusPerSqrt`: the ground a body of men keeps grows as
-  // the room each man keeps, the square of his spacing: 1.2 m a man at AI.elbowRoom's ~1.8 m apart, twice the 0.6 of a
-  // knot ~1 m apart.) A shooter running
+  // counts as `focus` m nearer for each m he is nearer him. (`radiusPerSqrt`: the radius of the ground a body of men keeps
+  // grows as his spacing times √men: 1.8 m at AI.elbowRoom's ~2.7 m apart, three times the 0.6 of a knot ~1 m apart.) A shooter running
   // for room weighs each m a spot lies beyond that ground as `escape` m less
   // distance from his pursuer: the run away still wins, but bends homeward.
   // The retiarius's net: thrown from `from` to `to` m, at `rate` a second while there.
@@ -92,7 +92,7 @@ export const AI = {
   throwable: { rate: 0.8, melee: 3 },
   // A man going to take up his fallen standard runs to it from further than `runFor` m.
   // Weighted heavily: a man keeps with his leader (and picks men near him) before going off on his own fight.
-  cohesion: { radius: 1.6, radiusPerSqrt: 1.2, ramp: 2.5, strafe: 0.8, holdBack: 0.9, engaged: 0.8, focus: 0.6, escape: 0.5, runFor: 1.5 },
+  cohesion: { radius: 1.6, radiusPerSqrt: 1.8, ramp: 2.5, strafe: 0.8, holdBack: 0.9, engaged: 0.8, focus: 0.6, escape: 0.5, runFor: 1.5 },
   // A side's leader (its standard's bearer, its general), when the AI has him and he has no place in the ranks (a rider,
   // a man of a loose army), keeps with the body of his men rather than going on at the enemy ahead of them
   // (keepWithHisMen): he goes no nearer the enemy than the man of them a `body` share of the way out from the
@@ -608,12 +608,16 @@ export const AI = {
   // sidestep for one at his side, less the further off) and, one before him, easing his advance (`hold`, the share of
   // the step given up for one at his back) rather than treading on his heels. Polybius (18.30): a legionary fighting
   // with the sword needed 3 ft clear to each side and behind, 6 Roman ft (~1.8 m) a man, against the phalanx's 3 ft:
-  // room to swing and to give ground. A loose fight spreads out so; it does not pack into a knot. (`room` is what he
-  // keeps clear; the going in and the cohesion's pull close it some: at 2.2 m the median man of Sekigahara, Rhodes and
-  // Agincourt's loose men stood 1.8-2.0 m from his nearest comrade over their first 30 s, where 1.0 m had been usual.
-  // A band pressed into a corner still packs: the press, physics/press.js.)
+  // room to swing and to give ground. That is a man's minimum in a held line; a fight out of the ranks, each man for
+  // himself and nobody dressing on him, is looser still (Vegetius 3.14-15 asks 3 ft a file and 6 ft between the ranks of
+  // a drawn-up line, a man's own ground ~1.8 m deep; out of the line he keeps that ground on every side): a loose fight
+  // spreads out so; it does not pack into a knot. (`room` is what he keeps clear; the going in and the cohesion's pull
+  // close it some: at 3.3 m the median man of Sekigahara, Rhodes and Agincourt's loose men stood 2.2-2.4 m from his
+  // nearest comrade over their first 30 s, 2.5-2.7 once out of the drill's spacing (at 2.2 m, 1.7-1.8 and 1.8-2.0 m; 1.0
+  // m before elbow room: tools/surround.js --spacing). `push` and `hold` are shares of a step, scale-free: a comrade's
+  // nearness is counted as a share of `room`. A band pressed into a corner still packs: the press, physics/press.js.)
   mateSpacing: 1.0,
-  elbowRoom: { room: 2.2, push: 2.5, hold: 0.9 },
+  elbowRoom: { room: 3.3, push: 2.5, hold: 0.9, queue: 8 },
   lineOfFire: 0.4,
   // m: in level mode a shooter holds his shot with a team-mate (the player among them) this near the line to his man: a shaft or a ball
   // does not fly true and the man moves as it comes. (Battles keep `lineOfFire`: their fingerprints.)
@@ -697,9 +701,21 @@ export const AI = {
   // Numbers: confidence gained per doubling of my side's standing fighters
   // over theirs (lost when outnumbered).
   numbersConfidence: 0.45,
-  // A gang: at most this many take on one man at once; the rest hold this
-  // far outside their range and circle until a place or another man frees up.
+  // A squad's men pick the man their own are on, up to this many of them (below).
   engageSlots: 3,
+  // How many get at one man at once (waitingTurn): as many as there are places round him at striking distance, each man
+  // keeping his elbow room from the next (AI.elbowRoom room): ⌊2π × (his reach + the man's head) ÷ room⌋, `most` at the
+  // very most, whatever the press of men behind. A katana's ~1.3 m holds two places, a yari's or a naginata's ~2.0 m
+  // three, a pike's five: the long weapons strike from a second ring, between and over the swords' shoulders, and are
+  // counted with them, so two swords in first leave a spear one place and three spears leave a sword none. A man
+  // surrounded is fought by a few at a time: the rest cannot get at him for their own comrades' arms and blades (the
+  // old observation of one against many, that no more than four or five can come at a man at once without fouling one
+  // another; at Polybius's 6 ft a man, the least a swordsman fights in, a sword's reach round him gives four). The rest
+  // hold `waitingDistance` m outside his reach and theirs, still and facing him (giving ground to a comrade before them:
+  // AI.elbowRoom queue), until a place frees: the man ahead of them falls, is driven back past them, or turns to
+  // another. Whoever is nearest his striking distance has the place. (A shooter at range is not at close quarters: not
+  // counted, not held. `longest`, m: the longest reach looked for among the men ahead of him.)
+  attackRing: { most: 5, longest: 4.5 },
   // Men of a squad (formation.js, a drill with `squad`: Qi Jiguang's) pick the enemy their own are already on: each of them already
   // on him counts as `together` m nearer, up to engageSlots (several on one: the squad's local superiority).
   // A raider held off by one of their wolf-brushes (physics/brush.js) within `held` m (a stride or two) beyond a man's own reach is his to
@@ -1445,7 +1461,12 @@ function keepElbowRoom(world, fighter) {
   }
   if (strafe === 0 && hold === 0) return;
   fighter.strafe = Math.max(-1, Math.min(1, (fighter.strafe ?? 0) + spec.push * strafe));
-  if (fighter.move > 0) fighter.move *= 1 - spec.hold * hold;
+  // Waiting his turn (AI.attackRing), he goes no nearer a comrade before him and gives ground to one inside his room
+  // (`queue`: his step, a full one forward with the man before him `room` off, is given up by the time he is 1/queue of
+  // it nearer, and turns to giving ground nearer still): the men waiting stand in rings round the fight, not in a crush.
+  if (fighter.waitingAt === world.time) {
+    if (hold > 0) fighter.move = Math.min(fighter.move, Math.max(-1, 1 - spec.queue * hold));
+  } else if (fighter.move > 0) fighter.move *= 1 - spec.hold * hold;
 }
 
 function keepWithLeader(world, fighter) {
@@ -2018,21 +2039,39 @@ function lineBlocked(world, fighter, opponent, lineOfFire) {
   return gridded ?? teamSpacing(world, fighter, opponent, lineOfFire).blocked;
 }
 
-/** Whether team-mates nearer my man already fill the places to take him on. */
+/** The places round `opponent` to strike at him from `fighter`'s striking distance (AI.attackRing). */
+export function attackPlaces(fighter, opponent) {
+  const striking = reachOf(fighter) + opponent.body.lengths.headRadius;
+  return Math.max(1, Math.min(AI.attackRing.most, Math.floor((2 * Math.PI * striking) / AI.elbowRoom.room)));
+}
+
+/** Whether a man going for him shoots from range (a bow or a gun in hand, not spent): not at close quarters. */
+function shootsAt(man) {
+  return Boolean(STYLES[man.style]?.ranged && man.weapon?.held && man.weapon.spec.ranged && !man.weapon.spent);
+}
+
+/**
+ * Whether team-mates nearer striking distance of my man already fill the places round him (AI.attackRing): each man
+ * ranked by how far he stands short of his own reach of him, so the men at him keep their places and the first of the
+ * men waiting steps in when one goes.
+ */
 function waitingTurn(world, fighter, opponent) {
   // A man held in one of our wolf-brushes (physics/brush.js) cannot turn his blade on those who come at him: no one
   // waits his turn at him (the spears thrust past the shields' shoulders at him, as the squad was drawn up to).
   if (opponent.caught && world.fighters[opponent.caught.by].corner === fighter.corner) return false;
-  const at = point(opponent.x, P.pelvis);
-  const away = (other) => Math.hypot(...[0, 2].map((axis) => point(other.x, P.pelvis)[axis] - at[axis]));
-  const mine = away(fighter);
-  // (A count: the men may come in any order, crowdgrid.js crowdEach.)
-  let closer = 0;
+  const ox = opponent.x[P.pelvis * 3];
+  const oz = opponent.x[P.pelvis * 3 + 2];
+  const short = (man) => Math.hypot(man.x[P.pelvis * 3] - ox, man.x[P.pelvis * 3 + 2] - oz) - reachOf(man);
+  const mine = short(fighter);
+  const places = attackPlaces(fighter, opponent);
+  // (A count: the men may come in any order, crowdgrid.js crowdEach. A man shorter of him than I stands within my
+  // shortfall plus his reach: the longest weapon's, `longest`.)
+  let ahead = 0;
   const count = (mate) => {
-    if (mate !== fighter && mate.corner === fighter.corner && mate.state === 'up' && mate.focus === opponent.id && away(mate) < mine) closer += 1;
+    if (mate !== fighter && mate.corner === fighter.corner && mate.state === 'up' && mate.focus === opponent.id && !shootsAt(mate) && short(mate) < mine) ahead += 1;
   };
-  if (!crowdEach(world, at[0], at[2], mine, count)) world.fighters.forEach(count);
-  return closer >= AI.engageSlots;
+  if (!crowdEach(world, ox, oz, Math.max(0, mine + AI.attackRing.longest), count)) world.fighters.forEach(count);
+  return ahead >= places;
 }
 
 /** Clean head shots exchanged, as each side's felt threat: what one blow really did, over the chin. */
@@ -4278,9 +4317,14 @@ function decide(world, fighter, dt) {
   // At the half-sword (keepHalfSword): close in, at the short point's reach.
   const half = keepHalfSword(world, fighter, opponent, distance);
   const halfRange = half ? (moveRange(MOVES[half], fighter.body, fighter.weapon.spec) + opponent.body.lengths.headRadius) * AI.halfSword.closeShare : null;
-  const range = (half ? halfRange : inside ? reach * 0.75 : reach + opponent.body.lengths.headRadius + AI.rangeExtra + plan.range + (kicker ? AI.kickerExtra : 0)) + (waiting ? AI.waitingDistance : 0);
-  // Circling while waiting: round him, a way chosen by who I am.
-  if (waiting) fighter.strafe = Math.max(-1, Math.min(1, fighter.strafe + (fighter.id % 2 ? 0.6 : -0.6)));
+  const striking = half ? halfRange : inside ? reach * 0.75 : reach + opponent.body.lengths.headRadius + AI.rangeExtra + plan.range + (kicker ? AI.kickerExtra : 0);
+  // Waiting his turn (AI.attackRing): outside his own reach of him and his man's of him, still and facing him (only his
+  // elbow room moves him: keepElbowRoom), ready to step in.
+  const range = waiting ? Math.max(striking, reachOf(opponent) + fighter.body.lengths.headRadius + AI.rangeExtra) + AI.waitingDistance : striking;
+  if (waiting) {
+    fighter.strafe = 0;
+    fighter.waitingAt = world.time;
+  }
   // His own cadence: spells of moving and of working, in bursts; against a
   // longer reach or a blade, held off out of reach between surges.
   // A machine that knows no fear (`courage` 1) in plate no edge can cut (`cutProof`) walks in under the longer weapon.
@@ -4346,7 +4390,8 @@ function decide(world, fighter, dt) {
   if (incoming && !fighter.reacted && !fighter.punch && !(fighter.committed > 0) && seenFor >= fighter.reactAt) {
     fighter.reacted = true;
     // Reeling from a blow, he is slow to cover up.
-    const reeling = staggerShare(fighter, WORLD.stagger.defend);
+    // Flinching from a near miss (physics/suppression.js): his guard comes up the less, at its start most.
+    const reeling = staggerShare(fighter, WORLD.stagger.defend) * (1 - NEAR_MISS.defend * flinchShare(fighter));
     // A heavy blow is watched for, and got out of the way of, more than a light one.
     const heavy = 1 + AI.evadeHeavy.defend * heaviness(striker, incoming, fighter);
     // An enemy's wolf-brush between his eyes and the striker: he sees the blow late (physics/brush.js BRUSH.screen).
