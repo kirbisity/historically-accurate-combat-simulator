@@ -684,7 +684,11 @@ const RHODES = {
   hospitallers: { knight: { longsword: 6, warhammer: 2 }, sergeant: { spear: 4, matchlock: 3 } },
   // The whole army was a hundred thousand, but a breach is narrow: these are the men of one wave who reach the defenders.
   // (Nearly three to each of the Order's men; was 17: the user's call, 2026-11-23.)
-  ottomans: { heavy: { maceShield: 5, kilijShield: 2 }, janissary: { yatagan: 10, matchlock: 8 }, azap: { spear: 10, steppeBow: 7 } },
+  // Most of a wave the azaps: levied peasant foot, a tunic and an iron cap, the spear or the bow, the kılıç at the belt,
+  // sent at the breaches first and spent there as the sultans' assaults spent them (at Rhodes as at Constantinople); a
+  // smaller core of Janissaries and heavy men in mail-and-plate behind and among them. (Two in three azaps; was seventeen
+  // azaps, eighteen Janissaries and seven heavy men: the user's call, 2026-11-30.)
+  ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 6, matchlock: 4 }, azap: { spear: 17, steppeBow: 11 } },
 };
 
 /**
@@ -1678,7 +1682,7 @@ export const SCENARIOS = {
   rhodes: {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',
-    blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet the Janissaries with yatagan and gun, the azaps' spears and bows, and heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面是挥弯刀、放火枪的耶尼切里，阿扎普的长矛和弓，和披锁子连板甲的重兵。' },
+    blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet a wave of azaps, levied foot in tunics and iron caps with spear and bow, and behind them a core of Janissaries with yatagan and gun and a few heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面先涌上来一波阿扎普，征来的步卒，穿布袍、戴铁盔，拿长矛和弓；后面是挥弯刀、放火枪的耶尼切里骨干，和几个披锁子连板甲的重兵。' },
     scene: 'coastFort',
     arena: { halfX: 15, halfZ: 10 },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
