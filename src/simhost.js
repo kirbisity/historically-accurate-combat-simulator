@@ -91,6 +91,8 @@ export function createSimHost({ worker, setup, world, orders, worldHash, onFail 
     if (data.kind === 'error') return fail(data.error);
     if (data.kind === 'ready') {
       if (!data.same) return fail('the worker made another world from the setup');
+      // (Its discrete fields as the worker has them, from which it sends only changes.)
+      applyDrawnSlow(host.world, data.slow);
       host.phase = 'running';
       return;
     }
