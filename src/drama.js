@@ -43,6 +43,10 @@ export const DRAMA = {
   // and Dark Souls frame theirs), at full pace (it was a tenth of it for 2.6 s: the tap and the blow far apart); then the blow
   // home, a sharp shake, slowest of all for an instant.
   execution: { slowest: 1, seconds: 1.4, hold: 0.6, shake: 0.01, pushIn: 0.55, flash: 0 },
+  // The execution's blow on its way (finisher.js, the thrust begun): a brief slow motion while the point travels and slips into
+  // the gap, so it is seen to; the blow home then takes over (executionBlow, slower still for an instant, and its shake). The
+  // user's call, 2026-11-30: no slow motion before the execution, a brief one as it happens.
+  executionThrust: { slowest: 0.2, seconds: 1.2, hold: 0.7, shake: 0, pushIn: 0.5, flash: 0 },
   executionBlow: { slowest: 0.06, seconds: 1.1, hold: 0.35, shake: 0.09, pushIn: 0.5, flash: 0 },
   // Real seconds to slow from full speed to the slowest: a slide, not a cut.
   easeIn: 0.18,
@@ -103,7 +107,7 @@ export function momentFor(event) {
   // The player's deflect, in any fight (`always`): on his blade's hand.
   if (event.kind === 'deflect' && event.byPlayer) return { kind: event.big ? 'bigDeflect' : 'deflect', fighter: event.fighter, particle: P.rHand, always: true };
   // The execution after a big deflect, in any fight (`always`): on the man's head.
-  if (event.kind === 'execution' || event.kind === 'executionBlow') return { kind: event.kind, fighter: event.fighter, particle: P.head, always: true };
+  if (event.kind === 'execution' || event.kind === 'executionThrust' || event.kind === 'executionBlow') return { kind: event.kind, fighter: event.fighter, particle: P.head, always: true };
   if (event.kind === 'killed') return { kind: 'killed', fighter: event.fighter, particle: P.neck };
   if (event.kind === 'bledOut') return { kind: 'bledOut', fighter: event.fighter, particle: P.neck };
   if (event.kind === 'disarmed' && event.effects[0]?.includes('knocked away')) return { kind: 'disarmed', fighter: event.fighter, particle: P.rHand };

@@ -742,6 +742,9 @@ export function updateFinisher(world, fighter, dt) {
         fighter.punch.finisher = state.standing ? executionProfile(fighter, state) : state.entry.gap === false ? { ...FINISHER.profile, gap: 0 } : FINISHER.profile;
         state.thrustAt = world.time;
         state.punch = fighter.punch;
+        // An execution's blow begun: the slow motion comes now, as the point goes in (drama.js DRAMA.executionThrust), so the
+        // blade is seen to find the gap; none before it, while he stands broken open.
+        if (state.execution) world.events.push({ time: world.time, kind: 'executionThrust', fighter: target.id, attacker: fighter.id, effects: [] });
       } else if (state.t > FINISHER.thrustWithin && !(state.standing && target.brokenOpen > 0)) {
         // (An execution's blow his body cannot make yet, a stroke carried on past its mark, waits while the man is open.)
         endFinisher(world, fighter, 'the blow would not go', target);
