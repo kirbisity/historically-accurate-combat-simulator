@@ -1,0 +1,189 @@
+// Suppression: the near miss. Not an order and not a button: every missile that goes past a man close without hitting him
+// can make him flinch, as a ball's crack by the ear does to anyone. One rule for all of them, a ball, a bolt or an arrow:
+//
+// - What passes (passWeight): the noise of its going by, by its speed against sound's ((v / c)², at most 1: a passing body's
+//   air noise climbs with about the sixth power of its speed, audio/sfx/ranged.js whizzParams, ~70 dB a metre off for a
+//   50 m/s arrow against ~125 for a ball, and loudness as heard doubles every 10 dB or so, which comes to about the square of
+//   the speed), and past the speed of sound its crack on top (`crack`: the bow wave's N-wave, the sharp report of a round
+//   going over, louder than any whizz); × its heft ((energy / `heft.reference`)^`heft.power`: a heavy ball is feared more
+//   than a pistol's). A matchlock's ball (392 m/s) cracks for its first tens of metres; the Brown Bess's (304 m/s) never
+//   does, a big ball's hum; an arrow's or a bolt's whizz weighs about a hundredth of a ball's, and a thrown dart or pilum
+//   (~25 m/s) next to nothing: one alone never makes a man flinch.
+// - How close (passFalloff): its nearest to the line through his head and trunk, in full within `core` m (a hand's breadth
+//   past the skin), falling off to nothing at `reach` m (squared: the crack's pressure and the startle with it fall off
+//   fast). The US Army's suppression field experiments of the 1970s and the British operational analysts' trials and
+//   historical work after them (D. Rowland, "The Stress of Battle", 2006) found a man's suppression grew the nearer the near
+//   misses came and the bigger the round, and fell away within a few metres; within a metre or two of the head is where it
+//   bites, and that is the reach here (a reference point: past it the crack is still heard, but not flinched from).
+// - How many at once (fighter.suppressed): each pass adds its weight to his suppression, which drains with a `halfLife`;
+//   what he feels of it is 1 - e^(-level / `scale`): a volley's balls add up, with diminishing returns, to at most 1.
+// - The man himself (steadyUnderFire): a veteran, a drilled side, his armour's courage (the same `courage` the fear
+//   model reads, ai.js), his blood up (adrenaline) or running in a charge, all flinch less; fear makes it worse. Nothing per
+//   unit: what he is, as the fear model has it. A machine does not flinch.
+//
+// What a flinch is (`fighter.flinch` s, of `flinchFor`): the startle reflex, Landis and Hunt's ("The Startle Pattern", 1939,
+// high-speed film of men at a pistol shot fired behind them): the eyes shut, the head ducks forward, the shoulders come up
+// and the trunk hunches, the arms draw in, in a tenth to a fifth of a second; the body's reaction slowed for up to about a
+// second after (`most` s, for a heavy volley about the head). While it lasts an AI man begins no blow and fires no shot
+// (physics.js throwPunch), defends the less (ai.js: `defend` of his guard's chance gone at its start) and does not go
+// forward (`halt` of his drive gone: physics.js footwork); everyone, the man played as well, hunches (flinchPose) and
+// shoots the wider while still suppressed (`spread`: sustained fire lowers return fire's accuracy, as every study finds).
+// The man played decides for himself (as with a held fire, command.js): his body hunches and his aim wanders, his blows
+// are his own; the view jolts and the round cracks past his ear (hitfeel.js, the 'whizz' sound).
+//
+// The volley and the charge: the line's fire given close and the bayonet or the sword at once behind it, before the men
+// fired on had their nerve back. The Highland charge was the answer to it from the other side (Killiecrankie, 1689: Mackay's
+// men gave their fire at close range and the clans were among them before they could fix the plug bayonet); the British
+// line's own "one volley and the bayonet" (Maida, 1806; Wellington's Peninsula infantry) and Oda's volleys from behind the
+// palisade at Nagashino (1575).
+// Here it is not given: whether a volley's flinch lands a charge is what the field makes of the rule (tools/suppression.js).
+
+import { soundEvent } from '../audio/log.js';
+import { P } from '../body.js';
+import { closestBetween, hostile } from '../physics.js';
+
+export const NEAR_MISS = {
+  // Off (a tool's control run, tools/suppression.js): no man is noted near a missile's path, nothing is felt.
+  on: true,
+  // Sound's speed (m/s); a supersonic missile's crack, over its whizz.
+  sound: 343,
+  // Faster than this (m/s) it is a ball, its crack or whizz played to the man played (an arrow's whizz is played from the arrow itself).
+  ballFrom: 120,
+  crack: 0.5,
+  // Its heft: (J / reference)^power, between `least` and `most`.
+  heft: { reference: 1000, power: 0.25, least: 0.3, most: 1.5 },
+  // Its nearest to the line through his head and trunk (m): in full within `core`, nothing past `reach`.
+  core: 0.3,
+  reach: 1.6,
+  // A man's suppression drains by half in `halfLife` s; he feels 1 - e^(-level / scale) of it.
+  halfLife: 2,
+  scale: 1,
+  // The flinch: `most` s at the most he can feel, × how steady he is; shorter than `least` s is none.
+  most: 1,
+  least: 0.12,
+  // How steady he is: × (1 - skill × `skill`) × (1 - discipline × `discipline`) × (1 - courage × `courage`) × (1 - adrenaline ×
+  // `adrenaline`) × (`running` when running in), × (1 + fear × `fear`).
+  steady: { skill: 0.5, discipline: 0.4, courage: 0.5, adrenaline: 0.5, running: 0.7, fear: 0.6 },
+  // While he flinches: `halt` of his forward drive gone, `defend` of his guard's chance (both at its start, easing off as
+  // it passes); his shot `spread` × more by what he feels of his suppression.
+  halt: 1,
+  defend: 0.6,
+  spread: 1.5,
+  // The hunch (shares of his height and rad, at its start): his hips dropped, his trunk bent forward.
+  pose: { dip: 0.035, lean: 0.3 },
+};
+
+/** What a missile passing at `speed` m/s with `joules` of energy weighs as a near miss (before its distance): its whizz and crack × its heft. */
+export function passWeight(speed, joules) {
+  const spec = NEAR_MISS;
+  const noise = Math.min(1, (speed / spec.sound) ** 2) + (speed >= spec.sound ? spec.crack : 0);
+  const heft = Math.max(spec.heft.least, Math.min(spec.heft.most, (Math.max(0, joules) / spec.heft.reference) ** spec.heft.power));
+  return noise * heft;
+}
+
+/** The share (0..1) of a near miss's weight at `miss` m from his head and trunk. */
+export function passFalloff(miss) {
+  const spec = NEAR_MISS;
+  if (miss <= spec.core) return 1;
+  if (miss >= spec.reach) return 0;
+  const share = (spec.reach - miss) / (spec.reach - spec.core);
+  return share * share;
+}
+
+/** How near (m) the path from `from` to `to` comes to his head and trunk (the line from his hips to his head), and where along it (0..1). */
+export function missOf(fighter, from, to) {
+  const hips = [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 1], fighter.x[P.pelvis * 3 + 2]];
+  const head = [fighter.x[P.head * 3], fighter.x[P.head * 3 + 1], fighter.x[P.head * 3 + 2]];
+  const meet = closestBetween(from, to, hips, head);
+  const at = meet.onFirst;
+  const on = meet.onSecond;
+  return { miss: Math.hypot(at[0] - on[0], at[1] - on[1], at[2] - on[2]), s: meet.s, point: at, on };
+}
+
+/** Whether a man may be near-missed by `shooter`'s missile: his enemy, on his feet, in the fight. */
+export function nearMissable(shooter, other) {
+  return other !== shooter && other.state === 'up' && !other.fled && !other.dormant && (!shooter || hostile(shooter, other));
+}
+
+/** How steady he is under fire (0..: 1 an ordinary man, less a steadier one; NEAR_MISS.steady). */
+export function steadyUnderFire(world, fighter) {
+  const spec = NEAR_MISS.steady;
+  const gear = fighter.body.gear;
+  if (gear.machine) return 0;
+  const skill = fighter.body.skill ?? 0.5;
+  const discipline = world.discipline?.[fighter.corner] ?? 0;
+  const running = fighter.running && fighter.move > 0 ? spec.running : 1;
+  return (1 - spec.skill * skill) * (1 - spec.discipline * discipline) * (1 - spec.courage * (gear.courage ?? 0)) * (1 - spec.adrenaline * Math.min(1, fighter.adrenaline ?? 0)) * running * (1 + spec.fear * (fighter.fear ?? 0));
+}
+
+/** His suppression now (the level, drained since it was last added to). */
+export function suppressionLevel(world, fighter) {
+  if (!(fighter.suppressed > 0)) return 0;
+  return fighter.suppressed * 0.5 ** ((world.time - fighter.suppressedAt) / NEAR_MISS.halfLife);
+}
+
+/** What he feels of his suppression now, 0..1 (steadiness included). */
+export function suppressedShare(world, fighter) {
+  const level = suppressionLevel(world, fighter);
+  return level > 0 ? Math.min(1, (1 - Math.exp(-level / NEAR_MISS.scale)) * steadyUnderFire(world, fighter)) : 0;
+}
+
+/** How much wider his shots go for his suppression (× the spread: 1 not suppressed). */
+export function underFireSpread(world, fighter) {
+  return fighter.suppressed > 0 ? 1 + NEAR_MISS.spread * suppressedShare(world, fighter) : 1;
+}
+
+/** The share of his flinch left (1 at its start, 0 when it is over or none). */
+export function flinchShare(fighter) {
+  return fighter.flinch > 0 && fighter.flinchFor > 0 ? fighter.flinch / fighter.flinchFor : 0;
+}
+
+/**
+ * A missile went past him (`weight`: passWeight × passFalloff): his suppression added to, and a flinch if he feels it enough
+ * (the event 'nearMiss'; for the man played, the crack by his ear: the 'whizz' sound). `at`: its nearest point to him; `dir`:
+ * from his head toward it (the way the view jolts away from); `speed` its speed there. Returns the flinch's seconds (0: none).
+ */
+export function feelNearMiss(world, fighter, weight, { at = null, dir = null, speed = 0, miss = 0, by = null } = {}) {
+  if (!(weight > 0) || fighter.body.gear.machine) return 0;
+  // Heard by the man played: a ball's crack (or a slow ball's whizz) going by his ear. (An arrow's whizz the sound reads off the
+  // arrows in the air themselves, audio/engine.js: a ball is never in the air there.)
+  if (fighter.player && world.ear && at && speed > NEAR_MISS.ballFrom) soundEvent(world, 'whizz', { at, speed, closest: miss, who: fighter.id });
+  fighter.suppressed = suppressionLevel(world, fighter) + weight;
+  fighter.suppressedAt = world.time;
+  // (Shot at: his side is under fire, ai.js reads it, as a hit's.)
+  fighter.underFireAt = world.time;
+  (world.underFire ??= {})[fighter.corner] = world.time;
+  const seconds = NEAR_MISS.most * suppressedShare(world, fighter);
+  if (seconds < NEAR_MISS.least || seconds <= (fighter.flinch ?? 0)) return 0;
+  fighter.flinch = seconds;
+  fighter.flinchFor = seconds;
+  const tally = (world.nearMisses ??= { flinches: 0, seconds: 0 });
+  tally.flinches += 1;
+  tally.seconds += seconds;
+  world.events.push({ time: world.time, kind: 'nearMiss', fighter: fighter.id, attacker: by, seconds, strength: Math.min(1, seconds / NEAR_MISS.most), normal: dir ? [-dir[0], -dir[1], -dir[2]] : null, point: at, speed, effects: ['flinches from a near miss'] });
+  return seconds;
+}
+
+/**
+ * A round's near misses: of `passed` (each { fighter, miss, speed, joules, point, on }: the men it went by, nearest), those it
+ * did not hit, felt (feelNearMiss). Returns how many flinched.
+ */
+export function feelPasses(world, shooter, passed) {
+  let flinched = 0;
+  for (const pass of passed.values()) {
+    const weight = passWeight(pass.speed, pass.joules) * passFalloff(pass.miss);
+    if (weight <= 0) continue;
+    const towards = [pass.point[0] - pass.on[0], pass.point[1] - pass.on[1], pass.point[2] - pass.on[2]];
+    const length = Math.hypot(towards[0], towards[1], towards[2]) || 1;
+    if (feelNearMiss(world, pass.fighter, weight, { at: pass.point, dir: towards.map((value) => value / length), speed: pass.speed, miss: pass.miss, by: shooter?.id ?? null }) > 0) flinched += 1;
+  }
+  return flinched;
+}
+
+/** The hunch of a flinch (all of them, the man played's too): hips dropped, trunk bent forward, by what is left of it. */
+export function flinchPose(fighter, intent) {
+  const share = flinchShare(fighter);
+  if (share <= 0) return;
+  intent.dip += NEAR_MISS.pose.dip * share;
+  intent.lean += NEAR_MISS.pose.lean * share;
+}

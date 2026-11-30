@@ -48,7 +48,7 @@ export const HITFEEL = {
   // his own blocked, a little (felt through the arms that stopped it).
   // A blow stopped on his own guard (`guarded`) is felt through his arms; a blow he deflects in full (it is his doing), and
   // his own blow deflected (`turned`) rather less; the point he puts home in an execution in full.
-  share: { landed: 1, taken: 0.55, blocked: 0.3, guarded: 0.45, deflected: 1, turned: 0.6, executed: 1 },
+  share: { landed: 1, taken: 0.55, blocked: 0.3, guarded: 0.45, deflected: 1, turned: 0.6, executed: 1, flinched: 1 },
   // Each effect: whether it is on and its intensity (0..2, 1 as tuned). The defaults: the quiet ones on.
   effects: {
     kick: { on: true, intensity: 1, label: 'Camera kick', note: 'The view jolts along the blow' },
@@ -86,6 +86,9 @@ export const HITFEEL = {
     bigDeflect: { floor: 1, stop: { from: 0, slowest: 0.02, seconds: { light: 0.13, heavy: 0.13 }, ease: 0.08 }, kick: 1.8, fov: 1.5, haptic: 1.5, screen: 0.7, screenSeconds: 0.7 },
     // The execution's blow home: the longest hold of all.
     execution: { floor: 1, stop: { from: 0, slowest: 0.02, seconds: { light: 0.16, heavy: 0.16 }, ease: 0.1 }, kick: 2, fov: 1, haptic: 2, screen: 1, screenSeconds: 1.1 },
+    // A near miss he flinches from (physics/suppression.js, the 'nearMiss' event, its strength the flinch's share of the longest):
+    // a small jolt away from the ball's side and a short narrowing, no hold (the fight does not wait on a ball going by).
+    flinch: { floor: 0.25, stop: { from: 2, slowest: 1, seconds: { light: 0, heavy: 0 }, ease: 0 }, kick: 0.8, fov: 0.6, haptic: 0.5, screen: 0 },
   },
   // The mist: its size (m) and opacity at full strength, and its life (s).
   puff: { size: 0.26, opacity: 0.45, seconds: 0.35 },
@@ -160,6 +163,8 @@ const hitFeelLogShare = (value, { light, heavy }) => (value > light ? hitFeelCla
 
 /** A blow's strength, 0..1, from its impulse or (an edge, a point) its energy, whichever is more. */
 export function hitStrength(event) {
+  // (A near miss: no blow, its own strength: physics/suppression.js.)
+  if (event.kind === 'nearMiss') return event.strength ?? 0;
   const byImpulse = hitFeelLogShare(event.impulse ?? 0, HITFEEL.impulse);
   const edge = (event.cut ?? 0) + (event.pierce ?? 0);
   const byEnergy = hitFeelLogShare(Math.max(edge, event.energy && event.weapon ? event.energy : 0), HITFEEL.energy);
@@ -221,6 +226,8 @@ export function beatOf(event, playerId) {
     }
     case 'executionBlow':
       return event.attacker === playerId ? { beat: 'execution', way: 'executed' } : null;
+    case 'nearMiss':
+      return event.fighter === playerId ? { beat: 'flinch', way: 'flinched' } : null;
     default:
       return null;
   }
