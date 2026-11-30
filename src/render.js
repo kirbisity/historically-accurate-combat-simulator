@@ -50,7 +50,7 @@ import { fighterSkin, photoFaceFor, skinScatter } from './photoface.js';
 import { capsules, capsuleEnds, halfPoints, point, WORLD } from './physics.js';
 import { BONE, BONES, bindPoints, boneFrames, coherentFrames, frameMatrix, fromFrame, toFrame } from './rig.js';
 import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKey, crowdShapeKey, frameAt, HEAD_VARIANT, keptOf, onlyVariant, simplifyTemplate, stretchedInverses, topologyOf, withoutVariant } from './crowdview.js';
-import { chooseDraw, crowdLod } from './crowdlod.js';
+import { chooseDraw, crowdLod, pastLimit } from './crowdlod.js';
 import { batchMan, beginCrowdBodies, disposeCrowdBodies, unbatchMan, warmCrowdBody } from './crowdbatch.js';
 import { geometryArrays, materialTextures, textureBytes } from './memstats.js';
 import { MESH_PACK, packedColours, packedNormals, packedWeights, unpackedComponent } from './meshpack.js';
@@ -4752,6 +4752,33 @@ export function selectCrowdDraw(view, fighterViews, safe, config = CROWD_VIEW) {
 }
 
 /**
+ * The horses' shadows by distance, where a crowd's weapons cast only with their men (CROWD_VIEW.armsShadow 'withMan': the
+ * lower tiers): a horse past CROWD_VIEW.shadowDistance from the camera casts none, as a man there casts none (its body
+ * and each piece of its tack were a draw call more in every shadow map, wherever it stood), and casts again `lodMargin`
+ * inside it. What casts is found once a horse and switched only when it crosses the line.
+ */
+export function selectHorseDraw(view, horseViews) {
+  const byDistance = CROWD_VIEW.armsShadow === 'withMan' && crowdLod.enabled;
+  const eye = view.camera.position;
+  for (const horseView of horseViews ?? []) {
+    const at = horseView.horse?.at;
+    if (!at || !horseView.group) continue;
+    const far = byDistance && pastLimit(Math.hypot(at[0] - eye.x, at[1] - eye.z, eye.y - 1), Boolean(horseView.shadowFar), CROWD_VIEW.shadowDistance, CROWD_VIEW.lodMargin);
+    if (far === Boolean(horseView.shadowFar)) continue;
+    horseView.shadowFar = far;
+    if (!horseView.shadowCasters) {
+      horseView.shadowCasters = [];
+      const found = (object) => object.traverse((mesh) => {
+        if (mesh.isMesh && mesh.castShadow) horseView.shadowCasters.push(mesh);
+      });
+      found(horseView.group);
+      if (horseView.base?.mesh && horseView.base.mesh.parent !== horseView.group) found(horseView.base.mesh);
+    }
+    for (const mesh of horseView.shadowCasters) mesh.castShadow = !far;
+  }
+}
+
+/**
  * A far batch's materials (crowdbatch.js), made as a crowd man's are (crowdView): the skin's and the steel's, each given the
  * batch's bones first (`patch`), then the wetness and marks a man's take (drawn dry and unmarked: wetview.js wetWarm), so
  * the program is a man's with only the skinning changed. `shade`: the open air's figure shade on them, as the men have it
@@ -4787,7 +4814,7 @@ function showBody(body, shown, ink, shadow, skinLayer) {
 function addBanner(fighterView) {
   if (!fighterView.layers.skin.visible) return;
   for (const piece of [fighterView.banner, fighterView.signs]) {
-    if (piece && piece.collar.visible) piece.batch.add(piece.matrix.multiplyMatrices(piece.collar.matrix, piece.local));
+    if (piece && piece.collar.visible) piece.batch.add(piece.matrix.multiplyMatrices(piece.collar.matrix, piece.local), fighterView.draw?.shadow !== false);
   }
 }
 

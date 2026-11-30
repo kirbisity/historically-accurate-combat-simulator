@@ -38,7 +38,7 @@ import { fightUiWireToggle } from './fightui/toggle.js';
 import { cameraRoom, createFollowCam } from './followcam.js';
 import { createCameraRig } from './camerarig.js';
 import { BONE } from './rig.js';
-import { adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
+import { ADAPTIVE_RESOLUTION, adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
 import { keepDetailLoad, newDetailLoad } from './detailload.js';
 import { sceneryLodOn, sceneryLodStats, setSceneryLod } from './scenerylod.js';
 import { createTapper, createWatchCam, focusOn, frameAll, pickMan, stepAuto, stepFree, zoomBy, zoomLimits } from './watchcam.js';
@@ -76,8 +76,9 @@ import { blastEvent, createBlastScreen, fragmentEvent, updateThrown } from './bl
 import { artilleryFired, artilleryHit, updateArtillery } from './artilleryview.js';
 import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
-import { CROWD_BATCH, fillCrowdBodies } from './crowdbatch.js';
-import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
+import { applyPictureTier, CROWD_BATCH, fillCrowdBodies, PICTURE_NOW } from './crowdbatch.js';
+import { deviceClassOf, PICTURE_TIERS, pictureTierOf, readDeviceSignals } from './deviceclass.js';
+import { bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, selectHorseDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
 import { placeMounted } from './physics/mounted.js';
@@ -128,7 +129,7 @@ import { updateClothWind } from './clothwind.js';
 import { wetHold, wetInfo, wetnessOf, wetTier, wetUpdate } from './wetview.js';
 import { markOfBlow, marksOf, markSpatter, markTier } from './markview.js';
 import { lodgeBlade } from './physics/lodge.js';
-import { envAdapt, envInfo, envSetEnabled, envSetWeather, envUpdate } from './env/index.js';
+import { envAdapt, envInfo, envSetDetail, envSetDevice, envSetEnabled, envSetWeather, envUpdate } from './env/index.js';
 import { envDress } from './env/air.js';
 import { updateGroundDust } from './grounddust.js';
 import { mergeFallen } from './fallenview.js';
@@ -262,7 +263,8 @@ const hitFeelView = createHitFeelView(scene, { layer: $('#hit-vignette'), dimLay
 // What a meeting of steel throws into the scene and the streak behind a fast blade (combatfx.js), by the same settings.
 const combatFx = createCombatFx(scene, hitFeel.settings);
 /** The quality tier the combat's effects are drawn at: the one chosen, or (on auto) the one the frame times have settled on. */
-const combatFxTier = () => (qualityMode === 'auto' ? resolution.tier ?? 'high' : qualityMode);
+// (A stage's tier is its ladder's rung, adaptres.js; a battle's is the device's, deviceclass.js: a desk's 'high' unless the settings hold another.)
+const combatFxTier = () => (state.world?.stage ? (qualityMode === 'auto' ? resolution.tier ?? 'high' : qualityMode) : pictureTier());
 // The player's weapon arts made an event of (artdrama.js): toned down for a visitor who asks for less motion.
 const artDrama = createArtDrama({ reduced: Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) });
 const artDramaView = createArtDramaView(scene, { flash: $('#art-flash'), caption: $('#art-name'), audio, vibrate: (ms) => navigator.vibrate?.(ms) });
@@ -652,7 +654,11 @@ function rebuildViews({ progressive = false } = {}) {
   if ((scene.crowdTemplates?.size ?? 0) > CROWD_TEMPLATE_CAP) clearCrowdTemplates(scene);
   const crowd = state.world.fighters.length > CROWD_DRAWING;
   // (In a stage the man played is the one lead: the first man met on the other side is no better drawn than the rest of his garrison.)
-  const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id));
+  // (On the lower tiers, deviceclass.js PICTURE_TIERS `leads`, only the man played is a model of his own, and nobody while
+  // the battle is watched: a full model is fifty to a hundred draw calls wherever it stands, and the men near the camera
+  // are given their faces by distance either way, keepNearFaces. keepPlayedFull builds him in full when a man is taken.)
+  const bothLeads = state.world.stage || !crowd || PICTURE_TIERS[pictureTier()].leads === 'both';
+  const leads = new Set(state.world.stage ? [state.world.fighters[0].id] : bothLeads ? ['red', 'blue'].map((corner) => leadOf(state.world.fighters, corner, state.lead[corner])?.id) : state.mode === 'play' && player() ? [player().id] : []);
   // (Kept: a man the player wakes as after a death joins them, drawn again in full: keepHandOff.)
   state.viewLeads = leads;
   state.nearFaces = createNearFaces();
@@ -672,6 +678,15 @@ function rebuildViews({ progressive = false } = {}) {
   state.viewQueue = order.slice(now.length);
   state.buildView = build;
   showMustering();
+}
+
+/** The man played in a crowd drawn as a model of his own, if he is not yet (a side taken after the armies were built, on a tier that builds no lead in full until then). */
+function keepPlayedFull() {
+  if (!state.crowded || state.mode !== 'play' || state.viewQueue?.length || !state.viewLeads) return;
+  const me = player();
+  if (!me || state.viewLeads.has(me.id)) return;
+  state.viewLeads.add(me.id);
+  rebuildFighterView(me.id);
 }
 
 /** A few more of an army's models, within this frame's budget; done, the fight goes on. */
@@ -1046,7 +1061,17 @@ function setWalking(on) {
 let last = performance.now();
 // A battle is drawn at no more than ratio 1.5, and with fewer pixels when the graphics card cannot keep up (adaptres.js: down to half the screen's
 // ratio, a duel to three quarters). On unless turned off in the settings, remembered.
-const resolution = createAdaptiveResolution();
+// The device's class (deviceclass.js): a phone, a tablet or a desk by its pointer and its screen (`?device=phone` in the address, or
+// boxer.deviceClass('phone'), puts one on by hand). It gives the tier a battle's men are drawn on (PICTURE_TIERS: `pictureTier`),
+// the tier the open air starts on and the best it is raised to (env/index.js envSetDevice), and a battle's most pixels and fewest
+// rows (the adaptive resolution's own figures, a class's in place of a desk's).
+const deviceSignals = readDeviceSignals(window);
+let device = deviceClassOf(deviceSignals);
+const resolutionConfig = { ...ADAPTIVE_RESOLUTION, battleRatioMost: device.battleRatioMost, minRows: device.minRows };
+const resolution = createAdaptiveResolution(resolutionConfig);
+envSetDevice(null, device);
+/** The tier a battle's men are drawn on now: the quality held in the settings, else the device's own start. */
+const pictureTier = () => pictureTierOf(device, qualityMode);
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));
 // The quality of a stage's picture (levelmode/quality.js): 'auto' (the frame times pick the rung of the ladder: pixels, then tiers), or one held: 'high', 'low'. Remembered.
 let qualityMode = readQuality(typeof localStorage === 'undefined' ? null : localStorage);
@@ -1109,17 +1134,21 @@ function frame(now) {
   frameParts.sim = 0;
   try {
     resolution.frame(scene, interval, adaptiveSize(state.world?.fighters.length ?? 0, Boolean(state.world?.stage)), { tiered: Boolean(state.world?.stage) });
+    // The men's picture by the device's tier and the picture's rows (crowdbatch.js applyPictureTier): a stage (Level Mode) keeps its own.
+    applyPictureTier(scene, state.world?.stage ? 'high' : pictureTier(), scene.renderer.domElement.height, FULL_MODELS.on);
+    envSetDetail(scene, PICTURE_NOW.reach);
     // The open air's own tier (env/index.js): how much grass, leaf and drift this device draws in time.
     envAdapt(scene, interval, qualityMode);
     // A V7 skin's maps by the stage's tier (render.js setSkinQuality): on 'low', no normal or roughness map.
-    setSkinQuality(state.views, state.world?.stage ? resolution.tier ?? 'high' : 'high');
+    setSkinQuality(state.views, state.world?.stage ? resolution.tier ?? 'high' : pictureTier());
     // The water on the fighters by the same tier (wetview.js): no beads on 'low', no runs on 'medium'.
-    wetTier(state.world?.stage ? resolution.tier ?? 'high' : qualityMode === 'low' ? 'low' : 'high');
+    wetTier(state.world?.stage ? resolution.tier ?? 'high' : pictureTier());
     // The blood's budgets by the tier (bloodview.js): fewer drops, stains and pools on 'medium' and 'low'.
     goreTier(scene, combatFxTier());
     markTier(combatFxTier());
     // A big moment slows the simulation, not the drawing.
     buildQueuedViews();
+    keepPlayedFull();
     // While an army is still being drawn, the fight waits for it.
     // (A hit-stop of the player's blow is the frame's pace too, hitfeel.js: the physics step is never changed, and the
     // test hooks, boxer.advance and boxer.playFrames, never have one.)
@@ -1849,6 +1878,7 @@ function drawWorld(dt, drawIt = true) {
   const duel = world.fighters.length <= 2;
   for (const fighter of world.fighters) drawnOf(fighter).softSwing = Boolean(fighter.player) || duel;
   for (const view of state.horseViews ?? []) updateHorseView(view, world, state.paused ? 0 : dt * state.speed * fightPace());
+  selectHorseDraw(scene, state.horseViews);
   keepNearFaces();
   const safe = safeMen(world, followed);
   selectCrowdDraw(scene, state.views, safe, world.stage ? STAGE_CROWD_VIEW : CROWD_VIEW);
@@ -1894,10 +1924,11 @@ function drawWorld(dt, drawIt = true) {
   }
   updateProps(scene, state.views, world);
   updateDebris(scene, world);
+  // (Before the batches are ended: every arrow is a copy in its kind's batch.)
+  updateArrows(scene, world);
   endCrowdBatches(scene);
   // The far men's batches filled from their bones, posed above (crowdbatch.js).
   fillCrowdBodies(scene, CROWD_BATCH_PAINT);
-  updateArrows(scene, world);
   updateNets(scene, world, dt * (state.paused ? 0 : state.speed));
   updateThrown(scene, world);
   updateArtillery(scene, world);
@@ -5379,6 +5410,17 @@ const boxer = window.boxer = {
   env: (on) => {
     if (on !== undefined) envSetEnabled(scene, on);
     return envInfo(scene);
+  },
+  // The device's class (deviceclass.js): what it was taken for and why, the tier its men are drawn on now and with what share of the
+  // written reaches; `deviceClass('phone' | 'tablet' | 'desktop')` puts a class on by hand (null: back to the device's own).
+  deviceClass: (kind) => {
+    if (kind !== undefined) {
+      device = deviceClassOf(deviceSignals, kind);
+      Object.assign(resolutionConfig, { battleRatioMost: device.battleRatioMost, minRows: device.minRows });
+      envSetDevice(scene, device);
+      holdQuality(scene);
+    }
+    return { ...device, signals: deviceSignals, picture: { ...PICTURE_NOW }, tier: pictureTier() };
   },
   // The quality of the stage's picture: 'auto' (a ladder of pixels and tiers walked by the frame times), 'high' (everything, full pixels) or 'low' (the cheapest
   // picture, the fewest pixels); remembered. No argument: what it is doing now ({ mode, tier, ratio, ... }).
