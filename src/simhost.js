@@ -101,7 +101,7 @@ export function createSimHost({ worker, setup, world, orders, worldHash, onFail 
       host.packets.push(data);
     }
   };
-  worker.postMessage({ kind: 'start', setup, hash: worldHash(world), orders: structuredClone(orders()) });
+  worker.postMessage({ kind: 'start', setup, hash: worldHash(world), orders: structuredClone(orders()), throttle: simWorkerThrottle() });
   return host;
 }
 
@@ -200,6 +200,15 @@ export function stopSimHost(host) {
   if (!host || host.phase === 'failed') return;
   host.phase = 'failed';
   host.worker.terminate();
+}
+
+/**
+ * The phone bench's stand-in for a slower processor in the worker (`&workerthrottle=4`): Chrome's CPU throttle slows the page's
+ * thread only, and the DevTools protocol cannot throttle a worker, so the worker waits out the rest of each tick itself.
+ */
+export function simWorkerThrottle() {
+  if (typeof location === 'undefined') return 1;
+  return Number(/[?&#]workerthrottle=([\d.]+)/.exec(location.search + location.hash)?.[1] ?? 1);
 }
 
 /** Whether the flag asks for the worker: `?simworker=1` in the address (boxer.simWorker sets it for the session). */

@@ -52,6 +52,8 @@ export function workerTick(host, { seconds, command, orders, actions = [], ear =
   host.accumulator += seconds;
   const due = Math.min(SIM_WORKER.mostSteps, Math.floor(host.accumulator / SIM_STEP));
   let record = takeRecord(host);
+  // (The budget in the stand-in processor's time when the phone bench slows the worker: `throttle`, below.)
+  const spent = () => (performance.now() - started) * (host.throttle ?? 1);
   let steps = 0;
   for (; steps < due; steps += 1) {
     // (The record's `before`: the world as the last step found it, so the page blends the last step as main.js draw does;
@@ -59,7 +61,7 @@ export function workerTick(host, { seconds, command, orders, actions = [], ear =
     fillDrawn(record, 'before', world);
     stepSim(world, command, host.orders);
     host.accumulator -= SIM_STEP;
-    if (performance.now() - started > SIM_WORKER.budgetMs) {
+    if (spent() > SIM_WORKER.budgetMs) {
       steps += 1;
       host.accumulator = Math.min(host.accumulator, SIM_STEP * 0.999);
       break;
@@ -77,6 +79,12 @@ export function workerTick(host, { seconds, command, orders, actions = [], ear =
   const events = newEventsOf(host, world);
   const sounds = newSoundsOf(host, world);
   const slow = slowChanges(host.tracker, world);
+  // (A slower processor stood in for, for the phone bench: Chrome's throttle slows the page's thread but not a worker's, so the
+  // tick's work is made to take `throttle` times as long by waiting out the rest. Pacing only: what the steps do is unchanged.)
+  if (host.throttle > 1) {
+    const until = started + (performance.now() - started) * host.throttle;
+    while (performance.now() < until);
+  }
   const message = {
     kind: 'frame', buffer: record.buffer, since: host.accumulator / SIM_STEP, steps, ms: performance.now() - started,
     slow, events, sounds, orders: host.orders, results,
@@ -97,6 +105,7 @@ function takeRecord(host) {
 export function workerAnswer(host, data) {
   if (data.kind === 'start') {
     host.world = createSim(data.setup);
+    host.throttle = data.throttle ?? 1;
     host.orders = data.orders ?? newOrders();
     host.accumulator = 0;
     host.eventCursor = host.world.events.length;
