@@ -314,6 +314,11 @@ export const ENV = {
     // finer map to have any piece left out of the wide one: a body's reach, lying or with arms out (a long weapon's
     // end past it is only kept in the wide map, as everything was before).
     skipReach: 3,
+    // A skinned body's bound is not kept true by three (it is the bind pose's): it is judged instead by its man's
+    // particles, the sphere round them grown by this (m) for what hangs off the frame they make (a skirt's hem, a
+    // coat's tail, hair, a helmet's crest: 35 cm covers the longest of them standing or swung out at a run). A crowd
+    // man fighting in the middle of the finer box was drawn into both maps, a draw call in each.
+    skinReach: 0.35,
     finerBias: 1.5,
     // How many looks its filter takes at an edge (terrain.js): twelve on a turned spiral leave a grain finer than
     // the sand's own; at eight the grain showed on a pale floor. By eye.

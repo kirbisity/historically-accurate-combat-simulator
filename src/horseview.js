@@ -26,6 +26,7 @@ import { SoftShell } from './soft.js';
 import { softSwingOf } from './drawnstate.js';
 import { CROWD_BATCH, patchBatchMaterial } from './crowdbatch.js';
 import { crowdBatch } from './crowdview.js';
+import { sendInstances, uploadTextureRows } from './submitcost.js';
 
 const HORSE_LOOK = {
   outline: 0.005,
@@ -1293,20 +1294,35 @@ const horseBatchScale = new THREE.Matrix4();
 const horseBatchInverse = new THREE.Matrix4();
 const horseBatchColour = new THREE.Color();
 
-/** The mean of a horse's coat colours (its body's vertex colours), as its materials draw colours (`linear`: decoded). */
+/**
+ * A horse's coat as a copy's tint reads it (batchFarHorses: its own over the batch's first horse's): the colour of its body's
+ * hide (horsemesh.js horseCoat `body`), as its materials draw colours (`linear`: decoded). Not the mean of all its points, as
+ * at first: a bay's black legs and a chestnut's or a grey's pale ones weigh in that mean, so a chestnut copied from a bay's
+ * markings was tinted by the bay's darker mean and drawn redder and darker in the body than it is (seen at 19 m on the
+ * lower tiers). The body is most of what shows of a far horse; its points are the first horse's (the user's call, 2026-11-30).
+ * Where no coat is told, the mean of its points.
+ */
 function horseCoatMean(horseView, linear) {
   const held = horseView.coatMean;
   if (held?.linear === linear) return held.rgb;
-  const colours = horseView.base.mesh.geometry.attributes.color.array;
-  const sum = [0, 0, 0];
-  for (let at = 0; at < colours.length; at += 3) {
-    horseBatchColour.setRGB(colours[at], colours[at + 1], colours[at + 2]);
+  const body = horseView.model?.rig?.coat?.body;
+  let rgb;
+  if (body) {
+    horseBatchColour.setRGB(body[0], body[1], body[2]);
     if (linear) horseBatchColour.convertSRGBToLinear();
-    sum[0] += horseBatchColour.r;
-    sum[1] += horseBatchColour.g;
-    sum[2] += horseBatchColour.b;
+    rgb = [horseBatchColour.r, horseBatchColour.g, horseBatchColour.b];
+  } else {
+    const colours = horseView.base.mesh.geometry.attributes.color.array;
+    const sum = [0, 0, 0];
+    for (let at = 0; at < colours.length; at += 3) {
+      horseBatchColour.setRGB(colours[at], colours[at + 1], colours[at + 2]);
+      if (linear) horseBatchColour.convertSRGBToLinear();
+      sum[0] += horseBatchColour.r;
+      sum[1] += horseBatchColour.g;
+      sum[2] += horseBatchColour.b;
+    }
+    rgb = sum.map((value) => value / (colours.length / 3));
   }
-  const rgb = sum.map((value) => value / (colours.length / 3));
   horseView.coatMean = { linear, rgb };
   return rgb;
 }
@@ -1330,16 +1346,14 @@ function horseTackStations(horseView) {
   return stations;
 }
 
-/** A far horse's tack into this frame's batches (crowdview.js CrowdBatch: a set of every horse alike is one batch, its pieces joined by material), each set where its own carrier stands. */
+/** A far horse's tack into this frame's batches (crowdview.js CrowdBatch: a set of every horse alike is one batch), each set where its own carrier stands. */
 function horseTackCopies(view, horseView) {
   const stations = horseTackStations(horseView);
-  const steel = horseView.horse.finish?.steel ?? null;
   stations.forEach((station, index) => {
     const batch = crowdBatch(view, `horse:${horseView.tackKey}:${index}`, () => {
       const source = new THREE.Group();
       for (const mesh of station.meshes) {
         const copy = new THREE.Mesh(mesh.geometry, mesh.material);
-        copy.matrix.copy(mesh.matrix);
         copy.matrixAutoUpdate = false;
         if (mesh.matrixAutoUpdate) mesh.updateMatrix();
         copy.matrix.copy(mesh.matrix);
@@ -1347,21 +1361,43 @@ function horseTackCopies(view, horseView) {
       }
       return source;
     });
-    // Its steel in its rider's finish: the batch's first horse's times the ratio of the two (the armour's material is
-    // the finish's steel multiplied in, so the product is the copy's own colour; never more than HORSE_BATCH.tintMost).
-    batch.steel ??= steel;
-    let tint = null;
-    if (steel && batch.steel) {
-      const own = horseBatchColour.set(steel);
-      const theirs = horseTackColour.set(batch.steel);
-      const ratio = (a, b) => (b > 1e-3 ? Math.min(HORSE_BATCH.tintMost, a / b) : 1);
-      tint = horseTackTint.setRGB(ratio(own.r, theirs.r), ratio(own.g, theirs.g), ratio(own.b, theirs.b));
-    }
-    batch.add(station.at.matrixWorld, false, tint ?? (batch.steel ? horseTackTint.setRGB(1, 1, 1) : null));
+    batch.tackMaterials ??= station.meshes.map((mesh) => mesh.material);
+    const tints = horseTackTints(horseView, index, batch, station);
+    batch.add(station.at.matrixWorld, false, (part) => tints.get(part.material) ?? HORSE_TACK_WHITE);
   });
 }
+const HORSE_TACK_WHITE = new THREE.Color(1, 1, 1);
+
+/**
+ * A copy's tint for each of its batch's materials: its own horse's material's colour over the batch's first horse's, piece
+ * for piece (a bard's steel in its rider's finish, lightened as makeBardMaterial lightens it; a brigandine's facing in his
+ * cloth; what all horses share, white). Each in the colours as authored, before a linear look decodes them: the tint
+ * multiplies the vertex colours, which are decoded with it (looks/kit.js), so the ratio of the authored colours is drawn
+ * as, near enough, the ratio of the decoded ones. (Taken from the finish's raw steel, as at first, it left out the
+ * lightening: a bard of a brighter finish than the first horse's was drawn brighter still, and a darker one darker.)
+ * Worked out once a horse and batch; never more than HORSE_BATCH.tintMost.
+ */
+function horseTackTints(horseView, index, batch, station) {
+  horseView.tackTints ??= [];
+  const held = horseView.tackTints[index];
+  if (held?.batch === batch) return held.tints;
+  const tints = new Map();
+  const authored = (material, out) => {
+    const originals = material.userData?.linearised ? material.userData.srgbOriginals?.color : null;
+    return originals ? out.fromArray(originals) : out.copy(material.color ?? HORSE_TACK_WHITE);
+  };
+  const ratio = (a, b) => (b > 1e-3 ? Math.min(HORSE_BATCH.tintMost, a / b) : 1);
+  batch.tackMaterials.forEach((theirs, at) => {
+    const ownMaterial = station.meshes[at]?.material;
+    if (!ownMaterial || !theirs?.color || ownMaterial === theirs) return;
+    const own = authored(ownMaterial, horseBatchColour);
+    const first = authored(theirs, horseTackColour);
+    tints.set(theirs, new THREE.Color(ratio(own.r, first.r), ratio(own.g, first.g), ratio(own.b, first.b)));
+  });
+  horseView.tackTints[index] = { batch, tints };
+  return tints;
+}
 const horseTackColour = new THREE.Color();
-const horseTackTint = new THREE.Color();
 
 function disposeHorseBatch(view) {
   const batch = view.horseBatch;
@@ -1392,7 +1428,12 @@ function makeHorseBatch(view, rep) {
   geometry.instanceCount = 0;
   const material = surface(0xffffff, { vertexColors: true });
   material.map = rep.base.mesh.material.map;
-  material.color.copy(rep.base.mesh.material.color);
+  // (Its colour as authored, the coat's gain: where the look decodes colours, the horse's own material holds it decoded
+  // already, and the batch's is decoded in turn by the same sweep (looks.js keepLinear): copied decoded, it was decoded twice,
+  // the coat drawn darker than the horse's own.)
+  const own = rep.base.mesh.material;
+  if (own.userData.linearised && own.userData.srgbOriginals?.color) material.color.fromArray(own.userData.srgbOriginals.color);
+  else material.color.copy(own.color);
   patchBatchMaterial(material, batch.uniforms);
   batch.mesh = new THREE.Mesh(geometry, material);
   batch.mesh.frustumCulled = false;
@@ -1432,6 +1473,10 @@ export function batchFarHorses(view, horseViews, paint) {
   }
   const eye = view.camera.position;
   let count = 0;
+  // (The rows written, first to last, and whether a copy's slot or tint changed: only those sent up, submitcost.js.)
+  let first = Infinity;
+  let end = -Infinity;
+  let changed = false;
   for (const horseView of horseViews ?? []) {
     const base = horseView.base;
     // (A horse drawn in full, with its soft flesh and ink, is one of a few: its own.)
@@ -1476,8 +1521,18 @@ export function batchFarHorses(view, horseViews, paint) {
     const linear = Boolean(batch.mesh.material.userData.linearised);
     const own = horseCoatMean(horseView, linear);
     const theirs = horseCoatMean(batch.rep, linear);
-    batch.slots.array[count] = row;
-    for (let axis = 0; axis < 3; axis += 1) batch.tints.array[count * 3 + axis] = theirs[axis] > 1e-3 ? Math.min(HORSE_BATCH.tintMost, own[axis] / theirs[axis]) : 1;
+    first = Math.min(first, row);
+    end = Math.max(end, row + 1);
+    if (batch.slots.array[count] !== row) {
+      batch.slots.array[count] = row;
+      changed = true;
+    }
+    for (let axis = 0; axis < 3; axis += 1) {
+      const tint = Math.fround(theirs[axis] > 1e-3 ? Math.min(HORSE_BATCH.tintMost, own[axis] / theirs[axis]) : 1);
+      if (batch.tints.array[count * 3 + axis] === tint) continue;
+      batch.tints.array[count * 3 + axis] = tint;
+      changed = true;
+    }
     count += 1;
   }
   if (!batch) return 0;
@@ -1485,9 +1540,9 @@ export function batchFarHorses(view, horseViews, paint) {
   batch.mesh.visible = count > 0;
   batch.mesh.geometry.instanceCount = count;
   if (count) {
-    batch.texture.needsUpdate = true;
-    batch.slots.needsUpdate = true;
-    batch.tints.needsUpdate = true;
+    uploadTextureRows(view.renderer, batch.texture, first, end);
+    sendInstances(batch.slots, count, changed);
+    sendInstances(batch.tints, count, changed);
     if (batch.frame % 30 === 1) paint?.shade(view, [batch.mesh.material]);
   }
   return count;

@@ -797,7 +797,13 @@ function envFinerSkip(view, light) {
     // of a man stands ENV.shadow.skipReach m from it but a long weapon's end, which would be kept in anyway.
     at.set(x[0], x[1], x[2]).applyMatrix4(into);
     if (Math.abs(at.x) > inner + ENV.shadow.skipReach || Math.abs(at.y) > inner + ENV.shadow.skipReach) continue;
+    // (His skinned body by his particles' sphere, ENV.shadow.skinReach: wholly inside, it is left out whatever its bound says.)
+    const bodyInside = envManInside(x, into, inner);
     group.traverseVisible((mesh) => {
+      if (mesh.isSkinnedMesh && !mesh.userData.rigidBound && mesh.isMesh && mesh.castShadow && mesh.layers.mask === 1 && bodyInside) {
+        envSkipped.push(mesh);
+        return;
+      }
       // (A merged mesh's bound is kept true each frame; the pieces it draws are drawn by it, not themselves: rigidmerge.js.)
       if (!mesh.isMesh || !mesh.castShadow || !mesh.frustumCulled || (mesh.isSkinnedMesh && !mesh.userData.rigidBound) || mesh.isInstancedMesh || mesh.layers.mask !== 1) return;
       const geometry = mesh.geometry;
@@ -810,6 +816,28 @@ function envFinerSkip(view, light) {
   }
   return envSkipped;
 }
+
+/** Whether a man's particles (`x`), grown by ENV.shadow.skinReach, lie wholly inside `inner` of the finer map (`into`: its view). */
+function envManInside(x, into, inner) {
+  let cx = 0;
+  let cy = 0;
+  let cz = 0;
+  const count = x.length / 3;
+  for (let at = 0; at < x.length; at += 3) {
+    cx += x[at];
+    cy += x[at + 1];
+    cz += x[at + 2];
+  }
+  cx /= count;
+  cy /= count;
+  cz /= count;
+  let radius = 0;
+  for (let at = 0; at < x.length; at += 3) radius = Math.max(radius, Math.hypot(x[at] - cx, x[at + 1] - cy, x[at + 2] - cz));
+  radius += ENV.shadow.skinReach;
+  const centre = (envManAt ??= new THREE.Vector3()).set(cx, cy, cz).applyMatrix4(into);
+  return Math.abs(centre.x) + radius <= inner && Math.abs(centre.y) + radius <= inner;
+}
+let envManAt = null;
 
 /**
  * Once a frame, before drawing: the time, how far the air and the clouds have travelled, and the cloud over the

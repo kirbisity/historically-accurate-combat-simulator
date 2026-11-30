@@ -49,9 +49,9 @@ import { HELM_HEAD_BREADTH, HELM_SPAN } from './helmforms.js';
 import { fighterSkin, photoFaceFor, skinScatter } from './photoface.js';
 import { capsules, capsuleEnds, halfPoints, point, WORLD } from './physics.js';
 import { BONE, BONES, bindPoints, boneFrames, coherentFrames, frameMatrix, fromFrame, toFrame } from './rig.js';
-import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKey, crowdShapeKey, frameAt, HEAD_VARIANT, keptOf, onlyVariant, simplifyTemplate, stretchedInverses, topologyOf, withoutVariant } from './crowdview.js';
+import { bakePieces, clusterColors, coverLayers, CROWD_VIEW, crowdBatch, crowdKey, crowdShapeKey, frameAt, HEAD_VARIANT, keptOf, looseKitBatched, looseKitCasts, onlyVariant, simplifyTemplate, stretchedInverses, topologyOf, withoutVariant } from './crowdview.js';
 import { chooseDraw, crowdLod, pastLimit } from './crowdlod.js';
-import { batchMan, beginCrowdBodies, CROWD_BATCH, disposeCrowdBodies, unbatchMan, warmCrowdBody } from './crowdbatch.js';
+import { batchMan, beginCrowdBodies, CROWD_BATCH, disposeCrowdBodies, pieceLookKey, unbatchMan, warmCrowdBody } from './crowdbatch.js';
 import { geometryArrays, materialTextures, textureBytes } from './memstats.js';
 import { MESH_PACK, packedColours, packedNormals, packedWeights, unpackedComponent } from './meshpack.js';
 import { tkTier } from './townkit/place.js';
@@ -84,6 +84,7 @@ import { buildPyongyang, buildPyongyangTown, PYONGYANG_LIGHT } from './places/py
 // (The kit's door to the open air: townkit/air.js puts env/'s registration where the kit's places find it.)
 import './townkit/air.js';
 import { installShadowCache } from './shadowcache.js';
+import { installStillSkeletons } from './submitcost.js';
 import { softSwingOf } from './drawnstate.js';
 import { rigidForget, rigidMergeWanted, rigidMeshesOf, rigidNextFrame, rigidShow } from './rigidmerge.js';
 
@@ -153,6 +154,8 @@ export function createScene(canvas, { alpha = false } = {}) {
   captureViewDefaults(view, (linear) => steelEnvironment(renderer, { linear }));
   // What keeps still is drawn into the sun's shadow once, not every frame (shadowcache.js).
   installShadowCache(view);
+  // A skinned body's bones are worked out and sent to the card only on a frame one of them moved (submitcost.js).
+  installStillSkeletons();
   // A man's merged pieces wait unseen while their programs link (rigidHold), drawn as pieces meanwhile.
   view.rigidHold = (fighterView) => rigidHold(view, fighterView);
   view.rigidUnhold = (fighterView) => view.rigidHolds?.delete(fighterView);
@@ -4982,6 +4985,11 @@ export function updateProps(view, fighterViews, world) {
       worn.off = true;
       retuckHead(owner);
     }
+    if (looseKitBatched()) {
+      worn.loose.parent?.remove(worn.loose);
+      looseHeadProp(view, owner, worn, prop);
+      continue;
+    }
     if (!worn.loose.parent) {
       worn.loose.scale.setScalar(HEAD_SCALE);
       view.scene.add(worn.loose);
@@ -4992,6 +5000,26 @@ export function updateProps(view, fighterViews, world) {
 }
 
 /**
+ * A head prop knocked off (a crest, a plume, a hat), on the tiers that batch loose kit (CROWD_VIEW.looseKit): a copy in the
+ * batch of loose props of its look (crowdbatch.js pieceLookKey; the first made from this one's loose model, which is then not
+ * in the scene), sized to its man's head, casting near the camera as a man there does. Lying on the field they were each
+ * their own few meshes, every one a draw call, and another in each shadow map wherever they lay.
+ */
+function looseHeadProp(view, owner, worn, prop) {
+  const radius = owner.fighter.body.lengths.headRadius;
+  worn.looseKey ??= pieceLookKey(prop.kind, worn.loose);
+  const batch = crowdBatch(view, `looseProp:${worn.looseKey}`, () => worn.loose);
+  batch.headRadius ??= radius;
+  const placed = LOOSE_PROP_PLACE;
+  placed.position.set(...prop.x);
+  placed.rotation.set(...prop.turn);
+  placed.scale.setScalar((HEAD_SCALE * radius) / batch.headRadius);
+  placed.updateMatrix();
+  batch.add(placed.matrix, looseKitCasts(view.camera, prop.x[0], prop.x[1], prop.x[2]));
+}
+const LOOSE_PROP_PLACE = new THREE.Object3D();
+
+/**
  * A helmet knocked off (physics.js knockHelmetOff, a `kind: 'helmet'` prop): the worn one is lifted off his head as it
  * was and flies where the physics throws it (the hair or face it hid shows again); a man drawn as one of a crowd has his
  * helmet baked into his body, so a copy is made from the prop's look (`head`) and his body drawn again bare-headed
@@ -5000,9 +5028,15 @@ export function updateProps(view, fighterViews, world) {
 function flyHelmet(view, fighterViews, world, prop) {
   view.looseHelmets ??= new Map();
   let loose = view.looseHelmets.get(prop);
+  // (A copy in its look's batch, and the tier has since turned to draw loose kit each its own: made again as its own.)
+  if (loose?.batch && !looseKitBatched()) {
+    loose.object.parent?.remove(loose.object);
+    view.looseHelmets.delete(prop);
+    loose = null;
+  }
   if (!loose) {
     const owner = fighterViews.find((entry) => entry.fighter.id === prop.owner);
-    loose = owner?.helmetWorn?.parent ? liftHelmet(view, owner) : copyHelmet(view, world.fighters[prop.owner], prop.head);
+    loose = owner?.helmetWorn?.parent ? liftHelmet(view, owner) : copyHelmet(view, world.fighters[prop.owner], prop.head, looseKitBatched());
     if (!loose) return;
     view.looseHelmets.set(prop, loose);
   }
@@ -5010,6 +5044,10 @@ function flyHelmet(view, fighterViews, world, prop) {
   // Tumbling from the way it was worn; come to rest, upright on its rim (physics.js moveProps), turned as it lay.
   if (prop.resting) loose.object.quaternion.setFromAxisAngle(UP, loose.yaw + prop.turn[1]);
   else loose.object.quaternion.copy(loose.worn).premultiply(HELMET_SPUN.setFromEuler(HELMET_TURN.set(...prop.turn)));
+  if (!loose.batch) return;
+  // A copy: where the stand-in stands, casting near the camera as a man there does.
+  loose.object.updateMatrix();
+  loose.batch.add(loose.object.matrix, looseKitCasts(view.camera, prop.x[0], prop.x[1], prop.x[2]));
 }
 const HELMET_SPUN = new THREE.Quaternion();
 const HELMET_TURN = new THREE.Euler();
@@ -5045,21 +5083,45 @@ function liftHelmet(view, owner) {
   return { object, worn, yaw: Math.atan2(-facing.z, facing.x), own: false };
 }
 
-/** A helmet made from its look (a crowd man's, baked into his body), as his own was drawn. */
-function copyHelmet(view, fighter, head) {
+/**
+ * A helmet made from its look (a crowd man's, baked into his body), as his own was drawn. `batched` (CROWD_VIEW.looseKit
+ * 'batch'): a copy in the batch of helmets of its look and colours (crowdview.js CrowdBatch), the first of them made from
+ * this one; what stands in the scene is an empty stand-in that carries the copy's place, sized to his head (a helmet is
+ * made to the head's radius, every length of it in proportion).
+ */
+function copyHelmet(view, fighter, head, batched = false) {
   if (!fighter || !head) return null;
   const body = fighter.body;
   const corner = CORNER_COLORS[fighter.corner];
   const dress = dressFor(body.inputs, corner);
   const colors = { ...roleColors(dress, new THREE.Color(skinHex(lookOf(body.inputs)))), accent: dress.feet.accent };
-  const built = buildHeadgear(body, head, colors, steelMaterial(view.steelEnv, { vertexColors: false, color: colors.steel }), corner, { lowDetail: true });
-  if (!built) return null;
+  const make = () => {
+    const made = buildHeadgear(body, head, colors, steelMaterial(view.steelEnv, { vertexColors: false, color: colors.steel }), corner, { lowDetail: true });
+    if (made) doubleSided(made.group);
+    return made;
+  };
   const [spanX, spanY, spanZ] = HELM_SPAN[head.kind] ?? [1, 1, 1];
+  const yaw = fighter.yaw ?? 0;
+  if (batched) {
+    const key = `helmet:${JSON.stringify([head, colors, corner])}`;
+    let radius = null;
+    const batch = crowdBatch(view, key, () => {
+      const made = make();
+      radius = body.lengths.headRadius;
+      return made?.group ?? new THREE.Group();
+    });
+    batch.headRadius ??= radius ?? body.lengths.headRadius;
+    const object = new THREE.Object3D();
+    const size = (HEAD_SCALE * body.lengths.headRadius) / batch.headRadius;
+    object.scale.set(spanX * size, spanY * size, spanZ * size);
+    view.scene.add(object);
+    return { object, worn: new THREE.Quaternion().setFromAxisAngle(UP, yaw), yaw, own: false, batch };
+  }
+  const built = make();
+  if (!built) return null;
   built.group.scale.set(spanX * HEAD_SCALE, spanY * HEAD_SCALE, spanZ * HEAD_SCALE);
-  doubleSided(built.group);
   view.scene.add(built.group);
   // Upright, turned the way he faced.
-  const yaw = fighter.yaw ?? 0;
   return { object: built.group, worn: new THREE.Quaternion().setFromAxisAngle(UP, yaw), yaw, own: true };
 }
 
