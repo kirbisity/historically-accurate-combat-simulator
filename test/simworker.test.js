@@ -78,6 +78,7 @@ test("the mirror holds what the worker's world holds in every field the record c
     assert.deepEqual(Array.from(copy.x), Array.from(fighter.x), `man ${fighter.id}'s particles`);
     if (fighter.weapon?.dir) assert.deepEqual(copy.weapon.dir, fighter.weapon.dir, `man ${fighter.id}'s weapon`);
     assert.deepEqual([copy.yaw, ...copy.root], [fighter.yaw, ...fighter.root]);
+    assert.equal(copy.detail, fighter.detail, `man ${fighter.id}'s tier`);
     for (const entry of DRAWN_RECORD.slow.man) {
       const path = Array.isArray(entry) ? entry[0] : entry;
       if (Array.isArray(entry) && (entry[1].skip || entry[1].identity || entry[1].only || entry[1].every)) continue;

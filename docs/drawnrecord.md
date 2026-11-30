@@ -43,7 +43,8 @@ What is read, grouped by field (F a fighter, H a horse, D debris, W the world):
 |---|---|---|---|---|
 | Pose | F.x (7.2 M reads in S1), F.root, F.yaw, F.rootVelocity, F.v; the proxies' F.proxyFrom, proxyDirs, proxyAt, proxyEvery | all views, camera, near faces, view budget, blood, faces, sound | every step | hot: `man` |
 | Weapons | F.weapon.dir (591 k), spin, draw, facing; held, kind, main, off, rope, colour, saddled; spec (by table) | weapon views, trails, arrows on the bow, HUD | dir and spin every step; the rest on events | hot: dir, offDir, weaponSpin, weaponDraw. slow: the weapon without its hot fields, `weapon.spec` by identity |
-| State | F.state (1.3 M), detail, dormant, player, crawling, floored, fled, outFor, panicked, knockdowns, dazed, stagger, fainted, jump, pin, clinch, finisher, netted, burning, throwing, reloading | views (pose kind, ink, crowd LOD), HUD, drama, marks, rings, camera | on events | slow |
+| Tier | F.detail (241 k), with ghost, poseFar, tableDuel, unperceived (main since e2dae1fb: any battle over 70 men has the tiers, tableduel.js largeBattleOf) | crowd LOD, view budget, proxies' blend, batches | every few steps in a large battle | hot: tier, tierFlags |
+| State | F.state (1.3 M), dormant, player, crawling, floored, fled, outFor, panicked, knockdowns, dazed, stagger, fainted, jump, pin, clinch, finisher, netted, burning, throwing, reloading | views (pose kind, ink, crowd LOD), HUD, drama, marks, rings, camera | on events | slow |
 | Body damage | F.broken, severed, severedCapsules (1.1 M), halves, cutParts, trauma (1.2 M), traumaDue, damage, damageVersion, armourWear, injuries, legDamage, limp, gunshot | wound and blood views, armour wear, severed parts, HUD | on events | slow |
 | Condition | F.bloodLost, bleed, vessels, concussion, stamina, fear, adrenaline, heat, cold, stats, aiConfidence, aiWorth, motorScale | HUD bars, sweat and breath, faces, battle bar | a little every step | slow, `every` 4 or 15 ticks |
 | Kit as made | F.body (3.7 M; built once), F.corner, id, radius, arena, style; F.body.gear.protection, F.body.inputs | everything | almost never (a helmet lost) | the mirror's own from the setup; slow `every` 30 for the two that can change |
@@ -82,6 +83,8 @@ from the world's own numbers. Singles are used for what is only shown.
 | man | weaponSpin, weaponDraw | f32 x 3, x 4 | turn rate; bow draw and facing |
 | man | proxyFrom, proxyDirs, proxyAt, proxyEvery | f32 x 45, f32 x 6, f64, u8 | a far man's last pose, for the proxies' own blend |
 | man | flags | u8 | dormant, hasDir, hasOffDir, hasProxy, hasProxyDir, hasProxyOffDir |
+| man | tier | u8 | the large battle's simulation tier, `fighter.detail`, as its index in `DETAIL_TIERS` (full, coarse, proxy, unseen, low; 255 none): what the views, the crowd LOD and the batches choose his drawing by |
+| man | tierFlags | u8 | `TIER_FLAGS`: ghost, poseFar, tableDuel, unperceived |
 | horse | at, gait | f64 x 2, f64 x 5 | place; yaw, stride, speed, roll, bank |
 | debris | x, q, flags | f64 x 3, f64 x 4, u8 | place, turn |
 | arrow | x, v | f32 x 3 each | point, velocity |

@@ -120,6 +120,18 @@
      "u8",
      1,
      "bits: MAN_FLAGS"
+    ],
+    [
+     "tier",
+     "u8",
+     1,
+     "fighter.detail, the large battle's simulation tier (tableduel.js, physics.js tiers): its index in DETAIL_TIERS (255: none)"
+    ],
+    [
+     "tierFlags",
+     "u8",
+     1,
+     "bits: TIER_FLAGS (a ghost, posed far, in a table duel, unseen by the man played and the camera)"
     ]
    ],
    "horse": [
@@ -264,7 +276,6 @@
       }
      ],
      "state",
-     "detail",
      "dormant",
      "player",
      "style",
@@ -515,6 +526,19 @@
    "hasProxy": 8,
    "hasProxyDir": 16,
    "hasProxyOffDir": 32
+  },
+  "DETAIL_TIERS": [
+   "full",
+   "coarse",
+   "proxy",
+   "unseen",
+   "low"
+  ],
+  "TIER_FLAGS": {
+   "ghost": 1,
+   "poseFar": 2,
+   "tableDuel": 4,
+   "unperceived": 8
   }
  }
 }

@@ -288,10 +288,12 @@
    "source": "src/drawnrecord.js",
    "tables": [
     "DRAWN_RECORD",
-    "MAN_FLAGS"
+    "MAN_FLAGS",
+    "DETAIL_TIERS",
+    "TIER_FLAGS"
    ],
-   "bytes": 7524,
-   "sha256": "dbd9cf11091d7e97",
+   "bytes": 8014,
+   "sha256": "ea71e2ae4a3d7cd6",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []

@@ -54,6 +54,8 @@ export const DRAWN_RECORD = {
     ['proxyAt', 'f64', 1, 'fighter.proxyAt: the step he was last posed at'],
     ['proxyEvery', 'u8', 1, 'fighter.proxyEvery: his beat (steps)'],
     ['flags', 'u8', 1, 'bits: MAN_FLAGS'],
+    ['tier', 'u8', 1, 'fighter.detail, the large battle\'s simulation tier (tableduel.js, physics.js tiers): its index in DETAIL_TIERS (255: none)'],
+    ['tierFlags', 'u8', 1, 'bits: TIER_FLAGS (a ghost, posed far, in a table duel, unseen by the man played and the camera)'],
   ],
   horse: [
     ['at', 'f64', 2, 'horse.at: where it stands (x, z)'],
@@ -85,7 +87,7 @@ export const DRAWN_RECORD = {
       // a man every few ticks (`every`, staggered over the men), so it costs a few men a tick rather than all of them.
       ...['stamina', 'fear', 'adrenaline', 'bloodLost', 'bleed', 'concussion', 'aiConfidence', 'aiWorth', 'motorScale', 'stats'].map((path) => [path, { every: 4 }]),
       ...['heat', 'cold'].map((path) => [path, { every: 15 }]),
-      'state', 'detail', 'dormant', 'player', 'style', 'fled', 'outFor', 'crawling', 'crawlChosen', 'floored', 'knockdowns',
+      'state', 'dormant', 'player', 'style', 'fled', 'outFor', 'crawling', 'crawlChosen', 'floored', 'knockdowns',
       'broken', 'severed', 'severedCapsules', 'halves', 'cutParts', 'trauma', 'traumaDue', 'damage', 'damageVersion', 'armourWear',
       'vessels', 'gunshot', 'injuries', 'pain', 'legDamage', 'limp', 'maimShock',
       'panicked', 'rage', 'aiCharge',
@@ -111,6 +113,12 @@ export const DRAWN_RECORD = {
   },
   queues: ['events', 'sounds'],
 };
+
+/** A man's simulation tier (fighter.detail), by index: what the views and the batches choose his drawing by. */
+export const DETAIL_TIERS = ['full', 'coarse', 'proxy', 'unseen', 'low'];
+/** The tier's own bits, fighter's fields of the same names (tableduel.js, physics.js proxyEveryOf). */
+export const TIER_FLAGS = { ghost: 1, poseFar: 2, tableDuel: 4, unperceived: 8 };
+const TIER_FLAG_KEYS = Object.keys(TIER_FLAGS);
 
 /** The man's flag bits. */
 export const MAN_FLAGS = { dormant: 1, hasDir: 2, hasOffDir: 4, hasProxy: 8, hasProxyDir: 16, hasProxyOffDir: 32 };
@@ -251,6 +259,11 @@ export function fillDrawn(record, which, world) {
         flags |= MAN_FLAGS.hasProxyOffDir;
       }
     }
+    const tier = DETAIL_TIERS.indexOf(fighter.detail);
+    man.tier[id] = tier < 0 ? 255 : tier;
+    let tierFlags = 0;
+    for (const key of TIER_FLAG_KEYS) if (fighter[key]) tierFlags |= TIER_FLAGS[key];
+    man.tierFlags[id] = tierFlags;
     man.proxyAt[id] = fighter.proxyAt ?? 0;
     man.proxyEvery[id] = fighter.proxyEvery ?? 0;
     man.flags[id] = flags;
@@ -348,6 +361,9 @@ export function applyDrawn(record, world) {
       weapon.draw = Number.isNaN(draw) ? undefined : draw;
       weapon.facing = Number.isNaN(man.weaponDraw[id * 4 + 1]) ? undefined : take3(weapon.facing, man.weaponDraw, id * 4 + 1);
     }
+    fighter.detail = man.tier[id] === 255 ? undefined : DETAIL_TIERS[man.tier[id]];
+    const tierFlags = man.tierFlags[id];
+    for (const key of TIER_FLAG_KEYS) if (Boolean(fighter[key]) !== Boolean(tierFlags & TIER_FLAGS[key])) fighter[key] = Boolean(tierFlags & TIER_FLAGS[key]);
     if (flags & MAN_FLAGS.hasProxy) {
       (fighter.proxyFrom ??= new Float32Array(PARTICLE_FLOATS)).set(man.proxyFrom.subarray(base, base + PARTICLE_FLOATS));
       const dirs = (fighter.proxyDirs ??= [null, null]);
