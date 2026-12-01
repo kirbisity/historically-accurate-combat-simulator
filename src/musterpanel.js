@@ -157,7 +157,8 @@ export function drawStrip(ctx) {
         ariaLabel: t('muster.unitCard', { unit: name, n: count, cost }),
         // (Tapped again, the unit is put down: with none picked, a tap on a man takes him out.)
         onclick: () => { view.brush[corner] = on ? null : unit.id; ctx.refresh(); },
-      }, pic, panelEl('span', { className: 'c', title: t('muster.ppp') }, panelEl('b', { textContent: cost }), panelEl('small', { textContent: t('muster.ozUnit') }))));
+      // (The card picked shows his name beside his picture: boxer.css widens it.)
+      }, pic, on ? panelEl('span', { className: 'nm', textContent: name }) : null, panelEl('span', { className: 'c', title: t('muster.ppp') }, panelEl('b', { textContent: cost }), panelEl('small', { textContent: t('muster.ozUnit') }))));
     if (on && ctx.army) card.append(panelEl('button', { type: 'button', className: 'setup-card-edit', title: t('muster.editUnit', { unit: name }), ariaLabel: t('muster.editUnit', { unit: name }), onclick: () => openEditor(ctx, corner, unit) }, uiIcon('pencil')));
     return card;
   }));
