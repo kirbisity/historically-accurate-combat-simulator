@@ -64,7 +64,27 @@ export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit
       own.killedBy[how] = (own.killedBy[how] ?? 0) + 1;
     }
   }
-  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits };
+  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits, crashes: crashBones(world) };
+}
+
+/**
+ * The bones body crashes broke (physics.js crashHarm: men, horses and hooves meeting men), on foes and on friends (a crash
+ * between two of one side, or one with nobody to blame): ribs, faces, and limbs (a joint broken at the moment of a crash on him).
+ */
+function crashBones(world) {
+  const tally = { foe: { crashes: 0, rib: 0, face: 0, limb: 0 }, friend: { crashes: 0, rib: 0, face: 0, limb: 0 } };
+  let last = null;
+  for (const event of world.events) {
+    if (event.kind === 'crash') {
+      const by = event.attacker === undefined ? null : world.fighters[event.attacker];
+      const side = by && by.corner !== world.fighters[event.defender].corner ? tally.foe : tally.friend;
+      side.crashes += 1;
+      if (event.effects.includes('rib fracture')) side.rib += 1;
+      if (event.effects.includes('facial fracture')) side.face += 1;
+      last = { event, side };
+    } else if (event.kind === 'broken' && last && last.event.time === event.time && last.event.defender === event.fighter) last.side.limb += 1;
+  }
+  return tally;
 }
 
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
@@ -95,6 +115,9 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const red = sum('red', 'dead');
   const blue = sum('blue', 'dead');
   console.log(`${key}: red won ${results.filter((result) => result.winner === 'red').length}, blue won ${results.filter((result) => result.winner === 'blue').length} of ${results.length}; dead red ${red}, blue ${blue}; blue dead per red dead ${(blue / Math.max(1, red)).toFixed(2)}`);
+  const bones = (side) => ['crashes', 'rib', 'face', 'limb'].map((field) => results.reduce((total, result) => total + result.crashes[side][field], 0));
+  const told = (side) => { const [crashes, rib, face, limb] = bones(side); return `${crashes} crashes, ribs ${rib}, faces ${face}, limbs ${limb}`; };
+  console.log(`  crash bones: on foes ${told('foe')}; on friends ${told('friend')}`);
   const defeats = (field) => results.reduce((total, result) => total + result.provisional[field], 0);
   console.log(`  undecided ${results.filter((result) => result.decided === null).length}; defeats called ${defeats('set')}, cleared ${defeats('cleared')} (rallied), reversed ${defeats('reversed')}`);
 }

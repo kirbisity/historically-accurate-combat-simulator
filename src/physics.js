@@ -6292,7 +6292,9 @@ function updateTimers(world, fighter, dt) {
     // He breathes through a blow of his own too, only less (WORLD.strikeRecovery).
     // Hot, or breathing behind a breastplate or a visor, he gets it back slower (WORLD.heat strainFrom, breath).
     // (Sick, not past the ceiling his nausea puts on the bar: physics/afflictions.js.)
-    fighter.stamina = recoverUnder(fighter, WORLD.staminaRecovery * fighter.body.aerobic * winded * heatRecovery(fighter) * (fighter.punch ? WORLD.strikeRecovery : 1) * (fighter.runMode ? WORLD.runMode.recovery : 1) * (fighter.guardHeld ? WORLD.guardHeld.recovery : 1) * recoveryShare(fighter.stamina) * dt);
+    // (Ribs broken: every breath hurts and the chest is splinted, his breath comes back the slower: WORLD.injury.ribBreath.)
+    const ribs = fighter.injuries.some((injury) => injury.kind === 'rib') ? WORLD.injury.ribBreath : 1;
+    fighter.stamina = recoverUnder(fighter, WORLD.staminaRecovery * fighter.body.aerobic * winded * ribs * heatRecovery(fighter) * (fighter.punch ? WORLD.strikeRecovery : 1) * (fighter.runMode ? WORLD.runMode.recovery : 1) * (fighter.guardHeld ? WORLD.guardHeld.recovery : 1) * recoveryShare(fighter.stamina) * dt);
     // The wind a blow knocked out of him comes back on its own in a few seconds (WORLD.wind.returnSeconds).
     if (fighter.windDebt > 0) {
       const back = fighter.windDebt * (1 - Math.exp(-dt / WORLD.wind.returnSeconds));
@@ -8696,8 +8698,12 @@ export function crashBetween(first, second, toward, closing, bounce = WORLD.cras
  * Tissue takes a shove unharmed: the energy of the closing speed beyond
  * `crash.tolerance` is what hurts (the impulse is scaled by the root of it).
  * `braced`: he went into it ready (crashBraced), so it does not take his wind.
+ * `by`: the striking side's surface ({ body, key, soft }, crashGive; by default a trunk as his own, the general case of two
+ * bodies meeting), `face` its radius (m; none, a broad one): a hoof or a horse's knee is a narrow, hard face on the bone
+ * under it, as a mace's head is (bluntConsequences: contactStress, bendShare). `reduced` (kg): the two masses' reduced mass
+ * in this crash (by default the impulse's, over the closing speed and its rebound).
  */
-export function crashHarm(world, victim, key, { impulse: whole, mass, closing, energy: all, point: at, normal, source = null, hard = 1, braced = false }) {
+export function crashHarm(world, victim, key, { impulse: whole, mass, closing, energy: all, point: at, normal, source = null, hard = 1, braced = false, by = null, face = null, reduced = null }) {
   const tolerance = WORLD.crash.tolerance;
   if (victim.state === 'out' || closing <= tolerance) return null;
   const beyond = 1 - (tolerance / closing) ** 2;
@@ -8706,16 +8712,36 @@ export function crashHarm(world, victim, key, { impulse: whole, mass, closing, e
   const impulse = whole * Math.sqrt(beyond) * (ready?.share ?? 1);
   const energy = all * beyond * (ready?.share ?? 1);
   const body = victim.body;
-  // (Drawn out by the flesh over the part on this body: physics/blunt.js bluntPart.)
-  const peakForce = ((Math.PI / 2) * impulse) / (WORLD.crash.contactSeconds * bluntPart(body, key).stretch * (ready?.stretch ?? 1));
+  // (Drawn out by what gives on both sides of the contact: crashSeconds.)
+  const meeting = reduced ?? whole / (closing * (1 + WORLD.crash.restitution));
+  const striker = by ?? { body, key: 'trunk' };
+  const seconds = Math.hypot(crashGive(body, key, meeting), crashGive(striker.body, striker.key, meeting, striker.soft));
+  const peakForce = ((Math.PI / 2) * impulse) / (seconds * (ready?.stretch ?? 1));
   const harm = (1 - (protectionAt(body.gear, key).blunt ?? 0)) * hard;
   const event = { time: world.time, kind: 'crash', attacker: source?.id, defender: victim.id, target: key, speed: closing, impulse, energy, force: peakForce, headDeltaV: 0, effects: [], point: at, normal, harm };
   if (source) victim.lastHitBy = source.id;
   // (The head's speed change is the impulse over the mass behind it in this crash, not over its own: a head carried by a charging body is not whipped.)
   const turn = key === 'head' ? (WORLD.crash.rotation * body.headEffectiveMass) / mass : WORLD.crash.rotation;
-  bluntConsequences(world, source, victim, { key }, event, { impulse, struckMass: mass, peakForce, harm, blocked: false, rotation: turn, side: 'r', push: true, braced });
+  bluntConsequences(world, source, victim, { key }, event, { impulse, struckMass: mass, peakForce, harm, blocked: false, rotation: turn, side: 'r', push: true, braced, face });
   world.events.push(event);
   return event;
+}
+
+/**
+ * How long one side of a crash gives (s), its part `key` of `body` (none: a part that is no man's, a horse's), in a crash of
+ * `reduced` kg reduced mass. A trunk (`soft`), the chest wall springing in over a few centimetres: WORLD.crash.contactSeconds
+ * is two trunks meeting, each giving half the compliance (× √½), whatever the masses (the chest's give is set by its own
+ * damping, Kroell's pendulums). A part with its bone under the skin (a head, a limb, a horse's knee or hoof) is a spring:
+ * bone meeting bone through skin as a bare fist's knuckles meet a skull (WORLD.fists.bare, half the compliance each side),
+ * its contact longer as the root of the mass it has to stop (π √(m / k)), from the bare cross's (`boneMass`). Either drawn
+ * out by the flesh over it on this body (physics/blunt.js bluntPart `stretch`). The two sides are springs in series: the
+ * contact's time is the root of the sum of their squares (crashHarm). So a chest meeting a chest is as it always was, and a
+ * horse's knee on a shin, bone on bone, is three times shorter than its breast on the man's chest: what breaks the leg.
+ */
+export function crashGive(body, key, reduced, soft = key === 'trunk') {
+  const spec = WORLD.crash;
+  const own = soft ? spec.contactSeconds : WORLD.fists.bare.contactSeconds * Math.sqrt(Math.max(1e-3, reduced) / spec.boneMass);
+  return own * Math.SQRT1_2 * (body ? bluntPart(body, key).stretch : 1);
 }
 
 /** How much worse a crash is for what runs into hard armour (a blunt protection of `blunt`, 0..1): 1 plus `crash.hard` per unit of it. */
@@ -8878,9 +8904,10 @@ function crashBodies(world, first, second, partFirst, partSecond, normal) {
     if (charger.rush.struck.has(struck.id)) return;
     charger.rush.struck.add(struck.id);
   }
-  const harmed = (victim, part, mass, direction, source) => crashHarm(world, victim, part, { impulse: crash.impulse, mass, closing, energy: crash.energy, point: at, normal: direction, source, hard: crashHardness(source.body.gear.protection.blunt), braced: crashBraced(victim, part, direction, closing, source) });
-  harmed(first, firstKey, crash.massFirst, normal, second);
-  harmed(second, secondKey, crash.massSecond, vec.scale(normal, -1), first);
+  // (Each against what of the other met him: a chest gives, a head is bone: crashGive.)
+  const harmed = (victim, part, mass, direction, source, by) => crashHarm(world, victim, part, { impulse: crash.impulse, mass, closing, energy: crash.energy, point: at, normal: direction, source, hard: crashHardness(source.body.gear.protection.blunt), braced: crashBraced(victim, part, direction, closing, source), by: { body: source.body, key: by } });
+  harmed(first, firstKey, crash.massFirst, normal, second, secondKey);
+  harmed(second, secondKey, crash.massSecond, vec.scale(normal, -1), first, firstKey);
 }
 
 /** What a man's shield brings to a crash: the board, his arm behind it and part of him braced against it. */
