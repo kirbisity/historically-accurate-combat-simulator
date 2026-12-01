@@ -4,6 +4,7 @@ import { normaliseInputs } from '../src/body.js';
 import { AI, exchangeFear, numbersNerve, thinkAll } from '../src/ai.js';
 import { BATTLE_END, concludeBattle, judgeBattle, momentumOf } from '../src/battleend.js';
 import { createWorld, placeFighter } from '../src/physics.js';
+import { applyAction } from '../src/sim.js';
 
 const man = (corner) => ({ inputs: normaliseInputs({ name: 'x', sex: 'male', heightCm: 170, weightKg: 65, age: 28, style: 'spear', outfit: { kind: 'mingGarrison', design: 0 } }), corner });
 
@@ -85,9 +86,11 @@ test('the player concludes a standing defeat at once; with none, there is nothin
   assert.equal(concludeBattle(world), null);
   for (const fighter of side(world, 'blue')) fighter.panicked = true;
   judgeFor(world, BATTLE_END.holdFor + 0.5);
-  const verdict = concludeBattle(world);
+  // (As the page sends it, in the worker or not: sim.js's 'conclude' action.)
+  const verdict = applyAction(world, { kind: 'conclude' }, null);
   assert.deepEqual([verdict?.winner, verdict?.concluded], ['red', true]);
   assert.equal(judgeBattle(world), verdict);
+  assert.equal(concludeBattle(world), verdict, 'concluded once');
 });
 
 test('at the time limit the side with more momentum holds the field; near even, a draw', () => {
