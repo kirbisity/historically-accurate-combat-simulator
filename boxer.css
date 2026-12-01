@@ -2450,6 +2450,13 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
 /* (Under the diamond, but never over either side's numbers: held clear of the ends.) */
 .sb-kills { position: absolute; left: clamp(27ch, var(--front, 50%), calc(100% - 27ch)); transform: translateX(-50%); color: var(--gold); }
 .sb-kills .label-glyph { margin-right: 0.3em; opacity: 1; }
+/* (On a narrow screen the bar is too short for the kills to sit between the two sides' numbers: they take a line of their own,
+   centred under the counts, and the bar's height grows by that line.) */
+@media (max-width: 600px) {
+  body.battle-bar { --strength-h: 64px; }
+  .sb-counts { flex-wrap: wrap; row-gap: 3px; }
+  .sb-kills { position: static; order: 3; flex-basis: 100%; transform: none; text-align: center; }
+}
 /* Watching a battle, his side's card under the bar; playing blue, it stands on the left like red's, not mirrored. */
 .card .gen { align-self: center; padding: 2px 8px 0; color: var(--gold); font: 700 12px var(--display); letter-spacing: 0.08em; white-space: nowrap; }
 .hud.battle .card.blue.mine { justify-self: start; }
