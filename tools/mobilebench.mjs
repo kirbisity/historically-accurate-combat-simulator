@@ -336,6 +336,8 @@ async function runScenario(name) {
     frame: spread(column(1)), over100: column(1).filter((ms) => ms > BAR.frameMax).length, over33: column(1).filter((ms) => ms > BAR.frameP90).length,
     sim: spread(column(3)), simPerStep: round(steps ? simTotal / steps : null, 2), stepsPerFrame: round(steps / Math.max(1, timed.length), 2),
     views: spread(column(4)), render: spread(column(5)), work: spread(column(6)),
+    // (The simulation's worker's own ms for the steps that came back each frame, src/simhost.js; absent or 0 with the bout on the page.)
+    worker: timed.some((frame) => frame[7] > 0) ? spread(column(7)) : null, simWorker: await evaluate('boxer.simWorker ? boxer.simWorker() : null'),
     calls: spread(draws.map((draw) => draw[0])), triangles: spread(draws.map((draw) => draw[1])),
     heapMb: round((heap.result?.usedSize ?? 0) / 1e6), before, after, shots: taken, pageErrors: [...new Set(pageErrors)],
   };
@@ -358,6 +360,7 @@ function table(results) {
     lines.push(`${result.scenario}  ${result.title}: ${result.men.men} men (${result.men.mounted} mounted, ${result.men.shooters} shooters), clash at ${result.clashAt} s, world ${result.worldSeconds} s in ${result.wallSeconds} s of wall (${result.realTimeShare} of real time)${result.complete ? '' : '  [stopped at the wall limit]'}`);
     lines.push(`  frame ms     p50 ${frame.p50}  p90 ${frame.p90}${barred ? mark(frame.p90, BAR.frameP90) : ''}  p99 ${frame.p99}  max ${frame.max}${barred ? mark(frame.max, BAR.frameMax) : ''}   (${result.fps} fps over ${result.frames} frames; ${result.over33} over 33 ms, ${result.over100} over 100 ms)`);
     lines.push(`  simulation   p50 ${sim.p50}  p90 ${sim.p90}${barred ? mark(sim.p90, BAR.sim) : ''}  p99 ${sim.p99}  max ${sim.max}   (${result.simPerStep} ms a step, ${result.stepsPerFrame} steps a frame)`);
+    if (result.worker) lines.push(`  sim worker   p50 ${result.worker.p50}  p90 ${result.worker.p90}  p99 ${result.worker.p99}  max ${result.worker.max}   (off the page's thread: the worker's ms for the steps that came back each frame; "simulation" above is then the page's own share)`);
     lines.push(`  views        p50 ${views.p50}  p90 ${views.p90}${barred ? mark(views.p90, BAR.views) : ''}  p99 ${views.p99}  max ${views.max}`);
     lines.push(`  render       p50 ${render.p50}  p90 ${render.p90}${barred ? mark(render.p90, BAR.render) : ''}  p99 ${render.p99}  max ${render.max}   (draw calls submitted on the page; not the card's time)`);
     lines.push(`  draw calls   p50 ${calls.p50}  p90 ${calls.p90}${mark(calls.p90, BAR.calls)}  max ${calls.max}      triangles p50 ${Math.round(triangles.p50 / 1000)}k  p90 ${Math.round(triangles.p90 / 1000)}k${mark(triangles.p90, BAR.triangles)}  max ${Math.round(triangles.max / 1000)}k`);
