@@ -693,12 +693,12 @@ const CARRHAE = {
 const RHODES = {
   hospitallers: { knight: { longsword: 6, warhammer: 2 }, sergeant: { spear: 4, matchlock: 3 } },
   // The whole army was a hundred thousand, but a breach is narrow: these are the men of one wave who reach the defenders.
-  // (Nearly three to each of the Order's men; was 17: the user's call, 2026-11-23.)
+  // (Over three to each of the Order's men, fifty in the wave; was 17, then 42: the user's calls, 2026-11-23 and 2026-11-30.)
   // Most of a wave the azaps: levied peasant foot, a tunic and an iron cap, the spear or the bow, the kılıç at the belt,
   // sent at the breaches first and spent there as the sultans' assaults spent them (at Rhodes as at Constantinople); a
   // smaller core of Janissaries and heavy men in mail-and-plate behind and among them. (Two in three azaps; was seventeen
   // azaps, eighteen Janissaries and seven heavy men: the user's call, 2026-11-30.)
-  ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 6, matchlock: 4 }, azap: { spear: 17, steppeBow: 11 } },
+  ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 7, matchlock: 5 }, azap: { spear: 21, steppeBow: 13 } },
 };
 
 /**
@@ -1705,7 +1705,7 @@ export const SCENARIOS = {
     scene: 'coastFort',
     arena: { halfX: 15, halfZ: 10 },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
-    roster: { en: 'Fifteen of the Order · a wave of forty-two Ottomans', zh: '骑士团十五人 · 奥斯曼军一波四十二人' },
+    roster: { en: 'Fifteen of the Order · a wave of fifty Ottomans', zh: '骑士团十五人 · 奥斯曼军一波五十人' },
     formation: { red: { front: 5, spacing: 1.2, rowSpacing: 1.5, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.15 }, blue: { front: 5, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
     cast: (random) => ({
       red: shootersBehind([...company(RHODES.hospitallers.knight, (style) => hospitaller(random, style, 'knight')), ...company(RHODES.hospitallers.sergeant, (style) => hospitaller(random, style, 'sergeant'))]),
