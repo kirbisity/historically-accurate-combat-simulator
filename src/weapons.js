@@ -979,6 +979,21 @@ export const WEAPONS = {
     // A wooden haft ~3 cm through under the star (its `radius` is the star's).
     build: { shaftRadius: 0.015 },
   },
+  // The English archer's lead maul of 1415: the mallet each company carried to drive its sharpened stakes into the ground
+  // before the line, a block of cast lead on an ash haft of some 80 cm, hung at the belt; at Agincourt the archers went in
+  // among the French men-at-arms floundering in the mud with these, with hatchets and swords (the Gesta Henrici Quinti and
+  // the chroniclers: "mallets of lead"). A heavy head (~1.5 kg of lead, ~2 kg with the haft: heavier than a flanged mace's),
+  // swung one-handed. Its face is broad and the metal soft: it spreads under the blow (a longer contact, `contactSeconds`, as
+  // oak's) and drives less of it through plate than a flange's edge does (`crush` 0.45, under the mace's 0.55); what it has
+  // is weight, to knock a man down. (`balance`: the head's 1.5 kg at ~0.68 m out, the haft's 0.5 kg at ~0.3 m: 0.58 m.)
+  maul: {
+    art: 'artCrushOne',
+    label: 'Lead maul', hands: 'one', length: 0.74, strikeFrom: 0.62, handle: 0.12, mass: 2.0, balance: 0.58, radius: 0.045,
+    harm: { swing: { blunt: 1.4 }, thrust: { blunt: 0.35 } },
+    contactSeconds: 0.006, rotation: 1.05, wrist: { omega: 12, zeta: 0.85 }, threat: 3.8, crush: 0.45,
+    // An ash haft ~3 cm through under the head (its `radius` is the lead block's).
+    build: { shaftRadius: 0.016 },
+  },
   // The steppe sabre (the Mongol's, the Ming northern horse's): a long,
   // gently curved single edge for the draw cut, its back bowed 6 cm off the
   // line of the grip at the point (`curve`: BLADES.slice, sliceGain). The
@@ -1442,6 +1457,11 @@ export const WEAPONS = {
 
 // The lord's halberd: the plain one's figures, etched and gilt (weaponview.js draws it so).
 WEAPONS.halberdEtched = { ...WEAPONS.halberd, label: 'Etched halberd', etched: true };
+// The Han ring-pommel dao (环首刀, huanshou dao): the Han soldier's single-edged iron sword of the 2nd-1st century BC, its
+// blade straight, a ring for a pommel, a small iron guard or none. Excavated ones run ~0.85-1.1 m overall and ~1 kg; a thick
+// back made to cut, from the saddle or over a shield's rim, where the jian before it was a thrusting sword. The dao's ways
+// (one hand, the cut first), straight, a little longer, its guard the small one (physics/hilt.js: a catch close by the blade).
+WEAPONS.huandao = { ...WEAPONS.dao, label: 'Ring-pommel dao', length: 0.82, mass: 1.0, curve: 0, crossGuard: { guard: { at: 0.012, half: 0.03, flat: 0.012 } } };
 
 /**
  * What weapons and shields are made of, for their wear (physics/wear.js). A weapon's `build` names the material of its
@@ -1606,6 +1626,10 @@ export const SHIELDS = {
   // The Germanic round shield (the Visigoths', the Franks', the Huns' foot): planks of
   // lime or alder ~0.85 m across, rawhide-edged, a domed iron boss over a single grip; ~4 kg.
   germanic: { label: 'Round shield', radius: 0.42, mass: 4, offset: 0.08, armHarm: 0.14, hold: 1.1, look: 'germanic', material: 'planks' },
+  // The Han foot's shield (盾, dun): a tall board of wood faced with lacquered leather, black with a red border, a ridge
+  // down its middle, held by a single grip behind (the Yangjiawan figures' shields, the lacquered shields of the Chu and
+  // Han tombs): ~0.55 × 0.9 m, ~4 kg, only gently bowed. Shoulder to knee: the dao-and-shield man's cover in the line.
+  hanShield: { label: 'Han shield', shape: 'curved', width: 0.55, height: 0.9, curve: 1.4, mass: 4, offset: 0.1, armHarm: 0.08, hold: 1.1, look: 'han', material: 'planks' },
   // The thraex's parmula: small and nearly square (~0.36 × 0.42 m), flat-ish.
   parmula: { label: 'Parmula', shape: 'curved', width: 0.36, height: 0.42, curve: 0.9, mass: 2.4, offset: 0.08, armHarm: 0.13, hold: 1.1, look: 'parmula', material: 'planks' },
   // The scissor's arm: a steel tube over the left forearm and fist, ending in

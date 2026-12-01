@@ -71,7 +71,7 @@ test('the armies are about seventy in all, and a wing is about a fifth of a side
     for (const corner of ['red', 'blue']) {
       const wing = riders(played[corner]).length;
       // Pyongyang: Li Rusong brought the northern horse south, more of it to this fight than of any other wing (two in five of the Ming).
-      if (key === 'pyongyang' && corner === 'red') assert.ok(wing / played[corner].length <= 0.45 && wing === 11, `${key} ${corner} wing ${wing} of ${played[corner].length}`);
+      if (key === 'pyongyang' && corner === 'red') assert.ok(wing / played[corner].length <= 0.45 && wing === 13, `${key} ${corner} wing ${wing} of ${played[corner].length}`);
       else if (wing && key !== 'rebellion') assert.ok(wing / played[corner].length <= 0.3 && wing >= 6 && wing <= 10, `${key} ${corner} wing ${wing} of ${played[corner].length}`);
     }
   }

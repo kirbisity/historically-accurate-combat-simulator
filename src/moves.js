@@ -2131,6 +2131,25 @@ export const STYLES = {
     plans: { pressure: 1.3, brawler: 1.1, counter: 0.6, outboxer: 0.4 },
     pressure: 0.25,
   },
+  // The English archer's lead maul, drawn from his belt once the bow is let fall (no shield): the heavy mallet swung overhead
+  // and from the side at men down in the mud. A kit's sidearm (loadout.js KIT_ARMS.archer), with no character of its own in
+  // the menus (`hidden`).
+  maul: {
+    label: 'Lead maul', hidden: true, weapon: 'maul', fallback: 'mix',
+    cadence: { work: 1, move: 0.85, burst: 0.55, mobility: 0.45 },
+    stance: { blade: 0.45, crouch: 0.06, width: 1.15, lean: 0.12, guardHeight: 0 },
+    weaponGuard: { hand: [0.1, 0.66, -0.14], dir: [0.45, 0.88, 0] },
+    idle: { bounce: 0.2, sway: 0.5, rock: 0.35 },
+    attacks: { maceOverhead: 0.6, maceSide: 0.4 },
+    combos: { 'maceSide maceOverhead': 0.6, 'maceOverhead maceSide': 0.4 },
+    comboChance: 0.35,
+    tempo: 1.35,
+    defences: { weaponBlock: 0.3, stepBack: 0.5, slip: 0.2 },
+    defendChance: 0.5,
+    headMovement: 0.1,
+    plans: { pressure: 1.3, brawler: 1.1, counter: 0.6, outboxer: 0.4 },
+    pressure: 0.25,
+  },
   // Scissor: in scale and a smooth helmet, the left arm cased in a steel
   // tube ending in a crescent blade that parries and slashes, the gladius in the right.
   scissor: {
@@ -2373,6 +2392,16 @@ STYLES.jinLance = { ...STYLES.bayaraLance, label: 'Jin heavy spear' };
 // hand, STYLES.spear: the user's call, 2026-11-09.)
 // (`ratedAs`: rated as the war spear he fought with, roster.js ratingOf, until tools/ratings.js is next run.)
 STYLES.mingLance = { ...STYLES.bayaraLance, label: 'Ming cavalry spear', ratedAs: 'spear' };
+// The Han armoured horseman with his long spear (矛, mao; the ji, 戟, the same length with a side blade, fought the same way
+// from the saddle): Wei Qing's and Huo Qubing's heavy horse rode into the Xiongnu with it. Held in both hands and driven home
+// at the gallop with the horse's weight behind it, as the cataphract's kontos was, no stirrups needed for that; kept at the
+// point after; on foot, the war spear's thrusts. The shaft and head the horseman's qiang's (WEAPONS.manchuLance: ~2.9 m);
+// losing it, the sword at his side (his kit's sidearm).
+STYLES.hanLance = { ...STYLES.mingLance, label: 'Han cavalry spear' };
+// The Han dao-and-shield man (刀盾手): the ring-pommel dao (WEAPONS.huandao) and the tall lacquered shield (SHIELDS.hanShield)
+// held square before him: cut over its rim and behind it, the shield taking what comes. The late Roman's sword-and-oval
+// shield guard (the shield held a little lower and further out than a small round one: it covers shoulder to knee).
+STYLES.hanDaoShield = { ...STYLES.swordShield, label: 'Han dao and shield', weapon: 'huandao', shield: 'hanShield', shieldGuard: [0.32, 0.6, 0.08], ratedAs: 'swordShield' };
 // The wolf-tooth mace alone (his sidearm, drawn once the spear is lost): the mace and buckler's blows, its guard the haft
 // across as the flanged mace's alone (STYLES.mace), no shield to block with.
 STYLES.langya = { ...STYLES.langyaShield, label: 'Wolf-tooth mace', hidden: true, shield: undefined, shieldGuard: undefined, defences: { weaponBlock: 0.45, stepBack: 0.55 } };

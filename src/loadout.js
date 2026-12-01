@@ -18,9 +18,9 @@ import { WEAPONS } from './weapons.js';
 // How each weapon that can be carried is carried: in a scabbard at the left hip (`sword`, drawn with its sheath: wardrobe.js),
 // in a sheath at the belt (`dagger`), or hung by a loop (`hung`: a mace, a baton, a club through the belt).
 export const CARRY = {
-  sword: ['longsword', 'armingSword', 'katana', 'wakizashi', 'shortSword', 'espada', 'rapier', 'saber', 'kilij', 'yatagan', 'dao', 'changdao', 'jian', 'sayf', 'spatha', 'gladius', 'sica'],
+  sword: ['longsword', 'armingSword', 'katana', 'wakizashi', 'shortSword', 'espada', 'rapier', 'saber', 'kilij', 'yatagan', 'dao', 'changdao', 'huandao', 'jian', 'sayf', 'spatha', 'gladius', 'sica'],
   dagger: ['dagger', 'knife'],
-  hung: ['flangedMace', 'langya', 'baton', 'macuahuitl', 'clava', 'champi'],
+  hung: ['flangedMace', 'langya', 'baton', 'macuahuitl', 'clava', 'champi', 'maul'],
 };
 const CARRIED = Object.fromEntries(Object.entries(CARRY).flatMap(([how, kinds]) => kinds.map((kind) => [kind, how])));
 
@@ -53,7 +53,8 @@ export const KIT_ARMS = {
   footman: { second: ['shortSword', 'dagger', 'armingSword'], sword: 'shortSword', short: 'dagger' },
   // The Landsknecht: his Katzbalger (the short sword's figures) and a dagger at the belt.
   landsknecht: { second: ['shortSword', 'dagger'], sword: 'shortSword', short: 'dagger' },
-  archer: { second: ['shortSword', 'dagger'], sword: 'shortSword', short: 'dagger' },
+  // The English archer: his falchion or short sword, a dagger, or the lead maul he drove his stake in with.
+  archer: { second: ['shortSword', 'dagger', 'maul'], sword: 'shortSword', short: 'dagger' },
   forger: { second: ['dagger', 'shortSword'], sword: 'shortSword', short: 'dagger' },
   levy: { second: ['dagger', 'shortSword'], sword: 'shortSword', short: 'dagger' },
   conquistadorPlate: { second: ['espada', 'dagger', 'rapier'], sword: 'espada', short: 'dagger', third: ['flangedMace', 'espada'] },
@@ -153,8 +154,8 @@ export const KIT_FIRST = {
   bayara: ['bayaraLance', 'bayaraBow', 'dao', 'guandao'],
   guanYu: ['guanYu', 'dao'],
   ironPagoda: ['jinLance', 'langya', 'langyaShield'],
-  hanSoldier: ['nu', 'jian', 'spear'],
-  hanCavalry: ['jian', 'spear', 'nu'],
+  hanSoldier: ['nu', 'hanDaoShield', 'jian', 'spear'],
+  hanCavalry: ['hanLance', 'jian', 'spear', 'nu'],
   mingIronLamellar: ['saber', 'mingLance', 'mingBow', 'dao'],
   wokou: ['dao', 'katana', 'spear', 'matchlock'],
   wokouArmoured: ['katana', 'dao', 'yari', 'matchlock'],

@@ -55,8 +55,10 @@ test('the three levels: their peoples, no side over the setup screen\'s cap, the
     assert.equal(level.scene, key);
   }
   const mobei = SCENARIOS.mobei.cast(seededRandom(1));
-  assert.ok(mobei.red.filter((man) => man.style === 'nu').length >= 20, 'Han crossbowmen');
-  assert.ok(mobei.red.some((man) => man.mounted), 'Han horse');
+  assert.ok(mobei.red.filter((man) => man.style === 'nu').length >= 8, 'Han crossbowmen');
+  assert.ok(mobei.red.filter((man) => man.style === 'hanDaoShield').length >= 8, 'Han shield bearers before them');
+  assert.ok(mobei.red.some((man) => man.mounted && man.style === 'hanLance'), 'Han armoured lancers');
+  assert.ok(mobei.red.filter((man) => man.mounted).length >= mobei.red.length * 0.4, 'horse-heavy: a cavalry battle');
   assert.ok(mobei.blue.every((man) => man.mounted && man.outfit.kind === 'xiongnu'), 'the Xiongnu all ride');
   assert.ok(mobei.blue.filter((man) => man.style === 'steppeBow').length > mobei.blue.length * 0.8, 'nearly all horse archers');
   const carrhae = SCENARIOS.carrhae.cast(seededRandom(1));

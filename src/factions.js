@@ -221,7 +221,7 @@ export const POLITIES = {
     theme: { main: 'han' }, standard: '#9a1a1a',
     blurb: { en: 'The Han: Li Ling\'s crossbowmen against the Xiongnu, the horse of Mobei, and Guan Yu at the dynasty\'s end.', zh: '汉：李陵对匈奴的弩手，漠北之战的骑兵，还有汉末的关羽。' },
     periods: [
-      { key: 'han', label: 'Han', years: '206 BC–AD 220', units: ['hanCrossbow', 'guanYu'], armies: ['han'], general: { army: 'han', rank: 'horse', style: 'dao' }, retainer: { army: 'han', rank: 'horse', style: 'spear' } },
+      { key: 'han', label: 'Han', years: '206 BC–AD 220', units: ['hanCrossbow', 'hanShield', 'hanLancer', 'guanYu'], armies: ['han'], general: { army: 'han', rank: 'horse', style: 'dao' }, retainer: { army: 'han', rank: 'horse', style: 'spear' } },
     ],
   },
 

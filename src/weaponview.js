@@ -1212,23 +1212,31 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       break;
     }
     // (The Qi family's long sabre, changdao, is drawn as the dao is, at its own length and with its long two-hand grip.)
+    // (The Han ring-pommel dao, huandao, is drawn as the dao is: its straight blade, a small iron guard, the big iron ring for
+    // a pommel and no tassel.)
+    case 'huandao':
     case 'changdao':
     case 'dao': {
       // A willow-leaf sabre: a gentle curve to the point, a round guard, a
       // cord-wrapped grip and a red tassel from the pommel ring. Held, as a
       // sabre is, with its edge (and the curve's outside) away from the
       // wrist's top: the blade turned half round the grip from the katana's.
-      const sabre = bladeMesh(bladeGeometry(0.04, spec.length - 0.04, 0.036, 0.007, 0.14, (y) => -spec.curve * ((y - 0.04) / (spec.length - 0.04)) ** 2), polished);
+      const han = kind === 'huandao';
+      const sabre = bladeMesh(bladeGeometry(0.04, spec.length - 0.04, han ? 0.032 : 0.036, 0.007, 0.14, (y) => -spec.curve * ((y - 0.04) / (spec.length - 0.04)) ** 2), polished);
       sabre.rotation.y = Math.PI;
       group.add(sabre);
-      const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.01, 18), brass);
+      const fittings = han ? steelMaterial(envMap, { vertexColors: false, color: 0x55585e, roughness: 0.5 }) : brass;
+      const guard = new THREE.Mesh(han ? new THREE.BoxGeometry(0.06, 0.012, 0.026) : new THREE.CylinderGeometry(0.045, 0.045, 0.01, 18), fittings);
       guard.position.y = 0.028;
       const grip = cylinder(0.016, 0.017, -spec.handle + 0.02, 0.022, surface(0x3a1a14, { roughness: 0.8 }));
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 12), brass);
-      ring.position.y = -spec.handle;
-      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 8), surface(0xb3161b, { roughness: 0.9 }));
-      tassel.position.y = -spec.handle - 0.06;
-      group.add(guard, grip, ring, tassel);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(han ? 0.026 : 0.018, han ? 0.006 : 0.005, 6, 12), fittings);
+      ring.position.y = -spec.handle - (han ? 0.018 : 0);
+      group.add(guard, grip, ring);
+      if (!han) {
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 8), surface(0xb3161b, { roughness: 0.9 }));
+        tassel.position.y = -spec.handle - 0.06;
+        group.add(tassel);
+      }
       break;
     }
     case 'langya':
@@ -1288,6 +1296,17 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
         spike.rotation.set(0, -angle, -Math.PI / 2);
         group.add(spike);
       }
+      break;
+    }
+    case 'maul': {
+      // The English archer's mallet: an ash haft, a leather-bound grip, and across its end a block of dull cast lead.
+      const lead = steelMaterial(envMap, { vertexColors: false, color: 0x6a6d72, roughness: 0.7 });
+      group.add(cylinder(0.014, 0.016, -spec.handle, spec.length - spec.radius, wood, 8));
+      group.add(cylinder(0.017, 0.017, -spec.handle, 0.0, leather, 8));
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(spec.radius * 0.8, spec.radius * 0.8, 0.13, 10), lead);
+      head.position.y = spec.length - spec.radius * 0.8;
+      head.rotation.z = Math.PI / 2;
+      group.add(head);
       break;
     }
     case 'kilij': {

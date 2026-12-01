@@ -9,7 +9,7 @@ import { createWorld, seededRandom } from './physics.js';
 import { STYLES } from './moves.js';
 import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
-import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
+import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, qingGeneral, qingMan } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
@@ -94,17 +94,20 @@ function sekigaharaSide(random, army, colours) {
 }
 
 // Pyongyang, 1593: the Ming army storms the city held by Konishi
-// Yukinaga. Nineteen Ming foot and forty Japanese (and three Japanese horse); the Ming regulars
-// only — brigandine and elite — led by an elite with the guandao; gun and bow
-// men behind on both sides. Li Rusong's Liaodong horse ride with them (below):
-// the Ming came south with the northern cavalry the Japanese did not have; here
-// the Japanese hold the city with more men than the Ming bring to this part of the wall.
+// Yukinaga. Thirty-seven a side: twenty-four Ming foot and thirteen horse, thirty-four Japanese foot and three horse; the
+// Ming regulars only — brigandine and elite — led by an elite with the guandao; gun and bow men behind on both sides. Li
+// Rusong's Liaodong horse ride with them (below): the Ming came south with the northern cavalry the Japanese did not have.
+// The Ming brought far more men to Pyongyang (some 40,000 with the Koreans, against Konishi's ~15,000), but a breach, a
+// gate or a street takes only so many abreast, and the larger army could not bring all of its men to bear at the wall: so
+// as many of each where the lines meet. (Was thirty Ming against forty-three Japanese, the Japanese holding the city with
+// more men than the Ming brought to that part of the wall; even now, each side's mix kept in proportion: the user's call,
+// 2026-11-30.)
 // (With them some of the southern infantry, Qi Jiguang's drilled Zhejiang men who came with Song Yingchang and stormed the
 // walls beside the northern troops: the user's call, 2026-11-19.)
 const PYONGYANG_MING = {
-  elite: { guandao: 2, threeEyed: 1 },
-  brigandine: { swordShield: 5, spear: 4, matchlock: 3 },
-  eliteInfantry: { langxian: 1, swordShield: 2, matchlock: 1 },
+  elite: { guandao: 3, threeEyed: 1 },
+  brigandine: { swordShield: 6, spear: 5, matchlock: 4 },
+  eliteInfantry: { langxian: 1, swordShield: 3, matchlock: 1 },
 };
 // Each rank's men as made (cast.js mingSoldier): the southern infantry in their own kit and build.
 const PYONGYANG_MING_RANK = { eliteInfantry: { people: 'qi', design: 0 } };
@@ -112,14 +115,14 @@ const PYONGYANG_MING_RANK = { eliteInfantry: { people: 'qi', design: 0 } };
 // (Guns more, bows fewer: Konishi's men held the walls with the teppō, the Korean and Ming accounts of 1592-93 full of its
 // volleys and few of arrows; was 13 guns and 8 bows: the user's call, 2026-11-19.)
 const PYONGYANG_JAPANESE = {
-  samurai: { katana: 4, naginata: 1, spear: 1 },
-  ashigaru: { spear: 17, matchlock: 14, archerYumi: 3 },
+  samurai: { katana: 3, naginata: 1, spear: 1 },
+  ashigaru: { spear: 14, matchlock: 12, archerYumi: 3 },
 };
 // (A few guns fewer, and a few mounted samurai: the Japanese had horse, if far less of it than the Ming; was 18 guns and no
 // horse: the user's call, 2026-11-19.)
 const PYONGYANG_JAPANESE_HORSE = { spear: 2, katana: 1 };
 // The Ming horse: northern heavy cavalry, sabres and spears with a few three-eyed guns; the Japanese had none in the field.
-const PYONGYANG_HORSE = { dao: 4, spear: 5, threeEyed: 2 };
+const PYONGYANG_HORSE = { dao: 5, spear: 6, threeEyed: 2 };
 
 /** Blades and polearms first (the front ranks), bows and guns last. */
 // Where the bows and guns open a battle: in the front rows, shooting, the
@@ -602,13 +605,23 @@ function hollowSquare({ sides, spacing }) {
 // at a hundred paces), sent his horse out against the Xiongnu's, fought until
 // dusk and a sandstorm, and sent wings round both flanks: the chanyu broke away
 // north with a few hundred, and the Han took or killed nineteen thousand
-// (Shiji 111). Here: Wei Qing's crossbowmen in iron lamellar, drawn up at the
-// floor's end (no wagons are drawn: the Han stand on the open Gobi), and his
-// horse on both flanks, sabre, spear and bow; against the Xiongnu, every man
-// of them a horse archer in felt and leather, a few with the spear.
+// (Shiji 111). Wei Qing's own column met the chanyu's main body; Huo Qubing's,
+// all horse, rode further east. Here: Wei Qing's foot at the floor's end (no
+// wagons are drawn: the Han stand on the open Gobi), a front of dao-and-shield
+// men in iron lamellar with the crossbowmen in the intervals behind them,
+// shooting through the gaps between the shields; on both flanks his horse, the
+// armoured lancers with the long spear first, then sabre and bow; against them
+// the Xiongnu, every man of them a horse archer in felt and leather, a few with
+// the spear.
 const MOBEI = {
-  crossbow: 23,
-  horse: { dao: 4, spear: 4, steppeBow: 3 },
+  // The foot: a front of shields, each before a gap in the crossbowmen's rank one row behind (checkered, so every
+  // crossbow has a lane between the shields), `interval` m from man to man in each rank.
+  shield: 9,
+  crossbow: 10,
+  interval: 1.9,
+  // The horse, nearly half the side (Mobei was fought by cavalry armies): the lancers in the wings' front ranks.
+  lancer: 8,
+  horse: { dao: 3, steppeBow: 4 },
   xiongnu: { steppeBow: 32, spear: 3 },
   arena: { halfX: 60, halfZ: 38 },
   // The crossbowmen's front this far (m) from the middle, ten to a rank; the Xiongnu's first riders this far on the other side.
@@ -681,7 +694,11 @@ const RHODES = {
   hospitallers: { knight: { longsword: 6, warhammer: 2 }, sergeant: { spear: 4, matchlock: 3 } },
   // The whole army was a hundred thousand, but a breach is narrow: these are the men of one wave who reach the defenders.
   // (Nearly three to each of the Order's men; was 17: the user's call, 2026-11-23.)
-  ottomans: { heavy: { maceShield: 5, kilijShield: 2 }, janissary: { yatagan: 10, matchlock: 8 }, azap: { spear: 10, steppeBow: 7 } },
+  // Most of a wave the azaps: levied peasant foot, a tunic and an iron cap, the spear or the bow, the kılıç at the belt,
+  // sent at the breaches first and spent there as the sultans' assaults spent them (at Rhodes as at Constantinople); a
+  // smaller core of Janissaries and heavy men in mail-and-plate behind and among them. (Two in three azaps; was seventeen
+  // azaps, eighteen Janissaries and seven heavy men: the user's call, 2026-11-30.)
+  ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 6, matchlock: 4 }, azap: { spear: 17, steppeBow: 11 } },
 };
 
 /**
@@ -729,7 +746,11 @@ export const ARMIES = {
     label: 'The Han army',
     ranks: {
       crossbow: { label: 'Crossbowman', kinds: ['hanSoldier'], styles: ['nu'], make: (random) => drilledSoldier(PRESETS.hanCrossbow, random) },
+      // The dao-and-shield men who stood before the crossbows (cast.js hanShieldman).
+      shield: { label: 'Shield bearer', kinds: ['hanSoldier'], styles: ['hanDaoShield'], make: (random) => hanShieldman(random) },
       horse: { label: 'Han horse', kinds: ['hanCavalry'], mounted: true, styles: ['dao', 'spear', 'steppeBow'], make: (random, style) => hanHorseman(random, style) },
+      // The armoured horse with the long spear (STYLES.hanLance), driven home at the gallop.
+      lancer: { label: 'Armoured lancer', kinds: ['hanCavalry'], mounted: true, styles: ['hanLance'], make: (random) => hanHorseman(random, 'hanLance') },
     },
   },
   lords: {
@@ -1027,8 +1048,12 @@ const AGINCOURT = {
   // sinking at every step. Here 55 m of it (the floor's length, `front.french`): as long as a battle can be drawn.
   arena: { halfX: 50, halfZ: 11.5 },
   // Thirty-five: thirty archers and five men-at-arms (the war hammer stands for the poleaxe): six archers to a man-at-arms,
-  // as the host had five or six.
-  english: { archer: 30, men: { longsword: 3, warhammer: 2 } },
+  // as the host had five or six. The men-at-arms most with the poleaxe, the English man-at-arms' weapon on foot (was three
+  // swords and two: the user's call, 2026-11-30). Of the archers, two in five (`maul`) carry the lead maul they drove the
+  // stakes in with at their belts in place of the falchion (WEAPONS.maul): the mallets were the company's, not every man's;
+  // the archers who went in among the French in the mud did it with these, hatchets and swords. Spread through both wings and
+  // every rank (`maulEvery`: the first `maul` of every five, in cast order).
+  english: { archer: 30, men: { longsword: 1, warhammer: 4 }, maul: 2, maulEvery: 5 },
   // Thirty-five: twenty-eight men-at-arms on foot, three lances on the wings (the cavalry wings were ~1,000 of the host,
   // and fewer mounted when the charge went in), four crossbowmen behind. Of the men-at-arms, the knights and esquires
   // in full harness (`foot`) and the men of their retinues in what a lesser man-at-arms had in 1415, a brigandine or a
@@ -1074,6 +1099,12 @@ function agincourtLayout() {
     layout.push([men.rows[row] ?? row * 1.2, ((index % men.perRow) - (men.perRow - 1) / 2) * men.every]);
   }
   return layout;
+}
+
+/** Agincourt's archers: the longbow, a share with the lead maul at the belt (AGINCOURT.english `maul`), the rest the falchion. */
+function agincourtArchers(random) {
+  const { archer, maul, maulEvery } = AGINCOURT.english;
+  return company({ longbow: archer }, (style) => englishArcher(random, style)).map((man, index) => (index % maulEvery < maul ? { ...man, arms: { second: 'maul' } } : man));
 }
 
 /** Agincourt's works: the mud over the whole field, the woods closing it in, the stakes before the archers. */
@@ -1173,7 +1204,7 @@ const AGINCOURT_LEVEL = {
   },
   cast: (random) => ({
     red: [...company(AGINCOURT.french.foot, (style) => frenchKnight(random, style)), ...company(AGINCOURT.french.retinue, (style) => frenchFoot(random, style)), ...company({ crossbow: AGINCOURT.french.crossbow }, (style) => frenchFoot(random, style)), ...company(AGINCOURT.french.horse, (style) => frenchKnight(random, style, { mounted: true }))],
-    blue: [...company({ longbow: AGINCOURT.english.archer }, (style) => englishArcher(random, style)), ...company(AGINCOURT.english.men, (style) => englishManAtArms(random, style))],
+    blue: [...agincourtArchers(random), ...company(AGINCOURT.english.men, (style) => englishManAtArms(random, style))],
   }),
   armies: { red: ['france1415'], blue: ['england'] },
   fighters: [],
@@ -1394,22 +1425,27 @@ export const SCENARIOS = {
   mobei: {
     title: 'Mobei',
     place: 'North of the Gobi · 119 BC',
-    blurb: { en: "Wei Qing has crossed the desert to the chanyu's own ground. Twenty-three Han crossbowmen in iron lamellar stand at the edge of the plain, his horse — sabre, spear and bow — on both flanks; against them come thirty-five Xiongnu, every man a horse archer in felt and leather, riding in to shoot and wheeling away.", zh: '卫青穿过大漠，打到了单于的家门口。二十三名汉军弩手身披铁札甲，列在平原边上，两翼是刀、枪、弓骑；迎面来的是三十五个匈奴人，个个是穿毡裹皮的骑射手，冲上来放一轮箭，拨马就走。' },
+    blurb: { en: "Wei Qing has crossed the desert to the chanyu's own ground. His foot stand at the edge of the plain, nine dao-and-shield men in iron lamellar before ten crossbowmen who shoot through the gaps between the shields; on both flanks his horse, armoured lancers with the long spear in front, sabre and bow behind; against them come thirty-five Xiongnu, every man a horse archer in felt and leather, riding in to shoot and wheeling away.", zh: '卫青穿过大漠，打到了单于的家门口。他的步兵列在平原边上：九名身披铁札甲的刀盾手在前，十名弩手在后，从盾牌之间的空隙放弩；两翼是他的骑兵，持长矛的甲骑在前，刀骑、弓骑在后；迎面来的是三十五个匈奴人，个个是穿毡裹皮的骑射手，冲上来放一轮箭，拨马就走。' },
     scene: 'mobei',
     arena: MOBEI.arena,
     spread: 1,
     camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
-    roster: { en: 'Twenty-three Han crossbowmen and eleven horse · thirty-five Xiongnu horsemen', zh: '汉军弩手二十三人、骑兵十一人 · 匈奴骑兵三十五人' },
-    // The crossbowmen ten to a rank at the floor's end, the horse on both flanks; the Xiongnu a loose mass of riders.
+    roster: { en: 'Nine Han shield bearers, ten crossbowmen and fifteen horse · thirty-five Xiongnu horsemen', zh: '汉军刀盾手九人、弩手十人、骑兵十五人 · 匈奴骑兵三十五人' },
+    // The shields in front, the crossbowmen in the intervals behind them (`layout`), the horse on both flanks; the Xiongnu a loose mass of riders.
     formation: {
-      red: { front: MOBEI.hanFront, facing: 'ahead', spacing: LEGION.ranks.spacing, rowSpacing: LEGION.ranks.rowSpacing, perRow: LEGION.ranks.perRow, wings: { back: 0 } },
+      red: {
+        front: MOBEI.hanFront, facing: 'ahead', wings: { back: 0 },
+        layout: [...block(MOBEI.shield, { perRow: MOBEI.shield, spacing: MOBEI.interval, rowSpacing: LEGION.ranks.rowSpacing }), ...block(MOBEI.crossbow, { back: LEGION.ranks.rowSpacing, perRow: MOBEI.crossbow, spacing: MOBEI.interval, rowSpacing: LEGION.ranks.rowSpacing })],
+      },
       blue: { front: MOBEI.xiongnuFront, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose },
     },
     cast: (random) => {
-      const crossbowmen = Array.from({ length: MOBEI.crossbow }, (_, index) => drilledSoldier(PRESETS.hanCrossbow, random, index === Math.floor(LEGION.ranks.perRow / 2) ? { name: 'Wei Qing' } : {}));
+      const shields = Array.from({ length: MOBEI.shield }, () => hanShieldman(random));
+      const crossbowmen = Array.from({ length: MOBEI.crossbow }, (_, index) => drilledSoldier(PRESETS.hanCrossbow, random, index === Math.floor(MOBEI.crossbow / 2) ? { name: 'Wei Qing' } : {}));
+      const lancers = Array.from({ length: MOBEI.lancer }, () => hanHorseman(random, 'hanLance'));
       const xiongnu = company(MOBEI.xiongnu, (style) => xiongnuRider(random, style));
       xiongnu[0] = { ...xiongnu[0], name: 'Yizhixie' };
-      return { red: [...crossbowmen, ...company(MOBEI.horse, (style) => hanHorseman(random, style))], blue: xiongnu };
+      return { red: [...shields, ...crossbowmen, ...lancers, ...company(MOBEI.horse, (style) => hanHorseman(random, style))], blue: xiongnu };
     },
     armies: { red: ['han'], blue: ['xiongnu'] },
     fighters: [],
@@ -1540,7 +1576,7 @@ export const SCENARIOS = {
   pyongyang: {
     title: 'Pyongyang',
     place: 'Pyongyang, Joseon · 8 February 1593',
-    blurb: { en: 'The Ming army retakes the city from the Japanese. Nineteen Ming foot — elites in plated brigandine with guandao and guns, brigandine men with sword and shield, spear and gun, and a few of the drilled southern infantry with the wolf-brush spear — and eleven of Li Rusong\'s horsemen in iron lamellar on the flank, against forty Japanese samurai and ashigaru and three mounted samurai.', zh: '明军从日军手里夺回平壤。明军步卒十九人——精锐披钉甲，使大刀、放火铳；布面甲兵持刀牌、长枪、鸟铳；还有几名操练有素的南兵，持狼筅——侧翼是李如松的十一名铁札甲骑兵，对阵日本武士和足轻四十人，另有骑马武士三人。' },
+    blurb: { en: 'The Ming army retakes the city from the Japanese. Twenty-four Ming foot — elites in plated brigandine with guandao and guns, brigandine men with sword and shield, spear and gun, and a few of the drilled southern infantry with the wolf-brush spear — and thirteen of Li Rusong\'s horsemen in iron lamellar on the flank, against thirty-four Japanese samurai and ashigaru and three mounted samurai.', zh: '明军从日军手里夺回平壤。明军步卒二十四人——精锐披钉甲，使大刀、放火铳；布面甲兵持刀牌、长枪、鸟铳；还有几名操练有素的南兵，持狼筅——侧翼是李如松的十三名铁札甲骑兵，对阵日本武士和足轻三十四人，另有骑马武士三人。' },
     // Fought in the town (places/pyongyang-city.js PY_TOWN_FIGHT): on the broad street where the market street crosses it,
     // the Ming come on from the west gate quarter they broke into, the Japanese out through their barricade's gateway
     // before the governor's quarter to throw them back; a junction 20 m wide between the yard walls, the houses solid
@@ -1550,7 +1586,7 @@ export const SCENARIOS = {
     climate: 'pyongyang',
     arena: { halfX: 14, halfZ: 9, get terrain() { return pyongyangTownTerrain(); } },
     camera: { yaw: -0.5, pitch: 0.42, distance: 15, maxDistance: 19 },
-    roster: { en: 'Thirty Ming (eleven on horse) · forty-three Japanese (three on horse)', zh: '明军三十人（十一骑） · 日军四十三人（三骑）' },
+    roster: { en: 'Thirty-seven Ming (thirteen on horse) · thirty-seven Japanese (three on horse)', zh: '明军三十七人（十三骑） · 日军三十七人（三骑）' },
     formation: { red: { front: 5, spacing: 1.3, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.3 }, blue: { front: 5, spacing: 1.3, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.3 } },
     cast: (random) => pyongyangSides(random),
     wings: {
@@ -1665,7 +1701,7 @@ export const SCENARIOS = {
   rhodes: {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',
-    blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet the Janissaries with yatagan and gun, the azaps' spears and bows, and heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面是挥弯刀、放火枪的耶尼切里，阿扎普的长矛和弓，和披锁子连板甲的重兵。' },
+    blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet a wave of azaps, levied foot in tunics and iron caps with spear and bow, and behind them a core of Janissaries with yatagan and gun and a few heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面先涌上来一波阿扎普，征来的步卒，穿布袍、戴铁盔，拿长矛和弓；后面是挥弯刀、放火枪的耶尼切里骨干，和几个披锁子连板甲的重兵。' },
     scene: 'coastFort',
     arena: { halfX: 15, halfZ: 10 },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },

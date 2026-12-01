@@ -39,6 +39,8 @@ export const NAMES_PEOPLE = {
   'Guangxi Brave': '广西勇',
   'Iron Pagoda': '铁浮屠',
   'Han Crossbowman': '汉军弩手',
+  'Han Shield Bearer': '汉军刀盾手',
+  'Han Armoured Lancer': '汉军甲骑',
   'Wuxia Swordsman': '武侠剑客',
   'Sword Saint': '剑圣',
   'Christian Daimyō': '切支丹大名',

@@ -100,6 +100,8 @@ export const NAMES_BATTLES = {
   'Auxiliary horse': '辅助骑兵',
   'Crossbowman': '弩手',
   'Han horse': '汉骑',
+  'Shield bearer': '刀盾手',
+  'Armoured lancer': '甲骑长矛手',
   'Knight, mounted': '骑士（骑马）',
   'Knight': '骑士',
   'Foot soldier': '步卒',
