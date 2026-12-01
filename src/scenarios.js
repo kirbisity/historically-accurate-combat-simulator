@@ -142,8 +142,8 @@ function pyongyangSides(random) {
   const red = shootersBehind(ming);
   const blue = shootersBehind(japanese);
   // Led by the two commanders: Li Rusong for the Ming, Konishi Yukinaga in the city.
-  red[0] = { ...red[0], name: 'Li Rusong' };
-  blue[0] = { ...blue[0], name: 'Konishi Yukinaga' };
+  red[0] = { ...red[0], name: 'Li Rusong', leads: true };
+  blue[0] = { ...blue[0], name: 'Konishi Yukinaga', leads: true };
   return { red, blue };
 }
 
@@ -178,9 +178,9 @@ function sarhuSides(random) {
   for (const [rank, styles] of Object.entries(SARHU.ming)) for (const [style, count] of Object.entries(styles)) for (let index = 0; index < count; index += 1) ming.push(mingSoldier(random, style, rank, { people: SARHU_MING }));
   const banners = shootersBehind(company(SARHU.banners, (style) => bannerman(random, style)));
   const red = shootersBehind(ming);
-  red[0] = { ...red[0], name: 'Du Song' };
+  red[0] = { ...red[0], name: 'Du Song', leads: true };
   // Nurhaci under his own banner, the Plain Yellow (the kit's first design), sixty that spring.
-  banners[0] = { ...bannerman(random, banners[0].style, 'banner', { design: 0 }), name: 'Nurhaci', age: 60 };
+  banners[0] = { ...bannerman(random, banners[0].style, 'banner', { design: 0 }), name: 'Nurhaci', age: 60, leads: true };
   return { red, blue: banners };
 }
 
@@ -208,7 +208,7 @@ function nanjingSides(random) {
   const army = [];
   for (const [rank, styles] of Object.entries(NANJING.koxinga)) for (const [style, count] of Object.entries(styles)) for (let index = 0; index < count; index += 1) army.push(mingSoldier(random, style, rank, { people: 'mingSouth' }));
   const red = shootersBehind(army);
-  red[0] = { ...red[0], name: 'Gan Hui' };
+  red[0] = { ...red[0], name: 'Gan Hui', leads: true };
   return { red, blue: shootersBehind(company(NANJING.banners, (style) => bannerman(random, style))) };
 }
 
@@ -1442,9 +1442,11 @@ export const SCENARIOS = {
     cast: (random) => {
       const shields = Array.from({ length: MOBEI.shield }, () => hanShieldman(random));
       const crossbowmen = Array.from({ length: MOBEI.crossbow }, (_, index) => drilledSoldier(PRESETS.hanCrossbow, random, index === Math.floor(MOBEI.crossbow / 2) ? { name: 'Wei Qing' } : {}));
+      // (Each named commander leads his side, `leads`: its general, wherever he stands in its order; sidegeneral.js.)
+      crossbowmen[Math.floor(MOBEI.crossbow / 2)].leads = true;
       const lancers = Array.from({ length: MOBEI.lancer }, () => hanHorseman(random, 'hanLance'));
       const xiongnu = company(MOBEI.xiongnu, (style) => xiongnuRider(random, style));
-      xiongnu[0] = { ...xiongnu[0], name: 'Yizhixie' };
+      xiongnu[0] = { ...xiongnu[0], name: 'Yizhixie', leads: true };
       return { red: [...shields, ...crossbowmen, ...lancers, ...company(MOBEI.horse, (style) => hanHorseman(random, style))], blue: xiongnu };
     },
     armies: { red: ['han'], blue: ['xiongnu'] },
@@ -1466,8 +1468,9 @@ export const SCENARIOS = {
     },
     cast: (random) => {
       const parthians = [...company(CARRHAE.parthians.archer, (style) => parthianRider(random, style, 'archer')), ...company(CARRHAE.parthians.cataphract, (style) => parthianRider(random, style, 'cataphract'))];
-      parthians[CARRHAE.parthians.archer.steppeBow] = { ...parthians[CARRHAE.parthians.archer.steppeBow], name: 'Surena' };
+      parthians[CARRHAE.parthians.archer.steppeBow] = { ...parthians[CARRHAE.parthians.archer.steppeBow], name: 'Surena', leads: true };
       const legion = Array.from({ length: CARRHAE.legionaries }, (_, index) => republicanLegionary(random, index === 0 ? { name: 'Marcus Licinius Crassus' } : {}));
+      legion[0].leads = true;
       const gauls = company(CARRHAE.gauls, (style) => gallicHorseman(random, style));
       gauls[0] = { ...gauls[0], name: 'Publius Licinius Crassus' };
       return { red: [...legion, ...gauls], blue: parthians };
@@ -1500,12 +1503,12 @@ export const SCENARIOS = {
     },
     cast: (random) => {
       const romans = company(CATALAUNIAN.romans, (style) => lateRomanSoldier(random, style));
-      romans[0] = { ...romans[0], name: 'Flavius Aetius' };
+      romans[0] = { ...romans[0], name: 'Flavius Aetius', leads: true };
       const horse = company(CATALAUNIAN.visigothHorse, (style) => gothWarrior(random, style, 'noble', { mounted: true }));
       horse[0] = { ...horse[0], name: 'Theoderic' };
       horse[1] = { ...horse[1], name: 'Thorismund' };
       const nobles = company(CATALAUNIAN.huns.noble, (style) => hunRider(random, style, 'noble'));
-      nobles[0] = { ...nobles[0], name: 'Attila' };
+      nobles[0] = { ...nobles[0], name: 'Attila', leads: true };
       return {
         red: [...romans, ...company(CATALAUNIAN.archers, (style) => lateRomanSoldier(random, style)), ...company(CATALAUNIAN.visigoths, (style) => gothWarrior(random, style)), ...horse],
         blue: [...nobles, ...company(CATALAUNIAN.huns.rider, (style) => hunRider(random, style)), ...company(CATALAUNIAN.germans, (style) => gothWarrior(random, style))],

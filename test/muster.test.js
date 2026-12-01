@@ -81,10 +81,14 @@ test('every formation draws a side up inside its own zone, the riders on its fla
       const places = drawUp(level, corner, cast[corner], 'level');
       const men = world.fighters.filter((fighter) => fighter.corner === corner);
       const slack = 2 * (level.formation[corner].loose ?? 0) + 0.05;
+      // (Its general stands at the middle of its rear instead, physics.js rearGeneral; where the floor has no room there, the
+      // man nearest that spot gives him his place and stands in the general's.)
+      const general = men.findIndex((fighter) => fighter.id === world.standards?.[corner]?.leader);
       men.forEach((fighter, index) => {
-        if (fighter.mount) return;
+        if (fighter.mount || index === general) return;
         const [x, z] = spot(fighter);
-        assert.ok(Math.abs(x - places[index][0]) < slack && Math.abs(z - places[index][1]) < slack, `${key} ${corner} #${index}: drawn up at ${places[index].map((v) => v.toFixed(2))}, stands at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+        const near = (place) => Math.abs(x - place[0]) < slack && Math.abs(z - place[1]) < slack;
+        assert.ok(near(places[index]) || (general >= 0 && near(places[general])), `${key} ${corner} #${index}: drawn up at ${places[index].map((v) => v.toFixed(2))}, stands at ${x.toFixed(2)}, ${z.toFixed(2)}`);
       });
     }
   }

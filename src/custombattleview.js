@@ -111,6 +111,20 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
         customEl('div', { className: 'custom-sides' }, side('red'), side('blue'))),
       foot);
     root.querySelector('.custom-map.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // A row wider than its room scrolls sideways: a mouse wheel turns it (a trackpad's own sideways swipe passes through),
+    // and the region and faction picked are brought into view in their row (the row only, not the page).
+    for (const row of root.querySelectorAll('.custom-regions, .custom-factions, .custom-maps')) {
+      row.addEventListener('wheel', (wheel) => {
+        if (row.scrollWidth <= row.clientWidth || Math.abs(wheel.deltaX) > Math.abs(wheel.deltaY)) return;
+        row.scrollLeft += wheel.deltaY;
+        wheel.preventDefault();
+      }, { passive: false });
+      const chosen = row.querySelector('.custom-weather.on, .custom-faction.on');
+      if (chosen && row.scrollWidth > row.clientWidth) {
+        const at = chosen.getBoundingClientRect();
+        row.scrollLeft += at.left - row.getBoundingClientRect().left - (row.clientWidth - at.width) / 2;
+      }
+    }
   }
 
   /**
