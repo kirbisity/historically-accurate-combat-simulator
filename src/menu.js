@@ -41,7 +41,7 @@ import { hairStyleKey, hairStylesFor } from './hairmass.js';
 import { faceCustomScreen } from './faceui/view.js';
 import { unitEditor } from './musterpanel.js';
 import { portraitPrint } from './portraits.js';
-import { fighterFromCode } from './savedsetups.js';
+import { deleteSetup, fighterFromCode, savedFighters, saveFighter } from './savedsetups.js';
 import { armOf, armourChoices, boutFighter, draftCode, editFighter, soundInputs } from './unitedit.js';
 import { readFaceStore, wearKeptFace } from './faceui/state.js';
 
@@ -185,6 +185,21 @@ export function installMenus(game) {
     faceCustomScreen(document.getElementById('face-screen'), options);
   }
 
+  /**
+   * The face customizer's Copy to a new fighter: the character creator from a dealt man of the face's sex wearing it (and its
+   * hair), and the one made kept in My fighters and put in Deadliest Warrior's red corner as his own; Back from the creator is back to the face.
+   */
+  function fighterOfFace(face, hair) {
+    let start = randomCharacter();
+    for (let tries = 0; tries < 24 && start.sex !== face.sex; tries += 1) start = randomCharacter();
+    start = { ...start, sex: face.sex, look: { ...start.look, faceCustom: face, ...(hair ? { hairStyle: hair, hairDealt: false } : {}) } };
+    wizard({
+      event: 'any', start, finish: () => t('menu.versus.use'),
+      onDone: (inputs) => { saveFighter({ inputs, title: inputs.name, faction: polityOfMan(inputs), mounted: false }); game.attract(); versus({ custom: { red: { key: `custom-red-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }, blue: null } }); },
+      onBack: () => { game.attract(); faceScreen({ face, hair, onBack: settings, onCopy: fighterOfFace }); },
+    });
+  }
+
   // ---- Settings ----------------------------------------------------------
   // The sound's mixer (audio/controls.js), kept in this browser, and the way to the sound bench (audio/bench.js).
   function settings() {
@@ -252,7 +267,7 @@ export function installMenus(game) {
     // The face customizer (faceui/): the face the Deadliest Warrior creator's fighter wears, kept in this browser.
     panel.append(el('section', { className: 'audio-mixer faces-row', ariaLabel: t('face.home') }, el('h2', { textContent: t('face.home') }),
       el('p', { className: 'quality-note', textContent: t('face.homeTitle') }),
-      el('button', { className: 'replay-intro', type: 'button', icon: 'palette', textContent: t('face.home'), onclick: () => faceScreen({ onBack: settings }) })));
+      el('button', { className: 'replay-intro', type: 'button', icon: 'palette', textContent: t('face.home'), onclick: () => faceScreen({ onBack: settings, onCopy: fighterOfFace }) })));
     if (game.audio) panel.append(audioMixer(game.audio));
     if (game.hitFeel) panel.append(hitFeelPanel(game.hitFeel.settings, game.hitFeel.save));
     panel.append(el('button', { className: 'bench-open', type: 'button', icon: 'headset', textContent: t('settings.bench'), onclick: () => game.soundBench?.() }));
@@ -507,7 +522,12 @@ export function installMenus(game) {
       const title = el('div', { className: 'dw-name' });
       const prev = el('button', { className: 'dw-arrow prev', type: 'button', ariaLabel: t('menu.versus.prev'), textContent: '‹', onclick: () => turn(corner, -1) });
       const next = el('button', { className: 'dw-arrow next', type: 'button', ariaLabel: t('menu.versus.next'), textContent: '›', onclick: () => turn(corner, 1) });
-      const own = el('button', { className: 'dw-own', type: 'button', icon: 'pencil', textContent: t('menu.versus.own'), onclick: () => wizard({ event: 'any', start: wearKeptFace(randomCharacter()), finish: () => t('menu.versus.use'), onDone: (inputs) => { custom[corner] = { key: `custom-${corner}-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }; game.attract(); show('versus'); redraw = () => versus({ faction, custom, mounted, at }); draw(corner); }, onBack: () => { show('versus'); redraw = () => versus({ faction, custom, mounted, at }); } }) });
+      // The character creator, from a dealt man (Make your own) or from the man shown (Copy: his body, style, kit and look as
+      // they are, to change); either way the one made stands on this side as his own.
+      // The one made is kept in My fighters too (savedsetups.js saveFighter).
+      const create = (start) => makeFighter(start, (inputs) => { custom[corner] = { key: `custom-${corner}-${Date.now()}`, title: inputs.name, line: styleName(STYLES[inputs.style]), inputs }; draw(corner); });
+      const own = el('button', { className: 'dw-own', type: 'button', icon: 'pencil', textContent: t('menu.versus.own'), onclick: () => create(wearKeptFace(randomCharacter())) });
+      const copy = el('button', { className: 'dw-mount dw-copy', type: 'button', icon: 'copy', textContent: t('menu.versus.copy'), title: t('menu.versus.copyTitle'), onclick: () => create(entry(corner).inputs) });
       const adjust = el('button', { className: 'dw-mount dw-adjust', type: 'button', icon: 'sliders', textContent: t('menu.versus.edit'), title: t('menu.versus.editTitle'), onclick: () => openAdjust(corner) });
       // An adjusted, pasted or self-made fighter stands in the middle on a card of his own, drawn live from his inputs
       // (his print is not the pre-drawn sheet's, portraits.js), over the roster's man he was made from.
@@ -533,7 +553,7 @@ export function installMenus(game) {
         click.stopPropagation();
       }, true);
       const section = el('section', { className: `dw-side ${corner}` }, el('span', { className: 'dw-corner', textContent: corner === 'red' ? t('menu.versus.red') : t('menu.versus.blue') }), regions, tabs, prev, stage, next, title);
-      sides[corner] = { section, cards: [], title, stage, regions, tabs, portraits, own, adjust, mine, mineImage, pickFaction };
+      sides[corner] = { section, cards: [], title, stage, regions, tabs, portraits, own, copy, adjust, mine, mineImage, pickFaction };
     }
     // The faction's warriors as cards on the stage (each portrait made once, kept).
     function build(corner) {
@@ -613,12 +633,81 @@ export function installMenus(game) {
       // (A faction's card says its period too, factions.js: the Iron Pagoda the Jin's of 1115-1234, the banners the Later Jin's.)
       const period = !custom[corner] && POLITIES[shown.faction]?.periods.find((each) => each.key === shown.period);
       const periodLine = period ? el('span', { className: 'dw-period' }, ...(period.emblem ? [factionEmblem(shown.faction, { period: period.key })] : []), `${tname(period.label)}${period.years ? ` ${period.years}` : ''}`) : null;
-      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), ...(periodLine ? [periodLine] : []), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.own));
-      if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited ? 'menu.versus.edited' : 'menu.versus.yours') }));
+      side.title.replaceChildren(el('b', { textContent: tname(shown.title) }), starLine, el('span', { textContent: custom[corner] && !shown.edited ? nameLine(shown.line) : lineShown(shown.inputs) }), ...(periodLine ? [periodLine] : []), el('div', { className: 'dw-buttons' }, mount, loreButton, side.adjust, side.copy, side.own));
+      if (custom[corner]) side.title.prepend(el('em', { textContent: t(shown.edited && !shown.mine ? 'menu.versus.edited' : 'menu.versus.yours') }));
     }
     /** A corner given a fighter adjusted or pasted: kept as his own card (`edited`: his kit as given, not re-dressed for the bout). */
-    function setFighter(corner, { inputs, title, faction: own }) {
-      custom[corner] = { key: `edited-${corner}-${portraitPrint(inputs)}`, title, inputs, faction: own, edited: true };
+    /**
+     * A fighter read from a code or from My fighters ({ inputs, title, faction, mounted }) put on a side; false where he will not
+     * stand. A code is whatever was pasted: its numbers checked, and the drawing guarded, so a forged one is refused, not thrown.
+     */
+    function putFighter(corner, pasted, { mine = false } = {}) {
+      const inputs = soundInputs(pasted.inputs);
+      const before = { fighter: custom[corner], mounted: mounted[corner] };
+      try {
+        if (!inputs) throw new Error('forged code');
+        mounted[corner] = pasted.mounted;
+        setFighter(corner, { inputs, title: pasted.title, faction: polityKey(pasted.faction) ?? polityOfMan(inputs), mine });
+        return true;
+      } catch {
+        custom[corner] = before.fighter;
+        mounted[corner] = before.mounted;
+        try { draw(corner); } catch { /* the side was drawn from this before: it draws again */ }
+        return false;
+      }
+    }
+    /**
+     * The character creator from `start`; the one made kept in My fighters, `then(inputs)` run back on this screen, and `note`
+     * (My fighters' words) told under what name he was kept. Back from the creator: this screen as it was.
+     */
+    function makeFighter(start, then, { reopen = false } = {}) {
+      const back = () => { show('versus'); redraw = () => versus({ faction, custom, mounted, at }); };
+      wizard({ event: 'any', start, finish: () => t('menu.versus.use'), onBack: () => { back(); if (reopen) openMine(); }, onDone: (inputs) => {
+        const name = saveFighter({ inputs, title: inputs.name, faction: polityOfMan(inputs), mounted: false });
+        game.attract();
+        back();
+        then(inputs);
+        if (reopen) openMine(name ? t('menu.versus.kept', { name }) : t('muster.set.cantSave'));
+      } });
+    }
+    /**
+     * My fighters (the bottom bar's button): make a new one, keep either side's fighter as shown, and every one kept in this
+     * browser (savedsetups.js savedFighters), each put on the red or the blue side, or forgotten.
+     */
+    function openMine(said = '') {
+      const words = el('p', { className: 'note', ariaLive: 'polite', textContent: said });
+      const list = el('div', { className: 'setup-list dw-mine-list' });
+      const keep = (corner) => {
+        const shown = entry(corner);
+        const name = saveFighter({ inputs: shown.inputs, title: shown.title, faction: polityKey(shown.faction) ?? polityOfMan(shown.inputs), mounted: mounted[corner] });
+        words.textContent = name ? t('menu.versus.kept', { name }) : t('muster.set.cantSave');
+        drawList();
+      };
+      const drawList = () => {
+        const kept = savedFighters();
+        list.replaceChildren(...(kept.length ? kept.map(({ name, fighter }) => el('div', { className: 'setup-kept' },
+          el('div', { className: 'words' }, el('b', {}, ...[factionEmblem(polityKey(fighter.faction))].filter(Boolean), name), el('span', { textContent: lineShown(fighter.inputs) })),
+          ...['red', 'blue'].map((corner) => el('button', { type: 'button', className: `dw-put ${corner}`, textContent: t(`menu.versus.${corner}`), title: t('menu.versus.putOn', { name, side: t(`menu.versus.${corner}`) }), onclick: () => {
+            if (putFighter(corner, fighter, { mine: true })) closeSheet();
+            else words.textContent = t('menu.versus.badCode');
+          } })),
+          el('button', { type: 'button', className: 'icon', title: t('muster.set.delete', { name }), ariaLabel: t('muster.set.delete', { name }), onclick: () => { deleteSetup(name); drawList(); } }, uiIcon('trash'))))
+          : [el('p', { className: 'note', textContent: t('menu.versus.mineNone') })]));
+      };
+      drawList();
+      sheet.replaceChildren(
+        el('header', { className: 'dw-mine-head' }, el('h2', { textContent: t('menu.versus.mine') }), el('button', { type: 'button', className: 'back', textContent: t('common.back'), onclick: closeSheet })),
+        el('div', { className: 'dw-mine-tools' },
+          el('button', { type: 'button', className: 'primary', icon: 'pencil', textContent: t('menu.versus.make'), onclick: () => { closeSheet(); makeFighter(wearKeptFace(randomCharacter()), () => {}, { reopen: true }); } }),
+          el('button', { type: 'button', icon: 'save', textContent: t('menu.versus.keepRed'), onclick: () => keep('red') }),
+          el('button', { type: 'button', icon: 'save', textContent: t('menu.versus.keepBlue'), onclick: () => keep('blue') })),
+        words, list);
+      delete sheet.dataset.corner;
+      sheet.hidden = false;
+    }
+    // (`mine`: one of My fighters, called his own, Yours, not Adjusted.)
+    function setFighter(corner, { inputs, title, faction: own, mine = false }) {
+      custom[corner] = { key: `edited-${corner}-${portraitPrint(inputs)}`, title, inputs, faction: own, edited: true, mine };
       draw(corner);
     }
     /**
@@ -649,17 +738,7 @@ export function installMenus(game) {
             words.textContent = t('menu.versus.badCode');
             return;
           }
-          // A code is whatever was pasted: its numbers checked, and the drawing guarded, so a forged one is refused, not thrown.
-          const inputs = soundInputs(pasted.inputs);
-          const before = { fighter: custom[corner], mounted: mounted[corner] };
-          try {
-            if (!inputs) throw new Error('forged code');
-            mounted[corner] = pasted.mounted;
-            setFighter(corner, { inputs, title: pasted.title, faction: polityKey(pasted.faction) ?? polityOfMan(inputs) });
-          } catch {
-            custom[corner] = before.fighter;
-            mounted[corner] = before.mounted;
-            try { draw(corner); } catch { /* the side was drawn from this before: it draws again */ }
+          if (!putFighter(corner, pasted)) {
             words.textContent = t('menu.versus.badCode');
             return;
           }
@@ -712,7 +791,8 @@ export function installMenus(game) {
       });
       fightButton.onclick();
     };
-    body.append(sides.red.section, el('div', { className: 'dw-middle' }, el('span', { className: 'dw-vs', textContent: t('menu.versus.vs') }), fightButton, randomButton), sides.blue.section, sheet);
+    const mineButton = el('button', { className: 'dw-random dw-mine-open', type: 'button', icon: 'figure', textContent: t('menu.versus.mine'), title: t('menu.versus.mineTitle'), onclick: () => openMine() });
+    body.append(sides.red.section, el('div', { className: 'dw-middle' }, el('span', { className: 'dw-vs', textContent: t('menu.versus.vs') }), fightButton, randomButton, mineButton), sides.blue.section, sheet);
     build('red');
     build('blue');
     show('versus');
@@ -1144,5 +1224,5 @@ export function installMenus(game) {
 
   // Back to the menu from a fight.
   game.onMenu(home);
-  return { lastGate, home, levels, stories, versus, customBattle, close };
+  return { lastGate, home, levels, stories, versus, customBattle, faces: faceScreen, close };
 }

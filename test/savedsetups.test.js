@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { customUnitsOf } from '../src/custombattle.js';
 import { cardByKey } from '../src/roster.js';
-import { deleteSetup, loadSavedSetup, savedSetups, saveSetup, SAVED_SETUPS, setupCode, setupFromCode } from '../src/savedsetups.js';
+import { deleteSetup, loadSavedSetup, savedFighters, saveFighter, savedSetups, saveSetup, SAVED_SETUPS, setupCode, setupFromCode } from '../src/savedsetups.js';
 
 /** A browser store stand-in. */
 // A code of three men (a knight and two longbowmen) as the game made them before the factions were split by region, faction `knights`.
@@ -107,4 +107,23 @@ test('a code made before the factions were split by region still loads, its old 
   const saved = setupFromCode(OLD_CODE);
   assert.equal(saved.faction, 'england');
   assert.ok(saved.men.length > 0 && saved.men.every((man) => typeof man.inputs.style === 'string'));
+});
+
+test('My fighters: a fighter saved under his title (a free name when taken) reads back whole, beside the setups but apart from them', () => {
+  const storage = memoryStorage();
+  saveSetup('my army', sideOf(), storage);
+  const inputs = named.make(0);
+  assert.equal(saveFighter({ inputs, title: 'Sir Copy', faction: 'england', mounted: true }, storage), 'Sir Copy');
+  assert.equal(saveFighter({ inputs, title: 'Sir Copy', faction: 'england' }, storage), 'Sir Copy 2');
+  const kept = savedFighters(storage);
+  assert.deepEqual(kept.map((each) => each.name).sort(), ['Sir Copy', 'Sir Copy 2']);
+  const first = kept.find((each) => each.name === 'Sir Copy').fighter;
+  assert.equal(first.title, 'Sir Copy');
+  assert.equal(first.mounted, true);
+  assert.deepEqual(first.inputs, inputs);
+  // (The setup screen's list leaves the fighters out: they are marked so.)
+  assert.deepEqual(Object.entries(savedSetups(storage)).filter(([, entry]) => !entry.fighter).map(([name]) => name), ['my army']);
+  deleteSetup('Sir Copy', storage);
+  assert.deepEqual(savedFighters(storage).map((each) => each.name), ['Sir Copy 2']);
+  assert.equal(saveFighter({ inputs, title: 'x' }, { getItem: () => null, setItem: () => { throw new Error('full'); } }), null);
 });
