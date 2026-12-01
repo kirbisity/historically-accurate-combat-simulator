@@ -673,6 +673,8 @@ export function buildArenaShield(spec, envMap, steelMaterial) {
   if (spec.look === 'heater') return heaterShield(spec, envMap, steelMaterial);
   const group = new THREE.Group();
   const scutum = spec.look === 'scutum';
+  // The Han shield (SHIELDS.hanShield): black lacquer, a red border, a ridge down its middle and no boss.
+  if (spec.look === 'han') return hanShield(spec, envMap, steelMaterial);
   const R = spec.curve;
   const half = spec.width / 2 / R;
   const field = scutum ? '#8a1f1a' : '#24407a';
@@ -707,6 +709,50 @@ export function buildArenaShield(spec, envMap, steelMaterial) {
     group.add(spine);
   }
   ink([face, boss], 0.003);
+  return group;
+}
+
+/**
+ * The Han shield: a gently bowed board of black lacquer with a red border and a red cloud scroll, rimmed in iron, a wooden
+ * ridge down its middle in place of a boss (the grip behind it).
+ */
+function hanShield(spec, envMap, steelMaterial) {
+  const group = new THREE.Group();
+  const R = spec.curve;
+  const half = spec.width / 2 / R;
+  const texture = painted(256, Math.round((256 * spec.height) / spec.width), (g, w, h) => {
+    g.fillStyle = '#1c1512';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#9a2a1e';
+    g.lineWidth = w * 0.05;
+    g.strokeRect(w * 0.05, h * 0.03, w * 0.9, h * 0.94);
+    g.lineWidth = w * 0.02;
+    for (const y of [h * 0.25, h * 0.75]) {
+      g.beginPath();
+      g.arc(w * 0.5, y, w * 0.16, Math.PI * 0.1, Math.PI * 1.7);
+      g.arc(w * 0.5 + w * 0.06, y - w * 0.02, w * 0.07, Math.PI * 1.7, Math.PI * 0.8, true);
+      g.stroke();
+    }
+  });
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(R, R, spec.height, 24, 1, true, -half, half * 2), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.4, side: THREE.DoubleSide }));
+  face.position.z = -R;
+  const iron = steelMaterial(envMap, { vertexColors: false, color: 0x55585e, roughness: 0.5 });
+  for (const y of [spec.height / 2, -spec.height / 2]) {
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(R, 0.009, 5, 24, half * 2), iron);
+    edge.rotation.set(Math.PI / 2, 0, 0);
+    edge.rotation.z = Math.PI / 2 - half;
+    edge.position.set(0, y, -R);
+    group.add(edge);
+  }
+  for (const side of [1, -1]) {
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, spec.height, 5), iron);
+    edge.position.set(Math.sin(half) * R * side, 0, Math.cos(half) * R - R);
+    group.add(edge);
+  }
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.035, spec.height * 0.92, 0.018), new THREE.MeshStandardMaterial({ color: 0x241a14, roughness: 0.45 }));
+  ridge.position.z = 0.006;
+  group.add(face, ridge);
+  ink([face, ridge], 0.003);
   return group;
 }
 

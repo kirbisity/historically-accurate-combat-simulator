@@ -1457,6 +1457,11 @@ export const WEAPONS = {
 
 // The lord's halberd: the plain one's figures, etched and gilt (weaponview.js draws it so).
 WEAPONS.halberdEtched = { ...WEAPONS.halberd, label: 'Etched halberd', etched: true };
+// The Han ring-pommel dao (环首刀, huanshou dao): the Han soldier's single-edged iron sword of the 2nd-1st century BC, its
+// blade straight, a ring for a pommel, a small iron guard or none. Excavated ones run ~0.85-1.1 m overall and ~1 kg; a thick
+// back made to cut, from the saddle or over a shield's rim, where the jian before it was a thrusting sword. The dao's ways
+// (one hand, the cut first), straight, a little longer, its guard the small one (physics/hilt.js: a catch close by the blade).
+WEAPONS.huandao = { ...WEAPONS.dao, label: 'Ring-pommel dao', length: 0.82, mass: 1.0, curve: 0, crossGuard: { guard: { at: 0.012, half: 0.03, flat: 0.012 } } };
 
 /**
  * What weapons and shields are made of, for their wear (physics/wear.js). A weapon's `build` names the material of its
@@ -1621,6 +1626,10 @@ export const SHIELDS = {
   // The Germanic round shield (the Visigoths', the Franks', the Huns' foot): planks of
   // lime or alder ~0.85 m across, rawhide-edged, a domed iron boss over a single grip; ~4 kg.
   germanic: { label: 'Round shield', radius: 0.42, mass: 4, offset: 0.08, armHarm: 0.14, hold: 1.1, look: 'germanic', material: 'planks' },
+  // The Han foot's shield (盾, dun): a tall board of wood faced with lacquered leather, black with a red border, a ridge
+  // down its middle, held by a single grip behind (the Yangjiawan figures' shields, the lacquered shields of the Chu and
+  // Han tombs): ~0.55 × 0.9 m, ~4 kg, only gently bowed. Shoulder to knee: the dao-and-shield man's cover in the line.
+  hanShield: { label: 'Han shield', shape: 'curved', width: 0.55, height: 0.9, curve: 1.4, mass: 4, offset: 0.1, armHarm: 0.08, hold: 1.1, look: 'han', material: 'planks' },
   // The thraex's parmula: small and nearly square (~0.36 × 0.42 m), flat-ish.
   parmula: { label: 'Parmula', shape: 'curved', width: 0.36, height: 0.42, curve: 0.9, mass: 2.4, offset: 0.08, armHarm: 0.13, hold: 1.1, look: 'parmula', material: 'planks' },
   // The scissor's arm: a steel tube over the left forearm and fist, ending in

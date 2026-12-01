@@ -41,6 +41,9 @@ export const TABLES = {
   'props/arenasize.js': ['PLACE_ARENAS', 'SUBWAY_ARENA', 'COLOSSEUM'],
   'custombattle.js': ['CUSTOM_BATTLE'],
   'scenarios.js': ['SCENARIOS'],
+  // The drawn record's schema (what the presentation reads of the simulation: docs/drawnrecord.md) and the worker's budget.
+  'drawnrecord.js': ['DRAWN_RECORD', 'MAN_FLAGS', 'DETAIL_TIERS', 'TIER_FLAGS'],
+  'simworker.js': ['SIM_WORKER'],
 };
 
 /**

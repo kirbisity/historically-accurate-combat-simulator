@@ -90,6 +90,8 @@ export const NAMES_WORLD = {
   'Bayara: heavy spear': '巴牙喇：重枪',
   'Jin heavy spear': '金国重枪',
   'Ming cavalry spear': '明军骑兵长枪',
+  'Han cavalry spear': '汉骑长矛',
+  'Han dao and shield': '汉刀与盾',
   'Bayara: Manchu bow and saber': '巴牙喇：满洲大弓与马刀',
   'Arming sword and buckler': '佩剑与小盾',
   'Spear and oval shield': '长枪与椭圆盾',

@@ -70,6 +70,8 @@ export const UNIT_NAMES = {
   kanabo: 'Kanabō Brute',
   ironPagoda: 'Iron Pagoda',
   hanCrossbow: 'Han Crossbowman',
+  hanShield: 'Han Shield Bearer',
+  hanLancer: 'Han Armoured Lancer',
   wuxia: 'Wuxia Swordsman',
   swordSaint: 'Sword Saint',
   kheshig: 'Old Orlok',
@@ -210,6 +212,11 @@ export const WARRIORS = [
   { ...warrior('ironPagoda', 'Wanyan Wuzhu', PRESETS.ironPagoda), legend: { order: 5, kicker: { en: 'Wanyan Wuzhu', zh: '完颜兀术' }, line: { en: 'The Jin heavy guard: heavy spear, wolf-tooth mace at the saddle, armoured head to foot.', zh: '金国重甲亲军：手持重枪，鞍挂狼牙棒，从头裹到脚。' } } },
   { ...warrior('guanYu', 'Guan Yu', PRESETS.guanYu), legend: { order: 6, kicker: { en: 'God of War', zh: '武圣' }, line: { en: 'The Green Dragon Crescent Blade: great sweeping cuts from far off.', zh: '青龙偃月刀：隔着老远，大开大合地抡过来。' } } },
   warrior('hanCrossbow', 'Li Ling', PRESETS.hanCrossbow),
+  // The rest of the Han army of Emperor Wu: Han Yannian, Li Ling's colonel, who fought on with the blade when the bolts were
+  // spent (99 BC), as a dao-and-shield man; Zhao Ponu, who rode with Huo Qubing, as the armoured horseman with the long spear
+  // (on foot here; mounted in the army's ranks, scenarios.js ARMIES.han). Li Ling's build and kit, their own weapons.
+  warrior('hanShield', 'Han Yannian', PRESETS.hanCrossbow, { name: 'Han Yannian', style: 'hanDaoShield', age: 30 }),
+  warrior('hanLancer', 'Zhao Ponu', PRESETS.hanCrossbow, { name: 'Zhao Ponu', style: 'hanLance', age: 32, outfit: { kind: 'hanCavalry', design: 0 } }),
   warrior('wuxia', 'Pei Min', PRESETS.wuxia),
   warrior('swordSaint', 'Tsukahara Bokuden', PRESETS.swordSaint),
   { ...warrior('kheshig', 'Subutai', PRESETS.kheshig), legend: { order: 10, kicker: { en: 'The Khan\'s Guard', zh: '大汗宿卫' }, line: { en: 'Quick arrows from the composite bow, then straight in with the flanged mace.', zh: '复合弓连珠快箭，射完提骨朵直接冲进来。' } } },

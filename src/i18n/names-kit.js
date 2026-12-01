@@ -579,6 +579,7 @@ export const NAMES_KIT = {
   'Wakizashi': '胁差',
   'Changdao': '戚家刀',
   'Dao': '腰刀',
+  'Ring-pommel dao': '环首刀',
   'Guandao': '关刀',
   'Zhanmadao': '斩马刀',
   'Jian': '剑',

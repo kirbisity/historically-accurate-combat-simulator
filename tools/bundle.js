@@ -29,7 +29,7 @@ const MODULES = ['i18n/ui-common', 'i18n/ui-menu', 'i18n/ui-fight', 'i18n/ui-bui
   'story/remount', 'story/runner', 'story/scenes/sets', 'story/scenes/finale', 'story/scenes/stage', 'story/storyview', 'story/placemark',
   // The canal town's people (their top level reads the story's sets).
   'townfolk', 'townfolkview',
-  'sim', 'simsnapshot', 'main'];
+  'sim', 'simsnapshot', 'drawnrecord', 'simworker', 'simhost', 'main'];
 const args = process.argv.slice(2);
 const minify = !args.includes('--no-minify');
 // `--lite`: a smaller page (a test build, under 15 MB with nothing beside it): the heaviest baked pictures left out, each where the
@@ -242,19 +242,27 @@ const boot = html.match(/<!-- boot -->[\s\S]*<!-- \/boot -->/)[0];
 const three = html.match(/<script src="https:\/\/cdnjs[^>]+><\/script>/)[0];
 // The skin worker (src/skinworker.js) runs in a thread of its own: its code and the modules it needs, again, as a classic script the
 // page hands to a Worker (render.js skinWorker), in the order of MODULES.
-const needs = new Set();
-const follow = (name) => {
-  if (needs.has(name)) return;
-  needs.add(name);
-  for (const [, path] of sourceOf(name).matchAll(/from '(\.{1,2}\/[\w/-]+)\.js'/g)) follow(new URL(`${path}.js`, `file:///src/${name}.js`).pathname.replace(/^\/src\//, '').replace(/\.js$/, ''));
-};
-follow('skinworker');
-const workerCode = modules.filter((name) => needs.has(name)).map((name) => `// ---- src/${name}.js ----\n${strip(name)}`).join('\n');
-try {
-  new vm.Script(workerCode);
-} catch (error) {
-  throw new Error(`the bundled skin worker does not compile: ${error.message}`);
+/** A worker's code: its module and every module it imports, again, in the order of MODULES, as one classic script. */
+function workerScript(entry, what) {
+  const needs = new Set();
+  const follow = (name) => {
+    if (needs.has(name)) return;
+    needs.add(name);
+    for (const [, path] of sourceOf(name).matchAll(/from '(\.{1,2}\/[\w/-]+)\.js'/g)) follow(new URL(`${path}.js`, `file:///src/${name}.js`).pathname.replace(/^\/src\//, '').replace(/\.js$/, ''));
+  };
+  follow(entry);
+  const script = modules.filter((name) => needs.has(name)).map((name) => `// ---- src/${name}.js ----\n${strip(name)}`).join('\n');
+  try {
+    new vm.Script(script);
+  } catch (error) {
+    throw new Error(`the bundled ${what} does not compile: ${error.message}`);
+  }
+  return script;
 }
+const workerCode = workerScript('skinworker', 'skin worker');
+// The simulation's worker (src/simworker.js: the fight stepped off the page's thread, simhost.js): the simulation's modules
+// again, the same way. A custom page (a test bed under its budget) carries none: there the simulation stays on the page.
+const simWorkerCode = custom ? null : workerScript('simworker', 'simulation worker');
 /**
  * The code minified. The bundle is one ES module (or the worker's one classic script), so every top-level name is as local as an inner one and may be mangled with the rest; properties are never touched (window.boxer, data keys, THREE's own).
  * Long string literals (the base64 audio and sky pictures) are lifted out first and put back after, so the minifier never reads or rewrites them.
@@ -270,20 +278,23 @@ function minified(source, sourcefile) {
 }
 let pageCode = code;
 let pageWorker = workerCode;
+let pageSimWorker = simWorkerCode;
 if (minify) {
   const mapName = `${basename(out)}.map`;
   const main = minified(code, 'historically-accurate-combat-simulator-src.js');
   pageCode = main.code;
   pageWorker = minified(workerCode, 'skin-worker-src.js').code;
+  if (simWorkerCode) pageSimWorker = minified(simWorkerCode, 'sim-worker-src.js').code;
   new vm.Script(pageCode);
   if (!lite && !custom) {
     pageCode += `\n//# sourceMappingURL=${mapName}\n`;
     writeFileSync(`${out}.map`, main.map);
   }
 }
-if (/<\/script/i.test(pageCode + pageWorker)) throw new Error('a closing script tag inside the code would end the page\'s script early');
+if (/<\/script/i.test(pageCode + pageWorker + (pageSimWorker ?? ''))) throw new Error('a closing script tag inside the code would end the page\'s script early');
+const simWorkerScript = pageSimWorker ? `<script type="text/plain" id="sim-worker-source">\n${pageSimWorker}</script>\n` : '';
 // A custom page is opened as a file of its own (not inside the review copy's wrapper): it says its encoding itself. Its code packed (tools/custom.js packCode).
-const scripts = custom && minify ? packedScripts(packCode(pageCode, pageWorker)) : `<script type="text/plain" id="skin-worker-source">\n${pageWorker}</script>\n<script type="module">\n${pageCode}</script>\n`;
+const scripts = custom && minify ? packedScripts(packCode(pageCode, pageWorker)) : `<script type="text/plain" id="skin-worker-source">\n${pageWorker}</script>\n${simWorkerScript}<script type="module">\n${pageCode}</script>\n`;
 const page = `<meta charset="utf-8">\n${title}\n${boot}\n${fonts}\n<style>\n${css}</style>\n${markup}\n${three}\n${scripts}`;
 const bytes = Buffer.byteLength(page);
 if (custom && bytes >= CUSTOM_BUDGET) throw new Error(`the custom page is ${bytes} bytes, over its budget of ${CUSTOM_BUDGET} (tools/custom.js CUSTOM_BUDGET): leave out more (tools/custom.js CUSTOM_PAGES); ${out} not written`);
