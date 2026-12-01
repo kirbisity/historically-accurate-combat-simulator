@@ -410,8 +410,7 @@ export function stepHorse(world, horse, h) {
     const wanted = Math.max(-1, Math.min(top, balk, avoid.speed, hedge, startled, goal.speed));
     const change = wanted - horse.speed;
     // Pulling up is harder than getting away (a horse sits back on its hocks).
-    // (Blown, it gets away slower too, by as much as its top speed falls: WORLD.mount.stamina `slows`.)
-    const most = horse.accel * (change < 0 ? 1.4 : 1 - WORLD.mount.stamina.slows * (horse.tire ?? 0)) * h;
+    const most = horse.accel * (change < 0 ? 1.4 : 1) * h;
     const before = horse.speed;
     horse.speed += Math.max(-most, Math.min(most, change));
     // (Its pace changing, as the rider's trunk feels it: smoothed over a tenth of a second.)

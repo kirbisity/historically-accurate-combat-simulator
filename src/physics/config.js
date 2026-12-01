@@ -1697,7 +1697,7 @@ export const WORLD = {
   //   knock, no fall, no harm); a hard head-on at more is a crash as any other.
   // - stamina: a gallop tires a horse. At full effort (a gallop; effort is 0 at
   //   `easy` of its gallop speed and less) it is spent in `gallopSeconds`; at a walk it
-  //   recovers in `restSeconds`; spent, its top speed is `slows` less, and it gets away as much slower. Its own wind
+  //   recovers in `restSeconds`; spent, its top speed is `slows` less. Its own wind
   //   (horse.tire), apart from its rider's stamina: its effort is reckoned against its gallop where it is (the mud's hold
   //   on its legs counted: slogging through mud at the most it can is full effort), and a load past a fifth of its weight
   //   blows it the sooner and lets it recover the slower (physics/mounted.js horseTiring, horses.js HORSE_LOAD `tires`).
