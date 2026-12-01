@@ -2462,7 +2462,7 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
 /* (The editor's armour wraps too, as .setup-editor's does: no sideways scrolling in the fighter's editor.) */
 .dw-editor .chips { flex-wrap: wrap; }
 /* (On its side the sheet runs to the top: its cost kept clear of the sound button, which sits above every screen.) */
-@media (min-aspect-ratio: 1/1) { .dw-editor .head { padding-right: 52px; } }
+@media (min-aspect-ratio: 1/1) { .dw-editor .head, .dw-editor .dw-mine-head { padding-right: 52px; } }
 
 /* A phone on its side (about 390 high): the title page tightened so the four modes and Settings stand together without a scroll. */
 @media (max-height: 460px) and (min-width: 761px) {
