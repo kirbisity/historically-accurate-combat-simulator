@@ -27,6 +27,7 @@ import { onLangChange, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
 import { factionEmblem, sideFactionOf } from './emblems.js';
 import { applyUnitEdit } from './unitedit.js';
+import { defaultGeneralIndex } from './sidegeneral.js';
 import { closeSheet, drawStrip, drawTools, sideCostOf } from './musterpanel.js';
 
 // The map's look: the floor's colour by its place (the ground it is drawn on), the sides' colours, sizes.
@@ -361,19 +362,14 @@ export function musterScreen(root, { key, level, onStart, onBack, onChange = nul
   const toFloor = (f, [px, py]) => (f.portrait ? [f.turn * (f.cy - py) / f.scale, f.turn * (px - f.cx) / f.scale] : [f.turn * (px - f.cx) / f.scale, f.turn * (py - f.cy) / f.scale]);
 
   /** The general of a side: the man he set as its general, else the man played if he is on it. */
-  // (Else, as the battle will choose: physics.js raiseStandards' leader, the man who `leads` or the one nearest the side's
-  // middle, on a side big enough to have one: a set battle's, or a side being watched.)
+  // (Else, as the battle will choose: physics.js raiseStandards' leader, the man who `leads` or the best equipped
+  // (sidegeneral.js), on a side big enough to have one: a set battle's, or a side being watched.)
   const generalOf = (corner) => {
     const mine = sides[corner];
     if (mine.leader) return mine.leader;
     if (view.lead?.corner === corner) return view.lead.man;
     if (mine.men.length < WORLD.standard.minSide) return null;
-    const leads = mine.men.find((inputs) => inputs.leads);
-    if (leads) return leads;
-    const middle = mine.places.reduce((sum, [x, z]) => [sum[0] + x / mine.places.length, sum[1] + z / mine.places.length], [0, 0]);
-    let best = 0;
-    mine.places.forEach(([x, z], index) => { if (Math.hypot(x - middle[0], z - middle[1]) < Math.hypot(mine.places[best][0] - middle[0], mine.places[best][1] - middle[1])) best = index; });
-    return mine.men[best];
+    return mine.men[defaultGeneralIndex(mine.men)] ?? null;
   };
 
   function draw() {

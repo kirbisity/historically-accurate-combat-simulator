@@ -55,6 +55,7 @@ import { createPerilMarks } from './perilmark.js';
 import { createExecuteMarks } from './executemark.js';
 import { createYardKit } from './yardkit.js';
 import { leadOf, musterLevel } from './muster.js';
+import { defaultGeneralIndex } from './sidegeneral.js';
 import { CUSTOM_BATTLE, customLevel, customSetup, customUnitsOf, freshSide, settleBattle } from './custombattle.js';
 import { BATTLE_STEPS, BATTLE_STEPS_ZH, createBattleRun, createBattleWatch, mistakeWords, newestOrder, restartStepFor, tutorialBattle } from './battletutorial.js';
 import { createBattleGuide, flankRoad } from './battleguide.js';
@@ -3703,6 +3704,8 @@ function* chooseLevelSteps(key, setup = null) {
     state.levelRosters[key] ??= Object.fromEntries(scenarioFighters(scenario).map(({ inputs, corner }) => [corner, [inputs]]));
     state.rosters = state.levelRosters[key];
     if (scenario.cast) for (const corner of ['red', 'blue']) state.teamSizes[corner] = state.rosters[corner].length;
+    // A battle's man played, where the player chose none (muster.js lead): his side's general (sidegeneral.js), as the AI's is.
+    if (scenario.cast && !scenario.stage) for (const corner of ['red', 'blue']) if (state.muster?.lead?.corner !== corner) state.lead[corner] = Math.max(0, defaultGeneralIndex(state.rosters[corner].slice(0, state.teamSizes[corner])));
   } else state.rosters = state.sandboxRosters;
   state.scenario = key;
   refreshBuilder();
