@@ -136,14 +136,13 @@ test('a garrison man picked as general: his guards are garrison men or worse, ne
   assert.notDeepEqual(guards[0].body.inputs.look, guards[1].body.inputs.look, 'fresh men, not copies of him');
 });
 
-test('a set battle\'s guards: the men near him no better equipped than he is, the knight passed over for a footman general', () => {
-  // (Nobody played: each side's standard leader commands; England's is a footman with a knight beside him.)
+test('a set battle\'s default general is its best-equipped man (sidegeneral.js), and his guards no better equipped than he is', () => {
+  // (Nobody played: each side's standard leader commands; Agincourt names no commander, so each side's is its best equipped.)
   const world = setBattle('agincourt', { battleMode: false });
   armGenerals(world);
-  const english = world.fighters[world.commanders.red];
-  assert.ok(sideOf(world, 'red').some((fighter) => !noBetter(fighter, english)), 'better-equipped men on his side to pass over');
   for (const corner of ['red', 'blue']) {
     const general = world.fighters[world.commanders[corner]];
+    assert.ok(sideOf(world, corner).every((fighter) => noBetter(fighter, general)), `${corner}: nobody better equipped than his general`);
     for (const guard of sideOf(world, corner).filter((fighter) => fighter.guardOf === general.id)) assert.ok(noBetter(guard, general), corner);
   }
 });
@@ -481,7 +480,8 @@ test('an ordinary man of Battle Mode is refused every order, the new Original to
 test('armed for the side played: a world made for red\'s player is not armed for blue\'s, and one made for blue is', () => {
   const red = customWorld(20);
   assert.equal(armedFor(red, 'red', 0), true);
-  assert.equal(armedFor(red, 'blue', 0), false, 'blue led by its standard leader, not the man the player would take');
+  const other = sideOf(red, 'blue').findIndex((fighter) => fighter.id !== red.commanders.blue);
+  assert.equal(armedFor(red, 'blue', other), false, 'blue led by its standard leader, not the man the player would take');
   const { setup, level } = customBattle(20);
   setup.general = { corner: 'blue', index: 0 };
   const blue = createSim(setup, level);
