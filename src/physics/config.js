@@ -1858,3 +1858,13 @@ export const WORLD = {
     },
   },
 };
+
+// How much room men keep from their comrades: one factor over every spacing the game has (the user's call, 2026-12-01:
+// "the same number of men spreads wider; cavalry should space out even more"). `foot` multiplies a man's room on foot: the
+// AI's elbow room on the move (ai.js keepElbowRoom), the start places of a side's ranks and layouts (physics.js createWorld,
+// muster.js drawUp) and the shapes the general orders (command.js). `horse` multiplies a rider's: the miss a horse swerves
+// from among its own side's horses (WORLD.mount.avoid `clear`, physics/mounted.js friendlyAvoid: its separation as it
+// rides), the wings and lines of horse at the start (formation.js placeWings, physics.js lineUpMounted) and a side drawn up
+// mostly of riders. Data stays as each battle wrote it (a pike block's 0.95 m is still tighter than skirmishers' 2.2 m: each
+// is scaled alike), and where the floor is too small for the scaled ranks they widen only as far as it holds them.
+export const SPACING = { foot: 1.3, horse: 1.6 };

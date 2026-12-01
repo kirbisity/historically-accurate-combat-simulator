@@ -16,7 +16,7 @@
 import { battleThemes, themedMan } from './armythemes.js';
 import { isMounted } from './horses.js';
 import { STYLES } from './moves.js';
-import { WORLD } from './physics.js';
+import { SPACING, spacedRoom, WORLD } from './physics.js';
 import { WINGS, placeWings } from './formation.js';
 import { ARMIES } from './scenarios.js';
 
@@ -136,8 +136,9 @@ export function boxFill(level, corner, from, to, unit, sizes = { red: 0, blue: 0
   const zs = [Math.max(zone.z[0], Math.min(from[1], to[1])), Math.min(zone.z[1], Math.max(from[1], to[1]))];
   if (xs[0] > xs[1] || zs[0] > zs[1]) return [];
   const { box } = MUSTER;
-  const step = unit?.mounted ? box.riderSpacing : box.spacing;
-  const rowStep = unit?.mounted ? box.riderRowSpacing : box.rowSpacing;
+  // (At a man's room or a horse's: physics/config.js SPACING.)
+  const step = unit?.mounted ? box.riderSpacing * SPACING.horse : box.spacing * SPACING.foot;
+  const rowStep = unit?.mounted ? box.riderRowSpacing * SPACING.horse : box.rowSpacing * SPACING.foot;
   // (Rounded, not floored: a 4 m frontage at 1 m is four files, as a drawn box reads, not the three gaps between five men.)
   const files = Math.max(1, Math.round((zs[1] - zs[0]) / step));
   const ranks = Math.max(1, Math.round((xs[1] - xs[0]) / rowStep));
@@ -213,19 +214,25 @@ export function drawUp(level, corner, men, key = 'level') {
     return row * rowSpacing;
   };
   if (key === 'level') {
-    const spacing = order.spacing ?? WORLD.teamSpacing;
-    const rowSpacing = order.rowSpacing ?? WORLD.teamRowSpacing;
+    // Spaced as createWorld spaces the level's order (physics.js spacedRoom: SPACING, as far as the floor holds it), its
+    // riders on the wings and the rest in the ranks.
+    const wingRiders = order.wings ? riders.filter((man) => !order.wings.styles || order.wings.styles.includes(man.inputs.style)) : [];
+    const ranked = men.filter((inputs, index) => !wingRiders.some((man) => man.index === index));
+    const widened = spacedRoom(ranked, order, level.arena, order.front ?? WORLD.teamStartApart, musterRides);
+    const spacing = (order.spacing ?? WORLD.teamSpacing) * widened.across;
+    const rowSpacing = (order.rowSpacing ?? WORLD.teamRowSpacing) * widened.deep;
     const perRow = order.perRow ?? Math.max(1, Math.floor((2 * (level.arena.halfZ - 0.5)) / spacing) + 1);
     const shape = { spacing, rowSpacing, perRow: () => perRow };
     if (order.layout) {
       // Each man of the layout in his place (the squads as they stood); any more in rows behind them.
       const laid = foot.slice(0, order.layout.length);
       laid.forEach((man, index) => {
-        const [back, across] = order.layout[index];
+        const back = order.layout[index][0] * widened.deep;
+        const across = order.layout[index][1] * widened.across;
         put(man, back, sign * across);
         width = Math.max(width, 2 * Math.abs(across));
       });
-      const deepest = Math.max(0, ...order.layout.map(([back]) => back));
+      const deepest = Math.max(0, ...order.layout.map(([back]) => back)) * widened.deep;
       rows(foot.slice(laid.length), deepest + rowSpacing, shape);
     } else if (order.shootersFront !== undefined) {
       const shooters = foot.filter((man) => musterShoots(man.inputs));
@@ -234,7 +241,8 @@ export function drawUp(level, corner, men, key = 'level') {
       rows(rest, depth, shape);
     } else rows(foot, 0, shape);
   } else {
-    const spec = MUSTER.formations[key];
+    // The shape at a man's room (physics/config.js SPACING.foot).
+    const spec = { ...MUSTER.formations[key], spacing: MUSTER.formations[key].spacing * SPACING.foot, rowSpacing: MUSTER.formations[key].rowSpacing * SPACING.foot };
     const most = Math.max(1, Math.floor(room / spec.spacing) + 1);
     const shooters = foot.filter((man) => musterShoots(man.inputs));
     const rest = foot.filter((man) => !musterShoots(man.inputs));

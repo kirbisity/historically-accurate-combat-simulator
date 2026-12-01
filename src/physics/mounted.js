@@ -20,7 +20,7 @@ import { tiltToward, vec, yawRotate, twoBoneIK } from '../pose.js';
 import { BLADES, bleedRate, bleedToLose, contactShare, harmMix, pointThrough, pointWidthOf, cuttingWidth, shieldContact, sliceGain } from '../weapons.js';
 import { armourHardness, bluntEdge, drivePoint, dullEdge, stopIn } from './wear.js';
 import { afoot, knockOut, bladeFor, bladeStrike, breakWeapon, closestBetween, crashBetween, crashHardness, crashHarm, crashOf, fall, fighterParty, placeFighter, groundBrace, handVelocityOf, heldBlades, point, poiseOf, shakenLoose, shieldDisc, shieldHarm, shieldParty, stagger, strainGrip, strikeLiveUntil, strokeOf, wholeVelocity } from '../physics.js';
-import { WORLD } from './config.js';
+import { SPACING, WORLD } from './config.js';
 import { crowdNear } from '../crowdgrid.js';
 import { footingOn, partUnder, treadOn } from './footing.js';
 import { STEPOVER } from './stepover.js';
@@ -2038,6 +2038,8 @@ function hedgeBalk(world, horse) {
  */
 function friendlyAvoid(world, horse) {
   const spec = WORLD.mount.avoid;
+  // The miss swerved from at a horse's room (SPACING.horse): riders of a side keep that far apart as they ride.
+  const clear = spec.clear * SPACING.horse;
   if (horse.avoid && world.time - horse.avoid.at < spec.every && world.time >= horse.avoid.at) return horse.avoid;
   const way = [Math.cos(horse.yaw), -Math.sin(horse.yaw)];
   const mine = [way[0] * horse.speed, way[1] * horse.speed];
@@ -2048,16 +2050,16 @@ function friendlyAvoid(world, horse) {
     if (other === horse || other.corner !== horse.corner || other.state !== 'up') continue;
     const rel = [other.at[0] - horse.at[0], other.at[1] - horse.at[1]];
     const distance = Math.hypot(rel[0], rel[1]);
-    if (distance > look + spec.clear) continue;
+    if (distance > look + clear) continue;
     const theirs = [Math.cos(other.yaw) * other.speed, -Math.sin(other.yaw) * other.speed];
     const closing = [theirs[0] - mine[0], theirs[1] - mine[1]];
     const closingSquared = closing[0] * closing[0] + closing[1] * closing[1];
     const when = closingSquared > 1e-6 ? Math.max(0, -(rel[0] * closing[0] + rel[1] * closing[1]) / closingSquared) : 0;
     if (when > spec.ahead) continue;
     const miss = Math.hypot(rel[0] + closing[0] * when, rel[1] + closing[1] * when);
-    if (miss >= spec.clear) continue;
+    if (miss >= clear) continue;
     // The harder the nearer the miss and the sooner it comes; away from the side he is on (+: to the left, as yaw turns).
-    const urgency = (1 - miss / spec.clear) * (1 - when / spec.ahead);
+    const urgency = (1 - miss / clear) * (1 - when / spec.ahead);
     const side = way[0] * rel[1] - way[1] * rel[0];
     turn += (side > 0 ? 1 : -1) * spec.swerve * urgency;
     // In the path ahead: no faster than him.

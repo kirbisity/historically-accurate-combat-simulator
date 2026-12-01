@@ -21,6 +21,7 @@
 // their patience runs out): placeWings puts them there, moveWings lets them go.
 
 import { P } from './body.js';
+import { SPACING } from './physics/config.js';
 import { walkingDistance } from './physics/fieldworks.js';
 import { heatStrain } from './physics/heat.js';
 
@@ -537,12 +538,19 @@ export function fromSlot(fighter, formation, other) {
  */
 export function placeWings(riders, sign, order, foot, arena, place, horse = { length: 0, width: 0 }) {
   const wings = { ...WINGS, ...order.wings };
-  const spacing = Math.max(wings.spacing, horse.width);
-  const rankBack = Math.max(wings.rankBack, horse.length);
-  const edge = foot.width / 2 + wings.out;
   const room = arena.halfZ - 1.2;
   const deepest = arena.halfX - 1;
-  const abreast = Math.max(1, Math.min(wings.abreast, Math.floor((room - edge) / spacing) + 1));
+  // Its intervals at a horse's room (SPACING.horse: the across, the ranks' depth and the gap from the foot), or as near it as
+  // the floor's width lets the wing keep as many abreast as at its close intervals (a narrow field does not string it out
+  // nose to tail instead).
+  const laidOut = (scale) => {
+    const spacing = Math.max(wings.spacing * scale, horse.width);
+    const edge = foot.width / 2 + wings.out * scale;
+    return { scale, spacing, edge, abreast: Math.max(1, Math.min(wings.abreast, Math.floor((room - edge) / spacing) + 1)) };
+  };
+  const close = laidOut(1);
+  const { scale, spacing, edge, abreast } = [SPACING.horse, (SPACING.horse + 1) / 2].map(laidOut).find((laid) => laid.abreast >= close.abreast) ?? close;
+  const rankBack = Math.max(wings.rankBack * scale, horse.length);
   // One wing on the flank `side` names (+1 or -1 across the field), or half and half.
   const both = wings.side === undefined;
   const sideOf = (index) => (both ? (index % 2 === 0 ? 1 : -1) : wings.side);

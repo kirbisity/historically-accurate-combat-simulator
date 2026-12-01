@@ -14,7 +14,7 @@ import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions
 import { ARMOUR_COVER, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
 import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
-import { WORLD } from './physics/config.js';
+import { SPACING, WORLD } from './physics/config.js';
 import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt } from './physics/gaps.js';
 import { armourSpotAt, armourWornAt, wearArmour, wearWork } from './physics/armourwear.js';
 import { limbTwist, shoulderBehindLimit, shoulderRangeOf, swivelIntoRange, trunkAxes, turnAbout, twistExcess } from './joints.js';
@@ -62,7 +62,7 @@ import { wayOnFoot } from './physics/groundplan.js';
 import { collideWorks, faceBetween, faceOutside, FIELDWORKS, floorFor, footSink, keepRootOff, looseFloor, mireStep, reliefAt, slogCost, spentPace, stepOnWorks, worksOf } from './physics/fieldworks.js';
 import { chooseHorseDetail, collideHorses, createHorse, mountFootprint, goalFromFootwork, horseTimers, keepSeat, unhorse, loseHorse, mountedBehind, riderFacing, ridingLean, saddleReach, mountJump, mountJumpBlocked, mountJumpOf, seatMass, seatRider, SEATED_PARTICLES, stepHorse, stepTurret, strikeHorses, turnCarried } from './physics/mounted.js';
 import { cutSeverity, limbStriker, particleAt, shieldCovering, soundDown, soundEvent, soundHit, soundStep, soundVoice, soundWound, trackPunchSwing, trackSwing, weaponPart, weaponStriker } from './audio/log.js';
-export { WORLD } from './physics/config.js';
+export { SPACING, WORLD } from './physics/config.js';
 export { pinnedBy } from './physics/grappling.js';
 
 // Every attack and its data live in moves.js; the old name stays for callers.
@@ -2325,10 +2325,11 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
       lineUpMounted(team, corner === 'red' ? -1 : 1, apart, arena, (fighter) => riding(fighter.body.inputs));
       continue;
     }
-    const spacing = order?.spacing ?? WORLD.teamSpacing;
-    const rowSpacing = order?.rowSpacing ?? WORLD.teamRowSpacing;
     // Teams line up closer than a pair: a crowd that runs in from further bunches and hits its own.
     const front = order?.front ?? (gunFight ? apart : WORLD.teamStartApart);
+    const room = spacedRoom(team.map((fighter) => fighter.body.inputs), order, arena, front, riding);
+    const spacing = (order?.spacing ?? WORLD.teamSpacing) * room.across;
+    const rowSpacing = (order?.rowSpacing ?? WORLD.teamRowSpacing) * room.deep;
     const perRow = order?.perRow ?? Math.max(1, Math.floor((2 * (arena.halfZ - 0.5)) / spacing) + 1);
     const sign = corner === 'red' ? -1 : 1;
     const placeRows = (group, back) => group.forEach((fighter, index) => {
@@ -2348,7 +2349,9 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
     // order the side was cast: a unit drawn up as it fought (the mandarin-duck squad), not rows of the same.
     if (order?.layout) {
       team.forEach((fighter, index) => {
-        const [back, across] = order.layout[index] ?? [order.layout.length, 0];
+        const [laidBack, laidAcross] = order.layout[index] ?? [order.layout.length, 0];
+        const back = laidBack * room.deep;
+        const across = laidAcross * room.across;
         const jitter = () => (order.loose ? (random() * 2 - 1) * order.loose : 0);
         const x = sign * (front + back) + jitter();
         placeFighter(fighter, Math.max(-(arena.halfX - 0.4), Math.min(arena.halfX - 0.4, x)), Math.max(-(arena.halfZ - 0.4), Math.min(arena.halfZ - 0.4, sign * across + jitter())));
@@ -2363,7 +2366,7 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
     if (riders.length) {
       // The foot line's width: its widest row, or, drawn up by a `layout`, as wide as its men's places reach across.
       const widest = Math.min(perRow, team.length);
-      const width = order.layout ? 2 * Math.max(0, ...team.map((_, index) => Math.abs(order.layout[index]?.[1] ?? 0))) : (widest - 1) * spacing;
+      const width = order.layout ? 2 * room.across * Math.max(0, ...team.map((_, index) => Math.abs(order.layout[index]?.[1] ?? 0))) : (widest - 1) * spacing;
       // The most ground any one of the wing's horses needs (physics/mounted.js mountFootprint), and a knee's room beside it.
       const feet = riders.map((fighter) => mountFootprint(fighter.body.inputs));
       const horse = { length: Math.max(...feet.map((foot) => foot.length)), width: Math.max(WORLD.mount.avoid.clear, ...feet.map((foot) => foot.width)) };
@@ -2478,6 +2481,39 @@ function marchBefore(world, fighter, { metres, pace }) {
 }
 
 /**
+ * How much wider (`across`) and deeper (`deep`) than its order says a side (`team`: its men's inputs, `riding(inputs)` one
+ * who rides) stands at the start (SPACING; muster.js drawUp draws the level's order up by it too): `foot`, or `horse`
+ * for a side mostly of riders, but no wider nor deeper than its floor holds (`arena`: its ranks or its layout's places within
+ * the floor's sides, its rear rank short of its end, `front` m from the middle): squeezed, a factor down to 1, the order as
+ * written (a scene of little room, a town's street or a fort's beach, keeps its men on its floor). A side the player placed
+ * man by man (`placed`: muster.js, its places already spaced there) stands where he put it, and an ambush where it was laid
+ * (Cajamarca's halls: scenarios.js drawnApart leaves it too).
+ */
+export function spacedRoom(team, order, arena, front, riding) {
+  if (order?.placed || order?.ambush || !team.length) return { across: 1, deep: 1 };
+  const riders = team.filter(riding).length;
+  const scale = riders * 2 > team.length ? SPACING.horse : SPACING.foot;
+  const fits = (wanted, room) => (wanted > 1e-6 ? Math.min(scale, Math.max(1, room / wanted)) : scale);
+  // (A horse needs a length's room from the floor's edge: formation.js placeWings keeps its wings 1-1.2 m in.)
+  const margin = riders ? 1.2 : 0.6;
+  const sideRoom = arena.halfZ - margin;
+  const endRoom = arena.halfX - margin - front;
+  if (order?.layout) {
+    const laid = team.map((_, index) => order.layout[index] ?? [order.layout.length, 0]);
+    return { across: fits(Math.max(...laid.map(([, across]) => Math.abs(across))), sideRoom), deep: fits(Math.max(...laid.map(([back]) => back)), endRoom) };
+  }
+  const spacing = order?.spacing ?? WORLD.teamSpacing;
+  const rowSpacing = order?.rowSpacing ?? WORLD.teamRowSpacing;
+  const across = order?.perRow ? fits(((Math.min(order.perRow, team.length) - 1) * spacing) / 2, sideRoom) : scale;
+  const perRow = order?.perRow ?? Math.max(1, Math.floor((2 * sideRoom) / (spacing * across)) + 1);
+  // (Its rows as createWorld lays them: the shooters' first where they stand before the rest, `shootersFront` m between.)
+  const shooters = order?.shootersFront === undefined ? 0 : team.filter((inputs) => missileTroop(STYLES[inputs.style])).length;
+  const rows = Math.ceil(shooters / perRow) + Math.ceil((team.length - shooters) / perRow);
+  const gap = shooters && shooters < team.length ? order.shootersFront : 0;
+  return { across, deep: fits((rows - 1) * rowSpacing, endRoom - gap) };
+}
+
+/**
  * The place (0 at one end of a line of `count`) of the `index`th man of a team that forms on its lead: the lead in the
  * middle, then one on either side in turn, outward. Six stand 6 4 2 1 3 5; five 4 2 1 3 5.
  */
@@ -2493,19 +2529,24 @@ export function centreOut(index, count) {
  * foot. A team of riders only is a line abreast, further ranks behind (WORLD.mount.line).
  */
 function lineUpMounted(team, sign, apart, arena, rides) {
-  const { spacing, rankBack, margin } = WORLD.mount.line;
+  // (Each at its room, SPACING: the riders' a horse's, the foot's a man's.)
+  const { margin } = WORLD.mount.line;
+  const spacing = WORLD.mount.line.spacing * SPACING.horse;
+  const rankBack = WORLD.mount.line.rankBack * SPACING.horse;
+  const footSpacing = WORLD.teamSpacing * SPACING.foot;
+  const footRowSpacing = WORLD.teamRowSpacing * SPACING.foot;
   const foot = team.filter((fighter) => !rides(fighter));
   const riders = team.filter(rides);
   const across = arena.halfZ - margin;
   const at = (fighter, back, z) => placeFighter(fighter, sign * Math.min(arena.halfX - 0.4, apart + back), Math.max(-across, Math.min(across, z)));
   // The foot: as many abreast as the field is wide, the rest in rows behind.
-  const perRow = Math.max(1, Math.floor((2 * (arena.halfZ - 0.5)) / WORLD.teamSpacing) + 1);
+  const perRow = Math.max(1, Math.floor((2 * (arena.halfZ - 0.5)) / footSpacing) + 1);
   foot.forEach((fighter, index) => {
     const row = Math.floor(index / perRow);
     const inRow = Math.min(perRow, foot.length - row * perRow);
-    at(fighter, row * WORLD.teamRowSpacing, (centreOut(index % perRow, inRow) - (inRow - 1) / 2) * WORLD.teamSpacing);
+    at(fighter, row * footRowSpacing, (centreOut(index % perRow, inRow) - (inRow - 1) / 2) * footSpacing);
   });
-  const width = foot.length ? (Math.min(perRow, foot.length) - 1) * WORLD.teamSpacing : 0;
+  const width = foot.length ? (Math.min(perRow, foot.length) - 1) * footSpacing : 0;
   const rows = Math.ceil(foot.length / perRow);
   const flanks = [];
   if (foot.length) {
@@ -2516,7 +2557,7 @@ function lineUpMounted(team, sign, apart, arena, rides) {
   wings.forEach((fighter, index) => at(fighter, 0, flanks[index]));
   const behind = riders.slice(wings.length);
   const perRank = Math.max(1, Math.floor((2 * across) / spacing) + 1);
-  const wanted = foot.length ? Math.max(0, rows - 1) * WORLD.teamRowSpacing + rankBack : 0;
+  const wanted = foot.length ? Math.max(0, rows - 1) * footRowSpacing + rankBack : 0;
   // Ranks that do not fit on the floor behind close up (to a horse's length nose to tail: physics/mounted.js mountFootprint),
   // and only then does the first come forward; never two horses on one spot against the floor's end.
   const ranks = Math.ceil(behind.length / perRank);
@@ -2582,7 +2623,9 @@ function rearGeneral(fighters, me, order, arena, riding) {
   const rear = Math.min(...men.map((fighter) => (fighter.root[0] - middle[0]) * forward[0] + (fighter.root[1] - middle[1]) * forward[1]));
   const back = rear - SIDE_GENERAL.behind - (riding(me.body.inputs) ? SIDE_GENERAL.mounted : 0);
   const spot = [middle[0] + forward[0] * back, middle[1] + forward[1] * back];
-  const room = [arena.halfX - 0.4, arena.halfZ - 0.4];
+  // (A horse a length in from the floor's edge, as the wings stand: formation.js placeWings.)
+  const edge = riding(me.body.inputs) ? 1.2 : 0.4;
+  const room = [arena.halfX - edge, arena.halfZ - edge];
   const inside = [Math.max(-room[0], Math.min(room[0], spot[0])), Math.max(-room[1], Math.min(room[1], spot[1]))];
   const wing = me.wing;
   me.wing = undefined;

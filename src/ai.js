@@ -24,7 +24,7 @@ import { STEPOVER } from './physics/stepover.js';
 import { startThrow, throwChoice } from './physics/throwable.js';
 import { BRUSH, brushScreens, heldOffAt } from './physics/brush.js';
 import { expectedGap, gapChance, gapsOf, gapUnder, markGap, rigidAt } from './physics/gaps.js';
-import { closestBetween, toWorld } from './physics.js';
+import { closestBetween, SPACING, toWorld } from './physics.js';
 import { hiltCrush, hiltMix } from './physics/arts.js';
 import { handling } from './handling.js';
 import { holdWing, reinFrom, ride, standToRider } from './riding.js';
@@ -1465,6 +1465,8 @@ function keepElbowRoom(world, fighter) {
   if (fighter.state !== 'up' || fighter.mount || fighter.clinch || fighter.pin || fighter.pickup || fighter.goTo || fighter.panicked || fighter.crawling) return;
   if (fighter.leaning === world.time) return;
   const spec = AI.elbowRoom;
+  // His room at a man's spacing (physics/config.js SPACING.foot: the one factor over every spacing).
+  const room = spec.room * SPACING.foot;
   const x = fighter.x[P.pelvis * 3];
   const z = fighter.x[P.pelvis * 3 + 2];
   // His feet's frame (physics.js footwork): the move along his facing, the strafe to its left; with a man to fight, toward him.
@@ -1472,15 +1474,15 @@ function keepElbowRoom(world, fighter) {
   const left = [Math.sin(fighter.yaw), Math.cos(fighter.yaw)];
   let strafe = 0;
   let hold = 0;
-  const near = menAround(world, nearGrid, x, z, spec.room) ?? world.fighters.map((_, index) => index);
+  const near = menAround(world, nearGrid, x, z, room) ?? world.fighters.map((_, index) => index);
   for (const index of near) {
     const mate = world.fighters[index];
     if (mate === fighter || mate.corner !== fighter.corner || mate.state !== 'up' || mate.mount || mate.dormant || mate.hidden) continue;
     const dx = mate.x[P.pelvis * 3] - x;
     const dz = mate.x[P.pelvis * 3 + 2] - z;
     const apart = Math.hypot(dx, dz);
-    if (apart >= spec.room) continue;
-    const share = 1 - apart / spec.room;
+    if (apart >= room) continue;
+    const share = 1 - apart / room;
     const across = dx * left[0] + dz * left[1];
     const along = dx * ahead[0] + dz * ahead[1];
     // Dead ahead or behind, a way chosen by who he is (the other, his id the other parity, goes the other way).

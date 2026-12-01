@@ -13,7 +13,7 @@ import { canRide, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
 import { intoZone, MUSTER, zoneOf } from './muster.js';
 import { outfitOf } from './outfits.js';
-import { seededRandom } from './physics.js';
+import { seededRandom, SPACING } from './physics.js';
 import { armyTakes, POLITIES, POLITY_KEYS, polityArmies, polityKey, polityOfMan } from './factions.js';
 import { cardByKey, cardsOf, ratingOf } from './roster.js';
 import { ARMIES } from './scenarios.js';
@@ -339,7 +339,16 @@ export function roleOf(inputs) {
  * none) centre-back. `front`: how far (m) the line stands from the middle (the custom battle's order's; else MUSTER.neutral).
  */
 export function armyPlaces(level, corner, cast, { general = null, front = MUSTER.neutral } = {}) {
-  const A = RANDOM_ARMY;
+  // The layout at a man's room and a horse's (physics/config.js SPACING): files, ranks and the gaps out to the wings.
+  const A = {
+    ...RANDOM_ARMY,
+    spacing: RANDOM_ARMY.spacing * SPACING.foot,
+    rowSpacing: RANDOM_ARMY.rowSpacing * SPACING.foot,
+    wingGap: RANDOM_ARMY.wingGap * SPACING.foot,
+    horseGap: RANDOM_ARMY.horseGap * SPACING.horse,
+    horseSpacing: RANDOM_ARMY.horseSpacing * SPACING.horse,
+    horseRows: RANDOM_ARMY.horseRows * SPACING.horse,
+  };
   const sign = corner === 'red' ? -1 : 1;
   const zone = zoneOf(level, corner);
   const half = (zone.z[1] - zone.z[0]) / 2;
