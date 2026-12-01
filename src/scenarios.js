@@ -840,7 +840,7 @@ export const ARMIES = {
   raiders: {
     label: 'The wokou',
     ranks: {
-      ronin: { label: 'Rōnin', kinds: ['ronin'], styles: ['ronin'], make: (random, style) => roninWarrior(random, style) },
+      ronin: { label: 'Rōnin', kinds: ['ronin'], styles: ['ronin'], same: { nito: 'ronin' }, make: (random, style) => roninWarrior(random, style) },
       // (The raiders' long swords were their terror, the ōdachi and the katana: still, most carried the polearm.)
       samurai: { label: 'Samurai', kinds: ['samurai', 'samuraiTosei'], styles: ['katana', 'odachi', 'yari', 'naginata'], weights: { yari: 2.5, naginata: 2.5, odachi: 1.5, katana: 0.8 }, make: (random, style) => wokouSamurai(random, style) },
       japanese: { label: 'Japanese raider', kinds: RAIDER_KINDS, styles: ['katana', 'odachi', 'naginata', 'archerYumi'], weights: { naginata: 2.5, archerYumi: 1.5, odachi: 1, katana: 0.8 }, make: (random, style) => wokouRaider(random, style, 'japanese') },

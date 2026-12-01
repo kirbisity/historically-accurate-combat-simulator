@@ -10,10 +10,9 @@ import { caloriesForWeight, settleComposition } from './physiology.js';
 import { STYLES } from './moves.js';
 
 export const CAST = {
-  // How much a variation strays: height (cm), build (`bmi`: a share of his model's BMI, each way: his weight follows his
-  // height at that build, as builtLike's men do, never a calorie drift that fattens a soldier past 100 kg), age (years),
-  // fitness (share), and how often the sex is the other (`otherSex`: women in arms were few, and are in modern units).
-  height: 7, bmi: 0.06, age: 6, exercise: 0.12, otherSex: 0.05,
+  // How much a variation strays besides his height, weight and skill (UNIT_VARIATION): age (years), fitness (share), and
+  // how often the sex is the other (`otherSex`: women in arms were few, and are in modern units).
+  age: 6, exercise: 0.12, otherSex: 0.05,
   // A woman's build against a man's of the same kind (her BMI × this).
   sexBuild: 0.92,
   // A woman of the same build is about this much shorter.
@@ -34,6 +33,40 @@ export const CAST = {
 const pickOne = (list, random) => list[Math.floor(random() * list.length)];
 const jitter = (random) => random() * 2 - 1;
 
+// The men of one unit against its man (the user's call, 2026-12-01): each his own height, weight and skill about the
+// unit's, by up to these shares each way (hard bounds: the whole spread, whatever else he is drawn from), most near the
+// middle (`bell`). A taller man tends heavier (`heightWeight`: the correlation of his weight's draw with his height's),
+// his weight still within its own bounds.
+export const UNIT_VARIATION = { height: 0.07, weight: 0.14, skill: 0.1, heightWeight: 0.6 };
+
+/** A draw in [-1, 1], bell-shaped: the mean of three uniforms (two men in three within a third of the way out). */
+const bell = (random) => (random() + random() + random()) / 1.5 - 1;
+const unit = (value) => Math.min(1, Math.max(-1, value));
+
+/**
+ * One man's own share of his unit's height, weight and skill (multipliers about 1, within UNIT_VARIATION's bounds), drawn
+ * once from the cast's seeded `random`. `spread`: a rank drawn wider than most (a levy's, peoples.js), flatter within the
+ * same bounds.
+ */
+export function unitVariation(random, spread = 1) {
+  const tall = unit(bell(random) * spread);
+  const own = unit(bell(random) * spread);
+  const r = UNIT_VARIATION.heightWeight;
+  const heavy = unit(r * tall + Math.sqrt(1 - r * r) * own);
+  const skilled = bell(random);
+  return { height: 1 + tall * UNIT_VARIATION.height, weight: 1 + heavy * UNIT_VARIATION.weight, skill: 1 + skilled * UNIT_VARIATION.skill };
+}
+
+/**
+ * A unit's man made his own (unitVariation) from a finished man (a roster card's unit in a custom battle: every man the
+ * card's otherwise): his height and weight scaled, his skill's share (`aptitude`, body.js) his own.
+ */
+export function variedMan(inputs, random) {
+  const vary = unitVariation(random);
+  const kg = weightOf(inputs) * vary.weight;
+  return { ...atWeight({ ...inputs, heightCm: Math.round(inputs.heightCm * vary.height) }, kg), aptitude: vary.skill };
+}
+
 /**
  * Someone like this fighter: same style, outfit and headgear; a slightly
  * different body and face, sometimes the other sex; fresh outfit colours.
@@ -45,12 +78,13 @@ export function varyCharacter(inputs, random = Math.random, { sex: wanted = null
   const sex = wanted ?? (random() < CAST.otherSex ? (base.sex === 'female' ? 'male' : 'female') : base.sex);
   const sexShift = sex === base.sex ? 0 : sex === 'female' ? -CAST.sexHeight : CAST.sexHeight;
   const looks = CAST.looks;
+  const vary = unitVariation(random);
   const varied = {
     ...base,
     sex,
     name: pickOne(CAST.names[sex], random),
     // (No shorter than 1.5 m, unless he was to start with: the G1's 1.32 m.)
-    heightCm: Math.round(Math.min(205, Math.max(Math.min(150, base.heightCm), base.heightCm + sexShift + jitter(random) * CAST.height))),
+    heightCm: Math.round(Math.min(205, Math.max(Math.min(150, base.heightCm), (base.heightCm + sexShift) * vary.height))),
     age: Math.round(Math.min(55, Math.max(18, base.age + jitter(random) * CAST.age))),
     exercise: Math.min(1, Math.max(0.05, base.exercise + jitter(random) * CAST.exercise)),
     look: {
@@ -66,7 +100,9 @@ export function varyCharacter(inputs, random = Math.random, { sex: wanted = null
     },
   };
   const build = sex === base.sex ? 1 : sex === 'female' ? CAST.sexBuild : 1 / CAST.sexBuild;
-  Object.assign(varied, { calories: atBuild(varied, bmiOf(base) * build * (1 + jitter(random) * CAST.bmi)).calories });
+  // His weight his own share of what a man of his model's build weighs at the model's height (or hers, the other sex).
+  const meanKg = bmiOf(base) * build * ((base.heightCm + sexShift) / 100) ** 2;
+  Object.assign(varied, { calories: atWeight(varied, meanKg * vary.weight).calories, aptitude: vary.skill });
   // A skill of his own stays his; otherwise it is his kit's (normaliseInputs), whatever kit he is put in.
   if (inputs.skill === undefined) delete varied.skill;
   // Someone like a hero is not the hero.
@@ -86,16 +122,18 @@ export function varyCharacter(inputs, random = Math.random, { sex: wanted = null
  */
 export function drilledSoldier(preset, random = Math.random, { name = null } = {}) {
   const base = normaliseInputs(structuredClone(preset));
+  const vary = unitVariation(random);
   const soldier = {
     ...base,
     // (His hair dealt from his unit's custom, haircustoms.js: the men of a unit differ as men did.)
     look: { ...base.look, hairDealt: true },
     name: name ?? pickOne(CAST.names[base.sex], random),
-    heightCm: Math.round(Math.min(200, Math.max(150, base.heightCm + jitter(random) * CAST.height))),
+    heightCm: Math.round(Math.min(200, Math.max(150, base.heightCm * vary.height))),
     age: Math.round(Math.min(45, Math.max(18, base.age + jitter(random) * CAST.age))),
     exercise: Math.min(1, Math.max(0.05, base.exercise + jitter(random) * CAST.exercise)),
+    aptitude: vary.skill,
   };
-  return atBuild(soldier, bmiOf(base) * (1 + jitter(random) * CAST.bmi));
+  return atWeight(soldier, bmiOf(base) * (base.heightCm / 100) ** 2 * vary.weight);
 }
 
 /** His BMI as his inputs settle him (physiology.js settleComposition: the same body buildBody makes, cached). */
@@ -131,7 +169,9 @@ const DEALT = Object.values(PRESETS).filter((preset) => !preset.undealt);
 
 /** Anyone at all: one of the characters, made a little different. */
 export function randomCharacter(random = Math.random) {
-  return varyCharacter(pickOne(DEALT, random), random);
+  // (No skill of his own beyond his kit's: he is where a player's own fighter starts, and what the player sets is his.)
+  const { aptitude, ...character } = varyCharacter(pickOne(DEALT, random), random);
+  return character;
 }
 
 /** A fighter's own weight (kg), without his kit. */
@@ -430,7 +470,7 @@ export function wokouRaider(random = Math.random, style = 'dao', people = 'chine
 }
 
 // Builds by people and rank (mean height, weight, training): peoples.js PEOPLES, the one table the named presets
-// (body.js) are drawn from too. Each man varies about his rank's by `CAST.height` cm and a few kilograms (builtLike).
+// (body.js) are drawn from too. Each man varies about his rank's height, weight and skill (unitVariation, builtLike).
 export const PERIOD_BUILD = peopleBuilds();
 
 // ---- The Inca at Cajamarca (scenarios.js cajamarca) ----
@@ -465,7 +505,9 @@ const ATAHUALPA = { age: 30, heightCm: 168, weightKg: 75, design: 4 };
 /** Atahualpa, the Sapa Inca: unarmed among his lords. */
 export function atahualpa(random = Math.random) {
   const man = incaMan(random, 'unskilled', 'noble', { design: ATAHUALPA.design });
-  return atWeight({ ...man, name: 'Atahualpa', age: ATAHUALPA.age, heightCm: ATAHUALPA.heightCm, leads: true }, ATAHUALPA.weightKg);
+  // (A man of record: as the record has him, not varied as his lords are.)
+  const { aptitude, ...his } = man;
+  return atWeight({ ...his, name: 'Atahualpa', age: ATAHUALPA.age, heightCm: ATAHUALPA.heightCm, leads: true }, ATAHUALPA.weightKg);
 }
 
 /** A knight of St John (in plate, sword or hammer) or one of the Order's sergeants (in mail, spear or gun). */
@@ -498,15 +540,15 @@ export function steppeWarrior(random = Math.random, style = 'steppeBow', rank = 
 function builtLike(inputs, kind, random) {
   // A build that gives a `mix` is of several kinds of man: one is drawn first (a build without one draws nothing, so every other army is cast as before).
   const build = kind.mix ? { ...kind, ...pickByShare(kind.mix, random) } : kind;
-  const spread = build.spread ?? 1;
-  const heightCm = Math.round(build.heightCm + jitter(random) * CAST.height * 0.6 * spread);
-  const weightKg = build.weightKg * (heightCm / build.heightCm) ** 2 * (1 + jitter(random) * 0.06 * spread);
+  const vary = unitVariation(random, build.spread ?? 1);
+  const heightCm = Math.round(build.heightCm * vary.height);
+  const weightKg = build.weightKg * vary.weight;
   const exercise = Math.min(1, Math.max(0.2, build.exercise + jitter(random) * 0.08));
   // (Drawn only for a build that gives ages, after the rest, so every other army is cast as before.)
   const age = build.ages ? ageFrom(build.ages, random) : inputs.age;
   // A build that gives a `skill` trains its men past their kit's (Qi Jiguang's): drawn from nothing, so the rest are cast as before.
   const skill = build.skill ?? inputs.skill;
-  return atWeight({ ...inputs, heightCm, exercise, age, ...(skill === undefined ? {} : { skill }) }, weightKg);
+  return atWeight({ ...inputs, heightCm, exercise, age, aptitude: vary.skill, ...(skill === undefined ? {} : { skill }) }, weightKg);
 }
 
 /** One of [share, value] pairs, by its share. */

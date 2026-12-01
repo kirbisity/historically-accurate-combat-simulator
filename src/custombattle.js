@@ -12,6 +12,7 @@ import { boltedOn, canRide, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
 import { POLITIES, POLITY_KEYS, polityKey } from './factions.js';
 import { cardsOf } from './roster.js';
+import { variedMan } from './cast.js';
 import { drawUp, intoZone, MUSTER, zoneOf } from './muster.js';
 import { armyCost } from './armycost.js';
 import { applyUnitEdit, manUnitKeyOf } from './unitedit.js';
@@ -147,7 +148,8 @@ export function customUnitsOf(faction) {
         label: warrior.title,
         mounted,
         shoots: Boolean(STYLES[warrior.inputs.style]?.ranged),
-        make: () => ({ ...structuredClone(warrior.inputs), mounted, rosterKey: warrior.key }),
+        // (A unit of the card's men: each his own about the card's man, cast.js variedMan, seeded by his place in it.)
+        make: (index = 0) => variedMan({ ...structuredClone(warrior.inputs), mounted, rosterKey: warrior.key }, seededRandom(rankSeedOf(warrior.key) + index)),
         matches: (inputs) => inputs.rosterKey === warrior.key && isMounted(inputs) === mounted,
       });
     }

@@ -1292,8 +1292,9 @@ export function buildBody(rawInputs) {
       rLeg: (segments.rThigh.mass + segments.rShank.mass) * limbCarry,
     },
     technique,
-    // His own skill, as far as his kit lets him use it (a helm bolted to the breast: half; OUTFITS skillFactor).
-    skill: (inputs.skill ?? 0.5) * gear.skillFactor,
+    // His own skill, as far as his kit lets him use it (a helm bolted to the breast: half; OUTFITS skillFactor); a unit's
+    // man his own share of his unit's (`aptitude`, cast.js unitVariation: the unit's `skill` stays what it pays for).
+    skill: Math.min(1, (inputs.skill ?? 0.5) * (inputs.aptitude ?? 1)) * gear.skillFactor,
     reach: lengths.upperArm + lengths.forearmToFist,
     reachScale: (lengths.upperArm + lengths.forearmToFist) / (REACH_REFERENCE * heightM),
     headMass,

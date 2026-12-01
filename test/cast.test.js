@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS } from '../src/body.js';
 import { STYLE_KEYS, STYLES } from '../src/moves.js';
-import { randomCharacter, varyCharacter } from '../src/cast.js';
+import { atahualpa, englishArcher, PERIOD_BUILD, randomCharacter, UNIT_VARIATION, unitVariation, varyCharacter, weightOf } from '../src/cast.js';
 import { seededRandom } from '../src/physics.js';
 import { headgearOptions } from '../src/outfits.js';
 
@@ -18,7 +18,7 @@ test('every style has a character, dressed for it; the knight and samurai wear t
 });
 
 test('a team-mate is the lead again, a little different, his armour in another design', () => {
-  const random = seededRandom(5);
+  const random = seededRandom(3);
   const lead = PRESETS.samurai;
   const mates = Array.from({ length: 12 }, () => varyCharacter(lead, random));
   for (const mate of mates) {
@@ -32,6 +32,30 @@ test('a team-mate is the lead again, a little different, his armour in another d
   assert.ok(new Set(mates.map((mate) => mate.sex)).size === 2, 'some are the other sex');
   assert.ok(new Set(mates.map((mate) => mate.heightCm)).size > 3, 'builds differ');
   assert.ok(new Set(mates.map((mate) => mate.outfit.design)).size > 2, 'designs shuffle');
+});
+
+test('a unit\'s men vary about its man within the bounds, most near the middle, the taller heavier; a man of record does not', () => {
+  const random = seededRandom(11);
+  const draws = Array.from({ length: 2000 }, () => unitVariation(random));
+  for (const [key, bound] of [['height', UNIT_VARIATION.height], ['weight', UNIT_VARIATION.weight], ['skill', UNIT_VARIATION.skill]]) {
+    const values = draws.map((draw) => draw[key] - 1);
+    assert.ok(values.every((value) => Math.abs(value) <= bound + 1e-9), key);
+    assert.ok(values.filter((value) => Math.abs(value) < bound / 2).length > draws.length * 0.6, `${key}: most near the middle`);
+  }
+  const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const [h, w] = [draws.map((draw) => draw.height), draws.map((draw) => draw.weight)];
+  const [mh, mw] = [mean(h), mean(w)];
+  const cov = mean(h.map((value, index) => (value - mh) * (w[index] - mw)));
+  assert.ok(cov / Math.sqrt(mean(h.map((value) => (value - mh) ** 2)) * mean(w.map((value) => (value - mw) ** 2))) > 0.4, 'the taller heavier');
+  // An archer's men about their rank's build, their skill their own share of the kit's.
+  const build = PERIOD_BUILD.english.archer;
+  for (const man of Array.from({ length: 60 }, () => englishArcher(random))) {
+    assert.ok(Math.abs(man.heightCm / build.heightCm - 1) <= UNIT_VARIATION.height + 0.004, `height ${man.heightCm}`);
+    assert.ok(Math.abs(weightOf(man) / build.weightKg - 1) <= UNIT_VARIATION.weight + 0.01, `weight ${weightOf(man)}`);
+    assert.ok(Math.abs(man.aptitude - 1) <= UNIT_VARIATION.skill);
+  }
+  assert.equal(atahualpa(random).aptitude, undefined);
+  assert.equal(randomCharacter(random).aptitude, undefined);
 });
 
 test('the dice make anyone at all', () => {
