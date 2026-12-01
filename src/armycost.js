@@ -236,6 +236,23 @@ export function manCost(raw) {
   return { kit: kit * ppp, food: food * ppp, wage: wage * ppp, total: nominal * ppp, nominal };
 }
 
+/**
+ * A man's equipment level: what his kit cost (manCost's `kit`, silver PPP: his armour, his weapons, his horse and its
+ * armour). One measure for every man, so "no better equipped than him" is a comparison of two numbers.
+ */
+export function kitLevel(inputs) {
+  return manCost(inputs).kit;
+}
+
+// Two kits within this share of each other's cost are of one level: the costs are rough (right within a factor of two),
+// and a man of a unit with a sword where his neighbour has a spear is not better equipped for it.
+export const KIT_LEVEL_SLACK = 0.05;
+
+/** Whether `inputs` are no better equipped (kitLevel) than `than`'s, within KIT_LEVEL_SLACK. */
+export function noBetterKit(inputs, than) {
+  return kitLevel(inputs) <= kitLevel(than) * (1 + KIT_LEVEL_SLACK);
+}
+
 /** What an army cost to field (silver ounces, PPP): its men's manCost totals. */
 export function armyCost(cast) {
   return cast.reduce((sum, inputs) => sum + manCost(inputs).total, 0);

@@ -7,7 +7,7 @@
 //
 // Nothing here draws or fights: the setup screen (musterview.js) and the custom battle (custombattle.js) use it.
 
-import { armyCost, manCost } from './armycost.js';
+import { armyCost, manCost, noBetterKit } from './armycost.js';
 import { themedMan } from './armythemes.js';
 import { canRide, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
@@ -206,11 +206,34 @@ export function retainerOf(faction, general = null, index = 0) {
   return own;
 }
 
-/** The `index`th guard of a general (his inputs): his faction's retainer (retainerOf), in his side's colours (his theme, armythemes.js) where he wears one. */
+/**
+ * A fresh man of the general's own unit (his rank's, made with the `index`th guard's seed; his card's), on horse as he is
+ * where he rides; null if he is of no unit the builder knows.
+ */
+function ownKind(general, index) {
+  const [army, rank, style] = String(general.rankUnit ?? '').split('.');
+  const man = ARMIES[army]?.ranks[rank] ? rankMan(army, rank, style || ARMIES[army].ranks[rank].styles[0], seededRandom(RANDOM_ARMY.retainerSeed + index)) : general.rosterKey ? warriorMan(general.rosterKey) : null;
+  if (!man) return null;
+  const { leads: _leads, ...own } = man;
+  if (isMounted(general) && canRide(own)) own.mounted = true;
+  return own;
+}
+
+/**
+ * The `index`th guard of a general (his inputs): his faction's retainer (retainerOf), in his side's colours (his theme,
+ * armythemes.js) where he wears one. A guard is never better equipped than his general (the user's rule, 2026-12-01;
+ * armycost.js kitLevel): where the retainer would be, a fresh man of the general's own unit, else a man as the general is.
+ */
 export function guardRetainer(general, index = 0) {
-  const inputs = retainerOf(polityOfMan(general), general, index);
   const theme = general.outfit?.theme;
-  return theme ? themedMan(inputs, [theme]) : inputs;
+  const colour = (inputs) => (inputs && theme ? themedMan(inputs, [theme]) : inputs);
+  const { leads: _leads, ...himself } = structuredClone(general);
+  const candidates = [() => retainerOf(polityOfMan(general), general, index), () => ownKind(general, index)];
+  for (const make of candidates) {
+    const inputs = colour(make());
+    if (inputs && noBetterKit(inputs, general)) return inputs;
+  }
+  return himself;
 }
 
 /** One of `items` by weight (`weightOf`), with `random`. */

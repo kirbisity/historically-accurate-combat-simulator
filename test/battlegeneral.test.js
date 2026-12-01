@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { kitLevel, KIT_LEVEL_SLACK } from '../src/armycost.js';
 import { buildBody, P } from '../src/body.js';
 import { armedFor, armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
 import { canCommand, giveOrder, ordersBarred } from '../src/command.js';
@@ -93,19 +94,58 @@ test('a custom battle: each general bumped, his guards added on top of his men, 
   for (let step = 0; step < 30; step += 1) thinkAll(world, 1 / 60, new Set([world.commanders.red]));
 });
 
-test('a custom battle\'s guards are his faction\'s retainers in his side\'s colours: plate for the knight, samurai for the Japanese', () => {
+/** Whether `guard` is no better equipped than `general` (armycost.js kitLevel, within its slack). */
+const noBetter = (guard, general) => kitLevel(guard.body.inputs) <= kitLevel(general.body.inputs) * (1 + KIT_LEVEL_SLACK);
+
+test('a custom battle\'s guards are his faction\'s retainers in his side\'s colours: plate for the knight; never better than him', () => {
   const world = customWorld(20);
   const guardsOf = (corner) => sideOf(world, corner).filter((fighter) => fighter.guardOf === world.commanders[corner]);
   for (const guard of guardsOf('red')) {
     assert.equal(guard.body.inputs.rankUnit, 'lords.knightFoot.longsword');
     assert.equal(guard.body.inputs.outfit.theme, world.fighters[world.commanders.red].body.inputs.outfit.theme, 'his general\'s colours');
   }
+  // The Japanese side's general is one of its ashigaru (its standard leader): the daimyō's samurai would be better
+  // equipped than he is, so his guards are ashigaru as he is.
+  const blue = world.fighters[world.commanders.blue];
   for (const guard of guardsOf('blue')) {
-    assert.ok(['samurai', 'samuraiTosei'].includes(guard.body.inputs.outfit.kind), guard.body.inputs.outfit.kind);
-    assert.equal(guard.body.inputs.style, 'yari');
+    assert.equal(guard.body.inputs.rankUnit, blue.body.inputs.rankUnit);
+    assert.ok(noBetter(guard, blue));
   }
   const [first, second] = guardsOf('red');
   assert.notDeepEqual(first.body.inputs.look, second.body.inputs.look, 'two men, not one twice');
+});
+
+test('a garrison man picked as general: his guards are garrison men or worse, never the elite', () => {
+  // The player's general a Ming garrison spearman, the rest of his side the Ming elite (whose retainer, the guandao men, is better kit).
+  const red = Array.from({ length: 20 }, (_, index) => ({ unit: index ? 'ming.elite.guandao' : 'ming.garrison.spear', at: [-6 - (index % 2) * 1.2, (Math.floor(index / 2) - 5) * 1.1] }));
+  const blue = Array.from({ length: 20 }, (_, index) => ({ unit: 'ashigaruSpear', at: [6 + (index % 2) * 1.2, (Math.floor(index / 2) - 5) * 1.1] }));
+  const muster = customSetup(settleBattle({ map: 'field', factions: { red: 'ming', blue: 'japanese' }, sides: { red: { men: red }, blue: { men: blue } } }));
+  const setup = { mode: 'level', scenario: CUSTOM_BATTLE.key, muster, seed: 4, place: 'field', general: { corner: 'red', index: 0 }, battleMode: true };
+  const level = simLevel(setup);
+  const cast = level.cast();
+  setup.entries = ['red', 'blue'].flatMap((corner) => cast[corner].map((inputs) => ({ inputs, corner })));
+  const world = createSim(setup, level);
+  const general = world.fighters[world.commanders.red];
+  assert.equal(general.body.inputs.rankUnit, 'ming.garrison.spear');
+  const guards = sideOf(world, 'red').filter((fighter) => fighter.guardOf === general.id);
+  assert.equal(guards.length, 2);
+  for (const guard of guards) {
+    assert.ok(noBetter(guard, general), `${guard.body.inputs.rankUnit}: ${kitLevel(guard.body.inputs)} against ${kitLevel(general.body.inputs)}`);
+    assert.equal(guard.body.inputs.rankUnit, 'ming.garrison.spear', 'a garrison man as he is');
+  }
+  assert.notDeepEqual(guards[0].body.inputs.look, guards[1].body.inputs.look, 'fresh men, not copies of him');
+});
+
+test('a set battle\'s guards: the men near him no better equipped than he is, the knight passed over for a footman general', () => {
+  // (Nobody played: each side's standard leader commands; England's is a footman with a knight beside him.)
+  const world = setBattle('agincourt', { battleMode: false });
+  armGenerals(world);
+  const english = world.fighters[world.commanders.red];
+  assert.ok(sideOf(world, 'red').some((fighter) => !noBetter(fighter, english)), 'better-equipped men on his side to pass over');
+  for (const corner of ['red', 'blue']) {
+    const general = world.fighters[world.commanders[corner]];
+    for (const guard of sideOf(world, corner).filter((fighter) => fighter.guardOf === general.id)) assert.ok(noBetter(guard, general), corner);
+  }
 });
 
 test('a set battle: its men unchanged in number, the guards drawn from them', () => {
