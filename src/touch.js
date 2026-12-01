@@ -140,7 +140,7 @@ export function installFightControls(root, hooks) {
   crawl.setAttribute('aria-label', t('touch.crawl'));
   crawl.dataset.i18nAria = 'touch.crawl';
   const status = root.appendChild(uiElement('div', 'player-status'));
-  status.innerHTML = `<div class="top"><span class="name"></span><span class="gen" hidden><span class="gen-mark">${uiIconHtml('crown')}</span><span></span></span><span class="tag"></span></div><div class="bar health"><i></i><b class="due" hidden></b></div><div class="bar stamina"><i></i></div><div class="bar nausea" hidden data-i18n-title="page.nausea" title="${t('page.nausea')}"><i></i></div><div class="bar chill" hidden data-i18n-title="page.chill" title="${t('page.chill')}"><i></i></div><div class="bar adrenaline" data-i18n-title="touch.adrenaline" title="${t('touch.adrenaline')}"><i></i></div><div class="horse-row" hidden title="${t('touch.horse')}">${uiIconHtml('horse', 'glyph')}<div class="bar horse-bar"><i></i></div></div>`;
+  status.innerHTML = `<div class="top"><span class="name"></span><span class="gen" hidden><span class="gen-mark">${uiIconHtml('crown')}</span><span></span></span><span class="tag"></span></div><div class="bar health"><i></i><b class="due" hidden></b></div><div class="bar stamina"><i></i></div><div class="bar nausea" hidden data-i18n-title="page.nausea" title="${t('page.nausea')}"><i></i></div><div class="bar chill" hidden data-i18n-title="page.chill" title="${t('page.chill')}"><i></i></div><div class="bar adrenaline" data-i18n-title="touch.adrenaline" title="${t('touch.adrenaline')}"><i></i></div><div class="horse-row" hidden title="${t('touch.horse')}">${uiIconHtml('horse', 'glyph')}<div class="bar horse-bar"><i></i></div></div><div class="bar horse-wind" hidden data-i18n-title="touch.horseWind" title="${t('touch.horseWind')}"><i></i></div>`;
   // Adrenaline: a hair-thin line under stamina, a tick where his weapon's art comes within reach (weaponarts.js ARTS.ready).
   status.querySelector('.adrenaline').style.setProperty('--ready', `${ARTS.ready * 100}%`);
   const marker = root.appendChild(uiElement('div', 'target-marker'));
@@ -646,11 +646,21 @@ export function installFightControls(root, hooks) {
     const row = box.querySelector('.horse-row');
     const health = man.mount ? horseHealth(man.mount) : null;
     row.hidden = !health;
-    if (!health) return;
+    if (!health) {
+      const wind = box.querySelector('.horse-wind');
+      if (wind) wind.hidden = true;
+      return;
+    }
     row.querySelector('i').style.width = `${Math.round((1 - health.harm) * 100)}%`;
     row.querySelector('.bar').classList.toggle('bleeding', health.bleeding);
     row.classList.toggle('down', health.down);
     row.title = t(health.down ? 'touch.horseDown' : health.lame ? 'touch.horseLame' : health.bleeding ? 'touch.horseBleeding' : 'touch.horse');
+    // (Its wind, apart from his stamina, in the player's status only: a hair-thin bar under the horse's, physics/mounted.js horseTiring.)
+    const wind = box.querySelector('.horse-wind');
+    if (wind) {
+      wind.hidden = health.down;
+      wind.querySelector('i').style.width = `${Math.round((1 - (man.mount.tire ?? 0)) * 100)}%`;
+    }
   }
 
   function setActive(on) {

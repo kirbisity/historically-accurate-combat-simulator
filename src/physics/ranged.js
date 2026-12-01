@@ -14,7 +14,7 @@ import { ARROW, ARROW_MOMENTUM, BLADES, bleedToLose, bowCast, bulletProof, bulle
 import { WORLD } from './config.js';
 import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt } from './gaps.js';
 import { bardingAt } from '../horses.js';
-import { bringDown, gaitAt, harmHorse, turretLaid, turretRecoil } from './mounted.js';
+import { bringDown, gaitAt, harmHorse, startleHorses, turretLaid, turretRecoil } from './mounted.js';
 import { flamePulse } from './flame.js';
 import { missileOf, screenOnPath } from './cover.js';
 import { feelPasses, missOf, NEAR_MISS, nearMissable, underFireSpread } from './suppression.js';
@@ -327,8 +327,8 @@ export function horseOnPath(world, shooter, from, to) {
 /**
  * A missile in a horse: its energy (J) a point's, through the barding on that part (horses.js BARDING): an arrow
  * glances off plate barding as off a man's plate (`bounce`), and goes into lamellar for what it does not stop; a ball
- * goes through any barding a horse could carry (a millimetre or two of steel) and leaves `ARROW.horseShare` of its
- * energy in it (it passes on through: the rest goes with it). The harm is mounted.js harmHorse's, as a lance's point
+ * leaves `ARROW.horseShare` of its energy in it (it passes on through: the rest goes with it), less what the barding stops
+ * of it (its `bullet`, as a man's armour's). The harm is mounted.js harmHorse's, as a lance's point
  * would be: it bleeds, and in the chest or neck deep enough it opens the heart.
  */
 export function missileInHorse(world, shooter, hit, dir, joules, { arrow = true, bounce = ARROW.bounce, limbBreak = 0 } = {}) {
@@ -341,7 +341,9 @@ export function missileInHorse(world, shooter, hit, dir, joules, { arrow = true,
     event.effects.push('glances off the barding');
     return;
   }
-  const pierce = arrow ? joules * pointThrough(joules, barding.pierce, world.random()) : joules * ARROW.horseShare;
+  // (A ball through barding as through a man's armour, bulletHit: the barding's `bullet` share of it stopped, of a ball
+  // heavier than a pistol's only as much as it is proof against; was: no barding stopped any of a ball.)
+  const pierce = arrow ? joules * pointThrough(joules, barding.pierce, world.random()) : joules * ARROW.horseShare * (1 - (barding.bullet ?? 0) * bulletProof(barding.bulletRating, joules));
   if (shooter) shooter.stats.landed += 1;
   harmHorse(world, horse, hit.capsule, { blunt: 0, cut: 0, pierce }, event, shooter);
   // A heavy ball in a leg shatters the bone as it does a man's (bulletHit: the ball's own `limbBreak`; no barding a horse
@@ -1122,6 +1124,8 @@ export function fire(world, fighter, weapon = fighter.weapon, aimedAt = null, ai
   if (shot?.flame) return flamePulse(world, fighter, weapon);
   // Heard: the powder going off, over the whole field (a matchlock's, or any firearm's: `weapon` says which).
   if (world.ear) soundEvent(world, 'shot', { at: point(fighter.x, P[`${weapon.main}Hand`]), kind: 'matchlock', weapon: weapon.kind, who: fighter.id });
+  // (And the horses near it start at it: physics/mounted.js startleHorses.)
+  startleHorses(world, point(fighter.x, P[`${weapon.main}Hand`]), 1, fighter);
   const handIndex = P[`${weapon.main}Hand`];
   const barrel = weapon.dir;
   const up = vec.normalize(vec.sub([0, 1, 0], vec.scale(barrel, barrel[1])));

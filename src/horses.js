@@ -76,7 +76,13 @@ export const HORSES = {
  * man in iron and 30 kg of barding gallops a fifth slower). Getting away
  * and pulling up go as its own weight to its weight laden.
  */
-export const HORSE_LOAD = { easy: 0.2, slows: 0.9, least: 0.6 };
+// `tires`: and it is blown the sooner at a gallop, by `tires` per unit of its weight over `easy` (physics/mounted.js
+// horseTiring): a horse's cost of carrying grows with the load, and past a fifth of its weight faster than the load
+// (Wickler et al., J. Exp. Biol. 2001, loaded trotting horses; the cavalry manuals' fifth to a quarter for a long march, a
+// third for a short one only). A horse carrying 30% of its weight is blown at the gallop in ~70% of the time of one carrying
+// a fifth (60 s → ~43 s), the Iron Pagoda's Manchurian horse (330 kg under ~175 kg of man, iron and barding: over half its
+// weight) in under 30 s.
+export const HORSE_LOAD = { easy: 0.2, slows: 0.9, least: 0.6, tires: 4 };
 
 /**
  * Horse armour (barding), by the part of the horse it covers (the capsules of physics/mounted.js HORSE_SHAPE: head, neck,
@@ -101,7 +107,7 @@ export const HORSE_LOAD = { easy: 0.2, slows: 0.9, least: 0.6 };
  *   brigandine is (the Ming brigandine's coat: the plates turn an edge, a point finds the seams between them, the cloth and
  *   its quilting spread a blow a little less than lamellar's laced rows), no mail under it; the plates smaller and thinner
  *   than the lamellar bard's (~0.7 mm, 48 x 24 mm): ~30 kg over ~4.5 m². Not plate: an edge is not turned aside (no
- *   `deflects`), and proof enough against an edge (cut 0.82) that a slide along it parts nothing (weapons.js sliceGain).
+ *   `deflects`), and proof enough against an edge (cut 0.9) that a slide along it parts nothing (weapons.js sliceGain).
  * - mingFront, the late Ming elite charger's (the user's description and the Ming manual's figure of horse armour, 馬甲散式
  *   and 馬披甲全式, 2026-11-09): armoured for the charge, from the front only. The face guard (護面), one iron plate over
  *   the face with tubes over the ears, brass fittings and red tassels; the throat and breast (喉甲, 胸甲) in one bib of
@@ -116,18 +122,28 @@ export const HORSE_LOAD = { easy: 0.2, slows: 0.9, least: 0.6 };
 // (`pierce` by the material, as a man's armour, outfits.js PIERCE_SCALE (the user's figures, 2026-11-09): plate 0.95 (was
 // 0.88), mail with plates over it 0.8 (the crinet; was 0.72), iron lamellar 0.85 (was 0.7), brigandine 0.85 (was 0.9, 0.55),
 // banded iron plates as plate. What it covers is in `parts` and `from`, not here.)
-const PLATE_BARD = { blunt: 0.55, cut: 1, pierce: 0.95, deflects: true };
+// The same stuff guards a horse as it guards a man (2026-12-01, the user's call: horse armour as effective as a man's): its
+// `cut` and `blunt` the figures of a man's armour of the same make, less only the padding a man wears under his (the arming
+// doublet, the quilted coat: a bard is lined with canvas or leather and laid over the saddle cloth, not a padded coat), and
+// what gets through it the man's rules (physics/mounted.js barded: an edge's proof, a point's puncture). Was: lamellar cut
+// 0.86, blunt 0.42 (a man in one layer of iron lamellar, the kheshig's and the cataphract's, cut 0.92-0.94, blunt
+// 0.55-0.65); brigandine cut 0.82, blunt 0.4 (the Ming coat of plates cut 0.92, blunt 0.6); plate blunt 0.55 and 0.45 (a
+// harness 0.8 over its doublet); the crinet blunt 0.42.
+// `bullet`: of a ball, the share it stops (as an outfit's `bullet`, physics/ranged.js bulletHit: of a ball heavier than a
+// pistol's only as much as it is proof against, weapons.js bulletProof): the bard's thinner steel (1-1.5 mm against a
+// breastplate's 2-3) under the man's plate's 0.7, as the lamellar and the coat of plates are under the riders' (0.4, 0.5).
+const PLATE_BARD = { blunt: 0.65, cut: 1, pierce: 0.95, deflects: true, bullet: 0.5 };
 // The crinet: lames over the crest and upper sides, mail under the throat (a point goes through the mail's rings; mail spreads little of a blow).
-const CRINET = { blunt: 0.42, cut: 1, pierce: 0.8, deflects: true };
-const LAMELLAR_BARD = { blunt: 0.42, cut: 0.86, pierce: 0.85 };
-const BRIGANDINE_BARD = { blunt: 0.4, cut: 0.82, pierce: 0.85 };
+const CRINET = { blunt: 0.5, cut: 1, pierce: 0.8, deflects: true, bullet: 0.35 };
+const LAMELLAR_BARD = { blunt: 0.55, cut: 0.92, pierce: 0.85, bullet: 0.4 };
+const BRIGANDINE_BARD = { blunt: 0.5, cut: 0.9, pierce: 0.85, bullet: 0.35 };
 // Banded iron: horizontal plates riveted to leathers, each lapping the next (the Ming horse's throat and breast, mingFront):
 // guarded as plate is (0.95, a slanting point and an edge turned), not as the tōsei dō's lacquered lames (the user's call,
 // 2026-11-09; was 0.9, no glance).
-const BANDED_BARD = { blunt: 0.45, cut: 1, pierce: 0.95, deflects: true };
+const BANDED_BARD = { blunt: 0.55, cut: 1, pierce: 0.95, deflects: true, bullet: 0.5 };
 const NONE = { blunt: 0, cut: 0, pierce: 0 };
 export const BARDING = {
-  plate: { label: 'Steel plate barding', mass: 36, parts: { head: PLATE_BARD, neck: CRINET, chest: { ...PLATE_BARD, from: 0.6 }, body: { ...PLATE_BARD, blunt: 0.45, from: 0.56 }, legs: NONE } },
+  plate: { label: 'Steel plate barding', mass: 36, parts: { head: PLATE_BARD, neck: CRINET, chest: { ...PLATE_BARD, from: 0.6 }, body: { ...PLATE_BARD, blunt: 0.6, from: 0.56 }, legs: NONE } },
   lamellar: { label: 'Steel lamellar barding', mass: 38, parts: { head: LAMELLAR_BARD, neck: LAMELLAR_BARD, chest: LAMELLAR_BARD, body: LAMELLAR_BARD, legs: NONE } },
   // (`covering`: what a blow on it sounds like, audio/log.js COVERINGS: the small plates under cloth rattle as scale does.)
   brigandine: { label: 'Brigandine barding', mass: 30, covering: 'scale', parts: { head: BRIGANDINE_BARD, neck: BRIGANDINE_BARD, chest: BRIGANDINE_BARD, body: BRIGANDINE_BARD, legs: NONE } },

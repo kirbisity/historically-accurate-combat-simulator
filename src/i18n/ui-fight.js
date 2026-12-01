@@ -199,6 +199,7 @@ export const UI_FIGHT = {
   'touch.horseDown': { en: 'His horse is down', zh: '他的马倒了' },
   'touch.horseLame': { en: 'His horse is lame', zh: '他的马瘸了' },
   'touch.horseBleeding': { en: 'His horse is bleeding', zh: '他的马在流血' },
+  'touch.horseWind': { en: "His horse's wind: a gallop spends it, the faster the heavier its load", zh: '马力：疾驰消耗马力，负重越重消耗越快' },
   'touch.tag.down': { en: 'DOWN', zh: '倒地' },
   'touch.tag.holding': { en: 'HOLDING', zh: '压制中' },
   'touch.tag.dazed': { en: 'DAZED', zh: '眩晕' },

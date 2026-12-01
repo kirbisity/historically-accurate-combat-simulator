@@ -17,7 +17,7 @@ import { BODY, P } from '../body.js';
 import { BARDING, bardingAt, breedOf, HORSE_LOAD, mountOf } from '../horses.js';
 import { DOG_JUMP } from '../robotdogs.js';
 import { tiltToward, vec, yawRotate, twoBoneIK } from '../pose.js';
-import { BLADES, bleedRate, bleedToLose, contactShare, harmMix, pointThrough, pointWidthOf, cuttingWidth, shieldContact, sliceGain } from '../weapons.js';
+import { BLADES, bleedRate, bleedToLose, contactShare, edgeProofOf, harmMix, pointThrough, pointWidthOf, PUNCTURE, cuttingWidth, shieldContact, sliceGain } from '../weapons.js';
 import { armourHardness, bluntEdge, drivePoint, dullEdge, stopIn } from './wear.js';
 import { afoot, knockOut, bladeFor, bladeStrike, breakWeapon, closestBetween, crashBetween, crashHardness, crashHarm, crashOf, fall, fighterParty, placeFighter, groundBrace, handVelocityOf, heldBlades, point, poiseOf, shakenLoose, shieldDisc, shieldHarm, shieldParty, stagger, strainGrip, strikeLiveUntil, strokeOf, wholeVelocity } from '../physics.js';
 import { WORLD } from './config.js';
@@ -118,6 +118,8 @@ export function createHorse(fighter, id, random) {
   const horse = {
     id, corner: fighter.corner, rider: fighter.id, breed: kit.breed, barding: kit.barding, finish: kit.finish, coat,
     spec: breed, withers: breed.withers, mass: breed.mass + barding.mass, load,
+    // What it carries against its own weight (horseTiring: a heavy load blows it the sooner), and its wind, fresh.
+    burden: load / breed.mass, tire: 0,
     // Its paces laden, and how hard it gets away (its own weight to its weight laden).
     paces: { gallop: breed.gallop * pace, canter: breed.canter * pace, trot: breed.trot, walk: breed.walk },
     accel: breed.accel * breed.mass / (breed.mass + load) * (1 + HORSE_LOAD.easy),
@@ -346,6 +348,25 @@ export function hoofSpeed(horse, gait = mountGait(horse)) {
 }
 
 /**
+ * The horse's own wind (`tire`, 0 fresh to 1 blown), apart from its rider's stamina, after `h` s at its pace. Its effort is
+ * its speed against its gallop here (its laden gallop, `paces`, × `pace`, what soft ground leaves of it: fieldworks.js
+ * horseMire), nothing at `easy` of it or slower, all of it flat out: at full effort an easily laden horse is blown in
+ * `gallopSeconds`, and at a walk it gets its wind back in `restSeconds` (WORLD.mount.stamina). A load past what it carries
+ * easily (its `burden`, HORSE_LOAD `easy` of its own weight) blows it the sooner, by `tires` per unit of its weight over, and
+ * it gets its wind back the slower, by the root of that (HORSE_LOAD). Returns the new `tire`.
+ */
+export function horseTiring(horse, pace, h) {
+  const stamina = WORLD.mount.stamina;
+  const gallop = horse.paces.gallop * pace;
+  const effort = gallop > 0 ? Math.max(0, Math.min(1, (Math.abs(horse.speed) / gallop - stamina.easy) / (1 - stamina.easy))) : 1;
+  const laden = horseLoadTiring(horse.burden ?? 0);
+  return Math.max(0, Math.min(1, (horse.tire ?? 0) + h * ((effort * laden) / stamina.gallopSeconds - (1 - effort) / (stamina.restSeconds * Math.sqrt(laden)))));
+}
+
+/** How much sooner a load blows a horse (× its tiring at a gallop): 1 up to HORSE_LOAD `easy` of its weight, then `tires` per unit over. */
+export const horseLoadTiring = (burden) => 1 + HORSE_LOAD.tires * Math.max(0, burden - HORSE_LOAD.easy);
+
+/**
  * One substep of the horse: towards its goal (a heading and a speed) no
  * faster than it can get away, pull up or turn at its speed; within the
  * arena (a barrier stops it); its legs on through their stride. A horse
@@ -384,19 +405,21 @@ export function stepHorse(world, horse, h) {
     const avoid = ridden ? HORSE_UNSWERVED : friendlyAvoid(world, horse);
     // A hedge of the enemy's levelled points before it: no faster than a canter, however it is urged (WORLD.mount.hedge).
     const hedge = hedgeBalk(world, horse);
-    const wanted = Math.max(-1, Math.min(top, balk, avoid.speed, hedge, goal.speed));
+    // Gunfire going off near it: checked to a canter a moment, however it is urged (startleHorses, WORLD.mount.gunfire).
+    const startled = world.time < (horse.startledUntil ?? -Infinity) ? horse.paces.canter : Infinity;
+    const wanted = Math.max(-1, Math.min(top, balk, avoid.speed, hedge, startled, goal.speed));
     const change = wanted - horse.speed;
     // Pulling up is harder than getting away (a horse sits back on its hocks).
-    const most = horse.accel * (change < 0 ? 1.4 : 1) * h;
+    // (Blown, it gets away slower too, by as much as its top speed falls: WORLD.mount.stamina `slows`.)
+    const most = horse.accel * (change < 0 ? 1.4 : 1 - WORLD.mount.stamina.slows * (horse.tire ?? 0)) * h;
     const before = horse.speed;
     horse.speed += Math.max(-most, Math.min(most, change));
     // (Its pace changing, as the rider's trunk feels it: smoothed over a tenth of a second.)
     horse.acceleration = (horse.acceleration ?? 0) + ((horse.speed - before) / h - (horse.acceleration ?? 0)) * Math.min(1, h * 10);
-    // A gallop tires it, a canter or slower rests it.
-    const stamina = WORLD.mount.stamina;
-    const effort = Math.max(0, Math.min(1, (Math.abs(horse.speed) / horse.paces.gallop - stamina.easy) / (1 - stamina.easy)));
+    // A gallop tires it, a canter or slower rests it (horseTiring: the faster against what it can do here, the mud's hold on its
+    // legs counted, and the heavier its load, the sooner).
     // (A robot runs on its battery, hours of it: robotdogs.js `battery`.)
-    if (!horse.spec?.robot) horse.tire = Math.max(0, Math.min(1, (horse.tire ?? 0) + h * (effort / stamina.gallopSeconds - (1 - effort) / stamina.restSeconds)));
+    if (!horse.spec?.robot) horse.tire = horseTiring(horse, mire?.pace ?? 1, h);
     let turn = goal.heading + avoid.turn - horse.yaw;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     const rate = turnRateAt(horse, horse.speed);
@@ -1355,6 +1378,29 @@ export function strikeHorses(world, time) {
   }
 }
 
+/**
+ * What of a blow goes through a horse's armour: the same rules as through a man's (physics.js registerWeaponImpact), one
+ * model for both. An edge cuts only with what it brings past the armour's proof against an edge (weapons.js EDGE_PROOF,
+ * edgeProofOf), and of that its (1 - cut) share; a point goes in only past its puncture (PUNCTURE, pointThrough); what the
+ * armour stops of either lands as a blow (BLADES.stopped), spread as the armour spreads any blow (`blunt`, less a heavy
+ * head's `crush`). (Before, a horse's barding let through its (1 - cut) share of every edge however weak, a 100 J sword
+ * cut putting 14 J into a horse in iron lamellar that a man in it would not have felt as a cut at all: the edge proof came
+ * to the man's armour on 2026-11-10 and never to the horse's.) `mix` the blow's shares as it lands (after a skid);
+ * `pointShare` the point's before it; `sharp` the edge's keenness; `slice` a curved edge's draw; `width` (m) the point's;
+ * the draws 0..1. Returns { cut, pierce, blunt } (J).
+ */
+export function barded(protection, energy, mix, { pointShare = mix.pierce, sharp = 1, slice = 1, width = PUNCTURE.width, edgeDraw = 0.5, pointDraw = 0.5, crush = 0 } = {}) {
+  const edgeJoules = energy * mix.cut;
+  const edgeProof = edgeJoules > 0 ? edgeProofOf(protection.cut, edgeDraw) : 0;
+  const cut = Math.max(0, edgeJoules - edgeProof) * (1 - (protection.cut ?? 0)) * sharp * slice;
+  const pointGoes = mix.pierce > 0 ? pointThrough(energy, protection.pierce, pointDraw, width) : 0;
+  const pierce = energy * mix.pierce * sharp * pointGoes;
+  const pointStopped = pointShare * (1 - pointGoes) * BLADES.stopped;
+  const edgeStopped = !protection.deflects && edgeJoules > 0 ? mix.cut * (Math.min(edgeJoules, edgeProof) / edgeJoules) * BLADES.stopped : 0;
+  const blunt = energy * (mix.blunt + pointStopped + edgeStopped) * (1 - (protection.blunt ?? 0) * (1 - crush));
+  return { cut, pierce, blunt };
+}
+
 function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
   const wspec = weapon.spec;
   const spec = punch.spec;
@@ -1393,6 +1439,8 @@ function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
   // skids off the curve of the peytral or the crinet and goes in nowhere: a shove. (An edge never cuts plate: its `cut` is 1.)
   const facing = Math.abs(vec.dot(weapon.dir, normal));
   const skids = Boolean(protection.deflects) && spec.mode === 'thrust' && mix.pierce > 0 && facing < BLADES.bite;
+  // (The point's share as it came: what of it the barding stops lands as a blow, as on a man: barded.)
+  const pointShare = mix.pierce;
   if (skids) {
     mix.cut = 0;
     mix.pierce = 0;
@@ -1409,13 +1457,11 @@ function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
   const energy = driven ? driven.carried : blow;
   // The edge dulls on barding harder than hide (physics/wear.js).
   dullEdge(weapon, attacker, world.time, energy * mix.cut / Math.max(1e-6, mix.blunt + mix.cut + mix.pierce), armourHardness(protection));
-  // (A curved edge's draw, as on a man: weapons.js sliceGain.)
-  const cut = energy * mix.cut * (1 - (protection.cut ?? 0)) * sharp * (mix.cut > 0 ? sliceGain(wspec, relative, weapon.dir, distance, protection) : 1);
-  // A point through the barding only past its puncture (weapons.js pointThrough), as through a man's armour; stopped, it lands
-  // only as its blow.
-  const through = mix.pierce > 0 ? pointThrough(energy, protection.pierce, pointDraw, pointWidth) : 0;
-  const pierce = energy * mix.pierce * sharp * through;
-  const blunt = energy * mix.blunt * (1 - (protection.blunt ?? 0) * (1 - (wspec.crush ?? 0)));
+  // Through the barding as through a man's armour of the same stuff (barded: the edge's proof, the point's puncture, what
+  // either leaves stopped on it landing as a blow); a curved edge's draw as on a man (weapons.js sliceGain).
+  const edgeDraw = energy * mix.cut > 0 ? world.random() : 0;
+  const slice = mix.cut > 0 ? sliceGain(wspec, relative, weapon.dir, distance, protection) : 1;
+  const { cut, pierce, blunt } = barded(protection, energy, mix, { pointShare, sharp, slice, width: pointWidth, edgeDraw, pointDraw, crush: wspec.crush ?? 0 });
   // (An edge always glances off plate; a point that bites square does not.)
   const glanced = Boolean(protection.deflects) && (skids || (mix.cut + mix.pierce > 0.2 && !(spec.mode === 'thrust' && mix.pierce > 0)));
   const contactPoint = landsAt;
@@ -1428,8 +1474,14 @@ function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
     world.events.push({ time: world.time, kind: 'glance', fighter: -1, point: contactPoint, normal });
   }
   harmHorse(world, horse, capsule, { blunt, cut, pierce }, event, attacker);
-  // The blow pushes the horse back, by its momentum over the laden horse's mass.
-  event.pushed = jolt(world, horse, vec.scale(normal, -impulse / ladenMass(world, horse)), 'brought down by the blows');
+  // The blow pushes the horse back, by its momentum over the laden horse's mass, past what a horse going on takes in its stride
+  // unchecked (WORLD.mount.crash `shrug`): a sword's, an axe's, a spear's thrust (tenths of a metre a second on 600-700 kg) not
+  // at all, a trained war horse pressing on through the blows; a set pike or a couched lance meeting its charge, as a crash.
+  // (Every blow used to check its pace and knock its rider in the saddle: the horse seemed to flinch at each one, the user's
+  // call, 2026-12-01.)
+  const knock = impulse / ladenMass(world, horse);
+  const felt = Math.max(0, knock - WORLD.mount.crash.shrug);
+  event.pushed = felt > 0 ? jolt(world, horse, vec.scale(normal, -felt), 'brought down by the blows') : 0;
   // The blade is jarred by what it met (one held fast, a couched lance, along its shaft into the arm), and the arm takes the blow back.
   if (driven?.snapped) event.effects.push(`the ${wspec.label.toLowerCase()}'s ${driven.part} ${driven.reason}`);
   else if (!wspec.heldFast) strainGrip(world, attacker, impulse * (glanced ? 0.3 : 0.15), [0, 0, 0], weapon);
@@ -1994,6 +2046,23 @@ function trodOn(world, horse) {
 
 // A horse that swerves from nothing (the player's: friendlyAvoid not asked).
 const HORSE_UNSWERVED = { turn: 0, speed: Infinity };
+
+/**
+ * A gun gone off at `at` (a world point; `loud` × a hand gun's report: a cannon's louder): the horses near it (within
+ * WORLD.mount.gunfire `near` × `loud` m, not the shooter's own, which is used to his fire) start at the flash and the bang,
+ * and are checked to a canter for up to `seconds` s, the nearer the longer (stepHorse). The other thing a horse balks at
+ * besides a hedge of points (hedgeBalk): not blows, arrows, noise or its rider hit, only the firing. Deterministic: no draw.
+ */
+export function startleHorses(world, at, loud = 1, shooter = null) {
+  const spec = WORLD.mount.gunfire;
+  const near = spec.near * loud;
+  for (const horse of world.horses ?? []) {
+    if (horse.state !== 'up' || horse === shooter?.mount || horse.spec?.machine) continue;
+    const distance = Math.hypot(horse.at[0] - at[0], horse.at[1] - at[2]);
+    if (distance >= near) continue;
+    horse.startledUntil = Math.max(horse.startledUntil ?? -Infinity, world.time + spec.seconds * (1 - distance / near));
+  }
+}
 
 /**
  * The most a horse will come on at (m/s) with a hedge of the enemy's levelled points before it (WORLD.mount.hedge): a

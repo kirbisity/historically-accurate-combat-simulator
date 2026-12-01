@@ -29,8 +29,9 @@ import { OUTFITS, outfitOf } from '../outfits.js';
 import { vec } from '../pose.js';
 import { ARROW, bulletRatingAt, bulletRegion, GUN, MATCHLOCK } from '../weapons.js';
 import { bulletHit, bulletReference, horseOnPath, missileInHorse } from './ranged.js';
-import { bringDown } from './mounted.js';
+import { bringDown, startleHorses } from './mounted.js';
 import { screenOnPath } from './cover.js';
+import { WORLD } from './config.js';
 import { reliefAt, worksOf } from './fieldworks.js';
 import { BALLISTICS, flightStep, holdover } from './ballistics.js';
 
@@ -367,6 +368,8 @@ export function firePiece(world, piece, gunner, load = null) {
   piece.recoil = 1;
   world.events.push({ time: world.time, kind: 'cannon', piece: piece.index, gun: piece.kind, load: kind, attacker: gunner.id, aimedAt: piece.markId, point: muzzle, dir: aim(piece.bearing, piece.elevation), effects: [kind === 'canister' ? 'fires canister' : 'fires a ball'] });
   if (world.ear) soundEvent(world, 'shot', { at: muzzle, kind: 'matchlock', weapon: piece.kind, who: gunner.id });
+  // (The horses near it start at it, further off than at a hand gun's: physics/mounted.js startleHorses.)
+  startleHorses(world, muzzle, WORLD.mount.gunfire.cannon, gunner);
 }
 
 /** What a piece's ball or canister ball flies as (physics/ballistics.js): an iron sphere of its weight, at its velocity. */

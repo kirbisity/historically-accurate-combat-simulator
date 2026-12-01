@@ -714,6 +714,11 @@ body[data-game="home"] .fight-ui, body[data-overlay="wizard"] .fight-ui, body.sh
 .target-marker .horse-row .glyph { font-size: 10px; line-height: 7px; }
 .target-marker .horse-row .bar { height: 3px; }
 .bar.horse-bar i { background: linear-gradient(90deg, #e0353b, var(--gold) 45%, #c8a06a); }
+/* The horse's wind (physics/mounted.js horseTiring), apart from his own stamina: a hair-thin green bar under the horse's bar, in
+   from the glyph; the player's status only. */
+.player-status .bar.horse-wind { height: 3px; margin-left: 17px; }
+.player-status .bar.horse-wind[hidden] { display: none; }
+.bar.horse-wind i { background: var(--green); }
 .horse-row.down .glyph { opacity: 0.45; }
 .bar.horse-bar.bleeding { animation: bleed-pulse 0.9s ease-in-out infinite; }
 .bar.horse-bar.bleeding i { background: repeating-linear-gradient(90deg, #b3121e 0 10px, #e0353b 10px 20px); background-size: 40px 100%; animation: bleed-drain 0.6s linear infinite; }

@@ -1,7 +1,7 @@
 // A historical battle (scenarios.js, by key) fought headless over seeds, every man AI-driven: who won, each side's dead
 // (and of a kit's men, `--kit`), the exchange (the other side's dead per one of this side's), and when it was decided (the
 // final verdict, battleend.js: a defeat that stood; the defeats called before it and cleared or reversed are counted too).
-// Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds] [--kit=ironMan] [--foot] (`--foot`: the
+// Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds] [--kit=ironMan] [--foot] [--detail] [--horses] (`--horses`: each side's horses down, why, and what struck them; `--foot`: the
 // battle's line alone, without its wings of horse). Without `seconds`, each battle runs as the game runs it: to its verdict
 // (at the latest its time limit, battleend.js battleTimeLimit, counted from first contact) and the chase after it.
 import { thinkAll } from '../src/ai.js';
@@ -64,7 +64,32 @@ export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit
       own.killedBy[how] = (own.killedBy[how] ?? 0) + 1;
     }
   }
-  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits };
+  // The horses: each side's, how many went down, and why (the first horseDown of each), and what struck them (horseHit by weapon).
+  const horses = {};
+  for (const horse of world.horses ?? []) {
+    const side = (horses[`${horse.corner} ${horse.barding}`] ??= { horses: 0, down: 0, why: {}, hits: {}, parts: {}, wounding: {} });
+    side.horses += 1;
+  }
+  const downed = new Set();
+  for (const event of world.events) {
+    const horse = event.horse !== undefined ? world.horses?.[event.horse] : null;
+    if (!horse) continue;
+    const side = horses[`${horse.corner} ${horse.barding}`];
+    if (event.kind === 'horseHit') {
+      side.hits[event.weapon ?? 'blow'] = (side.hits[event.weapon ?? 'blow'] ?? 0) + 1;
+      // (Where on it, the legs as one; and of those, the blows that went in: an edge or a point past the barding.)
+      const part = /Fore|Hind/.test(event.target) ? 'legs' : event.target;
+      side.parts[part] = (side.parts[part] ?? 0) + 1;
+      if ((event.cut ?? 0) + (event.pierce ?? 0) > 1) side.wounding[part] = (side.wounding[part] ?? 0) + 1;
+    }
+    if (event.kind === 'horseDown' && !downed.has(horse.id)) {
+      downed.add(horse.id);
+      side.down += 1;
+      const why = event.effects?.[0] ?? '?';
+      side.why[why] = (side.why[why] ?? 0) + 1;
+    }
+  }
+  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits, horses };
 }
 
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
@@ -90,6 +115,17 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
       const causes = Object.entries(kit.killedBy).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([how, count]) => `${how} ${count}`).join(', ');
       console.log(`  ${key}: ${kit.dead}/${kit.men} dead (${kit.beforeDecided} in the fight, ${kit.inChase} in the chase), ${kit.kills} kills; killed by ${causes}`);
     }
+  }
+  if (flags.horses) {
+    const total = {};
+    for (const result of results) for (const [key, side] of Object.entries(result.horses)) {
+      const into = (total[key] ??= { horses: 0, down: 0, why: {}, hits: {}, parts: {}, wounding: {} });
+      into.horses += side.horses;
+      into.down += side.down;
+      for (const field of ['why', 'hits', 'parts', 'wounding']) for (const [name, count] of Object.entries(side[field])) into[field][name] = (into[field][name] ?? 0) + count;
+    }
+    const list = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count]) => `${name} ${count}`).join(', ');
+    for (const [key, side] of Object.entries(total).sort()) console.log(`  horses ${key}: ${side.down}/${side.horses} down (${list(side.why)}); struck by ${list(side.hits)}; on ${list(side.parts)}; went in on ${list(side.wounding)}`);
   }
   const sum = (corner, field) => results.reduce((total, result) => total + result.sides[corner][field], 0);
   const red = sum('red', 'dead');

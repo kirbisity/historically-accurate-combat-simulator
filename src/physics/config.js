@@ -1697,7 +1697,12 @@ export const WORLD = {
   //   knock, no fall, no harm); a hard head-on at more is a crash as any other.
   // - stamina: a gallop tires a horse. At full effort (a gallop; effort is 0 at
   //   `easy` of its gallop speed and less) it is spent in `gallopSeconds`; at a walk it
-  //   recovers in `restSeconds`; spent, its top speed is `slows` less.
+  //   recovers in `restSeconds`; spent, its top speed is `slows` less, and it gets away as much slower. Its own wind
+  //   (horse.tire), apart from its rider's stamina: its effort is reckoned against its gallop where it is (the mud's hold
+  //   on its legs counted: slogging through mud at the most it can is full effort), and a load past a fifth of its weight
+  //   blows it the sooner and lets it recover the slower (physics/mounted.js horseTiring, horses.js HORSE_LOAD `tires`).
+  //   The player sees it under his horse's bar (touch.js); a rider of the AI gallops only the charge's last stretch on a
+  //   horse that has spent it (riding.js RIDING.wind).
   // - motion: the body of a horse rises, falls, pitches and rocks as it goes, from the
   //   same stride phase its legs and the drawn horse use (a gait's blend over `blend`
   //   m/s at the changes of gait). Per gait: `bob` [peak of the withers, rises a
@@ -1788,7 +1793,9 @@ export const WORLD = {
     // on four braced legs set 1.4 m apart fore and aft, and horses that met head-on mostly stayed up (both shied and took it on
     // the shoulder); at 6 two horses meeting at a canter both went down, so every mounted meeting unhorsed both riders. The T-bone
     // (a horse struck in the flank, its feet only 0.35 m apart across) still brings it down.
-    crash: { fall: 8.5, lateral: 1.5, shockSeconds: 0.2, shoveDecay: 3, alliedFrom: 5 },
+    // `shrug` (m/s): what of a blow's knock (its impulse on the laden horse) a horse going on takes in its stride, unchecked and
+    // its rider not jarred (physics/mounted.js hitHorse): a hand blow's 0.02-0.1, not a set pike's or a couched lance's ~0.5-1.
+    crash: { fall: 8.5, lateral: 1.5, shockSeconds: 0.2, shoveDecay: 3, alliedFrom: 5, shrug: 0.3 },
     // A horse will not run into another horse if it can help it (a herd animal, and a rider rides his line knee to knee, not
     // into his comrade): each horse looks `ahead` s along its way (at least `nearest` m) at the horses of its own side and, where
     // one will come within `clear` m of it (barrel to barrel: two horses' widths and a knee's room), it swerves off by up to
@@ -1819,6 +1826,10 @@ export const WORLD = {
     // Genoese crossbowmen; Carrhae's cataphracts and the Mongol charge broke loose foot). Looked again every `every` s.
     hedge: { look: 20, width: 2.5, depth: 2.5, long: 1.2, facing: 1.0, dense: 1.5, every: 0.25 },
     stamina: { gallopSeconds: 60, restSeconds: 90, slows: 0.3, easy: 0.5 },
+    // Gunfire (physics/mounted.js startleHorses): a gun going off within `near` m of a horse (a cannon `cannon` times as far)
+    // checks it to a canter for up to `seconds` s, the nearer the longer: the flash and the bang, not the sight of guns (horses
+    // had to be schooled to fire; the Ming and Qing manuals' horses drilled to the gun, and still started at a volley).
+    gunfire: { near: 10, cannon: 3, seconds: 1.2 },
     // The horse's turning (physics/mounted.js stepHorse).
     // - into (s): the time it takes to get into its sharpest turn at its pace, or out of it: its yaw rate changes no faster
     //   than that turn rate over `into` (so the push across its legs, v × yaw rate, builds to its `lateral` over `into` at

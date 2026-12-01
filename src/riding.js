@@ -126,6 +126,12 @@ export const RIDING = {
     resupply: { radius: 3, near: 15, seconds: 6, loads: 1 },
   },
   melee: { within: 4, closing: 4, slowest: 1.5, closeIn: 1.5, still: 2, standing: 0.5, reroll: 3 },
+  // His horse's wind (physics/mounted.js horseTiring): a gallop spends it, so he gallops only where the speed carries him (the
+  // charge's last `gallopWithin` m, where its momentum goes into the blow: a few seconds at the gallop), and rides there at a
+  // canter from further off once his horse is past `fresh` of blown, as a cavalryman closed at the trot and canter and let the
+  // horses go only for the last stretch; the more blown, the shorter that stretch (to `least` of it). Ridden past, he goes on
+  // at a canter, not a gallop, on a horse that has spent that much.
+  wind: { gallopWithin: 35, fresh: 0.25, least: 0.4 },
   brace: { length: 1.8 },
   charging: 3, within: 14,
   noise: { aim: 0.3, pause: 0.6, pace: 0.1, wheel: 0.3 },
@@ -682,15 +688,15 @@ export function ride(world, fighter, opponent, style, dt, { gunfight }) {
     const aim = round ? [round[0] - me[0], round[2] - me[2]] : [passAt[0] - me[0], passAt[2] - me[2]];
     // The line held (WORLD.mount.chargeSteer: his man's side-steps not followed), turned onto him only in the last moment.
     const heading = chargeLine(world, fighter, horse, headingOf(aim[0], aim[1]), dt, opponent, true);
-    setGoal(heading, world.time < ride.holdUntil ? 0 : horse.paces.gallop * ride.plan.pace);
+    setGoal(heading, world.time < ride.holdUntil ? 0 : chargePace(horse, distance) * ride.plan.pace);
     if (ahead < -0.1 || distance < 1) {
       ride.phase = 'past';
       ride.pick = null;
       ride.passes += 1;
     }
   } else if (ride.phase === 'past') {
-    // Ridden past: on, straight, until there is room to turn.
-    setGoal(horse.yaw, horse.paces.gallop);
+    // Ridden past: on, straight, until there is room to turn (at a canter on a horse that has spent its wind: RIDING.wind).
+    setGoal(horse.yaw, (horse.tire ?? 0) > RIDING.wind.fresh ? horse.paces.canter : horse.paces.gallop);
     // (Or sooner, with the arena's edge coming.)
     if (distance > WORLD.mount.wheelAt || horse.goal.heading !== horse.yaw) {
       ride.phase = 'wheel';
@@ -718,6 +724,19 @@ export function ride(world, fighter, opponent, style, dt, { gunfight }) {
   const zone = markZone(opponent, fighter);
   strikeInPassing(world, fighter, opponent, style.attacks, (who) => aimPoint(who, zone), (spec) => (spec.zones.includes(zone) ? zone : spec.zones[0]), forward);
   return true;
+}
+
+/**
+ * The pace he charges at, `distance` m from his man: the gallop within the charge's last stretch (RIDING.wind `gallopWithin`,
+ * shorter the more his horse is blown) or on a fresh horse; past it on a horse that has spent its wind, the canter: the gallop
+ * pushed only where it carries him into the blow (as ai.js pushCost pushes through mud only where it gets him somewhere).
+ */
+export function chargePace(horse, distance) {
+  const spec = RIDING.wind;
+  const tire = horse.tire ?? 0;
+  if (tire <= spec.fresh) return horse.paces.gallop;
+  const within = spec.gallopWithin * Math.max(spec.least, 1 - (tire - spec.fresh) / (1 - spec.fresh));
+  return distance <= within ? horse.paces.gallop : horse.paces.canter;
 }
 
 /**
