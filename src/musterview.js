@@ -121,7 +121,8 @@ export function musterScreen(root, { key, level, onStart, onBack, onChange = nul
   const switcher = musterEl('div', { className: 'setup-switch', role: 'tablist' });
   const title = musterEl('div', { className: 'titles' }, musterEl('h1'), musterEl('p', { className: 'lede' }));
   const start = musterEl('button', { type: 'button', className: 'primary setup-start' });
-  const head = musterEl('header', { className: 'muster-head setup-top' }, back, corners.length > 1 ? switcher : title, start);
+  // (With two sides the title is shown only on an upright phone, where the switch has a row of its own under it: boxer.css.)
+  const head = musterEl('header', { className: 'muster-head setup-top' }, back, title, ...(corners.length > 1 ? [switcher] : []), start);
   const canvas = musterEl('canvas', { className: 'muster-canvas' });
   const pick = musterEl('div', { className: 'muster-pick', hidden: true });
   const hint = musterEl('div', { className: 'muster-hint' });

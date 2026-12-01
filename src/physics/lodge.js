@@ -75,7 +75,27 @@ export const LODGE = {
   // The skull, to go through its whole width, against what the neck takes (BLADES.sever): an edge that would take a head
   // off bites a few centimetres into the vault and stops (the Wisby and Towton cuts), so the whole of it is several times that.
   skull: 8,
+  // An execution's point (executionLodges) is in him at least this deep (m): through the sights or the throat to the brain
+  // or the great vessels, which is what killed him.
+  executed: 0.09,
 };
+
+/**
+ * Whether this blow is an execution's point home in him, to be left there (the user's call, 2026-12-01: "once an opponent
+ * is executed after a big deflection, the weapon stays stuck in the opponent ... visually shows the execution going through
+ * the armour gap"): the stroke of a big deflect's execution (finisher.js startExecution), a thrust that went into his head or
+ * body, with a blade, not a staff. He lets go of it, and it stays in the wound as lodgeBlade leaves any, to be pulled out
+ * by the Pick up action as any weapon lying in a fallen man is. A polearm's point (a spear, a halberd's or a war hammer's
+ * spike: its striking end farther out than half its length) is drawn back as it went in: two metres of shaft standing out of
+ * a falling body would plough the ground and spin about it; a spearman withdraws his point.
+ */
+export function executionLodges(attacker, punch, weapon, capsule, pierce, cleaving) {
+  const state = attacker.finisher;
+  if (!state?.execution || state.punch !== punch || !punch.finisher || state.mode !== 'thrust') return false;
+  if (capsule.key !== 'head' && capsule.key !== 'trunk') return false;
+  if (pierce <= 0.5 || pierce <= cleaving) return false;
+  return weapon.spec.strikeFrom < weapon.spec.length / 2;
+}
 
 // The particle that fixes each part's turn about its own length (with its two ends: the part's frame).
 const LODGE_REF = {
@@ -135,8 +155,9 @@ export function lodgeHold({ depth, bone }, engaged, pinched = false, barbed = fa
  */
 export function lodgeBlade(world, attacker, defender, weapon, capsule, t, contact, hit) {
   if (!weapon.held || weapon.spec.rope || weapon.spec.mounted || attacker.mount) return false;
-  // (An edge still sliding along itself runs on out of its cut: LODGE.slip.)
-  if (hit.cleaving >= hit.pierce && vec.length(hit.travel) > 1e-6) {
+  // (An edge still sliding along itself runs on out of its cut: LODGE.slip. An execution's point is left in him: executionLodges.)
+  const force = Boolean(hit.force);
+  if (!force && hit.cleaving >= hit.pierce && vec.length(hit.travel) > 1e-6) {
     const { slide, press } = edgeSlide(weapon.spec, hit.travel, weapon.dir, hit.distance);
     if (slide > LODGE.slip * Math.max(1e-6, press)) return false;
   }
@@ -145,10 +166,11 @@ export function lodgeBlade(world, attacker, defender, weapon, capsule, t, contac
   const boneRadius = key === 'head' ? radius * 0.85 : defender.body.segments[key].boneRadius;
   const reach = Math.max(0.05, weapon.spec.length - hit.distance + 0.05);
   const went = lodgeDepth(hit.left, radius, boneRadius, hit.cleaving, hit.pierce, hit.pierce > hit.cleaving ? weapon.spec.length : reach + radius * 2);
+  if (force) went.depth = Math.min(weapon.spec.length - weapon.spec.handle, Math.max(went.depth, LODGE.executed));
   // (A point in a limb is in its bone only if it came square onto it; in the chest it is between ribs, in the head through the skull.)
   const chest = key === 'trunk' && t > 0.45;
   const pinched = went.thrust && (key === 'head' || chest);
-  if (went.thrust ? went.depth < LODGE.least.thrust : went.bone <= 0 && went.depth < LODGE.least.cut) return false;
+  if (!force && (went.thrust ? went.depth < LODGE.least.thrust : went.bone <= 0 && went.depth < LODGE.least.cut)) return false;
   const engaged = went.thrust ? weapon.spec.pointWidth ?? Math.max(0.025, weapon.spec.radius * 2) : Math.min(weapon.spec.length, 2 * Math.sqrt(Math.max(0, went.depth * (2 * radius - went.depth))));
   // (The trunk's bones grip as they part, cancellous cores in thin shells pressing back far less than a long bone's wall:
   // BLADES.trunkCut cortical.)
@@ -158,7 +180,7 @@ export function lodgeBlade(world, attacker, defender, weapon, capsule, t, contac
   const way = vec.length(hit.travel) > 1e-6 ? vec.normalize(hit.travel) : weapon.dir;
   // (Drawn in the stroke's recovery: what he pulls with over what holds it, LODGE.atOnce.)
   const over = recoveryPull(attacker, weapon) / Math.max(1, hold) - LODGE.stick;
-  if (over > 0 && went.depth / (LODGE.pullSpeed * Math.min(2, over)) < LODGE.atOnce) return false;
+  if (!force && over > 0 && went.depth / (LODGE.pullSpeed * Math.min(2, over)) < LODGE.atOnce) return false;
   hit.event.lodged = { depth: went.depth, bone: went.bone > 0 || pinched, hold };
   hit.event.effects.push(went.bone > 0 ? 'the blade held in the bone' : pinched ? 'the point held between the bones' : 'the blade held in the wound');
   world.events.push({ time: world.time, kind: 'lodged', fighter: attacker.id, defender: defender.id, weapon: weapon.kind, target: key, point: contact, depth: went.depth, hold, effects: [`his ${weapon.spec.label.toLowerCase()} is held in the wound`] });

@@ -1,6 +1,6 @@
 // The pre-drawn portraits: every Deadliest Warrior man, every army rank's sample man and every armour set's model, drawn
 // once in his guard (main.js drawPortrait) by tools/portraits.mjs into two sheets in assets/portraits/: `small` (64×80,
-// for the armour cards and the unit strips) and `card` (150×190, the Deadliest Warrior card in the middle). A card then
+// for the armour cards and the unit strips) and `card` (300×380, the Deadliest Warrior card in the middle). A card then
 // shows its picture at once instead of drawing it live. The bundle puts the sheets in PORTRAIT_SHEET_EMBED as data URLs
 // (tools/bundle.js; a custom page, none: its cards drawn live); unbundled they are fetched. Where they lie is
 // PORTRAIT_INDEX (portraits-data.js, the tool's too).
