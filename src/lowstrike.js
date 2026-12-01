@@ -267,7 +267,7 @@ export function updateLowStrike(world, fighter, dt) {
     state.kneels ||= state.need >= spec.kneelFrom;
     state.stoop = state.stoop < state.need ? Math.min(state.need, state.stoop + dt / spec.stoopSeconds) : Math.max(state.need, state.stoop - dt / spec.recoverSeconds);
     if (state.stoop < state.need - 1e-6) return true;
-    if (!throwPunch(world, fighter, state.move, state.zone, { heavy: state.heavy, at: mark })) {
+    if (!throwPunch(world, fighter, state.move, state.zone, { heavy: state.heavy, at: mark, man })) {
       endLowStrike(fighter);
       return false;
     }

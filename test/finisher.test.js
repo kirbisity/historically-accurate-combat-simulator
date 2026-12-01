@@ -222,3 +222,43 @@ test('a bout of bare hands offers no finisher: a man down in the ring is not sta
   assert.equal(finishTarget(world, me), null);
   assert.equal(startFinisher(world, me, him), false);
 });
+
+test('a man a comrade is already kneeling over is not the AI\'s to finish too', () => {
+  const world = createWorld([{ inputs: structuredClone(PRESETS.light), corner: 'red' }, { inputs: structuredClone(PRESETS.amateur), corner: 'red' }, { inputs: structuredClone(PRESETS.street), corner: 'blue' }], { seed: 3 });
+  world.armed = true;
+  const [me, comrade, down] = world.fighters;
+  placeFighter(down, me.root[0] + 1, me.root[1]);
+  placeFighter(comrade, me.root[0] + 1, me.root[1] + 1.4);
+  advance(world, 0.3, (w, dt) => thinkAll(w, dt, new Set([0, 1, 2])));
+  down.state = 'down';
+  down.downTimer = 8;
+  advance(world, 0.6, (w, dt) => thinkAll(w, dt, new Set([0, 1, 2])));
+  assert.equal(finishTarget(world, me, { unclaimed: true }), down, 'nobody on him yet');
+  assert.ok(startFinisher(world, comrade, down), 'the comrade goes to him');
+  assert.equal(finishTarget(world, me, { unclaimed: true }), null, 'his: left to him');
+  assert.equal(finishTarget(world, me), down, 'the player may still choose him');
+});
+
+test('the thrust is at the man on the floor, though a comrade stands nearer the place it goes to', () => {
+  const world = createWorld([{ inputs: structuredClone(PRESETS.light), corner: 'red' }, { inputs: structuredClone(PRESETS.amateur), corner: 'red' }, { inputs: structuredClone(PRESETS.street), corner: 'blue' }], { seed: 3 });
+  world.armed = true;
+  const [me, comrade, down] = world.fighters;
+  placeFighter(down, me.root[0] + 1, me.root[1]);
+  placeFighter(comrade, me.root[0] + 1, me.root[1] + 2);
+  const still = new Set([1, 2]);
+  advance(world, 0.3, (w, dt) => thinkAll(w, dt, still));
+  down.state = 'down';
+  down.downTimer = 30;
+  advance(world, 0.6, (w, dt) => thinkAll(w, dt, still));
+  // (The AI has him at it by now; else he is sent.)
+  if (!me.finisher) startFinisher(world, me, down);
+  assert.ok(me.finisher);
+  for (let index = 0; index < 150 && !me.punch; index += 1) {
+    // (Kept standing past the fallen man's head, his hips nearer the throat than the fallen man's: what a stroke thrown at a
+    // place alone would take for its man, and stab.)
+    placeFighter(comrade, down.x[P.neck * 3] + 0.15, down.x[P.neck * 3 + 2] - 0.3);
+    advance(world, 1 / 60, (w, dt) => thinkAll(w, dt, still));
+  }
+  assert.ok(me.punch, 'the thrust went');
+  assert.equal(me.punch.target, down.id);
+});

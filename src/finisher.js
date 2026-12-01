@@ -491,15 +491,16 @@ function engaged(world, fighter, watched = false) {
  * nearest), in a fight with weapons, while he can kneel and no enemy on his feet is on him. `anyone`: a man of any side (a team-mate, a civilian) is
  * also a target, if no enemy is (the player's own choice: an explicit call, not the button).
  */
-export function finishTarget(world, fighter, { anyone = false, locked = null, range = FINISHER.reach, watched = false } = {}) {
+export function finishTarget(world, fighter, { anyone = false, locked = null, range = FINISHER.reach, watched = false, unclaimed = false } = {}) {
   // Only where it is a fight with weapons (world.armed): in a bout of fists a man down is stood up or counted out, not stabbed.
   if (world.armed === false || !canFinish(fighter) || engaged(world, fighter, watched)) return null;
+  const claimed = unclaimed ? claimedNear(world, fighter, range) : null;
   const pick = (allowed) => {
     let best = null;
     let bestApart = Infinity;
     for (const man of crowdNear(world, [[fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2], range]]) ?? world.fighters) {
       // (Standing broken open by his big deflect, a man is the player's to execute: executable.)
-      if (man === fighter || !(helplessOnFloor(man) || (fighter.player && executable(world, man))) || !allowed(man) || !within(fighter, man, range)) continue;
+      if (man === fighter || !(helplessOnFloor(man) || (fighter.player && executable(world, man))) || !allowed(man) || !within(fighter, man, range) || claimed?.includes(man.id)) continue;
       const apart = Math.hypot(man.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]) - (man.id === locked ? 0.5 : 0);
       if (apart < bestApart) {
         best = man;
@@ -509,6 +510,19 @@ export function finishTarget(world, fighter, { anyone = false, locked = null, ra
     return best;
   };
   return pick((man) => hostile(man, fighter) || man.id === locked) ?? (anyone ? pick(() => true) : null);
+}
+
+/**
+ * The men on the floor near `fighter` (within `range` of him) that a comrade of his is already finishing (`unclaimed`, the AI's
+ * choice: finishTarget). One man kneels over a fallen man: a second sent to him knelt on the same place beside him (FINISHER
+ * standOff, on the side they came from), the two of them inside each other, their heads clashing and the dagger going into the
+ * other's thigh.
+ */
+function claimedNear(world, fighter, range) {
+  const near = crowdNear(world, [[fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2], range + FINISHER.lost]]) ?? world.fighters;
+  const claimed = [];
+  for (const other of near) if (other !== fighter && other.finisher && !hostile(other, fighter)) claimed.push(other.finisher.target);
+  return claimed;
 }
 
 /**
@@ -738,7 +752,7 @@ export function updateFinisher(world, fighter, dt) {
       ? (turned(fighter, place) < FINISHER.squared || state.t > FINISHER.execute.settleMost) && (lineClear(fighter, target, place) || state.t > FINISHER.execute.clearMost)
       : (drift < FINISHER.settledBelow && turned(fighter, place) < FINISHER.squared) || state.t > FINISHER.settleMost;
     if (!fighter.punch && !state.thrustAt && ready) {
-      if (throwPunch(world, fighter, state.entry.move, state.entry.key === 'head' ? 'head' : 'body', { at: place })) {
+      if (throwPunch(world, fighter, state.entry.move, state.entry.key === 'head' ? 'head' : 'body', { at: place, man: target })) {
         fighter.punch.finisher = state.standing ? executionProfile(fighter, state) : state.entry.gap === false ? { ...FINISHER.profile, gap: 0 } : FINISHER.profile;
         state.thrustAt = world.time;
         state.punch = fighter.punch;

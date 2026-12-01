@@ -190,7 +190,7 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     shield: undefined, weapon: undefined, offWeapon: undefined, arena: undefined, slot: undefined, formation: undefined, inFront: undefined, wing: undefined,
     shieldPose: undefined, shieldOpen: undefined, strafe: undefined, running: undefined, aimAt: undefined, focus: undefined, goTo: undefined,
     nearestFoe: undefined, committed: undefined, holdFire: undefined, heldAnnounced: undefined, pinClock: undefined, hurt: undefined, hurtFor: undefined,
-    weave: undefined, carry: undefined, detail: undefined, unposedAt: undefined, capsuleCache: undefined, limitStep: undefined, reachBound: undefined, crashDv: undefined,
+    weave: undefined, carry: undefined, detail: undefined, unposedAt: undefined, poseVelocity: undefined, poseOverlapAt: undefined, capsuleCache: undefined, limitStep: undefined, reachBound: undefined, crashDv: undefined,
     underStyle: undefined, runsUnder: undefined,
     stillFor: undefined, outFor: undefined, atLimits: undefined, strain: undefined, trauma: undefined, traumaDue: undefined, lastHitBy: undefined, lastWoundedBy: undefined,
     bleed: undefined, bloodLost: undefined, gunshot: undefined, swappedAt: undefined, relievedAt: undefined, lean: undefined, burning: undefined, flameFright: undefined,
@@ -2783,11 +2783,13 @@ export function inRiderArc(fighter, at, hand = fighter.weapon?.held ? fighter.we
   return (Math.cos(horse.yaw) * dx - Math.sin(horse.yaw) * dz) / length >= Math.cos(armSide ? WORLD.mount.armSide : WORLD.mount.arc);
 }
 
-export function throwPunch(world, fighter, type, zone = null, { heavy = false, at = null, riposte = false, coil = 0, gap = false } = {}) {
+export function throwPunch(world, fighter, type, zone = null, { heavy = false, at = null, riposte = false, coil = 0, gap = false, man = null } = {}) {
   const spec = MOVES[type];
   if (spec?.kind === 'rush' || spec?.kind === 'clinch') return perform(world, fighter, type);
-  // Thrown at a place (`at`, the player's aim): at whoever stands there, or at the empty air.
-  const target = at ? manNear(world, fighter, at, WORLD.aimedAtWithin) : opponentFor(world, fighter);
+  // Thrown at a place (`at`, the player's aim): at whoever stands there, or at the empty air. At a place on a man named (`man`:
+  // the finisher's, a place on the man on the floor), at him: a comrade's hips nearer the place than the fallen man's are not
+  // what the point is put to (finisher.js).
+  const target = man ?? (at ? manNear(world, fighter, at, WORLD.aimedAtWithin) : opponentFor(world, fighter));
   // The blade it is struck with (two blades: the one in the striking hand).
   const blade = spec?.path === 'blade' ? bladeFor(fighter, spec) : null;
   // The weapon's own work in the stroke (physics/effort.js: its inertia or mass against the move's reference weapon), and raising
@@ -4998,6 +5000,7 @@ function stepWorld(world, dt) {
       const own = every === 1 ? h : every * h;
       collideGround(world, fighter, own, world.arena);
       for (let index = 0; index < fighter.v.length; index += 1) fighter.v[index] = (fighter.x[index] - fighter.prev[index]) / own;
+      if (fighter.poseVelocity) holdPoseVelocity(world, fighter, own);
       stopAtLimits(fighter);
       resistLimbTwist(world, fighter);
       settleWhenStill(fighter, own);
@@ -5784,7 +5787,30 @@ function chooseDetail(world) {
       const h = (world.lastDt ?? 1 / 60) / WORLD.substeps;
       for (let at = 0; at < fighter.x.length; at += 1) fighter.prev[at] = fighter.x[at] - fighter.v[at] * h;
       fighter.unposedAt = world.steps;
+      fighter.poseVelocity = Float32Array.from(fighter.v);
     }
+  }
+}
+
+/**
+ * The step a man comes back into the physics from a pose (chooseDetail) inside another man (pushApart `poseOverlapAt`), from
+ * that touch on whatever moves his parts is a placement, not a speed: he goes on as the pose was moving. A pose touches no one,
+ * so it is often left inside another man (finishers knelt round the men on the floor); pushApart puts the parts that touch
+ * apart as a placement, but his bones then drag the rest of him after them, and a kneeling man's head and neck, put back 2-5 cm
+ * in a substep of 2 ms, were left going at 10-45 m/s: two such heads met as a crash, and a pursuit's finishers knocked one
+ * another out cold. A man come back clear of everyone moves as he always has. (A push delivered to him that step, a blow's or
+ * a crash's, is a speed all the same: deliverImpulse adds it to the pose's.)
+ */
+function holdPoseVelocity(world, fighter, span) {
+  const pose = fighter.poseVelocity;
+  if (fighter.unposedAt !== world.steps) {
+    fighter.poseVelocity = null;
+    return;
+  }
+  if (fighter.poseOverlapAt !== world.steps) return;
+  for (let index = 0; index < fighter.v.length; index += 1) {
+    fighter.v[index] = pose[index];
+    fighter.prev[index] = fighter.x[index] - pose[index] * span;
   }
 }
 
@@ -8421,6 +8447,10 @@ function pushApart(world, first, second) {
     // A head meets another in whatever it wears (a great helm is a can well wider than the head).
     const reach = one.radius * (firstKey === 'head' ? first.body.gear.headBulk ?? 1 : 1) + two.radius * (secondKey === 'head' ? second.body.gear.headBulk ?? 1 : 1);
     if (distance >= reach || distance < 1e-9) continue;
+    if (placed) {
+      if (first.unposedAt === world.steps) first.poseOverlapAt = world.steps;
+      if (second.unposedAt === world.steps) second.poseOverlapAt = world.steps;
+    }
     const [a1, b1] = capsuleEnds(first, one);
     const [a2, b2] = capsuleEnds(second, two);
     const closest = closestBetween(a1, b1, a2, b2);
@@ -11155,6 +11185,7 @@ export function deliverImpulse({ fighter, shares, direction, impulse, braced = 0
     for (const [index, share] of shares) {
       const deltaV = (impulse * share) / weightedMass;
       for (let axis = 0; axis < 3; axis += 1) fighter.v[index * 3 + axis] += direction[axis] * deltaV;
+      if (fighter.poseVelocity) for (let axis = 0; axis < 3; axis += 1) fighter.poseVelocity[index * 3 + axis] += direction[axis] * deltaV;
     }
     return;
   }
@@ -11170,6 +11201,8 @@ export function deliverImpulse({ fighter, shares, direction, impulse, braced = 0
   for (const [index, share] of shares) {
     const deltaV = (impulse * share) / weightedMass;
     for (let axis = 0; axis < 3; axis += 1) fighter.v[index * 3 + axis] += direction[axis] * deltaV;
+    // (Just back from a pose, his speed is the pose's this step: holdPoseVelocity.)
+    if (fighter.poseVelocity) for (let axis = 0; axis < 3; axis += 1) fighter.poseVelocity[index * 3 + axis] += direction[axis] * deltaV;
   }
 }
 

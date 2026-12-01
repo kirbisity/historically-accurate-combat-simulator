@@ -4122,11 +4122,11 @@ function decide(world, fighter, dt) {
   // An enemy helpless on the floor within his reach, and no enemy on his feet on him: he kneels over him and puts a blade into
   // the gap in his armour (finisher.js, the player's finisher, the same physics: armour turns a point not put in a gap). As
   // Agincourt's archers went among the fallen men-at-arms with daggers and mallets. Not in a bout of rules (`noPins`: held
-  // down is not hurt there), and not a man broken by fear.
+  // down is not hurt there), and not a man broken by fear. Not a man a comrade is already kneeling over (finishTarget `unclaimed`).
   if (fighter.finisher) {
     if (updateFinisher(world, fighter, dt)) return;
   } else if (!world.rules?.noPins && !fighter.panicked) {
-    const prey = finishTarget(world, fighter, { watched: true });
+    const prey = finishTarget(world, fighter, { watched: true, unclaimed: true });
     if (prey && startFinisher(world, fighter, prey) && updateFinisher(world, fighter, dt)) return;
   }
   // His own choice, or the man the player's order sends him at (command.js); in a rage, the man who cut his comrade down (AI.rage).
