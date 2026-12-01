@@ -25,7 +25,7 @@ import { carriedThrowable, flyThrown, stepThrow, throwPose } from './physics/thr
 import { createArtillery, stepArtillery } from './physics/artillery.js';
 import { climbLadder, createLadders, LADDERS, ladderPose, stepLadders } from './physics/ladders.js';
 import { brushKeepsOff, brushTouch, caughtBlade, holdBrushes, pinnedByBrush, tangled } from './physics/brush.js';
-import { carryStuck, lodgeBlade, lodgeDepth, skullLeft } from './physics/lodge.js';
+import { carryStuck, executionLodges, lodgeBlade, lodgeDepth, skullLeft } from './physics/lodge.js';
 import { offHandSide, slidingHandAlong, stepPoleGrip } from './physics/polegrip.js';
 import { braceForbids, bracePose, braceTurn, stepBrace } from './physics/setpoint.js';
 import { artTurn, beakMix, coiledTwist, hiltCrush, hiltKnob, hiltMix, hookPull, rangeDrive, rangeOff, retreatDrive, strikeSpan, turningMass, turnsWithBlow } from './physics/arts.js';
@@ -10718,7 +10718,9 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   world.events.push(event);
   // An edge or a point that went in and stopped is held in the wound, and he loses it there (physics/lodge.js): the stroke
   // ends with it.
-  if (sectionLeft && !broke && lodgeBlade(world, attacker, defender, weapon, capsule, closest.t, contactPoint, { left: sectionLeft, cleaving, pierce, distance, travel: relative, event })) punch.stopped = true;
+  // (An execution's point home in the gap is left in him: lodge.js executionLodges.)
+  const executed = executionLodges(attacker, punch, weapon, capsule, pierce, cleaving);
+  if (sectionLeft && !broke && lodgeBlade(world, attacker, defender, weapon, capsule, closest.t, contactPoint, { left: sectionLeft, cleaving, pierce, distance, travel: relative, event, force: executed })) punch.stopped = true;
   // (Broken on its point, it went where it bowed: breakWeapon's `at` null.)
   if (broke) breakWeapon(world, attacker, weapon, broke.part, broke.reason, broke.driven ? null : contactPoint);
   // Cut through, the blade goes on into him (above) at the speed its energy less the work of the parting (`needs`) leaves it:
