@@ -318,10 +318,14 @@ export const AI = {
     felt: 0.85, settle: 2, outmatched: 0.5, hurt: 0.9, perKnockdown: 0.22, breakAt: 0.86, rate: 0.42, adrenalineHolds: 0.55, calmAt: 0.4, calmSeconds: 3, standardDown: 0.35, leaderLostFor: 6,
     brokenArm: 0.2, brokenLeg: 0.3, armed: 0.35, lethalSpan: 4, ownWeapon: 0.92, dreadNear: 1.5, dreadFade: 5, dreadAtRange: 0.3, drilled: 0.7, unproven: 0.4, unprovenMismatch: 0.75, proven: 2, mismatch: 0.7, ring: 0.45, brokeBefore: 0.06, breakAtLeast: 0.5,
   },
-  // Routs. Few battles are fought to the last man: as a side's men fall,
-  // crawl off or break, fear runs through the rest. In a side of at least
-  // `minSide`, each man fears `losses` at full as the share of his side lost
-  // goes from `lossesFrom` to `lossesFull`, and `contagion` for each of his
+  // Routs. Few battles are fought to the last man: as a side's men fall
+  // and crawl off, fear runs through the rest. In a side of at least
+  // `minSide`, each man fears `losses` at full as the share of his side down
+  // goes from `lossesFrom` to `lossesFull` (down: out or crawling off; the
+  // broken are not counted lost while they are on the field, for they may
+  // rally, and men who see them run feel it through contagion, not through
+  // the side's tally: else each man breaking anywhere frightens every man
+  // everywhere, and a side goes all at once with few of it hurt), and `contagion` for each of his
   // own he sees broken within `within` m (up to `contagionMost`). The share
   // lost is of the side's strength, not its heads (each man as much as he
   // was worth at the start, AI.strength): the best of a side going down takes
@@ -412,30 +416,37 @@ export const AI = {
   // within `near` m (a few strides: a charge that close is upon him), fading
   // to nothing at `sight` m (a charge seen coming across a square frightens
   // before it lands: men broke at the sight of it). The same weighing in a duel, one
-  // against many and a battle: only who is there differs. (It stands in for
-  // counting heads: three on one is three times one man's strength.)
-  standing: { group: 3, groupFade: 3, near: 6, sight: 16, parity: 0.25, span: 0.9, fear: 0.5, steady: 0.25 },
+  // against many and a battle: only who is there differs. Heads count only so
+  // far: no more than `most` men of a knot can get at a man at once (the places
+  // round him at striking distance: waitingTurn), so a knot of more is
+  // weighed as `most` of its average man. Three on one is three times one man's
+  // strength; thirty on one is not ten times that, and a knot of elites is not
+  // outweighed by a crowd of levies for being a crowd.
+  standing: { group: 3, groupFade: 3, near: 6, sight: 16, parity: 0.25, span: 0.9, fear: 0.5, steady: 0.25, most: 4 },
   // m: how far a man may have moved from where the think's grids hold him (thinkAll: companyFear, standingFear look for the
   // men round him there) while the men think: a rider getting down steps WORLD.mount.dismount `beside` (0.9 m) off his
   // horse's side, his hips from the saddle; twice that, for room. Each look reaches this much further into the grid.
   fieldSlack: 2,
   // m: how far a rider's hips may be, on the floor, from his horse's middle (`mount.at`), a seat well forward or back and leaning.
   seatSlack: 1.5,
-  // The field seen (outnumberedFear): in a battle (a side of `rout.minSide`
-  // or more), what a man makes of the whole of it, not the knot before him:
-  // how many of his own still fight (on their feet, not broken, not crawling
-  // off: stillFighting) against how many of theirs, each by strengthOf. Even
-  // to `from` (half as many again) a man does not count heads: battles were
-  // fought at worse odds every day. Past it fear grows, log by log, to `fear`
-  // at `full` (three to one: the line has gone, the men round him are all
-  // that is left) and on to `most` at `beyond` (six to one: there is nothing
-  // left to fight for). Felt by every man of the side, wherever he stands: the
-  // last handful of a beaten army knew the battle was lost and broke, or
-  // threw down their arms, rather than die to the last man (who fights on at
-  // such odds are the few with the courage or the discipline for it: both
-  // still damp it, fearTarget). Strength, not heads, as AI.standing: a knot
-  // of armoured knights is not outnumbered by a crowd of peasants twice its number.
-  outnumbered: { from: 1.5, full: 3, fear: 0.45, beyond: 6, most: 0.8 },
+  // How the fight is going (exchangeFear): in a battle (a side of `rout.minSide` or more), what most frightens a man is not
+  // how many they are but how the killing goes: his side's men going down against theirs. Each side's men down (out,
+  // crawling off: not the broken, who may rally, and not the fled), each by what he was worth (AI.strength), counted as
+  // they go and forgotten with a half-life of `halfLife` s (a side that has stopped losing men takes heart again). The
+  // exchange is the log of his side's recent loss over theirs, each with `prior` average men added (the first man down
+  // is not yet a trend): within `parity` of even (e^0.2: a fifth more either way) nothing; past it, fear grows to
+  // `fear` over `span` more (e^1.4: four to one at full), and a side cutting the other down is steadied the same way,
+  // to −`steady`. Felt by every man of the side (word goes down a line fast: the cry that the left is broken),
+  // and the men near the killing feel it again, nearer (AI.morale fallen, felled). A side many times the other's number
+  // that loses four men for each of theirs is near breaking; one that trades evenly is not, whatever the heads.
+  exchange: { halfLife: 30, prior: 2, parity: 0.2, span: 1.2, fear: 0.5, steady: 0.15 },
+  // Numbers (numbersNerve): what the heads on each side do to a man's nerve, a little. Each doubling of theirs over ours
+  // counts, but less each time: `most` × d / (d + `half`), d the doublings (two to one: 0.15 of nerve, which runs −1..1;
+  // ten to one, 0.23; never more than `most`). And only as much as the men of the many are a match for the men
+  // of the few (their average strength over the few's, at most one: a knot of armoured knights hardly counts a crowd
+  // of peasants, and the peasants take little heart from being many). Strength is weighed man against man where they
+  // meet (standingFear); the exchange (exchangeFear) says how it goes. The same for the side that outnumbers: bolder, a little.
+  numbers: { most: 0.3, half: 1 },
   // The general (keepGenerals): each side of at least `minSide` men (a
   // company or more; a handful of men, who all see each other, fight as one
   // knot round the standard and its leader, as before) has one man in command: the man played, while he fights (the player
@@ -464,12 +475,17 @@ export const AI = {
   // - (more of them than of his own, and stronger: AI.standing, by strength, not heads);
   // - men of the other side in their places in a drilled body (formation.js):
   //   `formed` each, up to `formedMost` (a line that holds is frightening to run at);
-  // - his own falling round him (out, crawling off), within `fallenWithin`
-  //   m and the last `fallenFor` s: `fallen` each, up to `fallenMost`; each
-  //   counted by what he was worth to the side (AI.strength) against its
-  //   average, from `worthLeast` to `worthMost` of an ordinary man (the
-  //   samurai who led the rush cut down before you is worth three of the boys
-  //   beside him: it is losing your best that breaks a side).
+  // - the killing round him, the exchange where he stands: his own falling
+  //   (out, crawling off) against theirs. Each man down counts in full
+  //   within `fallenNear` m, fading to nothing at `fallenWithin`, and in full
+  //   when he goes, fading to nothing over `fallenFor` s; each by what he was
+  //   worth to his side (AI.strength) against its average, from `worthLeast`
+  //   to `worthMost` of an ordinary man (the samurai who led the rush cut down
+  //   before you is worth three of the boys beside him: it is losing your best
+  //   that breaks a side). More of his own down than of theirs: `fallen` for
+  //   each more, up to `fallenMost`; more of theirs: `felled` off his fear for
+  //   each, up to `felledMost` (men who see the enemy go down before them
+  //   press on). Even, nothing: a line that trades blow for blow holds.
   // Afraid but not broken (fear 0..1), a man hesitates: he stands `hesitate.range`
   // m further off at full fear, presses `pressure` less, waits `tempo` longer between
   // attacks (most men in a melee hang back; the bold and the desperate do the fighting).
@@ -478,7 +494,7 @@ export const AI = {
   // fear is taken down by `discipline` of it at full, and he breaks the
   // later, `breakLater` of the way from breakAt to 1 at full (a man who
   // knows his squad will be put to death if he runs does not run).
-  morale: { near: 2.5, alone: 0.12, support: 0.04, supportMost: 0.12, worthLeast: 0.5, worthMost: 3, formed: 0.1, formedMost: 0.4, fallen: 0.12, fallenMost: 0.36, fallenWithin: 6, fallenFor: 8, shock: 0.4, shockFull: 0.3, shockFor: 10, hesitate: { range: 0.8, pressure: 0.8, tempo: 2 }, discipline: 0.6, breakLater: 0.6 },
+  morale: { near: 2.5, alone: 0.12, support: 0.04, supportMost: 0.12, worthLeast: 0.5, worthMost: 3, formed: 0.1, formedMost: 0.4, fallen: 0.15, fallenMost: 0.45, felled: 0.1, felledMost: 0.3, fallenNear: 2, fallenWithin: 8, fallenFor: 12, shock: 0.4, shockFull: 0.3, shockFor: 10, hesitate: { range: 0.8, pressure: 0.8, tempo: 2 }, discipline: 0.6, breakLater: 0.6 },
   // Shock: what frightens beyond the harm it does (shockFear). Any man, any side.
   // - A gun going off near him (a 'shot': the powder's bang and flash and
   //   smoke): each heard startles him by `blast`, in full within `blastNear` m
@@ -698,9 +714,6 @@ export const AI = {
   // of his footwork forward while he goes. Never standing: his feet drive him on into his man at `drive` of his footwork at the least (a man
   // leaning into another, who is not shoved back by the other walking into him).
   relentless: { rest: 0.45, wallProbe: 1.0, sideProbe: 1.6, outPace: 0.6, drive: 1 },
-  // Numbers: confidence gained per doubling of my side's standing fighters
-  // over theirs (lost when outnumbered).
-  numbersConfidence: 0.45,
   // A squad's men pick the man their own are on, up to this many of them (below).
   engageSlots: 3,
   // How many get at one man at once (waitingTurn): as many as there are places round him at striking distance, each man
@@ -2114,12 +2127,29 @@ export function confidence(fighter, opponent, world = null) {
   nerve += fighter.body.gear.courage;
   // A longer reach is frightening in itself: he can hit me before I can hit him.
   nerve -= AI.reachFear * Math.max(0, reachOf(opponent) - reachOf(fighter));
-  if (world) {
-    // Outnumbering is courage; being outnumbered, fear.
-    const standing = (corner) => standingOf(world, corner);
-    nerve += AI.numbersConfidence * Math.log2(Math.max(1, standing(fighter.corner)) / Math.max(1, standing(opponent.corner)));
-  }
+  // Outnumbering is courage, a little; being outnumbered, fear (AI.numbers).
+  if (world) nerve += numbersNerve(world, fighter.corner, opponent.corner);
   return Math.max(-1, Math.min(1, nerve));
+}
+
+/**
+ * What the heads on each side do to the nerve of a man of `mine` against `theirs` (AI.numbers): each doubling counting less
+ * than the last, to `most` at the very most; as much as the men of the many are a match for the men of the few (their average
+ * strength, AI.strength, from world.sides once the men have thought). Positive to the side that outnumbers.
+ */
+export function numbersNerve(world, mine, theirs) {
+  const spec = AI.numbers;
+  const ours = Math.max(1, standingOf(world, mine));
+  const others = Math.max(1, standingOf(world, theirs));
+  if (ours === others) return 0;
+  const doublings = Math.abs(Math.log2(ours / others));
+  const mean = (corner) => {
+    const side = world.sides?.[corner];
+    return side?.fighting ? side.strength / side.fighting : null;
+  };
+  const [many, few] = ours > others ? [mine, theirs] : [theirs, mine];
+  const match = mean(many) && mean(few) ? Math.min(1, mean(many) / mean(few)) : 1;
+  return Math.sign(ours - others) * spec.most * (doublings / (doublings + spec.half)) * match;
 }
 
 /**
@@ -2776,7 +2806,7 @@ export function strengthOf(fighter) {
 /**
  * Still fighting: in the fight (inFight), on his feet (or getting up), not
  * broken and not crawling off. What a side has left to fight with, as the men
- * of both sides see it (AI.outnumbered) and as a battle is decided (battleend.js).
+ * of both sides weigh it (numbersNerve) and as a battle is decided (battleend.js).
  */
 export function stillFighting(fighter) {
   return inFight(fighter) && !fighter.panicked && !fighter.crawling && (fighter.state === 'up' || fighter.state === 'rising');
@@ -2810,7 +2840,8 @@ function keepSides(world) {
     if (!count) continue;
     const side = (sides[corner] ??= { men: count, rear: null });
     side.worth = worthSum;
-    // A man gone counts whole; one broken but still on the field, half (he may yet rally); each by what he was worth.
+    // A man down (out, or crawling off) counts whole, each by what he was worth; one broken but still on the field, or fled,
+    // not (AI.rout losses: his flight is seen by the men near him, contagion, not counted against the whole side).
     let lost = 0;
     let fighting = 0;
     let strength = 0;
@@ -2818,8 +2849,8 @@ function keepSides(world) {
     for (const fighter of world.fighters) {
       if (fighter.corner !== corner) continue;
       const inIt = inFight(fighter);
-      lost += (fighter.aiWorth ?? 1) * (!inIt ? 1 : fighter.panicked ? 0.5 : 0);
-      // Its men still fighting, and their strength (AI.outnumbered: the field seen; battleend.js: a battle decided).
+      if (!inIt && !fighter.fled) lost += fighter.aiWorth ?? 1;
+      // Its men still fighting, and their strength (numbersNerve: how its men match theirs; battleend.js: a battle decided).
       if (stillFighting(fighter)) {
         fighting += 1;
         strength += fighter.aiStrength;
@@ -2829,6 +2860,11 @@ function keepSides(world) {
       if (fighter.goneAt === undefined && !inIt && !fighter.fled) fighter.goneAt = world.time;
     }
     side.lost = lost / side.worth;
+    // The worth it has had go down lately (AI.exchange): what went down since the last look, the rest forgotten by half every halfLife s.
+    const since = Math.max(0, world.time - (side.downAt ?? world.time));
+    side.recentDown = (side.recentDown ?? 0) * 0.5 ** (since / AI.exchange.halfLife) + Math.max(0, lost - (side.downWas ?? 0));
+    side.downWas = lost;
+    side.downAt = world.time;
     // How much of it went in the last few seconds (AI.morale shock): kept as a short history.
     // (Kept in the order of time: what has gone past shockFor is the oldest, at its front.)
     const history = (side.history ??= []);
@@ -2843,7 +2879,7 @@ function keepSides(world) {
     const fallen = [];
     for (const fighter of world.fighters) {
       if (fighter.corner !== corner || fighter.goneAt === undefined || !(world.time - fighter.goneAt < AI.morale.fallenFor)) continue;
-      fallen.push([fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2], Math.max(AI.morale.worthLeast, Math.min(AI.morale.worthMost, (fighter.aiWorth ?? average) / average))]);
+      fallen.push([fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2], Math.max(AI.morale.worthLeast, Math.min(AI.morale.worthMost, (fighter.aiWorth ?? average) / average)), fighter.goneAt]);
     }
     side.fallen = fallen;
   }
@@ -2883,7 +2919,7 @@ export function runnersSeen(world, fighter, within = AI.rout.within) {
   return seen;
 }
 
-/** Fear from how his side goes: its losses, and his own broken near him. Only in a side big enough. */
+/** Fear from how his side goes: its men down, and his own broken near him. Only in a side big enough. */
 export function routFear(world, fighter) {
   const spec = AI.rout;
   const side = world.sides?.[fighter.corner];
@@ -2895,9 +2931,10 @@ export function routFear(world, fighter) {
 
 /**
  * Fear from the men round him (AI.morale): alone or among his own, before a
- * drilled body of theirs, his own falling beside him (the best of them the
- * most); in a battle (a side of rout.minSide or more). Not his side's whole state
- * (routFear's losses) but what he sees within a few strides.
+ * drilled body of theirs, the killing round him (his own going down against
+ * theirs, the best of them the most); in a battle (a side of rout.minSide or
+ * more). Not his side's whole state (routFear, exchangeFear) but what he sees
+ * within a few strides.
  */
 export function companyFear(world, fighter) {
   const spec = AI.morale;
@@ -2919,28 +2956,39 @@ export function companyFear(world, fighter) {
   }
   let fear = friends ? -Math.min(spec.supportMost, spec.support * friends) : spec.alone;
   fear += Math.min(spec.formedMost, spec.formed * formed);
-  let fallen = 0;
-  for (const [x, z, worth = 1] of side.fallen ?? []) if (Math.hypot(x - at[0], z - at[1]) < spec.fallenWithin) fallen += worth;
-  return fear + Math.min(spec.fallenMost, spec.fallen * fallen);
+  // The exchange where he stands: his own down round him, lately, against theirs.
+  const net = fallenSeen(world, side.fallen, at) - fallenSeen(world, world.sides[fighter.corner === 'red' ? 'blue' : 'red']?.fallen, at);
+  return fear + (net > 0 ? Math.min(spec.fallenMost, spec.fallen * net) : -Math.min(spec.felledMost, spec.felled * -net));
+}
+
+/** How many men down (a side's `fallen`: [x, z, worth, when]) he sees round `at` (AI.morale): by worth, the nearer and the fresher the more. */
+function fallenSeen(world, fallen, at) {
+  const spec = AI.morale;
+  let sum = 0;
+  for (const [x, z, worth = 1, when] of fallen ?? []) {
+    const apart = Math.hypot(x - at[0], z - at[1]);
+    if (apart >= spec.fallenWithin) continue;
+    const near = apart <= spec.fallenNear ? 1 : 1 - (apart - spec.fallenNear) / (spec.fallenWithin - spec.fallenNear);
+    const fresh = when === undefined ? 1 : Math.max(0, 1 - (world.time - when) / spec.fallenFor);
+    sum += worth * near * fresh;
+  }
+  return sum;
 }
 
 /**
- * Fear from the field seen (AI.outnumbered): the strength of his side's men
- * still fighting against the other side's, wherever they stand. Nothing to
- * `from` to one; `fear` at `full`, `most` at `beyond` (log by log between). In
- * a battle only (a side of rout.minSide or more): a duel or a brawl has
- * standingFear, which weighs the men before him.
+ * Fear from how the fight is going (AI.exchange): his side's men gone down lately against theirs, each by his worth, as the
+ * log of the one over the other; past `parity`, fear to `fear` (losing) or steadiness to −`steady` (winning). In a battle only
+ * (a side of rout.minSide or more): a duel or a brawl is the men before him (standingFear).
  */
-export function outnumberedFear(world, fighter) {
-  const spec = AI.outnumbered;
+export function exchangeFear(world, fighter) {
+  const spec = AI.exchange;
   const side = world.sides?.[fighter.corner];
   const other = world.sides?.[fighter.corner === 'red' ? 'blue' : 'red'];
-  if (!side || !other || side.men < AI.rout.minSide || !other.strength) return 0;
-  // Their strength as much of it as can get at him where he stands (physics/cover.js: behind a parapet, little of it).
-  const odds = (other.strength / Math.max(1e-6, side.strength)) * exposureOf(world, fighter, strengthNow);
-  if (odds <= spec.from) return 0;
-  const along = (low, high) => Math.max(0, Math.min(1, Math.log(odds / low) / Math.log(high / low)));
-  return spec.fear * along(spec.from, spec.full) + (spec.most - spec.fear) * along(spec.full, spec.beyond);
+  if (!side || !other || side.men < AI.rout.minSide) return 0;
+  const prior = (spec.prior * (side.worth / side.men + other.worth / other.men)) / 2;
+  const gap = Math.log(((side.recentDown ?? 0) + prior) / ((other.recentDown ?? 0) + prior));
+  const past = (value) => Math.max(0, Math.min(1, (value - spec.parity) / spec.span));
+  return spec.fear * past(gap) - spec.steady * past(-gap);
 }
 
 /**
@@ -2977,16 +3025,43 @@ export function standingFear(world, fighter) {
     const apart = Math.hypot(where(other)[0] - from[0], where(other)[1] - from[1]);
     return Math.max(0, Math.min(1, 1 - (apart - spec.group) / spec.groupFade));
   };
-  let ours = strengthNow(fighter);
-  for (const other of world.fighters) if (other !== fighter && other.corner === fighter.corner && !other.dormant) ours += weight(other, at) * strengthNow(other);
-  let theirs = 0;
-  for (const enemy of enemies) theirs += weight(enemy, middle) * strengthNow(enemy);
+  const ours = new Knot();
+  ours.add(1, strengthNow(fighter));
+  for (const other of world.fighters) if (other !== fighter && other.corner === fighter.corner && !other.dormant) ours.add(weight(other, at), strengthNow(other));
+  const theirs = new Knot();
+  for (const enemy of enemies) theirs.add(weight(enemy, middle), strengthNow(enemy));
   // (As much of theirs as can get at him where he stands, on the works: physics/cover.js exposureOf.)
-  theirs *= exposureOf(world, fighter, strengthNow);
+  return standingWeighed(ours.weighed(), theirs.weighed() * exposureOf(world, fighter, strengthNow), nearestApart);
+}
+
+/** A knot's strength as standingFear weighs it (AI.standing): its men's, by how fully each counts; past `most` heads, `most` of its average man. */
+class Knot {
+  constructor() {
+    this.strength = 0;
+    this.heads = 0;
+  }
+
+  add(share, strength) {
+    if (!(share > 0) || !(strength > 0)) return;
+    this.strength += share * strength;
+    this.heads += share;
+  }
+
+  weighed() {
+    return capKnot(this.strength, this.heads);
+  }
+}
+
+/** A knot of `strength` over `heads` men, as many of them as can get at a man at once (AI.standing `most`). */
+const capKnot = (strength, heads) => (heads > AI.standing.most ? (strength * AI.standing.most) / heads : strength);
+
+/** standingFear from the two knots' strengths and how far the nearest of theirs is (AI.standing). */
+function standingWeighed(ours, theirs, apart) {
+  const spec = AI.standing;
   if (!theirs || !ours) return 0;
   const gap = Math.log(theirs / ours);
   const past = (value) => Math.max(0, Math.min(1, (value - spec.parity) / spec.span));
-  const coming = Math.min(1, 1 - (nearestApart - spec.near) / (spec.sight - spec.near));
+  const coming = Math.min(1, 1 - (apart - spec.near) / (spec.sight - spec.near));
   return coming * (spec.fear * past(gap) - spec.steady * past(-gap));
 }
 
@@ -3032,25 +3107,21 @@ function standingFearNear(world, fighter) {
   const middleX = nearest.x[P.pelvis * 3];
   const middleZ = nearest.x[P.pelvis * 3 + 2];
   const reach = spec.group + spec.groupFade;
-  let ours = strengthNow(fighter);
+  const ours = new Knot();
+  ours.add(1, strengthNow(fighter));
   const mine = menAround(world, nearGrid, x, z, reach);
   for (let k = 0; k < mine.length; k += 1) {
     const other = fighters[mine[k]];
-    if (other !== fighter && other.corner === fighter.corner && !other.dormant) ours += knotWeight(other, x, z) * strengthNow(other);
+    if (other !== fighter && other.corner === fighter.corner && !other.dormant) ours.add(knotWeight(other, x, z), strengthNow(other));
   }
-  let theirs = 0;
+  const theirs = new Knot();
   const knot = menAround(world, nearGrid, middleX, middleZ, reach);
   for (let k = 0; k < knot.length; k += 1) {
     const enemy = fighters[knot[k]];
-    if (knotEnemy(enemy, fighter)) theirs += knotWeight(enemy, middleX, middleZ) * strengthNow(enemy);
+    if (knotEnemy(enemy, fighter)) theirs.add(knotWeight(enemy, middleX, middleZ), strengthNow(enemy));
   }
   // (As much of theirs as can get at him where he stands, on the works: physics/cover.js exposureOf.)
-  if (works) theirs *= exposureOf(world, fighter, strengthNow);
-  if (!theirs || !ours) return 0;
-  const gap = Math.log(theirs / ours);
-  const past = (value) => Math.max(0, Math.min(1, (value - spec.parity) / spec.span));
-  const coming = Math.min(1, 1 - (nearestApart - spec.near) / (spec.sight - spec.near));
-  return coming * (spec.fear * past(gap) - spec.steady * past(-gap));
+  return standingWeighed(ours.weighed(), theirs.weighed() * (works ? exposureOf(world, fighter, strengthNow) : 1), nearestApart);
 }
 
 /**
@@ -3065,13 +3136,11 @@ function standingFearMapped(world, fighter, map) {
   const found = nearestOnMap(world, map, enemy, x, z, (other) => knotEnemy(other, fighter));
   if (!found || found.apart >= spec.sight) return 0;
   const nearest = world.fighters[found.who];
-  const ours = readMap(map, map.sides[fighter.corner].own, x, z);
-  const theirs = readMap(map, map.sides[enemy].knot, nearest.x[P.pelvis * 3], nearest.x[P.pelvis * 3 + 2]);
+  const [nx, nz] = [nearest.x[P.pelvis * 3], nearest.x[P.pelvis * 3 + 2]];
+  const ours = capKnot(readMap(map, map.sides[fighter.corner].own, x, z), readMap(map, map.sides[fighter.corner].ownHeads, x, z));
+  const theirs = capKnot(readMap(map, map.sides[enemy].knot, nx, nz), readMap(map, map.sides[enemy].knotHeads, nx, nz));
   if (!(theirs > 0) || !(ours > 0)) return 0;
-  const gap = Math.log(theirs / ours);
-  const past = (value) => Math.max(0, Math.min(1, (value - spec.parity) / spec.span));
-  const coming = Math.min(1, 1 - (found.apart - spec.near) / (spec.sight - spec.near));
-  return coming * (spec.fear * past(gap) - spec.steady * past(-gap));
+  return standingWeighed(ours, theirs, found.apart);
 }
 
 /** An enemy standingFear weighs: hostile, awake, seen and in the fight. */
@@ -3428,7 +3497,7 @@ export function fearTarget(world, fighter, nerve, opponent) {
 function fieldFelt(world, fighter) {
   const kept = fighter.fieldFear;
   if (fighter.unperceived && kept && world.time >= kept.at && world.time - kept.at < AI.perceive.appraiseEvery) return kept.terms;
-  const terms = [routFear(world, fighter), companyFear(world, fighter), standingFear(world, fighter), outnumberedFear(world, fighter), generalFear(world, fighter), shockFear(world, fighter), volleyFear(world, fighter)];
+  const terms = [routFear(world, fighter), companyFear(world, fighter), standingFear(world, fighter), exchangeFear(world, fighter), generalFear(world, fighter), shockFear(world, fighter), volleyFear(world, fighter)];
   fighter.fieldFear = { at: world.time, terms };
   return terms;
 }

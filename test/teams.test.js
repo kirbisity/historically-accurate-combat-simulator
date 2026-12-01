@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { P, PRESETS } from '../src/body.js';
-import { confidence, think, thinkAll } from '../src/ai.js';
+import { confidence, numbersNerve, think, thinkAll } from '../src/ai.js';
 import { crowdBout } from '../tools/crowds.js';
 import { advance, boutWinner, createWorld, point } from '../src/physics.js';
 import { fearProfile } from '../tools/fear.js';
@@ -84,9 +84,16 @@ test('uneven sides, up to eight a side: everyone fits the floor, team-mates rare
   }
 });
 
-test('outnumbered is afraid; outnumbering, bold', () => {
+test('outnumbered is less sure; outnumbering, bolder; a little, and the less the better the few are than the many', () => {
   const world = team(['amateur'], ['amateur', 'amateur', 'amateur']);
   const [alone, ...gang] = world.fighters;
-  assert.ok(confidence(alone, gang[0], world) < -0.4, `alone ${confidence(alone, gang[0], world).toFixed(2)}`);
-  assert.ok(confidence(gang[0], alone, world) > 0.4, `gang ${confidence(gang[0], alone, world).toFixed(2)}`);
+  const even = team(['amateur'], ['amateur']);
+  const [one, other] = even.fighters;
+  const [outnumbered, outnumbering, evenly] = [confidence(alone, gang[0], world), confidence(gang[0], alone, world), confidence(one, other, even)];
+  assert.ok(outnumbered < evenly - 0.1 && outnumbered > evenly - 0.3, `alone ${outnumbered.toFixed(2)} (even ${evenly.toFixed(2)})`);
+  assert.ok(outnumbering > evenly + 0.1, `gang ${outnumbering.toFixed(2)}`);
+  // A heavyweight against three amateurs, once the sides are sized up: the heads count for little.
+  const mismatch = team(['heavy'], ['amateur', 'amateur', 'amateur']);
+  thinkAll(mismatch, 0.01);
+  assert.ok(Math.abs(numbersNerve(mismatch, 'red', 'blue')) < Math.abs(numbersNerve(world, 'red', 'blue')) * 0.8, 'the better man counts their heads the less');
 });

@@ -1973,6 +1973,64 @@
     "line": "Bow · Foot soldier"
    },
    {
+    "key": "hanShield",
+    "title": "Han Shield Bearer",
+    "inputs": {
+     "name": "Han Shield Bearer",
+     "sex": "male",
+     "heightCm": 170,
+     "frame": "medium",
+     "age": 30,
+     "exercise": 0.7,
+     "calories": 3795,
+     "style": "hanDaoShield",
+     "skill": 0.3,
+     "look": {
+      "skinTone": "lightTan",
+      "hairStyle": "topknot",
+      "hairColor": "#120d0a",
+      "facialHair": "mustache",
+      "eyeColor": "brown"
+     },
+     "outfit": {
+      "kind": "hanSoldier",
+      "design": 0
+     },
+     "accessories": []
+    },
+    "faction": "han",
+    "line": "Han dao and shield · Ring-pommel dao · iron lamellar"
+   },
+   {
+    "key": "hanLancer",
+    "title": "Han Armoured Lancer",
+    "inputs": {
+     "name": "Han Armoured Lancer",
+     "sex": "male",
+     "heightCm": 170,
+     "frame": "medium",
+     "age": 32,
+     "exercise": 0.7,
+     "calories": 3795,
+     "style": "hanLance",
+     "skill": 0.3,
+     "look": {
+      "skinTone": "lightTan",
+      "hairStyle": "topknot",
+      "hairColor": "#120d0a",
+      "facialHair": "mustache",
+      "eyeColor": "brown"
+     },
+     "outfit": {
+      "kind": "hanCavalry",
+      "design": 0
+     },
+     "accessories": []
+    },
+    "faction": "han",
+    "line": "Han cavalry spear · Heavy spear · iron lamellar"
+   },
+   {
     "key": "hanCrossbow",
     "title": "Han Crossbowman",
     "inputs": {

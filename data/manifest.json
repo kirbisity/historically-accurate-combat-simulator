@@ -14,8 +14,8 @@
     "THROWABLES",
     "NET"
    ],
-   "bytes": 72370,
-   "sha256": "3b63277213d8dd8e",
+   "bytes": 73767,
+   "sha256": "33f33f8f44ef45c8",
    "nonFinite": 7,
    "omitted": 0,
    "omittedExamples": []
@@ -52,8 +52,8 @@
     "DEFENCES",
     "STRATEGIES"
    ],
-   "bytes": 271538,
-   "sha256": "a7da148c920edb6b",
+   "bytes": 275005,
+   "sha256": "e74ea745daf7729a",
    "nonFinite": 4,
    "omitted": 0,
    "omittedExamples": []
@@ -89,8 +89,8 @@
    "tables": [
     "AI"
    ],
-   "bytes": 9685,
-   "sha256": "dbce683d55ae784a",
+   "bytes": 9809,
+   "sha256": "dbc6e621b7647752",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -216,8 +216,8 @@
    "tables": [
     "WARRIORS"
    ],
-   "bytes": 85132,
-   "sha256": "485f0de7ad94a276",
+   "bytes": 86439,
+   "sha256": "f456547145c9c597",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -265,8 +265,8 @@
    "tables": [
     "SCENARIOS"
    ],
-   "bytes": 56160,
-   "sha256": "a886a45fcc6318bc",
+   "bytes": 57358,
+   "sha256": "587b06454f9986ae",
    "nonFinite": 0,
    "omitted": 27,
    "omittedExamples": [

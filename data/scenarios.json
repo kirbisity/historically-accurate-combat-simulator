@@ -77,8 +77,8 @@
     "title": "Mobei",
     "place": "North of the Gobi · 119 BC",
     "blurb": {
-     "en": "Wei Qing has crossed the desert to the chanyu's own ground. Twenty-three Han crossbowmen in iron lamellar stand at the edge of the plain, his horse — sabre, spear and bow — on both flanks; against them come thirty-five Xiongnu, every man a horse archer in felt and leather, riding in to shoot and wheeling away.",
-     "zh": "卫青穿过大漠，打到了单于的家门口。二十三名汉军弩手身披铁札甲，列在平原边上，两翼是刀、枪、弓骑；迎面来的是三十五个匈奴人，个个是穿毡裹皮的骑射手，冲上来放一轮箭，拨马就走。"
+     "en": "Wei Qing has crossed the desert to the chanyu's own ground. His foot stand at the edge of the plain, nine dao-and-shield men in iron lamellar before ten crossbowmen who shoot through the gaps between the shields; on both flanks his horse, armoured lancers with the long spear in front, sabre and bow behind; against them come thirty-five Xiongnu, every man a horse archer in felt and leather, riding in to shoot and wheeling away.",
+     "zh": "卫青穿过大漠，打到了单于的家门口。他的步兵列在平原边上：九名身披铁札甲的刀盾手在前，十名弩手在后，从盾牌之间的空隙放弩；两翼是他的骑兵，持长矛的甲骑在前，刀骑、弓骑在后；迎面来的是三十五个匈奴人，个个是穿毡裹皮的骑射手，冲上来放一轮箭，拨马就走。"
     },
     "scene": "mobei",
     "arena": {
@@ -93,19 +93,94 @@
      "maxDistance": 60
     },
     "roster": {
-     "en": "Twenty-three Han crossbowmen and eleven horse · thirty-five Xiongnu horsemen",
-     "zh": "汉军弩手二十三人、骑兵十一人 · 匈奴骑兵三十五人"
+     "en": "Nine Han shield bearers, ten crossbowmen and fifteen horse · thirty-five Xiongnu horsemen",
+     "zh": "汉军刀盾手九人、弩手十人、骑兵十五人 · 匈奴骑兵三十五人"
     },
     "formation": {
      "red": {
       "front": 52,
       "facing": "ahead",
-      "spacing": 0.95,
-      "rowSpacing": 1.2,
-      "perRow": 10,
       "wings": {
        "back": 0
-      }
+      },
+      "layout": [
+       [
+        0,
+        -7.6
+       ],
+       [
+        0,
+        -5.699999999999999
+       ],
+       [
+        0,
+        -3.8
+       ],
+       [
+        0,
+        -1.9
+       ],
+       [
+        0,
+        0
+       ],
+       [
+        0,
+        1.9
+       ],
+       [
+        0,
+        3.8
+       ],
+       [
+        0,
+        5.699999999999999
+       ],
+       [
+        0,
+        7.6
+       ],
+       [
+        1.2,
+        -8.549999999999999
+       ],
+       [
+        1.2,
+        -6.6499999999999995
+       ],
+       [
+        1.2,
+        -4.75
+       ],
+       [
+        1.2,
+        -2.8499999999999996
+       ],
+       [
+        1.2,
+        -0.95
+       ],
+       [
+        1.2,
+        0.95
+       ],
+       [
+        1.2,
+        2.8499999999999996
+       ],
+       [
+        1.2,
+        4.75
+       ],
+       [
+        1.2,
+        6.6499999999999995
+       ],
+       [
+        1.2,
+        8.549999999999999
+       ]
+      ]
      },
      "blue": {
       "front": 20,
@@ -1522,8 +1597,8 @@
     "title": "Pyongyang",
     "place": "Pyongyang, Joseon · 8 February 1593",
     "blurb": {
-     "en": "The Ming army retakes the city from the Japanese. Nineteen Ming foot — elites in plated brigandine with guandao and guns, brigandine men with sword and shield, spear and gun, and a few of the drilled southern infantry with the wolf-brush spear — and eleven of Li Rusong's horsemen in iron lamellar on the flank, against forty Japanese samurai and ashigaru and three mounted samurai.",
-     "zh": "明军从日军手里夺回平壤。明军步卒十九人——精锐披钉甲，使大刀、放火铳；布面甲兵持刀牌、长枪、鸟铳；还有几名操练有素的南兵，持狼筅——侧翼是李如松的十一名铁札甲骑兵，对阵日本武士和足轻四十人，另有骑马武士三人。"
+     "en": "The Ming army retakes the city from the Japanese. Twenty-four Ming foot — elites in plated brigandine with guandao and guns, brigandine men with sword and shield, spear and gun, and a few of the drilled southern infantry with the wolf-brush spear — and thirteen of Li Rusong's horsemen in iron lamellar on the flank, against thirty-four Japanese samurai and ashigaru and three mounted samurai.",
+     "zh": "明军从日军手里夺回平壤。明军步卒二十四人——精锐披钉甲，使大刀、放火铳；布面甲兵持刀牌、长枪、鸟铳；还有几名操练有素的南兵，持狼筅——侧翼是李如松的十三名铁札甲骑兵，对阵日本武士和足轻三十四人，另有骑马武士三人。"
     },
     "scene": "pyongyangtown",
     "climate": "pyongyang",
@@ -1538,8 +1613,8 @@
      "maxDistance": 19
     },
     "roster": {
-     "en": "Thirty Ming (eleven on horse) · forty-three Japanese (three on horse)",
-     "zh": "明军三十人（十一骑） · 日军四十三人（三骑）"
+     "en": "Thirty-seven Ming (thirteen on horse) · thirty-seven Japanese (three on horse)",
+     "zh": "明军三十七人（十三骑） · 日军三十七人（三骑）"
     },
     "formation": {
      "red": {
@@ -2137,8 +2212,8 @@
     "title": "Siege of Rhodes",
     "place": "Bastion of Aragon, Rhodes · 24 September 1522",
     "blurb": {
-     "en": "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet the Janissaries with yatagan and gun, the azaps' spears and bows, and heavy men in mail-and-plate.",
-     "zh": "苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面是挥弯刀、放火枪的耶尼切里，阿扎普的长矛和弓，和披锁子连板甲的重兵。"
+     "en": "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet a wave of azaps, levied foot in tunics and iron caps with spear and bow, and behind them a core of Janissaries with yatagan and gun and a few heavy men in mail-and-plate.",
+     "zh": "苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面先涌上来一波阿扎普，征来的步卒，穿布袍、戴铁盔，拿长矛和弓；后面是挥弯刀、放火枪的耶尼切里骨干，和几个披锁子连板甲的重兵。"
     },
     "scene": "coastFort",
     "arena": {

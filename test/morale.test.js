@@ -143,3 +143,40 @@ test('losing your best: a strong man of a side falling shakes it more than an or
   assert.ok(best.lost > ordinary.lost * 2, `the side's loss: ${best.lost.toFixed(2)} vs ${ordinary.lost.toFixed(2)}`);
   assert.ok(best.company > ordinary.company, `seen beside him: ${best.company.toFixed(2)} vs ${ordinary.company.toFixed(2)}`);
 });
+
+test('the killing round him: his own down beside him frightens, theirs down before him steadies; even, nothing; then forgotten', () => {
+  const world = battle(Array(6).fill({}), Array(6).fill({}));
+  line(side(world, 'red'), -1);
+  line(side(world, 'blue'), 1);
+  thinkAll(world, 0.01);
+  const witness = side(world, 'red')[2];
+  const calm = companyFear(world, witness);
+  side(world, 'red')[3].state = 'out';
+  thinkAll(world, 0.01);
+  const shaken = companyFear(world, witness);
+  assert.ok(shaken > calm + AI.morale.fallen * 0.5, `his own down beside him: ${calm.toFixed(2)} → ${shaken.toFixed(2)}`);
+  side(world, 'blue')[3].state = 'out';
+  thinkAll(world, 0.01);
+  assert.ok(Math.abs(companyFear(world, witness) - calm) < 0.05, `one for one: ${companyFear(world, witness).toFixed(2)}`);
+  for (const fighter of side(world, 'blue').slice(0, 3)) fighter.state = 'out';
+  thinkAll(world, 0.01);
+  const steadied = companyFear(world, witness);
+  assert.ok(steadied < calm - AI.morale.felled, `four of theirs for one: ${steadied.toFixed(2)}`);
+  world.time += AI.morale.fallenFor + 1;
+  thinkAll(world, 0.01);
+  assert.ok(Math.abs(companyFear(world, witness) - calm) < 1e-9, `long after, the dead are no longer news: ${companyFear(world, witness).toFixed(2)}`);
+});
+
+test('a crowd is weighed by as many as can get at a man: a knot of good men is not outweighed by a mob for its numbers', () => {
+  const knot = (enemies) => {
+    const world = battle(Array(3).fill({ kind: 'knight', style: 'longsword' }), Array(enemies).fill({ kind: 'mingGarrison', style: 'dao' }));
+    line(side(world, 'red'), -1);
+    side(world, 'blue').forEach((fighter, index) => placeFighter(fighter, 1 + 0.6 * Math.floor(index / 5), (index % 5) * 0.6 - 1.2));
+    thinkAll(world, 0.01);
+    return standingFear(world, side(world, 'red')[1]);
+  };
+  const few = knot(5);
+  const mob = knot(20);
+  assert.ok(mob - few < AI.standing.fear * 0.15, `five ${few.toFixed(2)}, twenty ${mob.toFixed(2)}`);
+  assert.ok(mob <= 0, `knights before a mob of levies: ${mob.toFixed(2)}`);
+});

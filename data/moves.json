@@ -14455,6 +14455,66 @@
     },
     "pressure": 0.25
    },
+   "maul": {
+    "label": "Lead maul",
+    "hidden": true,
+    "weapon": "maul",
+    "fallback": "mix",
+    "cadence": {
+     "work": 1,
+     "move": 0.85,
+     "burst": 0.55,
+     "mobility": 0.45
+    },
+    "stance": {
+     "blade": 0.45,
+     "crouch": 0.06,
+     "width": 1.15,
+     "lean": 0.12,
+     "guardHeight": 0
+    },
+    "weaponGuard": {
+     "hand": [
+      0.1,
+      0.66,
+      -0.14
+     ],
+     "dir": [
+      0.45,
+      0.88,
+      0
+     ]
+    },
+    "idle": {
+     "bounce": 0.2,
+     "sway": 0.5,
+     "rock": 0.35
+    },
+    "attacks": {
+     "maceOverhead": 0.6,
+     "maceSide": 0.4
+    },
+    "combos": {
+     "maceSide maceOverhead": 0.6,
+     "maceOverhead maceSide": 0.4
+    },
+    "comboChance": 0.35,
+    "tempo": 1.35,
+    "defences": {
+     "weaponBlock": 0.3,
+     "stepBack": 0.5,
+     "slip": 0.2
+    },
+    "defendChance": 0.5,
+    "headMovement": 0.1,
+    "plans": {
+     "pressure": 1.3,
+     "brawler": 1.1,
+     "counter": 0.6,
+     "outboxer": 0.4
+    },
+    "pressure": 0.25
+   },
    "scissor": {
     "label": "Scissor",
     "weapon": "gladius",
@@ -16226,6 +16286,142 @@
      "saddleOnly": true
     },
     "ratedAs": "spear"
+   },
+   "hanLance": {
+    "label": "Han cavalry spear",
+    "weapon": "manchuLance",
+    "cadence": {
+     "work": 1.5,
+     "move": 0.6,
+     "burst": 0.8,
+     "mobility": 0.5
+    },
+    "stance": {
+     "blade": 0.6,
+     "crouch": 0.06,
+     "width": 1.3,
+     "lean": 0.06,
+     "guardHeight": 0
+    },
+    "weaponGuard": {
+     "hand": [
+      -0.04,
+      0.6,
+      -0.1
+     ],
+     "dir": [
+      1,
+      0.1,
+      0
+     ]
+    },
+    "idle": {
+     "bounce": 0.2,
+     "sway": 0.4,
+     "rock": 0.3
+    },
+    "attacks": {
+     "spearThrust": 0.55,
+     "spearJab": 0.35,
+     "spearSweep": 0.1
+    },
+    "combos": {
+     "spearJab spearThrust": 0.5,
+     "spearJab spearJab spearThrust": 0.3,
+     "spearThrust spearJab": 0.2
+    },
+    "comboChance": 0.65,
+    "tempo": 0.8,
+    "defences": {
+     "weaponBlock": 0.45,
+     "stepBack": 0.55
+    },
+    "defendChance": 0.75,
+    "headMovement": 0.05,
+    "plans": {
+     "outboxer": 1.8,
+     "counter": 1.2,
+     "pressure": 0.5,
+     "brawler": 0.2
+    },
+    "pressure": 0.02,
+    "rangeInside": 0.06,
+    "keepPoint": 1.1,
+    "fallback": "mix",
+    "couchedCharge": {
+     "move": "lanceCharge",
+     "pointBand": 0.6,
+     "couchFrom": 1.5,
+     "backFor": 1.5,
+     "saddleOnly": true
+    },
+    "ratedAs": "spear"
+   },
+   "hanDaoShield": {
+    "label": "Han dao and shield",
+    "weapon": "huandao",
+    "shield": "hanShield",
+    "fallback": "mix",
+    "cadence": {
+     "work": 1.1,
+     "move": 0.9,
+     "burst": 0.6,
+     "mobility": 0.45
+    },
+    "stance": {
+     "blade": 0.45,
+     "crouch": 0.07,
+     "width": 1.15,
+     "lean": 0.12,
+     "guardHeight": 0
+    },
+    "weaponGuard": {
+     "hand": [
+      0.08,
+      0.6,
+      -0.14
+     ],
+     "dir": [
+      1,
+      0.2,
+      0.05
+     ]
+    },
+    "shieldGuard": [
+     0.32,
+     0.6,
+     0.08
+    ],
+    "idle": {
+     "bounce": 0.3,
+     "sway": 0.6,
+     "rock": 0.3
+    },
+    "attacks": {
+     "gladiusThrust": 0.5,
+     "gladiusCut": 0.4,
+     "forehand": 0.1
+    },
+    "combos": {
+     "gladiusCut gladiusThrust": 0.5,
+     "gladiusThrust gladiusCut": 0.5
+    },
+    "comboChance": 0.35,
+    "tempo": 1.35,
+    "defences": {
+     "shieldBlock": 0.65,
+     "stepBack": 0.35
+    },
+    "defendChance": 0.62,
+    "headMovement": 0.1,
+    "plans": {
+     "pressure": 1.2,
+     "counter": 1,
+     "outboxer": 0.8,
+     "brawler": 0.5
+    },
+    "pressure": 0.2,
+    "ratedAs": "swordShield"
    },
    "langya": {
     "label": "Wolf-tooth mace",

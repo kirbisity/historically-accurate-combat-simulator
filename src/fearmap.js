@@ -1,9 +1,10 @@
 // Large battles (KB spec 2026-11-21-large-battles, the far tiers): the strength of each side over the field, made a few times a
 // second, from which a man the player does not perceive reads the weighing of standingFear (ai.js AI.standing) instead of
-// counting the men round him and round the nearest of theirs one by one. Three things for each side, on a grid of `cell` m:
+// counting the men round him and round the nearest of theirs one by one. Four things for each side, on a grid of `cell` m:
 // its men's strength as a knot round each cell's middle would count it (each man by how fully he counts at that distance:
-// AI.standing group and groupFade); the same of its men in the fight (the enemies a knot is made of); and its nearest man in the
-// fight to each cell. Read between cell middles (bilinear), as the field was when it was made (at most `every` s ago: a man not
+// AI.standing group and groupFade); the same of its men in the fight (the enemies a knot is made of); how many heads each of
+// those is (AI.standing `most`: a knot of more is weighed as that many of its average man); and its nearest man in the fight to
+// each cell. Read between cell middles (bilinear), as the field was when it was made (at most `every` s ago: a man not
 // perceived already weighs the field only every AI.perceive.appraiseEvery s). Only on open ground with two sides (no works to
 // walk round, no third side): elsewhere standingFear counts the men as before. Off unless the table is on (tableduel.js tableOn).
 
@@ -44,13 +45,15 @@ function makeFearMap(world, spec, strengthOf, inFight) {
   const nx = Math.ceil((maxX - minX + 2 * pad) / cell) + 1;
   const nz = Math.ceil((maxZ - minZ + 2 * pad) / cell) + 1;
   const sides = {};
-  for (const corner of corners) sides[corner] = { own: new Float32Array(nx * nz), knot: new Float32Array(nx * nz), nearest: new Int32Array(nx * nz).fill(-1) };
+  for (const corner of corners) sides[corner] = { own: new Float32Array(nx * nz), knot: new Float32Array(nx * nz), ownHeads: new Float32Array(nx * nz), knotHeads: new Float32Array(nx * nz), nearest: new Int32Array(nx * nz).fill(-1) };
   const weight = (apart) => Math.max(0, Math.min(1, 1 - (apart - spec.group) / spec.groupFade));
-  // A man laid on his side's map, and on its map of the men in the fight too (`knot`, unless null): the cells within a knot's
+  // A man laid on his side's map, and on its map of the men in the fight too (`knot`, if `fighting`): the cells within a knot's
   // reach of him, each by how fully he counts there. (A cell past the reach, its square distance over the reach's, counts
   // nothing and is passed by without its distance worked out: the map is the same, made in about half the time.)
   const reachSquared = reach * reach * (1 + 1e-9);
-  const lay = (own, knot, x, z, strength) => {
+  const lay = (side, fighting, x, z, strength) => {
+    // (A man with no fight in him is no head of a knot: AI.standing `most`.)
+    const head = strength > 0 ? 1 : 0;
     const span = reach + cell;
     const fromI = Math.max(0, Math.floor((x - span - originX) / cell));
     const toI = Math.min(nx - 1, Math.ceil((x + span - originX) / cell));
@@ -63,8 +66,12 @@ function makeFearMap(world, spec, strengthOf, inFight) {
         if (dx * dx + dz * dz > reachSquared) continue;
         const share = weight(Math.hypot(dx, dz));
         if (share <= 0) continue;
-        own[k * nx + i] += share * strength;
-        if (knot) knot[k * nx + i] += share * strength;
+        const at = k * nx + i;
+        side.own[at] += share * strength;
+        side.ownHeads[at] += share * head;
+        if (!fighting) continue;
+        side.knot[at] += share * strength;
+        side.knotHeads[at] += share * head;
       }
     }
   };
@@ -78,7 +85,7 @@ function makeFearMap(world, spec, strengthOf, inFight) {
     const [x, z] = [hipX(index), hipZ(index)];
     const strength = strengthOf(fighter);
     const fighting = !fighter.hidden && inFight(fighter);
-    lay(side.own, fighting ? side.knot : null, x, z, strength);
+    lay(side, fighting, x, z, strength);
     if (!fighting) continue;
     // Each cell's nearest man in the fight: first the men in it, then passed on to the cells round (two sweeps, as a distance map is made).
     const at = Math.round((z - originZ) / cell) * nx + Math.round((x - originX) / cell);

@@ -1944,6 +1944,36 @@
      "shaftRadius": 0.015
     }
    },
+   "maul": {
+    "art": "artCrushOne",
+    "label": "Lead maul",
+    "hands": "one",
+    "length": 0.74,
+    "strikeFrom": 0.62,
+    "handle": 0.12,
+    "mass": 2,
+    "balance": 0.58,
+    "radius": 0.045,
+    "harm": {
+     "swing": {
+      "blunt": 1.4
+     },
+     "thrust": {
+      "blunt": 0.35
+     }
+    },
+    "contactSeconds": 0.006,
+    "rotation": 1.05,
+    "wrist": {
+     "omega": 12,
+     "zeta": 0.85
+    },
+    "threat": 3.8,
+    "crush": 0.45,
+    "build": {
+     "shaftRadius": 0.016
+    }
+   },
    "saber": {
     "art": "artDrawCut",
     "label": "Sabre",
@@ -3315,6 +3345,43 @@
      "blunt": 0.5
     },
     "etched": true
+   },
+   "huandao": {
+    "label": "Ring-pommel dao",
+    "hands": "one",
+    "length": 0.82,
+    "strikeFrom": 0.12,
+    "handle": 0.15,
+    "mass": 1,
+    "balance": 0.1,
+    "radius": 0.012,
+    "curve": 0,
+    "harm": {
+     "swing": {
+      "cut": 1.1,
+      "blunt": 0.35
+     },
+     "thrust": {
+      "pierce": 0.78,
+      "cut": 0.15,
+      "blunt": 0.1
+     }
+    },
+    "contactSeconds": 0.004,
+    "rotation": 0.75,
+    "wrist": {
+     "omega": 25,
+     "zeta": 0.8
+    },
+    "threat": 3.2,
+    "art": "artDrawCut",
+    "crossGuard": {
+     "guard": {
+      "at": 0.012,
+      "half": 0.03,
+      "flat": 0.012
+     }
+    }
    }
   },
   "SHIELDS": {
@@ -3462,6 +3529,19 @@
     "armHarm": 0.14,
     "hold": 1.1,
     "look": "germanic",
+    "material": "planks"
+   },
+   "hanShield": {
+    "label": "Han shield",
+    "shape": "curved",
+    "width": 0.55,
+    "height": 0.9,
+    "curve": 1.4,
+    "mass": 4,
+    "offset": 0.1,
+    "armHarm": 0.08,
+    "hold": 1.1,
+    "look": "han",
     "material": "planks"
    },
    "parmula": {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseInputs } from '../src/body.js';
-import { AI, outnumberedFear, thinkAll } from '../src/ai.js';
+import { AI, exchangeFear, numbersNerve, thinkAll } from '../src/ai.js';
 import { BATTLE_END, judgeBattle } from '../src/battleend.js';
 import { createWorld, placeFighter } from '../src/physics.js';
 
@@ -70,22 +70,41 @@ test('a duel and a small fight end only with their last man, as before', () => {
   assert.equal(judgeBattle(duel).winner, 'red');
 });
 
-test('heavily outnumbered on the field, every man of the side is afraid; at even odds nobody', () => {
-  // (No standards: a bearer, his flag in hand, is the weaker for it, and the odds here are of like men.)
+test('outnumbered on the field, a man is a little less sure of himself, the less with each doubling; heads alone never break him', () => {
   const world = battle(6, 6, { noStandards: true });
   thinkAll(world, 0.01);
-  const [me] = side(world, 'red');
-  assert.equal(outnumberedFear(world, me), 0, 'even: nothing');
-  // Four of red out: two against six, three to one.
-  for (const fighter of side(world, 'red').slice(2)) fighter.state = 'out';
+  assert.equal(numbersNerve(world, 'red', 'blue'), 0, 'even: nothing');
+  for (const fighter of side(world, 'red').slice(3)) fighter.state = 'out';
   thinkAll(world, 0.01);
-  const three = outnumberedFear(world, me);
-  assert.ok(Math.abs(three - AI.outnumbered.fear) < 0.05, `three to one: ${three.toFixed(2)}`);
-  assert.equal(outnumberedFear(world, side(world, 'blue')[0]), 0, 'the side that outnumbers feels nothing of it');
-  // One against six: worse again.
-  side(world, 'red')[1].state = 'out';
+  const two = numbersNerve(world, 'red', 'blue');
+  assert.ok(two < 0 && two > -AI.numbers.most * 0.6, `two to one: ${two.toFixed(2)}`);
+  assert.ok(Math.abs(numbersNerve(world, 'blue', 'red') + two) < 1e-9, 'the side that outnumbers as much the bolder');
+  for (const fighter of side(world, 'red').slice(1)) fighter.state = 'out';
   thinkAll(world, 0.01);
-  assert.ok(outnumberedFear(world, me) > three + 0.15, `six to one: ${outnumberedFear(world, me).toFixed(2)}`);
+  const six = numbersNerve(world, 'red', 'blue');
+  assert.ok(six < two && six > -AI.numbers.most, `six to one: ${six.toFixed(2)}, worse, never past the most`);
+  assert.ok(six - two > two, 'each doubling counts less than the one before');
+});
+
+test('the exchange: a side losing men faster than it kills them fears it, the other is steadied; trading even, nobody', () => {
+  const world = battle(10, 10, { noStandards: true });
+  thinkAll(world, 0.01);
+  const [red] = side(world, 'red');
+  const [blue] = side(world, 'blue');
+  assert.equal(exchangeFear(world, red), 0, 'nobody down: nothing');
+  // Three for three: even.
+  for (const fighter of [...side(world, 'red').slice(7), ...side(world, 'blue').slice(7)]) fighter.state = 'out';
+  thinkAll(world, 0.01);
+  assert.equal(exchangeFear(world, red), 0, 'three for three: nothing');
+  // Six of red for those three of blue, and on: red fears, blue is steadied.
+  for (const fighter of side(world, 'red').slice(1, 7)) fighter.state = 'out';
+  thinkAll(world, 0.01);
+  assert.ok(exchangeFear(world, red) > AI.exchange.fear * 0.4, `nine for three: ${exchangeFear(world, red).toFixed(2)}`);
+  assert.ok(exchangeFear(world, blue) < 0, `the winners steadied: ${exchangeFear(world, blue).toFixed(2)}`);
+  // Long after, with nobody else going down, it is forgotten.
+  world.time += AI.exchange.halfLife * 6;
+  thinkAll(world, 0.01);
+  assert.ok(exchangeFear(world, red) < AI.exchange.fear * 0.1, `long after: ${exchangeFear(world, red).toFixed(2)}`);
 });
 
 test('a side whose assault is spent is beaten, though more than a remnant still stands', () => {

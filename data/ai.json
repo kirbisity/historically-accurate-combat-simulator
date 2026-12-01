@@ -278,16 +278,22 @@
     "parity": 0.25,
     "span": 0.9,
     "fear": 0.5,
-    "steady": 0.25
+    "steady": 0.25,
+    "most": 4
    },
    "fieldSlack": 2,
    "seatSlack": 1.5,
-   "outnumbered": {
-    "from": 1.5,
-    "full": 3,
-    "fear": 0.45,
-    "beyond": 6,
-    "most": 0.8
+   "exchange": {
+    "halfLife": 30,
+    "prior": 2,
+    "parity": 0.2,
+    "span": 1.2,
+    "fear": 0.5,
+    "steady": 0.15
+   },
+   "numbers": {
+    "most": 0.3,
+    "half": 1
    },
    "general": {
     "minSide": 8,
@@ -316,10 +322,13 @@
     "worthMost": 3,
     "formed": 0.1,
     "formedMost": 0.4,
-    "fallen": 0.12,
-    "fallenMost": 0.36,
-    "fallenWithin": 6,
-    "fallenFor": 8,
+    "fallen": 0.15,
+    "fallenMost": 0.45,
+    "felled": 0.1,
+    "felledMost": 0.3,
+    "fallenNear": 2,
+    "fallenWithin": 8,
+    "fallenFor": 12,
     "shock": 0.4,
     "shockFull": 0.3,
     "shockFor": 10,
@@ -512,7 +521,6 @@
     "outPace": 0.6,
     "drive": 1
    },
-   "numbersConfidence": 0.45,
    "engageSlots": 3,
    "attackRing": {
     "frontage": 1.8,
