@@ -6,11 +6,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS } from '../src/body.js';
+import { P, PRESETS } from '../src/body.js';
 import { thinkAll } from '../src/ai.js';
-import { advance, createWorld, placeFighter, reachOf, throwPunch, WORLD } from '../src/physics.js';
+import { advance, createWorld, placeFighter, point, reachOf, throwPunch, WORLD } from '../src/physics.js';
+import { WEAPONS } from '../src/weapons.js';
 import { breakOpen } from '../src/physics/deflect.js';
-import { attackLayout, directFighter, newOrders, swingAt } from '../src/control.js';
+import { attackLayout, directFighter, doAction, newOrders, swingAt } from '../src/control.js';
 import { executionBlow } from '../src/finisher.js';
 import { readSounds } from '../src/audio/log.js';
 
@@ -187,4 +188,41 @@ test('the press that asks for the execution is heard at once: the parry\'s ring,
   press(world, me, him, orders);
   step(1 / 120);
   assert.equal(rings(), 1);
+});
+
+test('an execution\'s point is left in the man: it rides him down, the executioner\'s hand is empty, and Pick up draws it out again (player and AI)', () => {
+  for (const [style, kind] of [['dagger', 'dagger'], ['longsword', 'longsword']]) {
+    for (const by of ['player', 'ai']) {
+      // (The AI thinks of weapons on the floor only with a man still to fight: one stands well off.)
+      const { world, me, him, orders, step } = opened(style, 'none', { crowd: by === 'ai' });
+      assert.ok(oneExecution(world, me, him, orders, step).killed, `${style}: executed`);
+      const left = world.debris.find((piece) => piece.stuck && piece.weapon === kind);
+      assert.ok(left && left.stuck.in === him.id, `${style}: left in him`);
+      assert.ok(world.events.some((event) => event.kind === 'lodged' && event.fighter === me.id && event.defender === him.id));
+      assert.ok(!(me.weapon?.held && me.weapon.kind === kind), `${style}: out of his hand`);
+      // (In the wound at his face, riding his head down: the hilt within a blade's length of it.)
+      const head = point(him.x, P.head);
+      assert.ok(Math.hypot(...left.x.map((value, axis) => value - head[axis])) < left.radius + WEAPONS[kind].length, `${style}: at his head`);
+      assert.equal(left.resting, true, 'may be taken from the dead man');
+      // (The dead man's own katana lies nearer, and would be taken first: kicked away.)
+      for (const piece of world.debris) if (piece !== left) piece.taken = true;
+      if (by === 'player') {
+        assert.ok(doAction(world, me, 'pickUp'), `${style}: Pick up offered by the body`);
+        step(3);
+      } else {
+        me.player = false;
+        placeFighter(world.fighters[2], -9, 0);
+        advance(world, 5, (w, dt) => thinkAll(w, dt), 1 / 120);
+      }
+      assert.ok(left.taken, `${style} (${by}): drawn out`);
+      assert.ok(me.weapon?.held && me.weapon.kind === kind, `${style} (${by}): his again`);
+    }
+  }
+});
+
+test('only a blade is left in him: a spear\'s point is drawn back as it went in', () => {
+  const { world, me, him, orders, step } = opened('spear', 'none');
+  assert.ok(oneExecution(world, me, him, orders, step).killed);
+  assert.ok(!world.debris.some((piece) => piece.stuck), 'no shaft left standing out of him');
+  assert.ok(me.weapon?.held);
 });
