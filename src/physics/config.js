@@ -899,7 +899,10 @@ export const WORLD = {
   // does who sees it coming: on his shoulder and forearms, his trunk's muscles set. The contact is drawn out `stretch` times
   // longer (the arm and the set muscle give, as a guard's forearm takes a blow: the peak force falls by it), and of what reaches
   // his trunk or head only `share` comes to the part (the rest is taken on the shoulder and the arm in front of it).
-  crash: { from: 0.8, tolerance: 1.2, fromHead: 3, restitution: 0.2, contactSeconds: 0.05, rotation: 1, cooldown: 0.6, hard: 0.5, horse: 0.05, lying: 0.1, brace: { grip: 0.7, seconds: 0.1, shieldSeconds: 0.2, sideOn: 0.4 }, ready: { stretch: 1.8, share: 0.6 } },
+  // `boneMass` (kg): the reduced mass of a bare cross on a head (~3.3 kg behind the fist, body.strikeMass; the head's ~8.4 kg
+  // effective mass), whose contact is WORLD.fists.bare's: a bony part's give in a crash is a spring set by it (physics.js
+  // crashGive), the contact longer as the root of the mass stopped.
+  crash: { from: 0.8, tolerance: 1.2, fromHead: 3, restitution: 0.2, contactSeconds: 0.05, boneMass: 2.3, rotation: 1, cooldown: 0.6, hard: 0.5, horse: 0.05, lying: 0.1, brace: { grip: 0.7, seconds: 0.1, shieldSeconds: 0.2, sideOn: 0.4 }, ready: { stretch: 1.8, share: 0.6 } },
   // Static scenery in the physics (physics/terrain.js), only in an arena that
   // carries `terrain`; none of this is read otherwise.
   //   cell, margin: the lookup grid's cell (m), and how far past a solid's edge it is
@@ -1257,7 +1260,10 @@ export const WORLD = {
   // sudden arrest of the cerebral circulation, unconscious in 5-11 s, mean 6.8 s), and a man shot through the heart has
   // 10-15 s of voluntary action (DiMaio, Gunshot Wounds, 2nd ed., 1999); a wound short of that is felt (the shock of it,
   // the blood going) as fast. A point through the brain is at once (physics.js: stabbed through the head), as the head off is.
-  injury: { trunkFatal: 2.5, headFatal: 2.2, limbBreak: 1.8, fractured: 0.15, chestJoules: 216, shockStrength: 0.6, limbWeight: 0.12, drainSeconds: 10,
+  // `ribBreath`: with ribs broken, the share of his breath's recovery left (physics.js stamina): the pain splints the chest and
+  // he breathes shallow; a man's vital capacity with rib fractures is down by about a third to a half in the first days
+  // (studies of rib-fracture patients' spirometry; unverified figure), taken here as the middle of it.
+  injury: { ribBreath: 0.6, trunkFatal: 2.5, headFatal: 2.2, limbBreak: 1.8, fractured: 0.15, chestJoules: 216, shockStrength: 0.6, limbWeight: 0.12, drainSeconds: 10,
     severed: { base: 0.25, perMass: 2.5, share: { wrist: 0.006, elbow: 0.022, shoulder: 0.05, ankle: 0.0145, knee: 0.061, hip: 0.161 } } },
   // Firing: the recoil's peak force is its impulse over `seconds` (the
   // gun's kick spread through a braced hand, or a stock into the shoulder).
@@ -1869,3 +1875,13 @@ export const WORLD = {
     },
   },
 };
+
+// How much room men keep from their comrades: one factor over every spacing the game has (the user's call, 2026-12-01:
+// "the same number of men spreads wider; cavalry should space out even more"). `foot` multiplies a man's room on foot: the
+// AI's elbow room on the move (ai.js keepElbowRoom), the start places of a side's ranks and layouts (physics.js createWorld,
+// muster.js drawUp) and the shapes the general orders (command.js). `horse` multiplies a rider's: the miss a horse swerves
+// from among its own side's horses (WORLD.mount.avoid `clear`, physics/mounted.js friendlyAvoid: its separation as it
+// rides), the wings and lines of horse at the start (formation.js placeWings, physics.js lineUpMounted) and a side drawn up
+// mostly of riders. Data stays as each battle wrote it (a pike block's 0.95 m is still tighter than skirmishers' 2.2 m: each
+// is scaled alike), and where the floor is too small for the scaled ranks they widen only as far as it holds them.
+export const SPACING = { foot: 1.3, horse: 1.6 };

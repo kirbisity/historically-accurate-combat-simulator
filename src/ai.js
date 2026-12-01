@@ -9,7 +9,7 @@ import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
 import { aheadOfSlot, DRILL, fallIn, fromSlot, moveFormations, moveWings, volleyCalled, volleyDue, walkToSlot, WINGS } from './formation.js';
 import { keepOrders, obeyOrder, orderedFocus, orderKeepsPlace } from './command.js';
-import { BATTLE_GENERAL, isCommander, keepCommanders } from './battlegeneral.js';
+import { BATTLE_GENERAL, guardSlot, isCommander, keepCommanders } from './battlegeneral.js';
 import { P } from './body.js';
 import { MOVES, pointRoomOf, STRATEGIES, STYLES, moveRange } from './moves.js';
 import { MAIMING, maimFear } from './maiming.js';
@@ -24,7 +24,7 @@ import { STEPOVER } from './physics/stepover.js';
 import { startThrow, throwChoice } from './physics/throwable.js';
 import { BRUSH, brushScreens, heldOffAt } from './physics/brush.js';
 import { expectedGap, gapChance, gapsOf, gapUnder, markGap, rigidAt } from './physics/gaps.js';
-import { closestBetween, toWorld } from './physics.js';
+import { closestBetween, SPACING, toWorld } from './physics.js';
 import { hiltCrush, hiltMix } from './physics/arts.js';
 import { handling } from './handling.js';
 import { holdWing, reinFrom, ride, standToRider } from './riding.js';
@@ -1269,12 +1269,15 @@ function keepPlace(world, fighter) {
  * One of a general's standing guard (Battle Mode: `guardOf`, battlegeneral.js), after his own decision, while that general
  * fights: he keeps by him, in no rank and under no order. An enemy upon the general (AI.general `threat`) is his first
  * (guardingAgainst: his think went for that man), wherever that takes him. When the general charges, or a man is already on
- * the guard, he fights as he chose, but no further than BATTLE_GENERAL `keep` m from the general. With nothing to do he
- * closes to `follow` m of him and stands there, on foot or on his horse; further than `keep`, he goes back at a run.
+ * the guard, he fights as he chose, but no further than BATTLE_GENERAL `keep` m from the general. Fighting, he keeps his
+ * elbow room from his comrades as any loose man does (keepElbowRoom), so the guards closing round a man do not pile onto
+ * each other. With nothing to do he goes to his own place round the general (battlegeneral.js guardSlot: each guard his
+ * own, a pace or two from him and from each other) and stands there, on foot or on his horse; further than `keep` from
+ * the general, he goes back at a run.
  * Returns whether he is on that duty (false for anyone else, and for a guard whose general has fallen).
  */
 function keepByGeneral(world, fighter) {
-  // (The way back to him given last time is dropped: given again below if he still needs it.)
+  // (The way back to his place given last time is dropped: given again below if he still needs it.)
   if (fighter.guardWay) {
     if (fighter.goTo === fighter.guardWay) fighter.goTo = null;
     fighter.guardWay = undefined;
@@ -1288,13 +1291,21 @@ function keepByGeneral(world, fighter) {
   const at = where(general);
   const me = where(fighter);
   const apart = Math.hypot(at[0] - me[0], at[1] - me[1]);
-  if (guardingAgainst(world, fighter)) return true;
+  if (guardingAgainst(world, fighter)) {
+    keepElbowRoom(world, fighter);
+    return true;
+  }
   const foe = fighter.focus === undefined ? null : world.fighters[fighter.focus];
   const onMe = Boolean(foe) && foe.state === 'up' && Math.hypot(foe.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], foe.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]) < reachOf(fighter) + reachOf(foe) + AI.general.engaged;
-  if ((onMe || generalCharging(world, general)) && apart <= spec.keep) return true;
+  if ((onMe || generalCharging(world, general)) && apart <= spec.keep) {
+    keepElbowRoom(world, fighter);
+    return true;
+  }
   const horse = fighter.mount;
-  if (apart <= spec.follow) {
-    // By him with nothing to do: he stands (still facing whoever he would fight).
+  const place = guardSlot(at, general.mount ? general.mount.yaw : general.yaw, fighter.guardIndex ?? 0, fighter.guardRing ?? spec.ring);
+  const off = Math.hypot(place[0] - me[0], place[1] - me[1]);
+  if (off <= (horse ? spec.settleRider : spec.settle)) {
+    // At his place with nothing to do: he stands (still facing whoever he would fight).
     fighter.goTo = null;
     fighter.move = 0;
     fighter.strafe = 0;
@@ -1307,10 +1318,10 @@ function keepByGeneral(world, fighter) {
   }
   if (horse) {
     horse.goalAt = world.time;
-    horse.goal = { heading: Math.atan2(-(at[1] - me[1]), at[0] - me[0]), speed: apart > spec.keep ? horse.paces.canter : horse.paces.trot };
+    horse.goal = { heading: Math.atan2(-(place[1] - me[1]), place[0] - me[0]), speed: apart > spec.keep ? horse.paces.canter : off > 2 * spec.settleRider ? horse.paces.trot : horse.paces.walk };
     return true;
   }
-  fighter.guardWay = [at[0], 0, at[1]];
+  fighter.guardWay = [place[0], 0, place[1]];
   fighter.goTo = fighter.guardWay;
   fighter.move = 1;
   fighter.strafe = 0;
@@ -1465,6 +1476,8 @@ function keepElbowRoom(world, fighter) {
   if (fighter.state !== 'up' || fighter.mount || fighter.clinch || fighter.pin || fighter.pickup || fighter.goTo || fighter.panicked || fighter.crawling) return;
   if (fighter.leaning === world.time) return;
   const spec = AI.elbowRoom;
+  // His room at a man's spacing (physics/config.js SPACING.foot: the one factor over every spacing).
+  const room = spec.room * SPACING.foot;
   const x = fighter.x[P.pelvis * 3];
   const z = fighter.x[P.pelvis * 3 + 2];
   // His feet's frame (physics.js footwork): the move along his facing, the strafe to its left; with a man to fight, toward him.
@@ -1472,15 +1485,15 @@ function keepElbowRoom(world, fighter) {
   const left = [Math.sin(fighter.yaw), Math.cos(fighter.yaw)];
   let strafe = 0;
   let hold = 0;
-  const near = menAround(world, nearGrid, x, z, spec.room) ?? world.fighters.map((_, index) => index);
+  const near = menAround(world, nearGrid, x, z, room) ?? world.fighters.map((_, index) => index);
   for (const index of near) {
     const mate = world.fighters[index];
     if (mate === fighter || mate.corner !== fighter.corner || mate.state !== 'up' || mate.mount || mate.dormant || mate.hidden) continue;
     const dx = mate.x[P.pelvis * 3] - x;
     const dz = mate.x[P.pelvis * 3 + 2] - z;
     const apart = Math.hypot(dx, dz);
-    if (apart >= spec.room) continue;
-    const share = 1 - apart / spec.room;
+    if (apart >= room) continue;
+    const share = 1 - apart / room;
     const across = dx * left[0] + dz * left[1];
     const along = dx * ahead[0] + dz * ahead[1];
     // Dead ahead or behind, a way chosen by who he is (the other, his id the other parity, goes the other way).

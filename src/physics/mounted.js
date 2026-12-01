@@ -20,7 +20,7 @@ import { tiltToward, vec, yawRotate, twoBoneIK } from '../pose.js';
 import { BLADES, bleedRate, bleedToLose, contactShare, edgeProofOf, harmMix, pointThrough, pointWidthOf, PUNCTURE, cuttingWidth, shieldContact, sliceGain } from '../weapons.js';
 import { armourHardness, bluntEdge, drivePoint, dullEdge, stopIn } from './wear.js';
 import { afoot, knockOut, bladeFor, bladeStrike, breakWeapon, closestBetween, crashBetween, crashHardness, crashHarm, crashOf, fall, fighterParty, placeFighter, groundBrace, handVelocityOf, heldBlades, point, poiseOf, shakenLoose, shieldDisc, shieldHarm, shieldParty, stagger, strainGrip, strikeLiveUntil, strokeOf, wholeVelocity } from '../physics.js';
-import { WORLD } from './config.js';
+import { SPACING, WORLD } from './config.js';
 import { crowdNear } from '../crowdgrid.js';
 import { footingOn, partUnder, treadOn } from './footing.js';
 import { STEPOVER } from './stepover.js';
@@ -1824,6 +1824,62 @@ function manLegSegments(fighter) {
   ]);
 }
 
+/** A man's arms and legs as capsules [from, to, radius, key]. */
+function manLimbSegments(fighter) {
+  const arms = ['l', 'r'].flatMap((side) => [
+    [point(fighter.x, P[`${side}Shoulder`]), point(fighter.x, P[`${side}Elbow`]), fighter.body.segments[`${side}UpperArm`].skinRadius, `${side}UpperArm`],
+    [point(fighter.x, P[`${side}Elbow`]), point(fighter.x, P[`${side}Hand`]), fighter.body.segments[`${side}Forearm`].skinRadius, `${side}Forearm`],
+  ]);
+  return [...manLegSegments(fighter), ...arms];
+}
+
+/**
+ * What a horse's part meets a man with (physics.js crashHarm `by`, `face`): its chest, body and neck are muscle over a
+ * chest wall that gives as a man's trunk does, broad (its own radius); its head and its legs are bone under the skin (a
+ * knee, a cannon: the leg's own radius, not the reach its capsule is given).
+ */
+function horseFace(horse, capsule) {
+  const bony = capsule.part === 'head' || capsule.part === 'legs';
+  const face = capsule.part === 'legs' ? (horse.shape ?? HORSE_SHAPE).legRadius * horse.withers : capsule.radius;
+  return { by: { key: capsule.part, soft: !bony }, face };
+}
+
+/**
+ * The limbs of a man a horse has run into, each where a part of the horse overlaps it (its chest, head or legs, the deepest):
+ * a crash of its own on that limb, the horse's part and the horse behind it against the limb and what is braced behind it
+ * (physics.js crashBetween, fighterParty), at the closing speed there. Only its harm (crashHarm): the momentum that moves him
+ * is the body's (rideDown). A horse's breast bowls a man over; its knee or cannon on his shin or thigh, bone on bone, a
+ * narrow face, breaks the bone as a club's blow does (body.fracture by bone, through what he wears there).
+ */
+function limbCrashes(world, horse, man, rider) {
+  if (man.state === 'out') return;
+  for (const [from, to, thick, key] of manLimbSegments(man)) {
+    let best = null;
+    for (const capsule of horse.capsules) {
+      const closest = closestBetween(from, to, capsule.a, capsule.b);
+      const offset = vec.sub(closest.onFirst, closest.onSecond);
+      const gap = vec.length(offset) - thick - capsule.radius;
+      if (gap < 0 && (!best || gap < best.gap)) best = { capsule, gap, offset, at: closest.onFirst };
+    }
+    if (!best) continue;
+    const flat = [best.offset[0], 0, best.offset[2]];
+    if (vec.length(flat) < 1e-6) continue;
+    const normal = vec.normalize(flat);
+    const [a, b] = JOINT_ENDS[key];
+    const moving = vec.scale(vec.add(point(man.v, P[a]), point(man.v, P[b])), 0.5);
+    const closing = vec.dot(vec.sub(horseVelocityAt(horse, best.at), moving), normal);
+    if (closing <= WORLD.crash.from || !meeting(world, `horse${horse.id}:${man.id}:${key}`)) continue;
+    const met = crashBetween(horseParty(world, horse, best.capsule), fighterParty(man, key), normal, closing);
+    crashHarm(world, man, key, { impulse: met.impulse, mass: met.massSecond, closing, energy: met.energy, point: best.at, normal, source: rider, hard: crashHardness(BARDING[horse.barding].parts[best.capsule.part]?.blunt), ...horseFace(horse, best.capsule) });
+  }
+}
+
+/** The particles at either end of a man's limb. */
+const JOINT_ENDS = Object.fromEntries(['l', 'r'].flatMap((side) => [
+  [`${side}UpperArm`, [`${side}Shoulder`, `${side}Elbow`]], [`${side}Forearm`, [`${side}Elbow`, `${side}Hand`]],
+  [`${side}Thigh`, [`${side}Hip`, `${side}Knee`]], [`${side}Shank`, [`${side}Knee`, `${side}Foot`]],
+]));
+
 /**
  * A horse (with its rider) running into men on foot. The men it touches,
  * and those standing in close order with them, are one block: its mass and
@@ -1942,11 +1998,13 @@ function rideDown(world, horse) {
     const met = crashBetween(horseParty(world, horse, entry.capsule), fighterParty(man, 'trunk'), direction, closingMan);
     // (Heard: the horse's chest into him.)
     if (world.ear) soundHit(world, man, rider, 'trunk', entry.at, { energy: met.energy, impulse: met.impulse, striker: 'body', deltaV: met.impulse / met.massSecond });
-    crashHarm(world, man, entry.key ?? 'trunk', { impulse: met.impulse, mass: met.massSecond, closing: closingMan, energy: met.energy, point: entry.at, normal: direction, source: rider, hard });
+    crashHarm(world, man, entry.key ?? 'trunk', { impulse: met.impulse, mass: met.massSecond, closing: closingMan, energy: met.energy, point: entry.at, normal: direction, source: rider, hard, ...horseFace(horse, entry.capsule) });
     const blunt = horseCrashHarm(horse, entry.capsule, met.energy, crashHardness(man.body.gear.protection.blunt));
     crash.energy += blunt;
     harmHorse(world, horse, entry.capsule, { blunt, cut: 0, pierce: 0 }, crash);
   }
+  // His arms and legs, where the horse's chest, head or legs ran into them besides (a robot dog's are what it met already).
+  if (!horse.spec?.robot) for (const entry of touched) limbCrashes(world, horse, entry.fighter, rider);
   for (const man of block) {
     const share = weight(man);
     const dv = (impulse * share) / mass;
@@ -2026,7 +2084,8 @@ function trodOn(world, horse) {
     // (physics/stepover.js STEPOVER.horse), as it is for its own side's men.
     if (man.state === 'out' && hoofClear(horse, near, leg, sole, legLength)) continue;
     const crawling = man.crawling && man.state === 'up';
-    const tread = treadOn(world, under, { mass: share * laden, speed, weight: share * laden * WORLD.gravity, source: rider?.mount === horse ? rider : null, reason: 'knocked flat by a hoof' });
+    // (A hoof is horn on bone: a narrow, hard face, crashGive.)
+    const tread = treadOn(world, under, { mass: share * laden, speed, weight: share * laden * WORLD.gravity, source: rider?.mount === horse ? rider : null, reason: 'knocked flat by a hoof', by: { key: 'hoof', soft: false }, face: sole });
     // (Heard: a hoof on a man lying there.)
     if (world.ear && tread.harm) soundHit(world, man, rider, under.key === 'head' ? 'head' : 'trunk', under.point, { energy: tread.harm.energy, impulse: tread.impulse, striker: 'blunt', deltaV: tread.impulse / (WORLD.balance.massShare * man.body.massKg) });
     const footing = footingOn(under, { leg: vec.normalize(vec.sub(under.point, leg.root)), velocity: horse.velocity ?? [0, 0, 0], legLength, mass: laden, flattened: tread.flattened });
@@ -2106,6 +2165,8 @@ function hedgeBalk(world, horse) {
  */
 function friendlyAvoid(world, horse) {
   const spec = WORLD.mount.avoid;
+  // The miss swerved from at a horse's room (SPACING.horse): riders of a side keep that far apart as they ride.
+  const clear = spec.clear * SPACING.horse;
   if (horse.avoid && world.time - horse.avoid.at < spec.every && world.time >= horse.avoid.at) return horse.avoid;
   const way = [Math.cos(horse.yaw), -Math.sin(horse.yaw)];
   const mine = [way[0] * horse.speed, way[1] * horse.speed];
@@ -2116,16 +2177,16 @@ function friendlyAvoid(world, horse) {
     if (other === horse || other.corner !== horse.corner || other.state !== 'up') continue;
     const rel = [other.at[0] - horse.at[0], other.at[1] - horse.at[1]];
     const distance = Math.hypot(rel[0], rel[1]);
-    if (distance > look + spec.clear) continue;
+    if (distance > look + clear) continue;
     const theirs = [Math.cos(other.yaw) * other.speed, -Math.sin(other.yaw) * other.speed];
     const closing = [theirs[0] - mine[0], theirs[1] - mine[1]];
     const closingSquared = closing[0] * closing[0] + closing[1] * closing[1];
     const when = closingSquared > 1e-6 ? Math.max(0, -(rel[0] * closing[0] + rel[1] * closing[1]) / closingSquared) : 0;
     if (when > spec.ahead) continue;
     const miss = Math.hypot(rel[0] + closing[0] * when, rel[1] + closing[1] * when);
-    if (miss >= spec.clear) continue;
+    if (miss >= clear) continue;
     // The harder the nearer the miss and the sooner it comes; away from the side he is on (+: to the left, as yaw turns).
-    const urgency = (1 - miss / spec.clear) * (1 - when / spec.ahead);
+    const urgency = (1 - miss / clear) * (1 - when / spec.ahead);
     const side = way[0] * rel[1] - way[1] * rel[0];
     turn += (side > 0 ? 1 : -1) * spec.swerve * urgency;
     // In the path ahead: no faster than him.

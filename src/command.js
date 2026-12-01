@@ -69,7 +69,7 @@
 import { isCommander } from './battlegeneral.js';
 import { P } from './body.js';
 import { slotAt } from './formation.js';
-import { reachOf, throwPunch, WORLD } from './physics.js';
+import { reachOf, SPACING, throwPunch, WORLD } from './physics.js';
 import { walkingDistance } from './physics/fieldworks.js';
 import { groundOpen, groundPlanOf } from './physics/groundplan.js';
 
@@ -368,8 +368,28 @@ function shapePlaces(world, by, kind, way, group = 'all') {
   const left = [-way[1], way[0]];
   // The formation the side began in: each man his own starting place, he himself standing in his (a man it did not begin with has none).
   if (kind === 'original') return startPlaces(world, by, way, men);
-  const { local, fronts } = shapeLayout(kind, men.length);
-  const places = local.map(([x, z]) => [at[0] + way[0] * x + left[0] * z, at[1] + way[1] * x + left[1] * z]);
+  // At a man's room (SPACING.foot), or as near it as the floor holds: a shape no more off it than in close order.
+  const placed = (scale) => {
+    const { local, fronts } = shapeLayout(kind, men.length, scale);
+    const drawn = local.map(([x, z]) => [at[0] + way[0] * x + left[0] * z, at[1] + way[1] * x + left[1] * z]);
+    // A shape that would reach past the floor's edge drawn up that much further in (a horn of a crescent ordered near a
+    // side), or, wider than the floor, about its middle.
+    const inward = (axis, half) => {
+      const limit = half - COMMAND.march.edge;
+      const low = Math.min(...drawn.map((place) => place[axis]));
+      const high = Math.max(...drawn.map((place) => place[axis]));
+      if (high - low > 2 * limit) return -(high + low) / 2;
+      return high > limit ? limit - high : low < -limit ? -limit - low : 0;
+    };
+    const shift = world.arena && drawn.length ? [inward(0, world.arena.halfX), inward(1, world.arena.halfZ)] : [0, 0];
+    const places = drawn.map(([x, z]) => [x + shift[0], z + shift[1]]);
+    // (How far its places still reach past the floor's edge, in all.)
+    const over = (value, half) => Math.max(0, Math.abs(value) - (half - COMMAND.march.edge));
+    const off = world.arena ? places.reduce((sum, [x, z]) => sum + over(x, world.arena.halfX) + over(z, world.arena.halfZ), 0) : 0;
+    return { places, fronts, off };
+  };
+  const close = placed(1);
+  const { places, fronts } = [SPACING.foot, (SPACING.foot + 1) / 2].map(placed).find((laid) => laid.off <= close.off + 1e-6) ?? close;
   // The front places first; the shooters to the front rank of a line, and of a crescent more than one rank deep.
   const order = places.map((place, index) => ({ place, ahead: fronts[index] })).sort((a, b) => b.ahead - a.ahead);
   const shotFirst = kind === 'line' || (kind === 'crescent' && new Set(fronts).size > 1);
@@ -409,12 +429,12 @@ export function blockSizes(count) {
  * block shape (BLOCK_SHAPES) of more men than SHAPE_BLOCK_MEN is several blocks side by side, COMMAND.shape.blockGap apart,
  * the row of them centred on him.
  */
-export function shapeLayout(kind, count) {
+export function shapeLayout(kind, count, scale = SPACING.foot) {
   const sizes = BLOCK_SHAPES.includes(kind) ? blockSizes(count) : [count];
-  if (sizes.length <= 1) return oneShape(kind, count);
-  const blocks = sizes.map((size) => oneShape(kind, size));
+  if (sizes.length <= 1) return oneShape(kind, count, scale);
+  const blocks = sizes.map((size) => oneShape(kind, size, scale));
   const spans = blocks.map(({ local }) => [Math.min(...local.map((place) => place[1])), Math.max(...local.map((place) => place[1]))]);
-  const gap = COMMAND.shape.blockGap;
+  const gap = shapeRoom(scale).blockGap;
   const width = spans.reduce((sum, [low, high]) => sum + high - low, 0) + gap * (blocks.length - 1);
   // From the right (-z) to the left, each block moved along the front to its place in the row.
   let edge = -width / 2;
@@ -430,10 +450,19 @@ export function shapeLayout(kind, count) {
   return { local, fronts };
 }
 
-/** One shape's places for `count` men (shapeLayout), not parted into blocks. */
-function oneShape(kind, count) {
-  if (kind === 'crescent') return crescentShape(count);
+/**
+ * COMMAND.shape at a man's room (physics/config.js SPACING.foot): its files, ranks, the wedge's point and the gaps between
+ * blocks widened alike; the crescent's longest bow as it is (the more men take the more ranks).
+ */
+export function shapeRoom(scale = SPACING.foot) {
   const spec = COMMAND.shape;
+  return { ...spec, file: spec.file * scale, rank: spec.rank * scale, ahead: spec.ahead * scale, blockGap: spec.blockGap * scale };
+}
+
+/** One shape's places for `count` men (shapeLayout), not parted into blocks. */
+function oneShape(kind, count, scale) {
+  if (kind === 'crescent') return crescentShape(count, scale);
+  const spec = shapeRoom(scale);
   const local = [];
   if (kind === 'line') {
     // Ranks of equal length, he in the middle of the front one (a gap left for him).
@@ -478,8 +507,8 @@ function oneShape(kind, count) {
  * hollow faces the enemy), each the same bow from horn to horn, the men about a file's room apart round it; as few ranks as
  * keep each no longer than `longest`; the middle of its rear rank `before` m ahead of him.
  */
-function crescentShape(count) {
-  const spec = COMMAND.shape;
+function crescentShape(count, scale) {
+  const spec = shapeRoom(scale);
   const { arc, longest, before } = spec.crescent;
   const local = [];
   const fronts = [];
@@ -605,8 +634,9 @@ function rallyPlaces(world, by, group = 'all') {
   const places = {};
   let ring = 0;
   while (men.length) {
-    const radius = spec.first + ring * spec.gap;
-    const room = Math.max(4, Math.floor((2 * Math.PI * radius) / spec.spacing));
+    // (At a man's room, SPACING.foot.)
+    const radius = (spec.first + ring * spec.gap) * SPACING.foot;
+    const room = Math.max(4, Math.floor((2 * Math.PI * radius) / (spec.spacing * SPACING.foot)));
     const these = men.splice(0, room);
     const angleOf = (entry) => Math.atan2(entry.at[1] - centre[1], entry.at[0] - centre[0]);
     these.sort((a, b) => angleOf(a) - angleOf(b));

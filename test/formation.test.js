@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P } from '../src/body.js';
 import { thinkAll } from '../src/ai.js';
-import { advance, createWorld, seededRandom } from '../src/physics.js';
+import { advance, createWorld, seededRandom, SPACING } from '../src/physics.js';
 import { aheadOfSlot, DRILL, moveFormations, slotAt } from '../src/formation.js';
 import { legionSides, SCENARIOS } from '../src/scenarios.js';
 
@@ -46,8 +46,9 @@ test('the legion walks up in its ranks and the Han hold theirs; nobody runs on d
         if (fighter.state !== 'up') continue;
         // A shooter just relieved walks back to his new place, a man disarmed goes to pick up a weapon, a man broken runs
         // where he can (a maimed man fleeing back through the line breaks others: maiming.js), a man down on his hands and
-        // knees crawls where he can (a hip broken, a leg off): not out of place.
-        if (world.time - (fighter.swappedAt ?? -Infinity) > 4 && !fighter.goTo && !fighter.panicked && !fighter.crawling) deepest = Math.max(deepest, aheadOfSlot(fighter, formation));
+        // knees crawls where he can (a hip broken, a leg off): not out of place. (His walk back is through ranks at a man's
+        // room, physics/config.js SPACING: four seconds for the close order's, as long again as that is wider.)
+        if (world.time - (fighter.swappedAt ?? -Infinity) > 4 * SPACING.foot && !fighter.goTo && !fighter.panicked && !fighter.crawling) deepest = Math.max(deepest, aheadOfSlot(fighter, formation));
         if (!fighter.inFront && !fighter.punch) {
           behind += 1;
           if (fighter.detail === 'proxy') posedBehind += 1;

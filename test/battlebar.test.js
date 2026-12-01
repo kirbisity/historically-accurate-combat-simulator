@@ -25,7 +25,7 @@ const kill = (world, victim, attacker, kind = 'killed') => knockOut(world, victi
 test('a fresh custom battle: every man fit, nobody lost, the guards counted in each side\'s start', () => {
   const world = customWorld(20);
   const counts = battleCounts(world, 'red');
-  // (20 a side and two guards each: one for every ten men, battlegeneral.js guardCount.)
+  // (20 a side and two guards each: battlegeneral.js guardCount.)
   assert.equal(counts.mine.start, sideOf(world, 'red').length);
   assert.equal(counts.mine.start, 22);
   assert.equal(counts.theirs.start, 22);

@@ -298,7 +298,8 @@ test('the general played stands in the middle of his arm, however many his side'
 });
 
 test('Line, Wedge, Square: his men drawn up in the shape where he stands, each in his place, shoulder to shoulder', async () => {
-  const { COMMAND: spec, ORDER_SHAPES } = await import('../src/command.js');
+  const { shapeRoom, ORDER_SHAPES } = await import('../src/command.js');
+  const spec = { shape: shapeRoom() };
   for (const shape of ORDER_SHAPES) {
     const { world, player, men } = orderBattle('wokou', 2);
     const command = giveOrder(world, player, shape, { dir: towardEnemy(world, player) });
@@ -312,7 +313,11 @@ test('Line, Wedge, Square: his men drawn up in the shape where he stands, each i
     // median man: the wokou's arrows may already have left a hole or two in the ranks, whose neighbours stand further off.)
     const nearest = placed.map((fighter) => Math.min(...placed.filter((other) => other !== fighter).map((other) => apart(at(fighter), at(other))))).sort((a, b) => a - b);
     const median = nearest[Math.floor(nearest.length / 2)];
-    assert.ok(median < spec.shape.file * 1.25, `${shape}: nearest comrade ${median.toFixed(2)} m`);
+    // (The Original order's places are the side's own start, spaced as its battle drew it up: their own spacing is the bound.)
+    const ownPlaces = placed.map((fighter) => command.places[fighter.id]);
+    const placeGaps = ownPlaces.map((place) => Math.min(...ownPlaces.filter((other) => other !== place).map((other) => apart(place, other)))).sort((a, b) => a - b);
+    const close = shape === 'original' ? Math.max(spec.shape.file, placeGaps[Math.floor(placeGaps.length / 2)]) : spec.shape.file;
+    assert.ok(median < close * 1.25, `${shape}: nearest comrade ${median.toFixed(2)} m`);
     assert.ok(placed.every((fighter) => orderKeepsPlace(world, fighter)));
   }
 });
@@ -413,7 +418,8 @@ test('Original: given to an arm, only that arm goes; the rally gesture comes wit
 });
 
 test('the crescent: one thin rank for a moderate side, bowed with its horns forward, centred before him', async () => {
-  const { COMMAND: spec, shapeLayout } = await import('../src/command.js');
+  const { shapeRoom, shapeLayout } = await import('../src/command.js');
+  const spec = { shape: shapeRoom() };
   const { local, fronts } = shapeLayout('crescent', 30);
   assert.equal(local.length, 30);
   assert.equal(new Set(fronts).size, 1, 'one rank');
@@ -427,8 +433,9 @@ test('the crescent: one thin rank for a moderate side, bowed with its horns forw
   const sorted = [...local].sort((a, b) => a[1] - b[1]);
   const steps = sorted.slice(1).map((place, index) => apart(place, sorted[index]));
   assert.ok(steps.every((step) => Math.abs(step - spec.shape.file) < 0.1), `file spacing: ${Math.min(...steps).toFixed(2)}-${Math.max(...steps).toFixed(2)} m`);
-  // A great host takes a second rank rather than an endless bow, the front (inner) rank ahead of the rear.
-  const big = shapeLayout('crescent', 120);
+  // A great host takes a second rank rather than an endless bow, the front (inner) rank ahead of the rear (ninety at a
+  // man's room, physics/config.js SPACING: more than the bow's longest round in one rank).
+  const big = shapeLayout('crescent', 90);
   assert.equal(new Set(big.fronts).size, 2);
   const widthOf = (places) => Math.max(...places.map((place) => place[1])) - Math.min(...places.map((place) => place[1]));
   assert.ok(widthOf(big.local) < 60, `${widthOf(big.local).toFixed(1)} m horn to horn`);
@@ -447,7 +454,8 @@ test('the crescent in the field: his men in their places round the bow before hi
 });
 
 test('a wedge or a square of more than fifty: blocks of up to fifty, as equal as may be, side by side with a gap', async () => {
-  const { blockSizes, shapeLayout, SHAPE_BLOCK_MEN, COMMAND: spec } = await import('../src/command.js');
+  const { blockSizes, shapeLayout, SHAPE_BLOCK_MEN, shapeRoom } = await import('../src/command.js');
+  const spec = { shape: shapeRoom() };
   assert.equal(SHAPE_BLOCK_MEN, 50);
   assert.deepEqual(blockSizes(110), [37, 37, 36]);
   assert.deepEqual(blockSizes(50), [50]);

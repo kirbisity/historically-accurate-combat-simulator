@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kitLevel, KIT_LEVEL_SLACK } from '../src/armycost.js';
 import { buildBody, P } from '../src/body.js';
-import { armedFor, armGenerals, BATTLE_GENERAL, demote, guardCount, handOffTarget, isCommander } from '../src/battlegeneral.js';
+import { armedFor, armGenerals, BATTLE_GENERAL, demote, guardCount, guardSlot, handOffTarget, isCommander } from '../src/battlegeneral.js';
 import { canCommand, giveOrder, ordersBarred } from '../src/command.js';
 import { newOrders } from '../src/control.js';
 import { CUSTOM_BATTLE, customSetup, settleBattle } from '../src/custombattle.js';
@@ -43,6 +43,10 @@ function customWorld(count, options = {}) {
 const standAt = (fighter, x, z) => (fighter.mount ? placeMounted(fighter, x, z, fighter.yaw) : placeFighter(fighter, x, z));
 /** Where a man is on the floor: his horse's place if he rides. */
 const ground = (fighter) => (fighter.mount ? fighter.mount.at : at(fighter));
+/** A guard's own place round his general (guardSlot). */
+const slotOf = (general, guard) => guardSlot(ground(general), general.mount ? general.mount.yaw : general.yaw, guard.guardIndex, guard.guardRing);
+/** Whether a guard's way (goTo) is to his own place round his general. */
+const toHisPlace = (general, guard) => Boolean(guard.goTo) && Math.hypot(guard.goTo[0] - slotOf(general, guard)[0], guard.goTo[2] - slotOf(general, guard)[1]) < 0.5;
 /** The red general of a custom battle and his first guard. */
 function generalAndGuard(world) {
   const general = world.fighters[world.commanders.red];
@@ -57,9 +61,19 @@ function setBattle(key, { battleMode = true, seed = 2 } = {}) {
   return createSim({ mode: 'level', scenario: key, muster: null, entries, seed, place: level.scene, general: { corner: 'red', index: 0 }, battleMode }, level);
 }
 
-test('a general has a guard for every ten men of his side, none under ten', () => {
-  assert.deepEqual([5, 9, 10, 19, 20, 30, 35].map(guardCount), [0, 0, 1, 1, 2, 3, 3]);
-  assert.deepEqual(BATTLE_GENERAL, { skill: 1.5, strength: 1.1, guardsPer: 10, follow: 2.5, keep: 6, ring: 1.5 });
+test('a general has a guard at ten men, one more each time his side doubles, five at most', () => {
+  assert.deepEqual([5, 9, 10, 19, 20, 30, 35, 39, 40, 79, 80, 159, 160, 500, 5000].map(guardCount), [0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5]);
+  assert.equal(BATTLE_GENERAL.guardsMost, 5);
+});
+
+test('each guard has his own place round his general, a ring apart from the others and from him, the front left open', () => {
+  const places = Array.from({ length: 5 }, (_, index) => guardSlot([0, 0], 0, index, 2));
+  for (let a = 0; a < places.length; a += 1) {
+    assert.ok(Math.abs(Math.hypot(...places[a]) - 2) < 1e-9, 'on the ring');
+    // (Facing yaw 0 is +x: before him is +x.)
+    assert.ok(places[a][0] < 1.01, 'none straight before him');
+    for (let b = a + 1; b < places.length; b += 1) assert.ok(Math.hypot(places[a][0] - places[b][0], places[a][1] - places[b][1]) > 1.99, `${a}, ${b} apart`);
+  }
 });
 
 test('a custom battle: each general bumped, his guards added on top of his men, in a ring round him', () => {
@@ -75,7 +89,8 @@ test('a custom battle: each general bumped, his guards added on top of his men, 
     assert.equal(guards.length, 2, corner);
     const general = world.fighters[world.commanders[corner]];
     for (const guard of guards) {
-      assert.ok(apart(guard, general) < BATTLE_GENERAL.ring + 0.6, `${corner}: a guard ${apart(guard, general).toFixed(2)} m from his general`);
+      assert.ok(Math.abs(apart(guard, general) - BATTLE_GENERAL.ring) < 0.6, `${corner}: a guard ${apart(guard, general).toFixed(2)} m from his general`);
+      for (const other of guards) if (other !== guard) assert.ok(apart(guard, other) > BATTLE_GENERAL.ring - 0.3, `${corner}: guards ${apart(guard, other).toFixed(2)} m apart`);
       assert.equal(guard.slot ?? null, null, 'no place in the ranks');
       assert.ok(!guard.body.inputs.leads, 'a guard leads nobody');
       assert.notEqual(guard.body.inputs.name, general.body.inputs.name, 'a name of his own');
@@ -213,9 +228,9 @@ test('a guard keeps by his general: back to him from afar, standing by him with 
   thinkAll(world, 1 / 60, new Set([general.id]));
   assert.equal(guard.move, 1);
   assert.ok(guard.running, 'at a run from past keep');
-  assert.ok(guard.goTo && Math.hypot(guard.goTo[0] - at(general)[0], guard.goTo[2] - at(general)[1]) < 0.5, 'to him');
-  // By him, nobody near: he stands there, his way back dropped.
-  placeFighter(guard, general.root[0] - 1.2, general.root[1] + 0.6);
+  assert.ok(toHisPlace(general, guard), 'to his place by him');
+  // At his place, nobody near: he stands there, his way back dropped.
+  placeFighter(guard, ...slotOf(general, guard));
   thinkAll(world, 1 / 60, new Set([general.id]));
   assert.equal(guard.move, 0);
   assert.equal(guard.goTo, null);
@@ -264,8 +279,8 @@ test('a guard goes for an enemy upon his general first, wherever that takes him'
 test('a guard goes in when his general charges, and is called back past keep', () => {
   const world = customWorld(20);
   const { general, guard } = generalAndGuard(world);
-  // By him and idle: he stands.
-  standAt(guard, general.root[0] - 1.5, general.root[1] + 1);
+  // At his place and idle: he stands.
+  standAt(guard, ...slotOf(general, guard));
   thinkAll(world, 1 / 60, new Set([general.id]));
   assert.equal(guard.move, 0, 'idle by him');
   // The general at a run: the guard goes in with him, on his own footwork.
@@ -277,7 +292,7 @@ test('a guard goes in when his general charges, and is called back past keep', (
   // Charging, but past keep: back to him at a run.
   standAt(guard, general.root[0] - (BATTLE_GENERAL.keep + 2), general.root[1]);
   thinkAll(world, 1 / 60, new Set([general.id]));
-  assert.ok(guard.goTo && Math.hypot(guard.goTo[0] - at(general)[0], guard.goTo[2] - at(general)[1]) < 0.5, 'to him');
+  assert.ok(toHisPlace(general, guard), 'to his place by him');
   assert.ok(guard.running);
   // His Charge given (standing still himself): they go in as well.
   general.running = false;
@@ -303,7 +318,7 @@ test('a guard with a man on him fights where he is, but no further than keep fro
   standAt(foe, general.root[0] - (BATTLE_GENERAL.keep + 2.5), general.root[1]);
   guard.focus = foe.id;
   thinkAll(world, 1 / 60, new Set([general.id]));
-  assert.ok(guard.goTo && Math.hypot(guard.goTo[0] - at(general)[0], guard.goTo[2] - at(general)[1]) < 0.5, 'past keep: back to him');
+  assert.ok(toHisPlace(general, guard), 'past keep: back to him');
 });
 
 test('a mounted general\'s guards ride, and ride back to him', () => {
@@ -312,19 +327,20 @@ test('a mounted general\'s guards ride, and ride back to him', () => {
   assert.ok(general.mount, 'the general rides');
   assert.ok(guard.mount, 'his guard rides as he does');
   assert.equal(world.horses.length, sideOf(world, 'red').filter((fighter) => fighter.mount).length);
-  // Far off: his horse's goal is toward the general, at a canter.
+  // Far off: his horse's goal is toward his place by the general, at a canter.
   const there = ground(general);
   standAt(guard, there[0] - 10, there[1] + 4);
   thinkAll(world, 1 / 60, new Set([general.id]));
   const horse = guard.mount;
-  const way = [there[0] - horse.at[0], there[1] - horse.at[1]];
+  const place = slotOf(general, guard);
+  const way = [place[0] - horse.at[0], place[1] - horse.at[1]];
   const length = Math.hypot(way[0], way[1]);
   // (A heading's way on the floor is [cos, -sin].)
   const along = (Math.cos(horse.goal.heading) * way[0] - Math.sin(horse.goal.heading) * way[1]) / length;
-  assert.ok(along > 0.99, `heading toward him (${along.toFixed(3)})`);
+  assert.ok(along > 0.99, `heading toward his place (${along.toFixed(3)})`);
   assert.equal(horse.goal.speed, horse.paces.canter);
-  // Beside him: reined in.
-  standAt(guard, there[0], there[1] + 2.2);
+  // At his place by him: reined in.
+  standAt(guard, ...slotOf(general, guard));
   thinkAll(world, 1 / 60, new Set([general.id]));
   assert.equal(guard.mount.goal.speed, 0);
 });
