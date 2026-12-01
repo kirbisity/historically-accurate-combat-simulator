@@ -28,7 +28,7 @@ import { closestBetween, toWorld } from './physics.js';
 import { hiltCrush, hiltMix } from './physics/arts.js';
 import { handling } from './handling.js';
 import { holdWing, reinFrom, ride, standToRider } from './riding.js';
-import { walkingDistance } from './physics/fieldworks.js';
+import { slogCost, walkingDistance } from './physics/fieldworks.js';
 import { nearestWalk, WALKFIELD } from './physics/walkfield.js';
 import { atGun, serveGun } from './physics/artillery.js';
 import { ladderApproach, raiseLadder } from './physics/ladders.js';
@@ -194,7 +194,11 @@ export const AI = {
   // momentum against what his arms, his blade or his shield arm hold): he gets out of its way instead, as from any heavy blow.
   guardFails: 0.5,
   // Driving himself on past his breath (decide: physics/overdraft.js `overdraw`): while his side has been shot into within
-  // `underFire` s and his man is more than `short` m beyond both their reaches.
+  // `underFire` s and his man is more than `short` m beyond both their reaches, and only for a push he can finish: the slog of
+  // the ground still to cover (physics/fieldworks.js slogCost, at his walk) no more than the breath he has left above the
+  // overdraft's floor (WORLD.overdraft). Further off than that in deep mud, driving himself on would only drop him in a faint
+  // halfway (and a man in plate rises slowly from the plough): he goes on as fast as his breath pays (physics.js spentPace)
+  // and drives himself for the last stretch. (On firm ground the walk asks little: there he drives himself all the way.)
   overdraw: { underFire: 5, short: 1 },
   // Going to grips (goesToGrips): his man within both their reaches and `within` m, his best blow getting less than `through` of its
   // harm through the man's kit, at `rate` a second.
@@ -4142,6 +4146,14 @@ function showOff(world, fighter, opponent, spec, distance, dt) {
   return true;
 }
 
+/** The breath (stamina) walking `metres` more through the mud he stands in costs him (physics/fieldworks.js slogCost at his walk; 0 on firm ground). */
+function pushCost(fighter, metres) {
+  const sunk = fighter.mired?.sunk ?? 0;
+  if (sunk <= 0 || metres <= 0) return 0;
+  const pace = WORLD.footSpeed * fighter.body.gear.foot;
+  return (slogCost(fighter, sunk, pace) / pace) * metres;
+}
+
 /** What he does this step (think). */
 function decide(world, fighter, dt) {
   const random = world.random;
@@ -4210,12 +4222,13 @@ function decide(world, fighter, dt) {
     return;
   }
   // Under fire (an arrow or a ball into his side lately: physics/ranged.js) and still short of his man: he drives himself on
-  // past his breath (physics/overdraft.js) rather than stand and be shot, as the men-at-arms did across Agincourt's field; at
-  // the floor of it he faints where he is. Not a man broken by fear, nor a shooter (he has nothing to close for), nor a rider.
+  // past his breath (physics/overdraft.js) rather than stand and be shot, as the men-at-arms did across Agincourt's field, for
+  // as much of the way as that breath will carry him (AI.overdraw); at the floor of it he faints where he is. Not a man broken by fear, nor a shooter (he has nothing to close for), nor a rider.
   const shotAt = world.time - (world.underFire?.[fighter.corner] ?? -Infinity) < AI.overdraw.underFire;
   if (shotAt && !fighter.panicked && !fighter.mount && !STYLES[fighter.style]?.ranged) {
     const apart = Math.hypot(opponent.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], opponent.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]);
-    fighter.overdraw = apart > reachOf(fighter) + reachOf(opponent) + AI.overdraw.short;
+    const short = apart - reachOf(fighter) - reachOf(opponent);
+    fighter.overdraw = short > AI.overdraw.short && pushCost(fighter, short) <= fighter.stamina - WORLD.overdraft.floor;
   }
   // His weapon cannot hurt this man (his blows turned by the plate: harmThrough): he lets it fall and goes to grips with him
   // (physics.js goToGrips, STYLES.ringen), to put him down and finish him on the floor (finisher.js), as the archers did.
