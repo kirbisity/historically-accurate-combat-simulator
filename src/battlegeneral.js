@@ -9,6 +9,7 @@
 // passes to an AI successor as it always has (ai.js keepGenerals), never to the man the player wakes as, and his guards,
 // who know nothing of that hand-off, fight on as loose men.
 
+import { noBetterKit } from './armycost.js';
 import { P } from './body.js';
 import { handling } from './handling.js';
 import { inFight, joinWorld } from './physics.js';
@@ -72,11 +73,15 @@ export function handOffTarget(world, fallen) {
 /**
  * The inputs a custom battle's `index`th guard is made from: `retainer(general's inputs, index)` (the custom battle's,
  * randomarmy.js guardRetainer: his faction's retainer, the Iron Man's general's retainers, the daimyō's samurai, plate for
- * plate, Bayara for the Bayara, on horse if he rides, in his side's colours), else his general's own; never leading.
+ * plate, Bayara for the Bayara, on horse if he rides, in his side's colours), else his general's own; never leading, and
+ * never better equipped than him (armycost.js kitLevel): a retainer who would be is the general's own kind instead.
  * (Handed in by the sim, sim.js createSim, so a fight that is no custom battle loads nothing of the random armies.)
  */
 export function guardInputs(general, index = 0, retainer = null) {
-  const { leads, ...inputs } = retainer ? retainer(general.body.inputs, index) : structuredClone(general.body.inputs);
+  const own = general.body.inputs;
+  const made = retainer?.(own, index);
+  // Never better equipped than his general (the user's rule, 2026-12-01; armycost.js kitLevel): else a man as he is.
+  const { leads, ...inputs } = made && noBetterKit(made, own) ? made : structuredClone(own);
   return inputs;
 }
 
@@ -99,8 +104,8 @@ function bump(fighter) {
 }
 
 /**
- * A set battle's guards: the men of his side nearest him, of his arm first (riders for a rider, men on foot for a man on
- * foot), never the man with the standard or the one the ranks form on; each taken out of the ranks and off his wing.
+ * A set battle's guards: the men of his side nearest him, no better equipped than he is first (armycost.js kitLevel),
+ * then of his arm (riders for a rider, men on foot for a man on foot), never the man with the standard or the one the ranks form on; each taken out of the ranks and off his wing.
  * (Agincourt's 35 stay 35: the guards are of them.)
  */
 function drawGuards(world, general, count) {
@@ -113,7 +118,11 @@ function drawGuards(world, general, count) {
   const able = (fighter) => fighter.gunCrew === undefined && !fighter.dormant && !fighter.driven && Boolean(fighter.hidden) === Boolean(general.hidden);
   const men = world.fighters.filter((fighter) => fighter.corner === general.corner && !kept.has(fighter.id) && able(fighter));
   const sameArm = (fighter) => Boolean(fighter.mount) === Boolean(general.mount);
-  men.sort((a, b) => Number(sameArm(b)) - Number(sameArm(a)) || apart(a) - apart(b));
+  // Men no better equipped than he is first (the user's rule, 2026-12-01; armycost.js kitLevel); a side with too few of
+  // them makes up the rest from its better men, as before.
+  const fits = new Map(men.map((fighter) => [fighter.id, noBetterKit(fighter.body.inputs, general.body.inputs)]));
+  const fit = (fighter) => Number(fits.get(fighter.id));
+  men.sort((a, b) => fit(b) - fit(a) || Number(sameArm(b)) - Number(sameArm(a)) || apart(a) - apart(b));
   const guards = men.slice(0, count);
   for (const guard of guards) {
     const formation = guard.slot ? world.formations?.[guard.formation] : null;
