@@ -217,3 +217,28 @@ export function deleteSetup(name, storage = globalThis.localStorage) {
     return false;
   }
 }
+
+// My fighters (Deadliest Warrior's and the sandbox's): a fighter made, copied or kept, in the same store as the setups, as his
+// one-man code (fighterCode) marked `fighter`, so the setup screen's list leaves him out and the fighter lists show only him.
+
+/** The fighters kept in this browser, newest first: [{ name, saved, fighter: { inputs, title, faction, mounted } }]. */
+export function savedFighters(storage = globalThis.localStorage) {
+  return Object.entries(savedSetups(storage)).filter(([, entry]) => entry?.fighter)
+    .map(([name, entry]) => ({ name, saved: entry.saved ?? 0, fighter: fighterFromCode(entry.code) }))
+    .filter((each) => each.fighter).sort((a, b) => b.saved - a.saved);
+}
+
+/** Keep a fighter ({ inputs, title, faction, mounted }) under his title, or "title 2" and on where it is taken; the name kept, or null. */
+export function saveFighter(fighter, storage = globalThis.localStorage) {
+  const base = String(fighter.title || fighter.inputs?.name || '').trim() || 'Fighter';
+  try {
+    const kept = savedSetups(storage);
+    let name = base;
+    for (let n = 2; kept[name]; n += 1) name = `${base} ${n}`;
+    kept[name] = { code: fighterCode(fighter), faction: fighter.faction ?? null, men: 1, saved: Date.now(), fighter: true };
+    storage.setItem(SAVED_SETUPS.storageKey, JSON.stringify(kept));
+    return name;
+  } catch {
+    return null;
+  }
+}

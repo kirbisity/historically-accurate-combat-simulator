@@ -323,8 +323,13 @@ export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, singl
     }));
   };
   drawChips();
-  // (The kit he wears brought into view in the row.)
-  requestAnimationFrame(() => chips.querySelector('.chip.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }));
+  // (The kit he wears brought into view in the row, where the row scrolls; the row alone, never the sheet sideways.)
+  requestAnimationFrame(() => {
+    const on = chips.querySelector('.chip.on');
+    if (!on || chips.scrollWidth <= chips.clientWidth) return;
+    const [row, chip] = [chips.getBoundingClientRect(), on.getBoundingClientRect()];
+    chips.scrollLeft += chip.left - row.left - (row.width - chip.width) / 2;
+  });
   show();
   return [
     panelEl('div', { className: 'head' }, pic,
@@ -403,7 +408,7 @@ export function openSetups(ctx) {
     ctx.army.load(corner, setup);
   };
   const drawList = () => {
-    const kept = Object.entries(savedSetups(storage)).sort((a, b) => (b[1].saved ?? 0) - (a[1].saved ?? 0));
+    const kept = Object.entries(savedSetups(storage)).filter(([, entry]) => !entry.fighter).sort((a, b) => (b[1].saved ?? 0) - (a[1].saved ?? 0));
     list.replaceChildren(...(kept.length ? kept.map(([key, entry]) => panelEl('div', { className: 'setup-kept' },
       panelEl('div', { className: 'words' }, panelEl('b', {}, factionEmblem(entry.faction), key), panelEl('span', { textContent: t('muster.set.line', { n: entry.men ?? 0, faction: tname(POLITIES[polityKey(entry.faction)]?.label ?? '') }) })),
       panelEl('button', { type: 'button', textContent: t('muster.set.load'), onclick: () => load(loadSavedSetup(key, storage)) }),

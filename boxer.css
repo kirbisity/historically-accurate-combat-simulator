@@ -158,6 +158,11 @@ kbd { font: 10px var(--mono); color: var(--muted); margin-left: 4px; }
 .look-field span { color: var(--muted); }
 .look-field select { background: rgba(var(--ink), 0.06); border: 1px solid var(--line); border-radius: var(--r); padding: 3px 4px; min-width: 0; font-size: 12px; }
 .look-field.style-pick { grid-column: 1 / -1; }
+/* His own face (faceui/): the face customizer opened from the sandbox builder, and taking the face off again. */
+.look-field.face-pick { grid-column: 1 / -1; }
+.face-pair { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.face-pair button { padding: 4px 12px; font-size: 12px; border-radius: var(--r-pill); }
+.face-pair .face-shape.on { border-color: var(--gold); color: var(--fg); background: rgba(var(--gilt), 0.16); }
 .pick-pair { display: flex; gap: 6px; min-width: 0; }
 .pick-pair select { flex: 1 1 0; min-width: 0; }
 .look-field input[type=range] { width: 100%; min-width: 0; margin: 0; height: 26px; }
@@ -562,6 +567,7 @@ body:not([data-game="sandbox"]) .controls button { padding: 9px 16px; font-size:
   .field input[type=range] { height: 28px; }
   .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
   .look-field { grid-template-columns: 52px minmax(0, 1fr); font-size: 13px; }
+  .face-pair button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .look-field select { padding: 7px 4px; font-size: 15px; }
   .looks .shuffle { grid-column: 1 / -1; padding: 9px; }
   .derived { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -972,6 +978,8 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
 /* "Make your own" sits beside the mount under his name (not over the tabs): the tabs take the top line, after the corner's name. */
 .dw-own { position: static; }
 .dw-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+/* (Where the row is a two-column grid, a phone's: an odd last button, Make your own, takes the whole row.) */
+.dw-buttons > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .dw-corner { top: 20px; }
 .dw-tabs { margin-top: 0; padding-left: 56px; }
 .dw-side { grid-template-columns: 44px 1fr 44px; }
@@ -1394,6 +1402,12 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .setup-sheet .setup-slider input[type='range'] { height: 28px; }
 .setup-sheet .chips { display: flex; gap: 6px; overflow: auto hidden; overscroll-behavior: contain; padding-bottom: 4px; scrollbar-width: thin; }
 .setup-sheet .chip { flex: none; }
+/* The fighter's editor (the unit editor: Deadliest Warrior's Adjust, the setup screen's) never moves sideways: its kits wrap onto
+   more lines, a long kit name onto two, so a swipe down the sheet cannot drift across a row. */
+.setup-editor { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; overscroll-behavior-x: none; }
+.setup-editor .row { grid-template-columns: minmax(0, 1fr); }
+.setup-editor .chips { flex-wrap: wrap; overflow: visible; padding-bottom: 0; min-width: 0; }
+.setup-editor .chip, .setup-editor .chip span { flex: 0 1 auto; max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .setup-sheet .chip { display: grid; gap: 1px; min-height: 40px; padding: 6px 10px; text-align: left; font: 500 12px var(--body); color: var(--soft); }
 .setup-sheet .chip small { font: 500 10px var(--mono); color: var(--muted); }
 .setup-sheet .chip.on { background: rgba(var(--gilt), 0.16); border-color: var(--gold); color: var(--fg); }
@@ -2378,6 +2392,8 @@ html:lang(zh) .story-chapter, html:lang(zh) .story-prompt, html:lang(zh) .boss-t
 .face-use-button { width: 100%; min-height: 44px; }
 .face-wear-row { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .face-wear-row input { width: 18px; height: 18px; accent-color: var(--gold); }
+/* Copy to a new fighter (Settings' face screen): the face handed to the character creator. */
+.face-copy-fighter { width: 100%; min-height: 44px; margin-top: 6px; justify-content: center; }
 /* A phone: the sidebar a bottom sheet over the lower half (folded, only its header); the view snaps just above it. */
 @media (max-width: 720px) {
   .face-panel, .arena:has(#sound-toggle:not([hidden])) .face-panel { top: auto; }
@@ -2443,8 +2459,8 @@ body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
 .dw-card.dw-mine[hidden] { display: none; }
 .dw-side.red .dw-card.dw-mine { border-color: var(--red); }
 .dw-side.blue .dw-card.dw-mine { border-color: var(--blue); }
-/* (The wizard's own .chips wrap; the editor's armour stays one scrolling row, as on the setup screen.) */
-.dw-editor .chips { flex-wrap: nowrap; }
+/* (The editor's armour wraps too, as .setup-editor's does: no sideways scrolling in the fighter's editor.) */
+.dw-editor .chips { flex-wrap: wrap; }
 /* (On its side the sheet runs to the top: its cost kept clear of the sound button, which sits above every screen.) */
 @media (min-aspect-ratio: 1/1) { .dw-editor .head { padding-right: 52px; } }
 
@@ -2679,3 +2695,12 @@ body[data-game="home"] .wizard::after { content: ''; position: absolute; left: v
 @media (min-aspect-ratio: 1/1) and (min-width: 1100px) and (min-height: 700px) {
   .setup-card { --card-w: 76px; width: var(--card-w); }
 }
+/* My fighters (Deadliest Warrior's bottom bar): its sheet's head, its tools (make one, save either side's) and the kept list. */
+.dw-mine-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dw-mine-head h2 { margin: 0; font: 700 18px var(--title); text-transform: uppercase; letter-spacing: 0.04em; }
+.dw-mine-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.dw-mine-tools button { min-height: 44px; }
+.dw-mine-list { display: grid; gap: 6px; }
+.dw-mine-list .dw-put { min-width: 58px; padding: 4px 10px; }
+.dw-mine-list .dw-put.red { border-color: var(--red); }
+.dw-mine-list .dw-put.blue { border-color: var(--blue); }

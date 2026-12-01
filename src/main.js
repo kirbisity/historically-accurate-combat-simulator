@@ -24,6 +24,8 @@ import { POLITIES, politiesIn, polityOfMan, FACTION_REGIONS, REGION_KEYS } from 
 import { emblemHtml, factionEmblem, sideFactionOf, sideHue } from './emblems.js';
 import { builderCharacters, WEAPON_KINDS, weaponCategoryOf } from './pickgroups.js';
 import { installMenus } from './menu.js';
+import { readFaceStore } from './faceui/state.js';
+import { savedFighters, saveFighter } from './savedsetups.js';
 import { LEVEL_PRESETS, levelPreset } from './levelmode/presets.js';
 import { introPlaying, playIntro, skipIntro, stepIntro } from './intro.js';
 import { breakRun, contextAction, keyThrottle, MOVE_KEYS, moveName, newOrders, swingAt } from './control.js';
@@ -3349,24 +3351,43 @@ function buildCornerForm(corner) {
   const showBadge = () => badge.replaceChildren(...[factionEmblem(groupSelect.value)].filter(Boolean));
   const characters = builderCharacters();
   const levelGroup = corner === 'hero' ? [{ group: 'level', option: keyedOption('builder.dunnottarCast', 'level') }] : [];
+  // My fighters (savedsetups.js savedFighters: made, copied or saved in Deadliest Warrior or here), first.
+  const mineGroup = keyedOption('builder.mine', 'mine');
   // (Two levels, factions.js: each region a group, its factions under it.)
-  groupSelect.replaceChildren(...levelGroup.map((each) => each.option), ...REGION_KEYS.map((region) => {
+  groupSelect.replaceChildren(mineGroup, ...levelGroup.map((each) => each.option), ...REGION_KEYS.map((region) => {
     const group = nameOption(FACTION_REGIONS[region].label, '', { group: true });
     group.append(...politiesIn(region).filter((faction) => characters.some((character) => character.faction === faction)).map((faction) => nameOption(POLITIES[faction].label, faction)));
     return group;
   }).filter((group) => group.children.length));
   const membersOf = (group) => (group === 'level'
     ? Object.entries(LEVEL_PRESETS).map(([key, preset]) => ({ key: `level:${key}`, name: preset.name }))
-    : characters.filter((character) => character.faction === group));
-  const fillPresets = (group) => presetSelect.replaceChildren(...membersOf(group).map((character) => nameOption(character.name, character.key)));
+    : group === 'mine' ? savedFighters().map(({ name }) => ({ key: `mine:${name}`, name, own: true }))
+      : characters.filter((character) => character.faction === group));
+  // (A kept fighter's name is the player's own: shown as typed, not looked up among the names catalogue.)
+  const fillPresets = (group) => {
+    const members = membersOf(group);
+    presetSelect.replaceChildren(...(members.length ? members.map((character) => (character.own ? new Option(character.name, character.key) : nameOption(character.name, character.key))) : [Object.assign(keyedOption('builder.mineNone', ''), { disabled: true })]));
+  };
+  const keptNamed = (key) => savedFighters().find(({ name }) => `mine:${name}` === key)?.fighter ?? null;
   const presetOf = (inputs) => {
     const levelKey = corner === 'hero' ? Object.keys(LEVEL_PRESETS).find((key) => LEVEL_PRESETS[key].name === inputs.name) : null;
-    return levelKey ? `level:${levelKey}` : characters.find((character) => character.name === inputs.name)?.key ?? null;
+    if (levelKey) return `level:${levelKey}`;
+    // (Among My fighters only while they are the list shown: a kept fighter may share a roster man's name.)
+    const mine = groupSelect.value === 'mine' ? membersOf('mine').find((each) => keptNamed(each.key)?.inputs.name === inputs.name)?.key : null;
+    return mine ?? characters.find((character) => character.name === inputs.name)?.key ?? null;
   };
-  const groupOf = (key) => (key.startsWith('level:') ? 'level' : characters.find((character) => character.key === key).faction);
+  const groupOf = (key) => (key.startsWith('level:') ? 'level' : key.startsWith('mine:') ? 'mine' : characters.find((character) => character.key === key).faction);
   const applyPreset = (key) => {
     const level = key.startsWith('level:');
-    const chosen = level ? levelPreset(key.slice(6)) : normaliseInputs(structuredClone(characters.find((character) => character.key === key).inputs));
+    const kept = key.startsWith('mine:') ? keptNamed(key) : null;
+    if (key.startsWith('mine:') && !kept) return;
+    // (A kept fighter comes as he was kept: his colours and whether he rides his own.)
+    const chosen = level ? levelPreset(key.slice(6)) : kept ? normaliseInputs({ ...structuredClone(kept.inputs), look: { ...DEFAULT_LOOK, ...kept.inputs.look }, mounted: kept.mounted }) : normaliseInputs(structuredClone(characters.find((character) => character.key === key).inputs));
+    if (kept) {
+      setCurrent(corner, chosen);
+      fillCornerForm(corner);
+      return;
+    }
     if (!level) shuffleColors(chosen);
     // The slot keeps its choice to ride (if the new man's kit rides).
     if (corner !== 'hero' && current(corner).mounted) chosen.mounted = true;
@@ -3383,7 +3404,22 @@ function buildCornerForm(corner) {
     if (!key) presetSelect.prepend(keyedOption('builder.ownPick', ''));
     presetSelect.value = key ?? '';
   };
-  groupSelect.addEventListener('change', () => { showBadge(); applyPreset(membersOf(groupSelect.value)[0].key); });
+  groupSelect.addEventListener('change', () => {
+    showBadge();
+    const first = membersOf(groupSelect.value)[0];
+    if (first) applyPreset(first.key);
+    else fillPresets(groupSelect.value);
+  });
+  // Save to My fighters: the fighter as built here, kept beside those made in Deadliest Warrior.
+  const saveButton = Object.assign(document.createElement('button'), { type: 'button', className: 'save-fighter' });
+  labelKeyed(saveButton, 'builder.saveFighter');
+  saveButton.addEventListener('click', () => {
+    const inputs = current(corner);
+    const name = saveFighter({ inputs, title: inputs.name, faction: polityOfMan(inputs) ?? null, mounted: isMounted(inputs) });
+    labelKeyed(saveButton, name ? 'builder.savedFighter' : 'muster.set.cantSave');
+    setTimeout(() => labelKeyed(saveButton, 'builder.saveFighter'), 2500);
+  });
+  form.querySelector('.share').append(saveButton);
   presetSelect.addEventListener('change', () => { if (presetSelect.value) applyPreset(presetSelect.value); });
   const fields = form.querySelector('.fields');
   fields.replaceChildren(...FIELDS.map((field) => {
@@ -3460,6 +3496,8 @@ function buildCornerForm(corner) {
   }));
   // Where he is from and his skin, after his style: the character creator's choices (menu.js), in the grid's own rows.
   looks.children[0].after(originRow(corner), skinRow(corner));
+  // His face shaped bone by bone: the face customizer of Settings (faceui/), the face chosen there put on him.
+  looks.append(faceRow(corner));
   // Gear: only shown for a fighter in street clothes.
   const outfit = document.createElement('div');
   outfit.className = 'looks outfit';
@@ -3565,6 +3603,56 @@ function skinRow(corner) {
   row.append(input);
   return row;
 }
+// ---- His own face in the builder form (faceui/) ----------------------------------------------------------------
+// The character creator's Shape the face, for a sandbox fighter: the face customizer (menus.faces, the one Settings opens) over
+// the builder, started from his face (else the one kept in this browser), and Use this face puts it on him as `look.faceCustom`
+// (with the hair chosen there); Back leaves him as he was. Take off goes back to the face his origin deals him.
+function faceRow(corner) {
+  const row = document.createElement('div');
+  row.className = 'look-field face-pick';
+  row.innerHTML = `<span data-i18n="builder.f.faceCustom">${t('builder.f.faceCustom')}</span>`;
+  const shape = Object.assign(document.createElement('button'), { type: 'button', className: 'face-shape' });
+  const off = Object.assign(document.createElement('button'), { type: 'button', className: 'face-off' });
+  shape.addEventListener('click', () => shapeCornerFace(corner));
+  off.addEventListener('click', () => {
+    delete lookOfCorner(corner).faceCustom;
+    fillCornerForm(corner);
+  });
+  const pair = document.createElement('span');
+  pair.className = 'face-pair';
+  pair.append(shape, off);
+  row.append(pair);
+  return row;
+}
+function fillFaceRow(form, inputs) {
+  const own = Boolean(inputs.look?.faceCustom);
+  const shape = form.querySelector('.face-shape');
+  if (!shape) return;
+  labelKeyed(shape, own ? 'face.customOn' : 'face.custom');
+  shape.classList.toggle('on', own);
+  const off = form.querySelector('.face-off');
+  labelKeyed(off, 'builder.faceOff', 'face.customOff');
+  off.hidden = !own;
+}
+function shapeCornerFace(corner) {
+  const inputs = current(corner);
+  const builder = $(corner === 'hero' ? '#hero-builder' : '#builder');
+  builder.hidden = true;
+  const back = () => {
+    menus.close();
+    builder.hidden = false;
+    fillCornerForm(corner);
+  };
+  menus.faces({
+    face: inputs.look?.faceCustom ?? readFaceStore()?.face ?? null, sex: inputs.sex, hair: inputs.look?.hairStyle ?? null, onBack: back,
+    // (The hair chosen there is his own: not dealt by his people's custom, haircustoms.js.)
+    onUse: (face, hair) => {
+      Object.assign(lookOfCorner(corner), { faceCustom: face }, hair ? { hairStyle: hair, hairDealt: false } : {});
+      back();
+    },
+  });
+}
+
 function fillOriginRows(form, inputs) {
   // (An animal or a machine has no origin and no human skin: both rows hidden, nothing cast from its coat's colour.)
   const person = hasOrigin(inputs);
@@ -3660,6 +3748,7 @@ function fillCornerForm(corner) {
     input.nextElementSibling.textContent = field.format ? field.format(inputs[field.key]) : field.unit ? `${inputs[field.key]} ${field.unit}` : '';
   }
   fillOriginRows(form, inputs);
+  fillFaceRow(form, inputs);
   const look = { ...DEFAULT_LOOK, ...inputs.look };
   for (const field of LOOK_FIELDS) {
     const value = field.onInputs ? inputs[field.key] ?? 'boxing' : field.key === 'hairColor' ? look.hairNatural ?? look.hairColor : look[field.key];

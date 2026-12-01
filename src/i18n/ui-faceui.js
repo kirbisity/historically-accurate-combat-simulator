@@ -57,6 +57,8 @@ export const UI_FACEUI = {
   'face.view.threeQuarter': { en: '3/4', zh: '四分之三' },
   'face.view.side': { en: 'Side', zh: '侧面' },
   'face.wear': { en: 'Your fighter wears it', zh: '你的战士使用这张脸' },
+  'face.copyFighter': { en: 'Copy to a new fighter', zh: '复制成新战士' },
+  'face.copyFighterTitle': { en: 'Make a fighter wearing this face and hair, then fight him in Deadliest Warrior', zh: '捏一个顶着这张脸和发型的战士，再去致命勇士里开打' },
   'face.save': { en: 'Save', zh: '保存' },
   'face.saved': { en: 'Saved', zh: '已保存' },
   'face.useHere': { en: 'Use this face', zh: '用这张脸' },

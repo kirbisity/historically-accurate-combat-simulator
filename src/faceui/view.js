@@ -59,10 +59,12 @@ function faceUiRng(seed) {
  *   hair       the hair to start with (a hairmass.js style), else the one kept with the face, else the sex's first
  *   onUse(face, hair) where the face is wanted (the creator's fighter), with the hair chosen: its button "Use this face"; without it the screen keeps the
  *              face in this browser and offers "Your fighter wears it" (worn by the fighter made in Deadliest Warrior's "Make your own": menu.js wearKeptFace)
+ *   onCopy(face, hair) without onUse: a "Copy to a new fighter" button beside "Your fighter wears it", the screen taken down and
+ *              the face (and hair) handed over to make a fighter wearing it (menu.js: the character creator, then Deadliest Warrior)
  *   storage    where the face is kept (localStorage by default)
  * Returns { face(), setFace(face), close() } (and the stage, for tests).
  */
-export function faceCustomScreen(root, { face: startFace = null, sex = null, hair: startHair = null, onBack = null, onUse = null, storage = globalThis.localStorage } = {}) {
+export function faceCustomScreen(root, { face: startFace = null, sex = null, hair: startHair = null, onBack = null, onUse = null, onCopy = null, storage = globalThis.localStorage } = {}) {
   const kept = readFaceStore(storage);
   let face = startFace ? parseFaceObject(startFace) : kept?.face ?? facePreset(Object.keys(ETHNICITY_PRESETS)[0], sex ?? 'male');
   let hair = startHair ?? kept?.hair ?? hairStylesFor(face.sex)[0];
@@ -288,7 +290,8 @@ export function faceCustomScreen(root, { face: startFace = null, sex = null, hai
   function useRow() {
     if (onUse) return faceEl('footer', { className: 'face-use' }, faceEl('button', { type: 'button', className: 'primary face-use-button', textContent: t('face.useHere'), onclick: () => { keepNow(); const chosen = face; takeDown(); onUse(chosen, hair); } }));
     const check = faceEl('input', { type: 'checkbox', className: 'face-wear', checked: wear, onchange: () => { wear = check.checked; keepNow(); } });
-    return faceEl('footer', { className: 'face-use' }, faceEl('label', { className: 'face-wear-row' }, check, faceEl('span', { textContent: t('face.wear') })));
+    const copyButton = onCopy ? faceEl('button', { type: 'button', className: 'face-copy-fighter', icon: 'copy', textContent: t('face.copyFighter'), title: t('face.copyFighterTitle'), onclick: () => { keepNow(); const chosen = face; takeDown(); onCopy(chosen, hair); } }) : null;
+    return faceEl('footer', { className: 'face-use' }, faceEl('label', { className: 'face-wear-row' }, check, faceEl('span', { textContent: t('face.wear') })), copyButton);
   }
 
   // ---- What the controls do --------------------------------------------------------------------------------------------
