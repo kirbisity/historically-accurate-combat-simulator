@@ -547,6 +547,8 @@ export function installFightControls(root, hooks) {
       action.classList.toggle('idle', !name);
       drawMark(action.querySelector('b'), name ? ACTIONS[name].icon : '', '·');
       action.querySelector('span').textContent = name ? t(`action.${name}`) : t('touch.action');
+      // (Set for horse and up out of it say what they do: physics/setpoint.js.)
+      action.title = name === 'brace' || name === 'unbrace' ? t(`action.${name}.tip`) : '';
     }
     // The art's own button: there while charged, named for his weapon's art; dimmed, with a word why, while winded.
     const charged = artPrimed(me);

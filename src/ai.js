@@ -28,6 +28,7 @@ import { closestBetween, SPACING, toWorld } from './physics.js';
 import { hiltCrush, hiltMix } from './physics/arts.js';
 import { handling } from './handling.js';
 import { holdWing, reinFrom, ride, standToRider } from './riding.js';
+import { askBrace, braceWanted, canSetForHorse } from './physics/setpoint.js';
 import { slogCost, walkingDistance } from './physics/fieldworks.js';
 import { nearestWalk, WALKFIELD } from './physics/walkfield.js';
 import { atGun, serveGun } from './physics/artillery.js';
@@ -528,6 +529,13 @@ export const AI = {
   // A rider's horse failing under him (mounted.js horseHealth): past `at` of the way down (or past `bleeding` while it bleeds fast)
   // he reins it in and gets down onto his feet before it falls with him; a lame horse is no less. Thrown off by a blow, as ever.
   dismount: { at: 0.7, bleeding: 0.5 },
+  // Set for horse (physics/setpoint.js; keepBraces): a horse of the other side ridden faster than `speed` m/s, a man on foot with a
+  // weapon that sets ahead of it within `within` m and `width` m of its line, and it upon him within `seconds` s at that speed
+  // (time enough to set the point: WORLD.mount.setPoint `into`, and more): the front of them, the men within `depth` m of the
+  // nearest (the first two ranks), set their points and face it; they stand up out of it `hold` s after no horse comes at them.
+  // A horse coming on at `charge` m/s or more (a canter) they let come onto the point, no jab of theirs (it would lift the point
+  // off the ground); slower, milling before them, they jab at it and its rider as the stance lets them. Looked again every `every` s.
+  brace: { speed: 2.5, charge: 5, within: 30, width: 3, seconds: 3.5, depth: 2.2, hold: 1.5, every: 0.2 },
   // The flinch at a comrade cut down beside him (keepShock, think): a man who sees one of his own, within `within` m (in full
   // within `near`), lose a limb or his head (`severed`) or be killed outright (`killed`, of that), steps back with his guard up
   // and holds his blows for up to `seconds` s, then fights on: the startle of combat, not flight (the fear model and the rout
@@ -891,6 +899,7 @@ function thinkEachMan(world, dt, playerIds) {
   keepSides(world);
   springAmbush(world);
   keepShock(world, dt);
+  keepBraces(world, playerIds);
   moveFormations(world, dt, hurtShare);
   moveWings(world, dt);
   // The player's orders to his side (command.js).
@@ -3203,6 +3212,59 @@ function springAmbush(world) {
   ambush.at = world.time;
   for (const fighter of hidden) fighter.hidden = false;
   world.events.push({ time: world.time, kind: 'ambush', corner: ambush.corner, effects: ['the signal: the ambush is sprung'] });
+}
+
+/**
+ * The men who set their points for horse (AI.brace; physics/setpoint.js): for each horse of the other side coming on at a pace,
+ * the front of the men before it whose weapons set (the nearest along its line and those within `depth` behind them) set theirs
+ * and face it; a man no horse has come at for `hold` s stands up out of it. The man played sets his own (control.js).
+ */
+function keepBraces(world, playerIds) {
+  const spec = AI.brace;
+  if (!world.horses?.length) return;
+  if (world.time - (world.braceLooked ?? -Infinity) < spec.every && world.time >= (world.braceLooked ?? -Infinity)) return;
+  world.braceLooked = world.time;
+  const charged = new Set();
+  for (const horse of world.horses) {
+    if (horse.state !== 'up' || horse.rider === null || horse.rider === undefined || horse.speed < spec.speed) continue;
+    const rider = world.fighters[horse.rider];
+    if (!rider || rider.mount !== horse) continue;
+    const ahead = [Math.cos(horse.yaw), -Math.sin(horse.yaw)];
+    const reach = Math.min(spec.within, horse.speed * spec.seconds);
+    const centre = [horse.at[0] + ahead[0] * reach / 2, horse.at[1] + ahead[1] * reach / 2];
+    const near = menAround(world, nearGrid, centre[0], centre[1], reach / 2 + spec.width, false);
+    const before = [];
+    for (const index of near ?? world.fighters.keys()) {
+      const man = world.fighters[index];
+      if (!man || man.mount || man.state !== 'up' || man.panicked || man.fled || playerIds.has(man.id) || !foeOf(man, rider) || !canSetForHorse(man)) continue;
+      const dx = man.root[0] - horse.at[0];
+      const dz = man.root[1] - horse.at[1];
+      const along = dx * ahead[0] + dz * ahead[1];
+      if (along <= 0 || along > reach || Math.abs(dx * -ahead[1] + dz * ahead[0]) > spec.width) continue;
+      before.push([man, along]);
+    }
+    if (!before.length) continue;
+    const nearest = Math.min(...before.map(([, along]) => along));
+    for (const [man, along] of before) {
+      if (along > nearest + spec.depth) continue;
+      man.braceThreat = world.time + spec.hold;
+      if (horse.speed >= spec.charge) charged.add(man);
+      man.faceAt = { at: [horse.at[0], 0, horse.at[1]], until: world.time + spec.every * 1.5 };
+      // (His point laid on its breast: physics/setpoint.js braceLines.)
+      man.braceAim = [horse.at[0] + ahead[0] * horse.withers * 0.6, 0, horse.at[1] + ahead[1] * horse.withers * 0.6];
+    }
+  }
+  for (const man of world.fighters) {
+    if (man.braceThreat === undefined || playerIds.has(man.id)) continue;
+    man.braceCharged = charged.has(man) || undefined;
+    if (world.time < man.braceThreat) {
+      if (!braceWanted(man)) askBrace(man, true);
+    } else {
+      askBrace(man, false);
+      man.braceThreat = undefined;
+      man.braceAim = undefined;
+    }
+  }
 }
 
 /**

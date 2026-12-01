@@ -1795,6 +1795,16 @@ export const WORLD = {
     // not into the horse. It is the war spear shaft's strength for every shaft (physics/wear.js driveShaft, at its own
     // thickness and wood): past it the shaft snaps.
     brace: { length: 1.5, still: 0.5, share: 0.5, shaft: 1000 },
+    // Set for horse (physics/setpoint.js): a spear or pike whose weapon is marked `setsForHorse`, its butt grounded by the rear
+    // foot, the point raised to a horse's breast (`aim` m), the man in a deep lunge behind it. Getting into it takes `into` s and
+    // out of it `out` s (the shaft run back through the hands to grip it low, the feet set). In it: no step taken (`drive` 0),
+    // the body turned `turn` as fast (the butt is in the ground: he turns it by shifting his feet round it), no dodge, no guard,
+    // and of his blows only a short jab (a move no deeper than `jab`). What a horse runs onto goes down the shaft into the ground:
+    // the point is stopped by the earth, not by his arms (the shaft's own strength the limit: WORLD.mount.brace `shaft`), and of
+    // the blow's recoil only `recoil` reaches his hands. His feet hold a shove `hold` s long (a standing man's 0.1, a set shield's
+    // 0.2: the lunge's long base and bent front knee give under it over longer; physics.js groundBrace), front-on as ever: a
+    // horse's mass at the gallop on him still puts him down.
+    setPoint: { aim: 1.3, into: 0.6, out: 0.5, turn: 0.25, jab: 0.5, recoil: 0.2, hold: 0.25 },
     // crash `fall` 8.5 (was 6; with `lateral` 1.5 a flank blow still fells it at ~5.7): along its own line a horse takes the knock
     // on four braced legs set 1.4 m apart fore and aft, and horses that met head-on mostly stayed up (both shied and took it on
     // the shoulder); at 6 two horses meeting at a canter both went down, so every mounted meeting unhorsed both riders. The T-bone
@@ -1830,7 +1840,10 @@ export const WORLD = {
     // and spears in a loose crowd, are no hedge (`long` 1.2: every spear, the 1.3 m spear and the yari among them, not the
     // pike and the lance alone; a closed spear block stopped horse as pike did, the Ming spear squads, the Saxon wall): a horse ridden at them goes in (the knights at Crécy rode down their own
     // Genoese crossbowmen; Carrhae's cataphracts and the Mongol charge broke loose foot). Looked again every `every` s.
-    hedge: { look: 20, width: 2.5, depth: 2.5, long: 1.2, facing: 1.0, dense: 1.5, every: 0.25 },
+    // `braced`: a point set for horse (physics/setpoint.js: its butt grounded, the man crouched behind it, the point at the
+    // horse's breast) counts this many levelled points: the classic thing a horse would not be ridden onto. Still by density: a
+    // lone set pike is a hazard, not a hedge; half as many men set make the hedge a closed levelled front does.
+    hedge: { look: 20, width: 2.5, depth: 2.5, long: 1.2, facing: 1.0, dense: 1.5, every: 0.25, braced: 2 },
     stamina: { gallopSeconds: 60, restSeconds: 90, slows: 0.3, easy: 0.5 },
     // Gunfire (physics/mounted.js startleHorses): a gun going off within `near` m of a horse (a cannon `cannon` times as far)
     // checks it to a canter for up to `seconds` s, the nearer the longer: the flash and the bang, not the sight of guns (horses

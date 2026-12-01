@@ -27,6 +27,7 @@ import { climbLadder, createLadders, LADDERS, ladderPose, stepLadders } from './
 import { brushKeepsOff, brushTouch, caughtBlade, holdBrushes, pinnedByBrush, tangled } from './physics/brush.js';
 import { carryStuck, lodgeBlade, lodgeDepth, skullLeft } from './physics/lodge.js';
 import { offHandSide, slidingHandAlong, stepPoleGrip } from './physics/polegrip.js';
+import { braceForbids, bracePose, braceTurn, stepBrace } from './physics/setpoint.js';
 import { artTurn, beakMix, coiledTwist, hiltCrush, hiltKnob, hiltMix, hookPull, rangeDrive, rangeOff, retreatDrive, strikeSpan, turningMass, turnsWithBlow } from './physics/arts.js';
 import { footingOn, lyingLow, partUnder, treadOn } from './physics/footing.js';
 import { clearHeight, clearStep, planCrossing, STEPOVER } from './physics/stepover.js';
@@ -1868,7 +1869,7 @@ export function turnLimit(spec) {
  */
 function updateWeapon(fighter, h, weapon = fighter.weapon) {
   // (A staff's hands slide along it and either end strikes: physics/polegrip.js.)
-  if (weapon.spec.slides || weapon.gripBase) stepPoleGrip(fighter, weapon, strokeOf(fighter, weapon), STYLES[fighter.style], h);
+  if (weapon.spec.slides || weapon.gripBase || weapon.braceLead !== undefined) stepPoleGrip(fighter, weapon, strokeOf(fighter, weapon), STYLES[fighter.style], h);
   const spec = weapon.spec;
   if (spec.turret && fighter.mount) {
     stepTurret(fighter, weapon, weapon.turretMark ?? null, h);
@@ -2884,6 +2885,8 @@ export function inRiderArc(fighter, at, hand = fighter.weapon?.held ? fighter.we
 export function throwPunch(world, fighter, type, zone = null, { heavy = false, at = null, riposte = false, coil = 0, gap = false, man = null } = {}) {
   const spec = MOVES[type];
   if (spec?.kind === 'rush' || spec?.kind === 'clinch') return perform(world, fighter, type);
+  // Set for horse: only a short jab (physics/setpoint.js).
+  if (fighter.brace && braceForbids(fighter, spec)) return false;
   // Thrown at a place (`at`, the player's aim): at whoever stands there, or at the empty air. At a place on a man named (`man`:
   // the finisher's, a place on the man on the floor), at him: a comrade's hips nearer the place than the fallen man's are not
   // what the point is put to (finisher.js).
@@ -3190,6 +3193,8 @@ export function perform(world, fighter, name, { side = world.random() < 0.5 ? 1 
   if (name === 'shieldBlock' && fighter.shieldOpen > world.time) return false;
   // His blade caught in a wolf-brush (physics/brush.js): it cannot be brought across to meet a blow.
   if ((name === 'weaponBlock' || name === 'parry') && fighter.caught) return false;
+  // Set for horse: no dodge, no guard, no blow but a short jab (physics/setpoint.js).
+  if (fighter.brace && braceForbids(fighter, MOVES[name], Boolean(DEFENCES[name]))) return false;
   if (DEFENCES[name]) {
     // The player's dodge or block takes breath (the plain guard held up does not); he may go into the overdraft for it.
     // (`held`: a block kept up as a held guard, paid for by the second instead: WORLD.guardHeld.)
@@ -3590,6 +3595,8 @@ function updateIntent(world, fighter, dt) {
     intent.headOffset = vec.add(intent.headOffset, [-0.02 * H, -slip.down * H, (fighter.slipSide ?? 1) * slip.across * H]);
     intent.lean -= 0.05;
   }
+  // Set for horse: the lunge, the butt to the ground, the point at the horse's breast (physics/setpoint.js).
+  if (fighter.brace) bracePose(fighter, intent);
   if (fighter.player && fighter.stamina < 0) slumpPose(world, fighter, intent, runPose);
   // A display before the fight (physics/display.js): the chest-beat reared up.
   stepDisplay(fighter, dt);
@@ -5013,6 +5020,8 @@ function stepWorld(world, dt) {
       continue;
     }
     if (fighter.mount) goalFromFootwork(world, fighter, dt);
+    // Set for horse, or getting into it or out of it (physics/setpoint.js).
+    if (fighter.brace) stepBrace(fighter, dt);
     moveRoot(world, fighter, dt);
     // With the table on, a pose on foot has his timers run on his own beat, for the time since (TABLE_DUEL poseBeat); a man come
     // out of the poses has what is owed him run with his step. (Walked every step still: walked on the beat, Sarhu's poses came
@@ -5399,6 +5408,8 @@ function moveRoot(world, fighter, dt) {
       const most = turnRateMost(fighter, Math.hypot(fighter.rootVelocity[0], fighter.rootVelocity[1])) * dt;
       change = Math.max(-most, Math.min(most, change));
     }
+    // Set for horse, the butt in the ground: he turns it by shifting his feet round it, slowly (physics/setpoint.js).
+    if (fighter.brace) change = braceTurn(fighter, change);
     fighter.yaw += change;
   }
   // Footwork has inertia: the stance accelerates and brakes at what the legs
@@ -5441,6 +5452,11 @@ function moveRoot(world, fighter, dt) {
   // In the net: short steps, stumbling.
   if (fighter.netted) drive *= NET.step;
   if (fighter.netted && runPace !== null) runPace *= NET.step;
+  // Set for horse (or getting into it or out of it): his feet are set, he takes no step (physics/setpoint.js).
+  if (fighter.brace) {
+    drive = 0;
+    runPace = null;
+  }
   // Flinching from a near miss (physics/suppression.js): he does not go forward at its start, then by less as it passes. (The
   // man played goes where he is told: his body only hunches.)
   if (fighter.flinch > 0 && !fighter.player) {
@@ -8844,7 +8860,9 @@ export function groundBrace(fighter, direction, set = false) {
   // On a slope his grip holds his own weight's pull along it too: a shove down the hill is held the less (physics/press.js slopeHold).
   const level = Math.hypot(direction[0], direction[2]);
   const slope = level > 1e-6 ? slopeHold(fighter, direction[0] / level, direction[2] / level) : 1;
-  return spec.grip * (fighter.mired?.footing ?? 1) * WORLD.gravity * (set ? spec.shieldSeconds : spec.seconds) * lean * spent * slope;
+  // (Set for horse, the lunge's long base and bent front knee give under it over longer: WORLD.mount.setPoint `hold`.)
+  const seconds = Math.max(set ? spec.shieldSeconds : spec.seconds, fighter.brace?.set ? WORLD.mount.setPoint.hold : 0);
+  return spec.grip * (fighter.mired?.footing ?? 1) * WORLD.gravity * seconds * lean * spent * slope;
 }
 
 /**

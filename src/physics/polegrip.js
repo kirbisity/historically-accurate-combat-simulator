@@ -56,18 +56,24 @@ export function poleGripSpec(base, lead, flipped) {
     // Its centre of mass from end A (the listed tip): the hand's place less the balance; from end B, the rest of it.
     const fromA = base.length - base.balance;
     const fromLeading = flipped ? whole - fromA : fromA;
-    spec = { ...base, length: lead, handle: whole - lead, strikeFrom: -(whole - lead), balance: lead - fromLeading, gripOf: base };
+    // (A headed weapon, a spear or pike run back through the hands to be set for horse, physics/setpoint.js: its head is where it
+    // was, `shift` m further out from the hand, and only it strikes.)
+    const shift = lead - base.length;
+    spec = base.slides ? { ...base, length: lead, handle: whole - lead, strikeFrom: -(whole - lead), balance: lead - fromLeading, gripOf: base }
+      : { ...base, length: lead, handle: whole - lead, strikeFrom: base.strikeFrom + shift, balance: base.balance + shift, pointFrom: base.pointFrom ? (base.pointFrom * base.length + shift) / lead : base.pointFrom, gripOf: base };
     byGrip.set(key, spec);
   }
   return spec;
 }
 
 /** The grip the staff wants now (m ahead of the main hand): the stroke's (`lead`), else the guard's, else as listed. */
-function poleLeadWanted(base, stroke, style) {
+function poleLeadWanted(base, stroke, style, weapon) {
   const lead = stroke && stroke.t <= stroke.spec.duration ? stroke.spec.lead : null;
   const whole = base.length + base.handle;
-  const wanted = lead ?? style?.weaponGuard?.lead ?? base.length;
-  return Math.min(whole - POLE_GRIP.endClear, Math.max(POLE_GRIP.endClear, wanted));
+  // (Set for horse: the grip the stance asks, physics/setpoint.js `braceLead`; a headed weapon's hand stays behind its head.)
+  const wanted = weapon.braceLead ?? lead ?? style?.weaponGuard?.lead ?? base.length;
+  const least = base.slides ? POLE_GRIP.endClear : base.length - base.strikeFrom + POLE_GRIP.endClear;
+  return Math.min(whole - POLE_GRIP.endClear, Math.max(least, wanted));
 }
 
 /**
@@ -94,13 +100,22 @@ function poleTurnEnds(fighter, weapon, stroke, base) {
  * staff as now held (poleGripSpec). Nothing for any other weapon.
  */
 export function stepPoleGrip(fighter, weapon, stroke, style, h) {
-  if (!weapon?.spec?.slides && !weapon?.gripBase) return;
+  if (!weapon?.spec?.slides && !weapon?.gripBase && weapon?.braceLead === undefined) return;
   const base = poleBaseOf(weapon);
   poleTurnEnds(fighter, weapon, stroke, base);
-  const wanted = poleLeadWanted(base, stroke, style);
+  const wanted = poleLeadWanted(base, stroke, style, weapon);
   const step = POLE_GRIP.slide * h;
   const lead = weapon.grip.lead + Math.max(-step, Math.min(step, wanted - weapon.grip.lead));
   weapon.grip.lead = lead;
+  // A headed weapon back at its own grip, no longer set for horse: it is the weapon as listed again (no sliding grip kept).
+  if (!base.slides && weapon.braceLead === undefined && Math.abs(lead - base.length) < 1e-9) {
+    weapon.spec = base;
+    weapon.gripBase = undefined;
+    weapon.gripSpec = undefined;
+    weapon.grip = undefined;
+    weapon.offSide = undefined;
+    return;
+  }
   weapon.spec = poleGripSpec(base, lead, weapon.grip.flipped);
   weapon.gripSpec = weapon.spec;
 }

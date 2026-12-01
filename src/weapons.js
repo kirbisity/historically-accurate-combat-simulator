@@ -533,6 +533,11 @@ export const WEAPONS = {
     pointFrom: 0, label: 'Spear', hands: 'two', length: 1.75, strikeFrom: 1.45, handle: 0.5, spacing: 0.45, leadAhead: true, mass: 2.3, balance: 0.6, radius: 0.018, pointWidth: 0.04,
     harm: { thrust: { pierce: 1.5, blunt: 0.3, cut: 0.15 }, swing: { blunt: 0.65, cut: 0.2 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 13, zeta: 0.85 }, threat: 3.8, art: 'artSpear', grip: 0.5,
+
+    // Set for horse (physics/setpoint.js): the two-handed war spear's butt grounded against a charge, the drill of every spear
+    // infantry that stood to horse (the Ming spear squads of the Jixiao xinshu, the Flemish goedendag-and-spear men at Courtrai,
+    // the Scots schiltrons, the Manchu foot).
+    setsForHorse: true,
   },
   // The war lance taken up on foot: an ash shaft of ~3.3 m, swelling at the
   // grip and tapering to a socketed steel war point (not the jousting
@@ -605,6 +610,9 @@ export const WEAPONS = {
     pointFrom: 0, label: 'Yari', hands: 'two', length: 1.75, strikeFrom: 1.45, handle: 0.5, spacing: 0.45, leadAhead: true, mass: 2.3, balance: 0.6, radius: 0.018, pointWidth: 0.022,
     harm: { thrust: { pierce: 1.5, blunt: 0.22, cut: 0.3 }, swing: { blunt: 0.5, cut: 0.4 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 13, zeta: 0.85 }, threat: 3.9, art: 'artSpear', grip: 0.5,
+    // Set for horse: the ashigaru yari ranks knelt with points levelled and butts to the ground against a charge (yari
+    // fusuma, the "spear bed"; Nagashino's and the Korean campaigns' manuals).
+    setsForHorse: true,
   },
   // The dangpa (镋钯) of Qi Jiguang's mandarin-duck squad (Jixiao xinshu, 1560): a forked iron head on a wooden shaft of 7 chi
   // 6 cun (~2.4 m), some 5 jin (~3 kg): a long straight middle prong and two side prongs curving up from a crossbar, the
@@ -1166,6 +1174,10 @@ export const WEAPONS = {
     pointFrom: 0, label: 'Pike', hands: 'two', length: 3.4, strikeFrom: 3.1, handle: 1.6, spacing: 0.6, leadAhead: true, mass: 3.5, balance: 0.7, radius: 0.017, pointWidth: 0.025,
     harm: { thrust: { pierce: 1.5, blunt: 0.25, cut: 0.1 }, swing: { blunt: 0.6, cut: 0.1 } },
     contactSeconds: 0.005, rotation: 0.4, wrist: { omega: 8, zeta: 0.9 }, threat: 4, grip: 0.45,
+    // Set for horse: the pike's own drill against a charge, "charge for horse": the butt set against the inside of the rear
+    // foot, the rear hand low on the shaft, the point at the horse's breast (de Gheyn's Wapenhandelinghe, 1607; the Swiss and
+    // landsknecht squares).
+    setsForHorse: true,
   },
   // Sidearms, drawn when the main weapon is lost (an outfit's `sidearm`):
   // a knight's rondel dagger, made to find the gaps in plate; a man-at-arms'

@@ -22,6 +22,7 @@ import { executable, executionOffered, FINISHER, finishTarget, startExecution, s
 import { lowTarget, startLowStrike, updateLowStrike } from './lowstrike.js';
 import { chargeAt, closeIn, ringHeading, saddleBlowAt } from './riding.js';
 import { ARTS, artBlocked, feelAdrenaline, startArt } from './weaponarts.js';
+import { askBrace, braceWanted, canSetForHorse } from './physics/setpoint.js';
 
 export const CONTROL = {
   // The stick (0 at its centre, 1 at full throw): nothing inside `deadZone`; a walk from `walkFrom` of the footwork's pace up
@@ -1228,6 +1229,10 @@ export const ACTIONS = {
   // A harness laid out on its frame put on (kitStandNear: the training yard's samurai armour).
   putOn: { label: 'Put on', icon: 'armour' },
   finish: { label: 'Finish him', icon: 'knife' },
+  // A spear or pike set for horse, its butt grounded, and up out of it again (physics/setpoint.js): the Fire button's place for a
+  // man whose weapon sets; a man with a gun or bow in his hands has Fire there, his weapon in hand deciding.
+  brace: { label: 'Set for horse', icon: 'spear' },
+  unbrace: { label: 'Recover', icon: 'spear' },
   // His weapon's art (weaponarts.js): not the special button's (it has its own, shown while the art is charged), but asked
   // for the same way, in `orders.actions`; its button names it (weaponarts.js artLabel).
   art: { label: 'Weapon art', icon: 'spark' },
@@ -1304,6 +1309,8 @@ export function contextAction(world, fighter) {
   // A man helpless on the floor within reach and none on his feet on him: the finisher (finisher.js).
   if (finishTarget(world, fighter, { locked: fighter.focus })) return 'finish';
   const weapon = fighter.weapon?.held ? fighter.weapon : null;
+  // Set for horse: up out of it is the button's one action until he is.
+  if (braceWanted(fighter)) return 'unbrace';
   const opponent = opponentFor(world, fighter);
   const distance = opponent ? vec.length(vec.sub(point(opponent.x, P.pelvis), point(fighter.x, P.pelvis))) : Infinity;
   if (weapon?.spec.ranged && !weapon.spent) {
@@ -1317,6 +1324,8 @@ export function contextAction(world, fighter) {
   if (fighter.offerWrestle && weapon && !weapon.spec.mounted && opponent?.state === 'up' && distance < reachOf(fighter) + reachOf(opponent) + CONTROL.wrestleWithin) return 'wrestle';
   // (A harness laid out to put on is the lesson in hand: before a weapon lying near.)
   if (kitStandNear(world, fighter)) return 'putOn';
+  // A spear or pike that sets for horse (physics/setpoint.js): where a shooter has Fire.
+  if (canSetForHorse(fighter)) return 'brace';
   if (looseNearby(world, fighter)) return 'pickUp';
   // His weapon in hand doing little against the armour of the man before him (ai.js bestHarmThrough): let it fall and wrestle him.
   if (weapon && !weapon.spec.mounted && opponent?.state === 'up' && distance < reachOf(fighter) + reachOf(opponent) + CONTROL.wrestleWithin && bestHarmThrough(fighter, opponent) < CONTROL.wrestleBelow) return 'wrestle';
@@ -1422,6 +1431,7 @@ export function doAction(world, fighter, name) {
     return Boolean(move) && throwPunch(world, fighter, move, 'body');
   }
   if (name === 'wrestle') return goToGrips(world, fighter);
+  if (name === 'brace' || name === 'unbrace') return askBrace(fighter, name === 'brace');
   if (name === 'drawSidearm') {
     // The bow slung, not let fall (swapSidearm); one he cannot sling (a stake, a spent weapon) is let fall.
     if (swapSidearm(world, fighter)) return true;

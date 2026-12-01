@@ -21,6 +21,7 @@ import { BLADES, bleedRate, bleedToLose, contactShare, edgeProofOf, harmMix, poi
 import { armourHardness, bluntEdge, drivePoint, dullEdge, stopIn } from './wear.js';
 import { afoot, knockOut, bladeFor, bladeStrike, breakWeapon, closestBetween, crashBetween, crashHardness, crashHarm, crashOf, fall, fighterParty, placeFighter, groundBrace, handVelocityOf, heldBlades, point, poiseOf, shakenLoose, shieldDisc, shieldHarm, shieldParty, stagger, strainGrip, strikeLiveUntil, strokeOf, wholeVelocity } from '../physics.js';
 import { SPACING, WORLD } from './config.js';
+import { SET_POINT_MOVE } from './setpoint.js';
 import { crowdNear } from '../crowdgrid.js';
 import { footingOn, partUnder, treadOn } from './footing.js';
 import { STEPOVER } from './stepover.js';
@@ -1353,7 +1354,12 @@ export function strikeHorses(world, time) {
   const horses = world.horses;
   if (!horses?.length) return;
   for (const attacker of world.fighters) {
-    if (attacker.state !== 'up' || !attacker.punch) continue;
+    if (attacker.state !== 'up') continue;
+    if (!attacker.punch) {
+      // A point set for horse (physics/setpoint.js): what rides onto it is struck by it, the ground behind it.
+      if (attacker.brace?.set) setPointOnHorses(world, attacker, horses);
+      continue;
+    }
     for (const weapon of heldBlades(attacker)) {
       if (weapon.spec.rope) continue;
       const punch = strokeOf(attacker, weapon);
@@ -1374,6 +1380,35 @@ export function strikeHorses(world, time) {
         if (best && hitHorse(world, attacker, weapon, punch, horse, best.capsule, best.closest)) break;
       }
     }
+  }
+}
+
+/**
+ * A point set for horse (physics/setpoint.js `set`): a horse whose breast, neck or legs come onto it, from the point back
+ * along the shaft to where it strikes from, is struck by it as a thrust whose butt is grounded (hitHorse `grounded`): the
+ * horse's own run drives it in. Once on each part of each horse for `again` s (it is on the point, or past it).
+ */
+const SET_POINT_AGAIN = 1;
+
+function setPointOnHorses(world, man, horses) {
+  const weapon = man.weapon;
+  if (!weapon?.held) return;
+  const brace = man.brace;
+  const hand = point(man.x, P[`${weapon.main}Hand`]);
+  const from = vec.add(hand, vec.scale(weapon.dir, weapon.spec.strikeFrom));
+  for (const horse of horses) {
+    if (horse.corner === man.corner || horse.state === 'down') continue;
+    if (Math.hypot(weapon.tip[0] - horse.at[0], weapon.tip[2] - horse.at[1]) > 2.2 * horse.withers) continue;
+    let best = null;
+    for (const capsule of horse.capsules) {
+      if (world.time - (brace.struck?.get(`${horse.id}:${capsule.key}`) ?? -Infinity) < SET_POINT_AGAIN) continue;
+      const closest = closestBetween(from, weapon.tip, capsule.a, capsule.b);
+      const gap = vec.length(vec.sub(closest.onFirst, closest.onSecond)) - weapon.spec.radius - capsule.radius;
+      if (gap < 0 && (!best || gap < best.gap)) best = { capsule, closest, gap };
+    }
+    if (!best) continue;
+    const set = { spec: SET_POINT_MOVE, type: 'set', t: SET_POINT_MOVE.windup, load: 0, hits: new Set(), grounded: true };
+    if (hitHorse(world, man, weapon, set, horse, best.capsule, best.closest)) (brace.struck ??= new Map()).set(`${horse.id}:${best.capsule.key}`, world.time);
   }
 }
 
@@ -1400,6 +1435,9 @@ export function barded(protection, energy, mix, { pointShare = mix.pierce, sharp
   return { cut, pierce, blunt };
 }
 
+// What is behind a grounded point (kg): the earth, through the shaft; any figure far above a horse's part's mass is the same.
+const GROUND_MASS = 1e5;
+
 function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
   const wspec = weapon.spec;
   const spec = punch.spec;
@@ -1420,8 +1458,11 @@ function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
   // A long point set against the horse's charge, its butt to the ground and the man standing behind it: his weight is behind the point.
   const brace = WORLD.mount.brace;
   const set = !attacker.mount && spec.mode === 'thrust' && wspec.length >= brace.length && Math.hypot(...attacker.rootVelocity) < brace.still;
-  const strikeMass = bladed.strikeMass + (set ? brace.share * attacker.body.massKg : 0);
+  // Set for horse, its butt grounded (physics/setpoint.js): the earth is behind the point, through the shaft. What it carries is
+  // the shaft's to bear (drivePoint, below), not his arms' and body's.
+  const grounded = Boolean(punch.grounded);
   const struckMass = horse.mass * capsule.mass;
+  const strikeMass = grounded ? GROUND_MASS : bladed.strikeMass + (set ? brace.share * attacker.body.massKg : 0);
   const reducedMass = (strikeMass * struckMass) / (strikeMass + struckMass);
   const impulse = reducedMass * closing * (1 + WORLD.restitution);
   const blow = 0.5 * reducedMass * closing * closing;
@@ -1482,10 +1523,13 @@ function hitHorse(world, attacker, weapon, punch, horse, capsule, closest) {
   const felt = Math.max(0, knock - WORLD.mount.crash.shrug);
   event.pushed = felt > 0 ? jolt(world, horse, vec.scale(normal, -felt), 'brought down by the blows') : 0;
   // The blade is jarred by what it met (one held fast, a couched lance, along its shaft into the arm), and the arm takes the blow back.
+  // (Grounded, the ground takes the blow back down the shaft: `recoil` of it reaches his hands.)
+  const back = grounded ? WORLD.mount.setPoint.recoil : 1;
+  if (grounded) event.effects.push('onto the set point');
   if (driven?.snapped) event.effects.push(`the ${wspec.label.toLowerCase()}'s ${driven.part} ${driven.reason}`);
-  else if (!wspec.heldFast) strainGrip(world, attacker, impulse * (glanced ? 0.3 : 0.15), [0, 0, 0], weapon);
+  else if (!wspec.heldFast) strainGrip(world, attacker, impulse * back * (glanced ? 0.3 : 0.15), [0, 0, 0], weapon);
   const recoil = [[main, 1], [P[`${weapon.main}Elbow`], 0.7], [P[`${weapon.main}Shoulder`], 0.35]];
-  world.pendingImpulses.push({ fighter: attacker, shares: recoil, direction: normal, impulse: impulse * (1 + WORLD.weaponTransferRestitution.edge) / (1 + WORLD.restitution) });
+  world.pendingImpulses.push({ fighter: attacker, shares: recoil, direction: normal, impulse: back * impulse * (1 + WORLD.weaponTransferRestitution.edge) / (1 + WORLD.restitution) });
   world.events.push(event);
   if (driven?.snapped) breakWeapon(world, attacker, weapon, driven.part, driven.reason, null);
   // Heard: the blow on the horse (on its barding, or its hide), and an edge or a point in it makes it scream.
@@ -2143,14 +2187,14 @@ function hedgeBalk(world, horse) {
       const dz = man.root[1] - horse.at[1];
       const along = dx * ahead[0] + dz * ahead[1];
       if (along <= 0 || along > spec.look || Math.abs(dx * -ahead[1] + dz * ahead[0]) > spec.width) continue;
-      // Levelled at it: he faces the horse.
+      // Levelled at it: he faces the horse. (A point set for horse, physics/setpoint.js, counts `braced` points.)
       const toHorse = Math.atan2(dz, -dx);
       const facing = Math.atan2(Math.sin(toHorse - man.yaw), Math.cos(toHorse - man.yaw));
-      if (Math.abs(facing) <= spec.facing) points.push(along);
+      if (Math.abs(facing) <= spec.facing) points.push({ along, count: man.brace?.set ? spec.braced : 1 });
     }
     // The hedge's front: the points within `depth` of the nearest.
-    const nearest = Math.min(...points);
-    const front = points.filter((along) => along <= nearest + spec.depth).length;
+    const nearest = Math.min(...points.map((each) => each.along));
+    const front = points.reduce((sum, each) => sum + (each.along <= nearest + spec.depth ? each.count : 0), 0);
     if (front / (2 * spec.width) >= spec.dense) speed = horse.paces.canter;
   }
   horse.hedge = { at: world.time, speed };
