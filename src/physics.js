@@ -53,6 +53,7 @@ import { ARM_CUTS, brokenLevel, feelShock, LEG_CUTS, MAIMING, openArtery, player
 import { painShare, stepWhips, whipDrive } from './physics/whip.js';
 import { flinchPose, flinchShare, NEAR_MISS } from './physics/suppression.js';
 import { isMounted } from './horses.js';
+import { defaultGeneralIndex, SIDE_GENERAL } from './sidegeneral.js';
 import { stepFlame } from './physics/flame.js';
 import { envLieOf } from './env/lie.js';
 import { crowdNearest, withCrowdGrid } from './crowdgrid.js';
@@ -2371,7 +2372,21 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
       wingOrder ??= order.wings;
     }
   }
-  if (general) centreGeneral(fighters, general, formation[general.corner], riding);
+  // Each side's general (sidegeneral.js: the man who leads, else its best equipped, as the cast gives him) at the middle of
+  // its rear (rearGeneral); the man played, where the player chose another, in the middle of his own arm (centreGeneral).
+  const inputsOf = (fighter) => sides[fighter.id].inputs;
+  const generalOf = (corner) => {
+    const team = fighters.filter((fighter) => fighter.corner === corner);
+    return team[defaultGeneralIndex(team.map(inputsOf))] ?? null;
+  };
+  const played = general ? fighters.filter((fighter) => fighter.corner === general.corner)[general.index] ?? null : null;
+  if (!rules.noStandards) {
+    for (const corner of ['red', 'blue']) {
+      const own = generalOf(corner);
+      if (own && (!played || played.corner !== corner || played === own)) rearGeneral(fighters, own, formation[corner], arena, riding);
+    }
+  }
+  if (general && !(played && !rules.noStandards && played === generalOf(general.corner))) centreGeneral(fighters, general, formation[general.corner], riding);
   for (const fighter of fighters) fighter.arena = arena;
   // A battle fought among buildings (`arena.terrain`: a town's houses, walls and terraces as solids): a man whose place in
   // the line falls where a house stands musters on the nearest open ground instead (onOpenGround).
@@ -2388,7 +2403,7 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   // Headgear the outfit allows (a crest needs a kabuto; a headset no helmet).
   const props = fighters.flatMap((fighter) => (fighter.body.inputs.accessories ?? []).filter((kind) => headgearOptions(outfitOf(fighter.body.inputs).kind).includes(kind)).map((kind) => ({ kind, owner: fighter.id, attached: true, x: point(fighter.x, P.head), v: [0, 0, 0], spin: [0, 0, 0], turn: [0, 0, 0], resting: false })));
   // (`rules.noStandards`, level mode: no side raises a standard or forms up on a leader.)
-  const standards = rules.noStandards ? {} : raiseStandards(fighters, random);
+  const standards = rules.noStandards ? {} : raiseStandards(fighters, random, inputsOf);
   // `rules`: a level's own (noPins: a man down gets up again; nobody holds him there).
   // Each rider's horse under him (physics/mounted.js).
   const horses = [];
@@ -2545,25 +2560,65 @@ function centreGeneral(fighters, general, order, riding) {
 }
 
 /**
+ * A side's general (sidegeneral.js) at the middle of its rear: SIDE_GENERAL `behind` m behind its rearmost man (its wings of
+ * horse aside), across from its middle, as a general kept back from the press to see and command. Not on a side too small to
+ * have a general, nor one drawn up man by man (a `layout`: each man's place the battle's own, or the player's). Where the
+ * floor ends before that spot, he changes places with the man of his arm nearest it. Off a wing, he is held there no longer.
+ */
+function rearGeneral(fighters, me, order, arena, riding) {
+  const team = fighters.filter((fighter) => fighter.corner === me.corner);
+  if (team.length < WORLD.standard.minSide || order?.layout) return;
+  const others = team.filter((fighter) => fighter !== me);
+  const body = others.filter((fighter) => !fighter.wing);
+  const men = body.length ? body : others;
+  const enemies = fighters.filter((fighter) => fighter.corner !== me.corner);
+  if (!men.length) return;
+  const mean = (list) => list.reduce((sum, fighter) => [sum[0] + fighter.root[0] / list.length, sum[1] + fighter.root[1] / list.length], [0, 0]);
+  const middle = mean(men);
+  const ahead = me.corner === 'red' ? [1, 0] : [-1, 0];
+  const theirs = enemies.length && order?.facing !== 'ahead' ? mean(enemies) : [middle[0] + ahead[0], middle[1] + ahead[1]];
+  const length = Math.hypot(theirs[0] - middle[0], theirs[1] - middle[1]) || 1;
+  const forward = [(theirs[0] - middle[0]) / length, (theirs[1] - middle[1]) / length];
+  const rear = Math.min(...men.map((fighter) => (fighter.root[0] - middle[0]) * forward[0] + (fighter.root[1] - middle[1]) * forward[1]));
+  const back = rear - SIDE_GENERAL.behind - (riding(me.body.inputs) ? SIDE_GENERAL.mounted : 0);
+  const spot = [middle[0] + forward[0] * back, middle[1] + forward[1] * back];
+  const room = [arena.halfX - 0.4, arena.halfZ - 0.4];
+  const inside = [Math.max(-room[0], Math.min(room[0], spot[0])), Math.max(-room[1], Math.min(room[1], spot[1]))];
+  const wing = me.wing;
+  me.wing = undefined;
+  // (Where the floor ends nearer, as far back as it lets him: a pace behind his rear rank at the least, a horse's length more.)
+  const clear = rear - ((inside[0] - middle[0]) * forward[0] + (inside[1] - middle[1]) * forward[1]);
+  if (clear >= SIDE_GENERAL.least + (riding(me.body.inputs) ? SIDE_GENERAL.mounted : 0)) {
+    placeFighter(me, inside[0], inside[1]);
+    return;
+  }
+  // (No room behind his men: the man of his arm nearest the spot gives him his place and takes the general's.)
+  const arm = men.filter((fighter) => riding(fighter.body.inputs) === riding(me.body.inputs));
+  if (!arm.length) {
+    placeFighter(me, inside[0], inside[1]);
+    return;
+  }
+  const near = (fighter) => Math.hypot(fighter.root[0] - spot[0], fighter.root[1] - spot[1]);
+  const partner = arm.reduce((best, fighter) => (near(fighter) < near(best) ? fighter : best));
+  const [mine, theirsAt] = [[...me.root], [...partner.root]];
+  placeFighter(me, theirsAt[0], theirsAt[1]);
+  placeFighter(partner, mine[0], mine[1]);
+  partner.wing = wing;
+}
+
+/**
  * Each side big enough has a leader: one who leads (`inputs.leads`), else
- * the man nearest its middle. Where his
+ * its best-equipped man (sidegeneral.js). Where his
  * faction has a standard, he bears it, in his hands in place of his weapon or
  * worn on his back. Returns { corner: { leader, kind, colour } }.
  */
-function raiseStandards(fighters, random) {
+function raiseStandards(fighters, random, inputsOf = (fighter) => fighter.body.inputs) {
   const standards = {};
   for (const corner of ['red', 'blue']) {
     const team = fighters.filter((fighter) => fighter.corner === corner);
     if (team.length < WORLD.standard.minSide) continue;
-    const middle = [0, 0];
-    for (const fighter of team) {
-      middle[0] += fighter.root[0] / team.length;
-      middle[1] += fighter.root[1] / team.length;
-    }
-    let leader = team[0];
-    for (const fighter of team) if (Math.hypot(fighter.root[0] - middle[0], fighter.root[1] - middle[1]) < Math.hypot(leader.root[0] - middle[0], leader.root[1] - middle[1])) leader = fighter;
-    // One who led in life leads here, and bears the standard (Joan her banner).
-    leader = team.find((fighter) => fighter.body.inputs.leads) ?? leader;
+    // One who led in life leads here, and bears the standard (Joan her banner); else the best equipped (sidegeneral.js).
+    const leader = team[defaultGeneralIndex(team.map(inputsOf))];
     standards[corner] = { leader: leader.id };
   }
   // Each flag in its own colour where both sides have one and they differ; else each side's banner, or its corner's.
