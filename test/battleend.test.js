@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseInputs } from '../src/body.js';
 import { AI, exchangeFear, numbersNerve, thinkAll } from '../src/ai.js';
-import { BATTLE_END, judgeBattle } from '../src/battleend.js';
+import { BATTLE_END, concludeBattle, judgeBattle, momentumOf } from '../src/battleend.js';
 import { createWorld, placeFighter } from '../src/physics.js';
 
 const man = (corner) => ({ inputs: normaliseInputs({ name: 'x', sex: 'male', heightCm: 170, weightKg: 65, age: 28, style: 'spear', outfit: { kind: 'mingGarrison', design: 0 } }), corner });
@@ -17,40 +17,80 @@ function battle(red, blue, rules = {}) {
 }
 const side = (world, corner) => world.fighters.filter((fighter) => fighter.corner === corner);
 
-test('a battle is decided once a side has nobody still fighting for a couple of seconds, not at its last man', () => {
+/** Judged as the battle goes: `seconds` more of world time, a judgment each half second; the last judgment. */
+function judgeFor(world, seconds) {
+  let verdict = null;
+  for (let t = 0; t < seconds; t += 0.5) {
+    world.time += 0.5;
+    verdict = judgeBattle(world);
+  }
+  return verdict;
+}
+
+test('a side with nobody still fighting is defeated after the hold, and the verdict comes only after the defeat stands', () => {
   const world = battle(6, 6);
   assert.equal(judgeBattle(world), null, 'both sides fighting: undecided');
-  // Every blue broken and running (on their feet, in the battle still: the old rule would wait for each).
+  // Every blue broken and running (on their feet, in the battle still).
   for (const fighter of side(world, 'blue')) fighter.panicked = true;
   assert.equal(judgeBattle(world), null, 'just broken: not yet');
-  world.time += BATTLE_END.holdFor + 0.1;
-  const verdict = judgeBattle(world);
-  assert.equal(verdict?.winner, 'red');
-  assert.equal(verdict.how, 'collapsed');
-  // Decided is kept: a runner who rallies does not undo it.
+  judgeFor(world, BATTLE_END.holdFor + 0.5);
+  assert.equal(world.verdict ?? null, null, 'the defeat is not the verdict');
+  assert.deepEqual([world.verdictPending?.winner, world.verdictPending?.how], ['red', 'collapsed']);
+  assert.equal(judgeFor(world, BATTLE_END.confirmFor - 1), null, 'inside the confirmation: still pending');
+  const verdict = judgeFor(world, 1.5);
+  assert.deepEqual([verdict?.winner, verdict?.how], ['red', 'collapsed']);
+  assert.equal(world.verdictPending, null);
+  // Decided is kept: a runner who rallies now does not undo it.
   for (const fighter of side(world, 'blue')) fighter.panicked = false;
-  assert.equal(judgeBattle(world).winner, 'red');
+  assert.equal(judgeFor(world, 5).winner, 'red');
 });
 
-test('a remnant outnumbered three to one is beaten; a rally inside the hold resets it', () => {
-  const world = battle(7, 7);
+test('an early break with nobody down is undone when the runners rally; the defeat may come again for the other side', () => {
+  const world = battle(6, 6);
+  for (const fighter of side(world, 'blue')) fighter.panicked = true;
+  judgeFor(world, BATTLE_END.holdFor + 0.5);
+  assert.equal(world.verdictPending?.winner, 'red');
+  // They rally: back in the fight, the exchange even (nobody down).
+  for (const fighter of side(world, 'blue')) fighter.panicked = false;
+  assert.equal(judgeFor(world, BATTLE_END.confirmFor + 5), null, 'rallied: no verdict');
+  assert.equal(world.verdictPending, null, 'the defeat cleared');
+  assert.equal(world.verdictLog.cleared, 1);
+  // Now red breaks: a reversal.
+  for (const fighter of side(world, 'red')) fighter.panicked = true;
+  judgeFor(world, BATTLE_END.holdFor + 0.5);
+  assert.equal(world.verdictPending?.winner, 'blue');
+  assert.equal(world.verdictLog.reversed, 1);
+  assert.equal(judgeFor(world, BATTLE_END.confirmFor + 1)?.winner, 'blue');
+});
+
+test('a man getting up past the strict remnant does not clear a defeat: the loosened lines are the hysteresis', () => {
+  const world = battle(10, 10);
   const blues = side(world, 'blue');
-  // One blue of seven still fighting (≤ 15%), against seven: decided after the hold.
+  // One blue of ten still fighting (<= 15%), against ten: the defeat after the hold.
   for (const fighter of blues.slice(1)) fighter.state = 'out';
-  judgeBattle(world);
-  world.time += 1;
-  // A second man gets up (two of seven: past the remnant): the clock starts again.
+  judgeFor(world, BATTLE_END.holdFor + 0.5);
+  assert.equal(world.verdictPending?.winner, 'red');
+  // A second man gets up (two of ten: past the remnant, inside the loosened 22%): the defeat stands.
   blues[1].state = 'up';
-  assert.equal(judgeBattle(world), null);
-  blues[1].state = 'out';
-  judgeBattle(world);
-  world.time += BATTLE_END.holdFor - 0.5;
-  assert.equal(judgeBattle(world), null, 'the hold counts from the last collapse');
-  world.time += 1;
-  assert.equal(judgeBattle(world)?.winner, 'red');
+  judgeFor(world, 2);
+  assert.equal(world.verdictPending?.winner, 'red');
+  // Five stand again: rallied, cleared.
+  for (const fighter of blues.slice(2, 5)) fighter.state = 'up';
+  judgeFor(world, 1);
+  assert.equal(world.verdictPending, null);
 });
 
-test('at the time limit the stronger side holds the field; near even, a draw', () => {
+test('the player concludes a standing defeat at once; with none, there is nothing to conclude', () => {
+  const world = battle(6, 6);
+  assert.equal(concludeBattle(world), null);
+  for (const fighter of side(world, 'blue')) fighter.panicked = true;
+  judgeFor(world, BATTLE_END.holdFor + 0.5);
+  const verdict = concludeBattle(world);
+  assert.deepEqual([verdict?.winner, verdict?.concluded], ['red', true]);
+  assert.equal(judgeBattle(world), verdict);
+});
+
+test('at the time limit the side with more momentum holds the field; near even, a draw', () => {
   const even = battle(5, 5);
   even.time = BATTLE_END.timeLimit;
   assert.deepEqual([judgeBattle(even).winner, judgeBattle(even).how], [null, 'time']);
@@ -59,6 +99,16 @@ test('at the time limit the stronger side holds the field; near even, a draw', (
   side(uneven, 'red')[1].panicked = true;
   uneven.time = BATTLE_END.timeLimit;
   assert.equal(judgeBattle(uneven).winner, 'blue');
+  // Near even in strength left, but red has been cut down lately three for one: blue's momentum.
+  const killing = battle(10, 10, { noStandards: true });
+  thinkAll(killing, 0.01);
+  for (const fighter of side(killing, 'red').slice(7)) fighter.state = 'out';
+  for (const fighter of side(killing, 'blue').slice(9)) fighter.state = 'out';
+  thinkAll(killing, 0.01);
+  assert.ok(momentumOf(killing, 'blue') > 0 && momentumOf(killing, 'red') < 0);
+  // (The limit now: the exchange is of the last half-minute, forgotten by five minutes on.)
+  killing.timeLimit = killing.time;
+  assert.equal(judgeBattle(killing).winner, 'blue');
 });
 
 test('a duel and a small fight end only with their last man, as before', () => {
@@ -107,23 +157,22 @@ test('the exchange: a side losing men faster than it kills them fears it, the ot
   assert.ok(exchangeFear(world, red) < AI.exchange.fear * 0.1, `long after: ${exchangeFear(world, red).toFixed(2)}`);
 });
 
-test('a side whose assault is spent is beaten, though more than a remnant still stands', () => {
+test('a side whose assault is spent is defeated, though more than a remnant still stands', () => {
   const world = battle(10, 10);
   const blues = side(world, 'blue');
   // Sized up as they came to the field (what each side came with).
   thinkAll(world, 0.01);
   // Two of ten standing: past the remnant (15%), but a fifth of its strength against all of red's.
   for (const fighter of blues.slice(2)) fighter.state = 'out';
-  judgeBattle(world);
-  world.time += BATTLE_END.holdFor + 0.1;
-  assert.deepEqual([judgeBattle(world)?.winner, judgeBattle(world)?.how], ['red', 'collapsed']);
+  judgeFor(world, BATTLE_END.holdFor + 0.5);
+  assert.equal(world.verdictPending?.winner, 'red');
+  assert.deepEqual([judgeFor(world, BATTLE_END.confirmFor + 0.5)?.winner, world.verdict?.how], ['red', 'collapsed']);
   // Three of ten standing is still a fight.
   const fighting = battle(10, 10);
   thinkAll(fighting, 0.01);
   for (const fighter of side(fighting, 'blue').slice(3)) fighter.state = 'out';
-  judgeBattle(fighting);
-  fighting.time += BATTLE_END.holdFor + 0.1;
-  assert.equal(judgeBattle(fighting), null);
+  judgeFor(fighting, BATTLE_END.holdFor + 0.5);
+  assert.equal(fighting.verdictPending ?? null, null);
 });
 
 test('one broken man running is chased by the few near him, not by the whole army', () => {

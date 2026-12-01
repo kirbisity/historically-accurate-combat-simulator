@@ -25,6 +25,7 @@
 // rest are simulation modules and run here.
 
 import { thinkAll } from './ai.js';
+import { concludeBattle } from './battleend.js';
 import { worldDetailShare } from './detailload.js';
 import { largeBattleOf, tableOn } from './tableduel.js';
 import { armGenerals } from './battlegeneral.js';
@@ -303,6 +304,8 @@ export const SIM_ACTIONS = {
   item: (world, { item }) => useItem(world, item),
   interact: (world) => interact(world),
   respawn: (world) => respawnPlayer(world),
+  // A battle's defeat made its verdict now (battleend.js concludeBattle: the Conclude button).
+  conclude: (world) => concludeBattle(world),
 };
 
 /** Apply one of the player's actions (SIM_ACTIONS) to the world now; what it returns. */

@@ -103,7 +103,7 @@ export const DRAWN_RECORD = {
       ['body.gear.protection', { every: 30 }], ['body.inputs', { skip: ['look'], every: 30 }],
     ],
     horse: ['state', 'fall', 'rider', 'dead', 'lame', 'sunk', 'wounds', 'bleed', 'bloodLost', ['spec', { identity: true }]],
-    world: ['verdict', 'collapseSince', 'generals', 'commanders', 'worksState', 'holdFire', 'commands', 'groupCommands', 'armed', 'over', 'detailShare', ['detailLoad', { every: 8 }], ['stepLoad', { every: 8 }],
+    world: ['verdict', 'verdictPending', 'collapseSince', 'generals', 'commanders', 'worksState', 'holdFire', 'commands', 'groupCommands', 'armed', 'over', 'detailShare', ['detailLoad', { every: 8 }], ['stepLoad', { every: 8 }],
       // The world's machinery, whole when it changes (none of the surveyed battles had any: carried, not yet tried in the
       // battles that have them, docs/drawnrecord.md).
       'fireBy', 'fireSerial', 'nets', 'thrown', 'flame', 'artillery', 'siegeLadders'],

@@ -1416,6 +1416,7 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
   consumeEvents();
   keepHandOff(state.world);
   if (state.world.stage?.level) drainLevel();
+  keepConclude(state.world);
   // Last Stand Squad ends when the hero falls or the squad is down (lastgate.js), not as a battle does.
   if (state.world.lastGate) return lastGateFrame(state.world);
   // Story mode watches its own battle (src/story/storyview.js: his place, its end, a scene) and has no banner.
@@ -1450,6 +1451,22 @@ function tick(seconds, { budget = SIM_BUDGET_MS } = {}) {
     bannerRedraw();
   }
 }
+
+// A battle's defeat called but not yet its verdict (battleend.js verdictPending: it runs on, for a rally, `confirmFor` s):
+// the footer's Conclude battle makes it the verdict now (sim.js 'conclude'), and the summary follows as for any verdict.
+// Gone again if the beaten side rallies, or once the verdict is in.
+function keepConclude(world) {
+  const button = $('#conclude');
+  // (Not behind the menus, nor in the modes that end their own way: story, Last Stand Squad, the tutorials, a stage.)
+  const own = world.lastGate || world.stage || battleTut.active || ['home', 'story', 'intro', 'tutorial'].includes(state.game);
+  const show = Boolean(world.verdictPending && !world.verdict) && !own && state.finishedAt === null;
+  if (button.hidden === show) button.hidden = !show;
+}
+$('#conclude').addEventListener('click', () => {
+  if (!state.world?.verdictPending || state.world.verdict) return;
+  act({ kind: 'conclude' });
+  $('#conclude').hidden = true;
+});
 
 // ---- Battle Mode: the man played falls, and wakes as another (the user's call, 2026-11-28) -------------------------------
 // His death is seen for `faint` s with no input, the picture closing in as in a faint (the overdraft's .fade, eased to

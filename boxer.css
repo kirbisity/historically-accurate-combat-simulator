@@ -935,6 +935,9 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
 }
 /* The footer's fixed three (Menu, Pause, Restart) always finger-sized. */
 #open-menu, #pause, #restart { min-height: 44px; min-width: 64px; }
+/* Conclude battle (main.js keepConclude): only while a battle's defeat stands, gold, the footer's one word button on a phone. */
+#conclude { min-height: 44px; padding-inline: 16px; white-space: nowrap; flex: none; }
+#conclude[hidden] { display: none !important; }
 .screen-head .back, .side-pick .back { min-height: 44px; padding: 8px 16px; font-size: 15px; }
 .side-pick .side-back { position: absolute; background: var(--panel-solid); left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 .side-pick .side em { font: 500 11px var(--mono); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }

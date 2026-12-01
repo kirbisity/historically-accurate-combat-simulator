@@ -4,26 +4,49 @@
 // was never fought to the last man: it was over when one side's fighting
 // strength had gone, its last few broken, running, crawling off or standing
 // alone among the enemy; the winners were left in possession of the field,
-// chasing, plundering, taking prisoners. So a battle is decided when
-// - the losing side has no man still fighting (ai.js stillFighting: all down,
-//   out, broken and running, crawling off or fled), or what it has left is a
-//   remnant (`remnant` of its men or fewer) outnumbered `outnumbered` to one by
-//   strength (strengthOf), held for `holdFor` s (a man knocked down who gets
-//   up, or a runner who rallies inside that, and it is not over yet); after
-//   that a runner who comes back changes nothing: the battle has been lost;
-// - or its assault is spent: what it has still fighting is `spent` of the
-//   strength it came with or less, and the enemy has `spentOutnumbered` times
-//   that; the few still standing could not carry it again (the same hold);
-// - or, at `timeLimit` s of battle, whichever side has the more fighting
-//   strength holds the field; within `drawWithin` of even (a ratio), a draw:
-//   both sides drew off (an afternoon of fighting with neither side broken
-//   ended at dusk, each claiming it). A battle with a long approach (its world's `timeLimit`) has the walk on top.
-// Decided, the battle goes on (main.js: the player still has his man, the
-// winners still chase): the decision is kept on the world (world.verdict),
-// never taken back. The level tool (tools/levels.js) ends its battles by the
-// same rule, so its measurements and the game agree.
+// chasing, plundering, taking prisoners. But a side that broke was not beaten
+// the moment it broke: runners rallied behind a hedge, a reserve came up, the
+// winners scattered to plunder and were caught (and a battle called the moment
+// the first line ran ended with hardly a man dead on either side, when the
+// killing, and the turning, came after). So a battle is decided in two steps.
+//
+// 1. The defeat (provisional: world.verdictPending, { winner, loser, how, time }). A side is collapsing when
+// - it has no man still fighting (ai.js stillFighting: all down, out, broken and running, crawling off or fled),
+//   or what it has left is a remnant (`remnant` of its men or fewer) outnumbered `outnumbered` to one by strength
+//   (strengthOf);
+// - or its assault is spent: what it has still fighting is `spent` of the strength it came with or less, and the
+//   enemy has `spentOutnumbered` times that;
+// held for `holdFor` s (a man knocked down who gets up inside that, and it has not happened). That is the defeat:
+// the player may now conclude the battle (main.js: the Conclude button, concludeBattle), but it is not over.
+//
+// 2. The verdict (final: world.verdict). The defeat stands while the beaten side stays beaten: still collapsing by
+// the same tests with every threshold loosened by `rally` (half as much again: the remnant 22% of its men, against
+// two to one; spent at 37% of its strength, against 1.33 to one), or its momentum (below) still `against` it by
+// more than two to one. A defeat that stands for `confirmFor` s becomes the verdict, never taken back after. A side
+// that comes back past those loosened lines, with the momentum no longer clearly against it, has rallied: the defeat
+// is cleared (the loosened lines are the hysteresis: a man getting up and going down again does not flicker it), and a
+// defeat may come again later, for either side (a reversal). Broken men who rally count as fighting again (they are
+// stillFighting), so an early break with hardly a man down, its exchange near even, is easily undone.
+//
+// Momentum (momentumOf): who is winning, as one number per side, a log ratio (0 even; ln 2 two to one): how the
+// killing has gone lately (the exchange: each side's men gone down by worth, forgotten with ai.js AI.exchange's
+// half-life of 30 s; ai.js keepSides, the same measure the men feel as exchangeFear), weighted `exchangeWeight`,
+// plus the fighting strength each side still has on the field (strengthOf over the men stillFighting). Lately and
+// now: a side cut down two to one over the last half-minute with even strength left is losing as surely as one that
+// has half the strength left and is trading evenly. Each side's sum has `prior` average men added (one man down is no
+// trend; a side with nobody standing is not infinitely beaten).
+//
+// 3. The time limit, against a fight that goes on for ever: at `timeLimit` s of battle (a battle with a long approach,
+// its world's `timeLimit`, has the walk on top), a standing defeat is the verdict; else the side with the more
+// momentum holds the field; within `drawWithin` of even (a ratio), a draw: both sides drew off (an afternoon of
+// fighting with neither side broken ended at dusk, each claiming it).
+//
+// Decided, the battle goes on (main.js: the player still has his man, the winners still chase): the verdict is kept
+// on the world (world.verdict). The tools (tools/battlesim.js, tools/levels.js, tools/storymeasure.js) end their
+// battles by the final verdict, so their measurements and the game agree; world.verdictLog counts the defeats set,
+// cleared and reversed.
 
-import { stillFighting, strengthOf } from './ai.js';
+import { AI, stillFighting, strengthOf } from './ai.js';
 import { boutWinner } from './physics.js';
 
 export const BATTLE_END = {
@@ -37,12 +60,22 @@ export const BATTLE_END = {
   spent: 0.25,
   // …against at least this many times its strength.
   spentOutnumbered: 2,
-  // How long the collapse must hold (s): long enough to see that the last man down stays down, and for the winners to
-  // ride down some of the routed before it is called (the battle never runs on past its time limit).
+  // How long the collapse must hold (s) to be the defeat: long enough to see that the last man down stays down.
   holdFor: 6,
-  // The battle's length (s of battle time): five minutes, and whoever has more fight left holds the field.
+  // How long the defeat must stand (s) to be the verdict: time for the runners to rally or be ridden down, a reserve to
+  // come up, the winners to scatter and be caught (the user's call, 2026-12-01: 10 to 20 s).
+  confirmFor: 15,
+  // A defeat stands while the side is still collapsing by the thresholds loosened this much (the hysteresis)…
+  rally: 1.5,
+  // …or while its momentum is against it past this log ratio (ln 2: two to one).
+  against: Math.log(2),
+  // Momentum: the recent exchange's weight beside the fighting strength left (each a log ratio).
+  exchangeWeight: 1,
+  // Average men added to each side's recent loss and to its strength (no ratio from nothing).
+  prior: 2,
+  // The battle's length (s of battle time): five minutes, and whoever has more momentum holds the field.
   timeLimit: 300,
-  // At the time limit, strengths within this ratio of each other are a draw.
+  // At the time limit, momentum within this ratio of even is a draw.
   drawWithin: 1.25,
 };
 
@@ -64,38 +97,103 @@ function sideFighting(world, corner) {
   return { men: men.length, fighting: fighting.length, worth, strength: fighting.reduce((sum, fighter) => sum + strengthOf(fighter), 0) };
 }
 
-/** Whether `corner` has collapsed against `other` (BATTLE_END): nobody still fighting, a remnant outnumbered, or its assault spent. */
-function sideCollapsed(mine, theirs) {
+/**
+ * Whether `mine` is collapsing against `theirs` (BATTLE_END): nobody still fighting, a remnant outnumbered, or its assault
+ * spent; `slack` (1, or `rally` for whether a defeat still stands) loosens every threshold.
+ */
+function sideCollapsed(mine, theirs, slack = 1) {
+  const spec = BATTLE_END;
   if (mine.fighting === 0) return true;
-  if (mine.fighting <= BATTLE_END.remnant * mine.men && theirs.strength >= BATTLE_END.outnumbered * mine.strength) return true;
-  return mine.strength <= BATTLE_END.spent * mine.worth && theirs.strength >= BATTLE_END.spentOutnumbered * mine.strength;
+  if (mine.fighting <= spec.remnant * slack * mine.men && theirs.strength >= (spec.outnumbered / slack) * mine.strength) return true;
+  return mine.strength <= spec.spent * slack * mine.worth && theirs.strength >= (spec.spentOutnumbered / slack) * mine.strength;
 }
 
 /**
- * The verdict, judged now and kept (world.verdict): { winner: 'red' | 'blue' |
- * null (a draw), how: 'last' (the other side all out), 'collapsed', 'time',
- * time }, or null while undecided. Call it as the battle goes (each frame or
- * each step: the hold is timed by world.time). A duel or a small fight: the
- * last-man rule alone (boutWinner), as before.
+ * Momentum (BATTLE_END): `corner`'s over the other's as a log ratio (0 even, ln 2 two to one in its favour): the recent
+ * exchange (ai.js keepSides recentDown, the other's loss over its own, faded to now) weighted `exchangeWeight`, plus its
+ * fighting strength over theirs. `sides` from sideFighting, or reckoned now.
+ */
+export function momentumOf(world, corner, sides = null) {
+  const spec = BATTLE_END;
+  const other = foeCorner(corner);
+  sides ??= { [corner]: sideFighting(world, corner), [other]: sideFighting(world, other) };
+  const average = (sides[corner].worth / Math.max(1, sides[corner].men) + sides[other].worth / Math.max(1, sides[other].men)) / 2 || 1;
+  const prior = spec.prior * average;
+  // (Faded from the last think's look to now, as keepSides fades it.)
+  const recent = (side) => (side?.recentDown ?? 0) * 0.5 ** (Math.max(0, world.time - (side?.downAt ?? world.time)) / AI.exchange.halfLife);
+  const exchange = Math.log((recent(world.sides?.[other]) + prior) / (recent(world.sides?.[corner]) + prior));
+  const strength = Math.log((sides[corner].strength + prior) / (sides[other].strength + prior));
+  return spec.exchangeWeight * exchange + strength;
+}
+
+/** The verdict made final from a defeat (or a time-limit call): kept on the world. */
+function settle(world, verdict) {
+  world.verdictPending = null;
+  return (world.verdict = { ...verdict, time: world.time });
+}
+
+/** The count of defeats set, cleared and reversed (world.verdictLog), made on first use. */
+const logOf = (world) => (world.verdictLog ??= { set: 0, cleared: 0, reversed: 0, lastLoser: null });
+
+/**
+ * The verdict, judged now and kept (world.verdict): { winner: 'red' | 'blue' | null (a draw), how: 'last' (the other side
+ * all out), 'collapsed', 'time', time, since (when the defeat was first called) }, or null while undecided. A battle's
+ * defeat before its verdict is world.verdictPending (the same shape, the time it was called), or null. Call it as the
+ * battle goes (each frame or each step: the holds are timed by world.time). A duel or a small fight: the last-man rule
+ * alone (boutWinner), as before.
  */
 export function judgeBattle(world) {
   if (world.verdict) return world.verdict;
-  const last = boutWinner(world);
-  if (last) return (world.verdict = { winner: last, how: 'last', time: world.time });
-  if (!isBattle(world)) return null;
+  const battle = isBattle(world);
+  if (!battle) {
+    const last = boutWinner(world);
+    return last ? settle(world, { winner: last, how: 'last', since: world.time }) : null;
+  }
+  const spec = BATTLE_END;
   const sides = { red: sideFighting(world, 'red'), blue: sideFighting(world, 'blue') };
   const since = (world.collapseSince ??= { red: null, blue: null });
   for (const corner of BATTLE_CORNERS) {
     const down = sideCollapsed(sides[corner], sides[foeCorner(corner)]);
     since[corner] = down ? since[corner] ?? world.time : null;
   }
-  // Both gone at once (the last two killing each other): the one that went first lost.
-  const lost = BATTLE_CORNERS.filter((corner) => since[corner] !== null && world.time - since[corner] >= BATTLE_END.holdFor).sort((a, b) => since[a] - since[b])[0];
-  if (lost) return (world.verdict = { winner: foeCorner(lost), how: 'collapsed', time: world.time });
-  if (world.time >= (world.timeLimit ?? BATTLE_END.timeLimit)) {
-    const [red, blue] = [sides.red.strength, sides.blue.strength];
-    const even = Math.max(red, blue) <= BATTLE_END.drawWithin * Math.min(red, blue);
-    return (world.verdict = { winner: even ? null : red > blue ? 'red' : 'blue', how: 'time', time: world.time });
+  const log = logOf(world);
+  // A defeat standing: still beaten (the loosened lines), or the momentum still against it; else rallied, and cleared.
+  let pending = world.verdictPending ?? null;
+  if (pending) {
+    const beaten = sideCollapsed(sides[pending.loser], sides[pending.winner], spec.rally) || momentumOf(world, pending.loser, sides) < -spec.against;
+    if (!beaten) {
+      log.cleared += 1;
+      pending = world.verdictPending = null;
+    }
+  }
+  if (!pending) {
+    // Both gone at once (the last two killing each other): the one that went first lost.
+    const lost = BATTLE_CORNERS.filter((corner) => since[corner] !== null && world.time - since[corner] >= spec.holdFor).sort((a, b) => since[a] - since[b])[0];
+    if (lost) {
+      log.set += 1;
+      if (log.lastLoser && log.lastLoser !== lost) log.reversed += 1;
+      log.lastLoser = lost;
+      pending = world.verdictPending = { winner: foeCorner(lost), loser: lost, how: 'collapsed', time: world.time };
+    }
+  }
+  const howOf = (winner) => (boutWinner(world) === winner ? 'last' : 'collapsed');
+  if (pending && world.time - pending.time >= spec.confirmFor) return settle(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
+  if (world.time >= (world.timeLimit ?? spec.timeLimit)) {
+    if (pending) return settle(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
+    const red = momentumOf(world, 'red', sides);
+    const even = Math.abs(red) <= Math.log(spec.drawWithin);
+    return settle(world, { winner: even ? null : red > 0 ? 'red' : 'blue', how: 'time', since: world.time });
   }
   return null;
+}
+
+/**
+ * The player's call (main.js, the Conclude button; sim.js's 'conclude' action): a defeat standing (world.verdictPending)
+ * made the verdict now, without waiting out its `confirmFor`. Nothing without one. The verdict, or null.
+ */
+export function concludeBattle(world) {
+  if (world.verdict) return world.verdict;
+  const pending = world.verdictPending;
+  if (!pending) return null;
+  return settle(world, { winner: pending.winner, how: boutWinner(world) === pending.winner ? 'last' : 'collapsed', since: pending.time, concluded: true });
 }

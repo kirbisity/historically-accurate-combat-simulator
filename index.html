@@ -181,6 +181,8 @@ try {
     <div class="seg fu-pick" id="fightui-pick" role="group" aria-label="Controls" data-i18n-aria="page.controls"><span class="fu-pick-label" data-i18n="page.controls">Controls</span><button type="button" data-value="target" data-i18n="page.controlsBody">Body</button><button type="button" data-value="buttons" data-i18n="page.controlsButtons">Buttons</button><button type="button" class="fu-pick-key" aria-label="Colours of the blows" aria-expanded="false" title="Colours of the blows" data-icon="palette" data-i18n-aria="page.blowColours" data-i18n-title="page.blowColours"></button></div>
     <button id="pause" data-i18n="fight.pause">Pause</button>
     <button id="restart" data-i18n="fight.restart">Restart</button>
+    <!-- A battle's defeat called (battleend.js verdictPending): the player may end it here, or let it run on to its verdict. -->
+    <button type="button" id="conclude" class="primary" title="The enemy is beaten: end the battle now. Left alone, it runs on a while for a rally" data-i18n="fight.conclude" data-i18n-title="fight.concludeTitle" hidden>Conclude battle</button>
     <!-- The language (src/i18n.js): one tap flips English and 中文, live, kept in this browser. -->
     <button type="button" id="lang-switch" class="lang-switch" lang="zh-CN">中文</button>
   </footer>

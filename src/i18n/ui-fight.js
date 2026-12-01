@@ -92,6 +92,8 @@ export const UI_FIGHT = {
   'fight.rings.hide': { en: 'Hide side rings', zh: '隐藏阵营圈' },
   'fight.play': { en: 'Play', zh: '继续' },
   'fight.restart': { en: 'Restart', zh: '重来' },
+  'fight.conclude': { en: 'Conclude battle', zh: '结束战斗' },
+  'fight.concludeTitle': { en: 'A side is beaten: end the battle now. Left alone, it runs on a while in case they rally', zh: '一方已败：现在结束战斗。不结束的话，战斗还会继续一会儿，看败方能否重整' },
   'fight.lastRest': { en: 'Last rest', zh: '回歇脚处' },
   'fight.lastRestTitle': { en: 'Begin again from the last rest you reached', zh: '从你到过的最后一个歇脚处重来' },
   'fight.nextBout': { en: 'Next bout', zh: '下一场' },

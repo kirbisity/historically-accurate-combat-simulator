@@ -35,14 +35,15 @@ export function levelBattle(key, { seed = 1, seconds = 180, step = 0.1 } = {}) {
   const entries = ['red', 'blue'].flatMap((corner) => sides[corner].map((inputs) => ({ inputs: normaliseInputs(structuredClone(inputs)), corner })));
   const world = createWorld(entries, { seed, arena: level.arena, rules: level.rules, formation: level.formation });
   let elapsed = 0;
-  // Ended as the game ends it (battleend.js): decided when a side's fighting strength has gone, or at the time limit.
+  // Ended as the game ends it (battleend.js): at the final verdict (a defeat that stood its confirmFor), or the time limit;
+  // a defeat still pending (world.verdictPending) is not the end.
   while (elapsed < seconds && !judgeBattle(world)) {
     advance(world, step, (current, dt) => thinkAll(current, dt));
     elapsed += step;
   }
   // Counted as the end-of-battle summary counts them (battletally.js), so the two agree.
   const tally = battleTally(world);
-  return { key, seed, seconds: elapsed, winner: judgeBattle(world)?.winner ?? null, how: world.verdict?.how ?? null, ...tally };
+  return { key, seed, seconds: elapsed, winner: judgeBattle(world)?.winner ?? null, how: world.verdict?.how ?? null, defeats: { ...(world.verdictLog ?? {}) }, ...tally };
 }
 
 /** A level over `seeds` seeds from `firstSeed`: the battles, and each side's average. */

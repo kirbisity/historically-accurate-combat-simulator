@@ -1,5 +1,6 @@
 // A historical battle (scenarios.js, by key) fought headless over seeds, every man AI-driven: who won, each side's dead
-// (and of a kit's men, `--kit`), the exchange (the other side's dead per one of this side's), and when it was decided.
+// (and of a kit's men, `--kit`), the exchange (the other side's dead per one of this side's), and when it was decided (the
+// final verdict, battleend.js: a defeat that stood; the defeats called before it and cleared or reversed are counted too).
 // Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds=240] [--kit=ironMan] [--foot] (`--foot`: the
 // battle's line alone, without its wings of horse).
 import { thinkAll } from '../src/ai.js';
@@ -22,8 +23,10 @@ export function fightBattle(key, { seed = 1, seconds = 240, step = 0.1, kit = nu
   while (time < seconds && !(decided !== null && time > decided + CHASE)) {
     advance(world, step, (current, dt) => thinkAll(current, dt));
     time += step;
+    // (judgeBattle returns only the final verdict: a pending defeat, world.verdictPending, is not decided.)
     if (decided === null && judgeBattle(world)) decided = time;
   }
+  const { set = 0, cleared = 0, reversed = 0 } = world.verdictLog ?? {};
   const deaths = new Set(world.events.filter((event) => DEATHS.has(event.kind) || (event.kind === 'severed' && event.joint === 'neck')).map((event) => event.fighter));
   const dead = (fighter) => deaths.has(fighter.id) || (fighter.state === 'out' && !fighter.fled);
   const sides = {};
@@ -60,7 +63,7 @@ export function fightBattle(key, { seed = 1, seconds = 240, step = 0.1, kit = nu
       own.killedBy[how] = (own.killedBy[how] ?? 0) + 1;
     }
   }
-  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, sides, kits };
+  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits };
 }
 
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
@@ -72,7 +75,8 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
     const result = fightBattle(key, { seed, seconds: Number(seconds), kit: flags.kit ?? null, foot: Boolean(flags.foot) });
     results.push(result);
     const line = ['red', 'blue'].map((corner) => `${corner} ${result.sides[corner].dead}/${result.sides[corner].men}${flags.kit && result.sides[corner].kit.men ? ` (${flags.kit} ${result.sides[corner].kit.dead}/${result.sides[corner].kit.men})` : ''}`).join(' · ');
-    console.log(`seed ${seed}: ${result.winner ?? 'none'} won at ${result.decided ?? '-'} s · ${line}`);
+    const defeats = result.provisional.set ? ` · defeats ${result.provisional.set} (cleared ${result.provisional.cleared}, reversed ${result.provisional.reversed})` : '';
+    console.log(`seed ${seed}: ${result.winner ?? 'none'} won at ${result.decided ?? '-'} s · ${line}${defeats}`);
   }
   if (flags.detail) {
     const total = {};
@@ -90,4 +94,6 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const red = sum('red', 'dead');
   const blue = sum('blue', 'dead');
   console.log(`${key}: red won ${results.filter((result) => result.winner === 'red').length}, blue won ${results.filter((result) => result.winner === 'blue').length} of ${results.length}; dead red ${red}, blue ${blue}; blue dead per red dead ${(blue / Math.max(1, red)).toFixed(2)}`);
+  const defeats = (field) => results.reduce((total, result) => total + result.provisional[field], 0);
+  console.log(`  undecided ${results.filter((result) => result.decided === null).length}; defeats called ${defeats('set')}, cleared ${defeats('cleared')} (rallied), reversed ${defeats('reversed')}`);
 }
