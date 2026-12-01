@@ -581,8 +581,22 @@ export function romanHorseman(random = Math.random, style = 'longsword') {
  */
 export function hanHorseman(random = Math.random, style = 'dao') {
   const base = drilledSoldier(PRESETS.hanCrossbow, random);
-  const name = `${pickOne(['Li', 'Zhao', 'Han', 'Gongsun', 'Lu', 'Cheng', 'Su', 'Wei'], random)} ${pickOne(['Guang', 'Qing', 'Chong', 'Ping', 'Gan', 'Jian', 'Bo', 'Xiang'], random)}`;
-  return normaliseInputs({ ...base, name, style, outfit: { kind: 'hanCavalry', design: 0 }, accessories: [], mounted: true });
+  return normaliseInputs({ ...base, name: hanName(random), style, outfit: { kind: 'hanCavalry', design: 0 }, accessories: [], mounted: true });
+}
+
+/**
+ * A Han dao-and-shield man of the foot (刀盾手): the crossbowmen's iron lamellar and helmet, the ring-pommel dao and the tall
+ * lacquered shield; he stood in the front of the line before the crossbows (Chao Cuo's memorial of 169 BC pairs the
+ * crossbow's volley with the sword-and-shield men's close fighting).
+ */
+export function hanShieldman(random = Math.random) {
+  const base = drilledSoldier(PRESETS.hanCrossbow, random);
+  return normaliseInputs({ ...base, name: hanName(random), style: 'hanDaoShield' });
+}
+
+/** A Han soldier's name. */
+function hanName(random) {
+  return `${pickOne(['Li', 'Zhao', 'Han', 'Gongsun', 'Lu', 'Cheng', 'Su', 'Wei'], random)} ${pickOne(['Guang', 'Qing', 'Chong', 'Ping', 'Gan', 'Jian', 'Bo', 'Xiang'], random)}`;
 }
 
 /** A noble knight in full plate, named for his rank and house, with a long sword or a war hammer. */

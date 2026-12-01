@@ -9,7 +9,7 @@ import { createWorld, seededRandom } from './physics.js';
 import { STYLES } from './moves.js';
 import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
-import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
+import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, qingGeneral, qingMan } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
@@ -602,13 +602,23 @@ function hollowSquare({ sides, spacing }) {
 // at a hundred paces), sent his horse out against the Xiongnu's, fought until
 // dusk and a sandstorm, and sent wings round both flanks: the chanyu broke away
 // north with a few hundred, and the Han took or killed nineteen thousand
-// (Shiji 111). Here: Wei Qing's crossbowmen in iron lamellar, drawn up at the
-// floor's end (no wagons are drawn: the Han stand on the open Gobi), and his
-// horse on both flanks, sabre, spear and bow; against the Xiongnu, every man
-// of them a horse archer in felt and leather, a few with the spear.
+// (Shiji 111). Wei Qing's own column met the chanyu's main body; Huo Qubing's,
+// all horse, rode further east. Here: Wei Qing's foot at the floor's end (no
+// wagons are drawn: the Han stand on the open Gobi), a front of dao-and-shield
+// men in iron lamellar with the crossbowmen in the intervals behind them,
+// shooting through the gaps between the shields; on both flanks his horse, the
+// armoured lancers with the long spear first, then sabre and bow; against them
+// the Xiongnu, every man of them a horse archer in felt and leather, a few with
+// the spear.
 const MOBEI = {
-  crossbow: 23,
-  horse: { dao: 4, spear: 4, steppeBow: 3 },
+  // The foot: a front of shields, each before a gap in the crossbowmen's rank one row behind (checkered, so every
+  // crossbow has a lane between the shields), `interval` m from man to man in each rank.
+  shield: 9,
+  crossbow: 10,
+  interval: 1.9,
+  // The horse, nearly half the side (Mobei was fought by cavalry armies): the lancers in the wings' front ranks.
+  lancer: 8,
+  horse: { dao: 3, steppeBow: 4 },
   xiongnu: { steppeBow: 32, spear: 3 },
   arena: { halfX: 60, halfZ: 38 },
   // The crossbowmen's front this far (m) from the middle, ten to a rank; the Xiongnu's first riders this far on the other side.
@@ -729,7 +739,11 @@ export const ARMIES = {
     label: 'The Han army',
     ranks: {
       crossbow: { label: 'Crossbowman', kinds: ['hanSoldier'], styles: ['nu'], make: (random) => drilledSoldier(PRESETS.hanCrossbow, random) },
+      // The dao-and-shield men who stood before the crossbows (cast.js hanShieldman).
+      shield: { label: 'Shield bearer', kinds: ['hanSoldier'], styles: ['hanDaoShield'], make: (random) => hanShieldman(random) },
       horse: { label: 'Han horse', kinds: ['hanCavalry'], mounted: true, styles: ['dao', 'spear', 'steppeBow'], make: (random, style) => hanHorseman(random, style) },
+      // The armoured horse with the long spear (STYLES.hanLance), driven home at the gallop.
+      lancer: { label: 'Armoured lancer', kinds: ['hanCavalry'], mounted: true, styles: ['hanLance'], make: (random) => hanHorseman(random, 'hanLance') },
     },
   },
   lords: {
@@ -1394,22 +1408,27 @@ export const SCENARIOS = {
   mobei: {
     title: 'Mobei',
     place: 'North of the Gobi · 119 BC',
-    blurb: { en: "Wei Qing has crossed the desert to the chanyu's own ground. Twenty-three Han crossbowmen in iron lamellar stand at the edge of the plain, his horse — sabre, spear and bow — on both flanks; against them come thirty-five Xiongnu, every man a horse archer in felt and leather, riding in to shoot and wheeling away.", zh: '卫青穿过大漠，打到了单于的家门口。二十三名汉军弩手身披铁札甲，列在平原边上，两翼是刀、枪、弓骑；迎面来的是三十五个匈奴人，个个是穿毡裹皮的骑射手，冲上来放一轮箭，拨马就走。' },
+    blurb: { en: "Wei Qing has crossed the desert to the chanyu's own ground. His foot stand at the edge of the plain, nine dao-and-shield men in iron lamellar before ten crossbowmen who shoot through the gaps between the shields; on both flanks his horse, armoured lancers with the long spear in front, sabre and bow behind; against them come thirty-five Xiongnu, every man a horse archer in felt and leather, riding in to shoot and wheeling away.", zh: '卫青穿过大漠，打到了单于的家门口。他的步兵列在平原边上：九名身披铁札甲的刀盾手在前，十名弩手在后，从盾牌之间的空隙放弩；两翼是他的骑兵，持长矛的甲骑在前，刀骑、弓骑在后；迎面来的是三十五个匈奴人，个个是穿毡裹皮的骑射手，冲上来放一轮箭，拨马就走。' },
     scene: 'mobei',
     arena: MOBEI.arena,
     spread: 1,
     camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
-    roster: { en: 'Twenty-three Han crossbowmen and eleven horse · thirty-five Xiongnu horsemen', zh: '汉军弩手二十三人、骑兵十一人 · 匈奴骑兵三十五人' },
-    // The crossbowmen ten to a rank at the floor's end, the horse on both flanks; the Xiongnu a loose mass of riders.
+    roster: { en: 'Nine Han shield bearers, ten crossbowmen and fifteen horse · thirty-five Xiongnu horsemen', zh: '汉军刀盾手九人、弩手十人、骑兵十五人 · 匈奴骑兵三十五人' },
+    // The shields in front, the crossbowmen in the intervals behind them (`layout`), the horse on both flanks; the Xiongnu a loose mass of riders.
     formation: {
-      red: { front: MOBEI.hanFront, facing: 'ahead', spacing: LEGION.ranks.spacing, rowSpacing: LEGION.ranks.rowSpacing, perRow: LEGION.ranks.perRow, wings: { back: 0 } },
+      red: {
+        front: MOBEI.hanFront, facing: 'ahead', wings: { back: 0 },
+        layout: [...block(MOBEI.shield, { perRow: MOBEI.shield, spacing: MOBEI.interval, rowSpacing: LEGION.ranks.rowSpacing }), ...block(MOBEI.crossbow, { back: LEGION.ranks.rowSpacing, perRow: MOBEI.crossbow, spacing: MOBEI.interval, rowSpacing: LEGION.ranks.rowSpacing })],
+      },
       blue: { front: MOBEI.xiongnuFront, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose },
     },
     cast: (random) => {
-      const crossbowmen = Array.from({ length: MOBEI.crossbow }, (_, index) => drilledSoldier(PRESETS.hanCrossbow, random, index === Math.floor(LEGION.ranks.perRow / 2) ? { name: 'Wei Qing' } : {}));
+      const shields = Array.from({ length: MOBEI.shield }, () => hanShieldman(random));
+      const crossbowmen = Array.from({ length: MOBEI.crossbow }, (_, index) => drilledSoldier(PRESETS.hanCrossbow, random, index === Math.floor(MOBEI.crossbow / 2) ? { name: 'Wei Qing' } : {}));
+      const lancers = Array.from({ length: MOBEI.lancer }, () => hanHorseman(random, 'hanLance'));
       const xiongnu = company(MOBEI.xiongnu, (style) => xiongnuRider(random, style));
       xiongnu[0] = { ...xiongnu[0], name: 'Yizhixie' };
-      return { red: [...crossbowmen, ...company(MOBEI.horse, (style) => hanHorseman(random, style))], blue: xiongnu };
+      return { red: [...shields, ...crossbowmen, ...lancers, ...company(MOBEI.horse, (style) => hanHorseman(random, style))], blue: xiongnu };
     },
     armies: { red: ['han'], blue: ['xiongnu'] },
     fighters: [],
