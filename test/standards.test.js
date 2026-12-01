@@ -11,6 +11,7 @@ import { advance, boutWinner, breakJoint, createWorld, dropWeapon, inFight, star
 import { FACTIONS } from '../src/outfits.js';
 import { WEAPONS } from '../src/weapons.js';
 import { scenarioWorld } from '../src/scenarios.js';
+import { defaultGeneralIndex } from '../src/sidegeneral.js';
 
 const think = (world, dt) => thinkAll(world, dt);
 const duel = (red, blue) => createWorld([{ inputs: structuredClone(PRESETS[red]), corner: 'red' }, { inputs: structuredClone(PRESETS[blue]), corner: 'blue' }], { seed: 3 });
@@ -22,14 +23,12 @@ test('every faction standard is a weapon with a flag, borne as its style', () =>
   }
 });
 
-test('a big side\'s leader is the man nearest its middle, and bears its standard', () => {
+test('a big side\'s leader is its general (sidegeneral.js: the best equipped), and bears its standard', () => {
   const world = scenarioWorld('rhodes', 1);
   for (const corner of ['red', 'blue']) {
     const { leader, kind } = world.standards[corner];
     const team = world.fighters.filter((fighter) => fighter.corner === corner);
-    const middle = team.reduce((sum, fighter) => [sum[0] + fighter.root[0] / team.length, sum[1] + fighter.root[1] / team.length], [0, 0]);
-    const distance = (fighter) => Math.hypot(fighter.root[0] - middle[0], fighter.root[1] - middle[1]);
-    assert.equal(distance(world.fighters[leader]), Math.min(...team.map(distance)));
+    assert.equal(leader, team[defaultGeneralIndex(team.map((fighter) => fighter.body.inputs))].id);
     assert.equal(world.fighters[leader].weapon.kind, kind);
   }
   assert.deepEqual([world.standards.red.kind, world.standards.blue.kind], ['banner', 'sancak']);
@@ -47,8 +46,8 @@ test('a horse archer leading horse archers keeps his bow and wears the tug; a le
   const chanyu = mobei.fighters[mobei.standards.blue.leader];
   assert.ok(chanyu.mount && chanyu.weapon?.spec.bow, 'the chanyu rides with his bow');
   assert.equal(chanyu.wornStandard.kind, 'tug');
-  const catalaunian = scenarioWorld('catalaunian', 1);
-  assert.equal(catalaunian.fighters[catalaunian.standards.blue.leader].weapon.kind, 'banner');
+  const rhodes = scenarioWorld('rhodes', 1);
+  assert.equal(rhodes.fighters[rhodes.standards.red.leader].weapon.kind, 'banner');
 });
 
 test('the general of a side of horse archers does not ride out ahead of his men into the enemy', () => {
