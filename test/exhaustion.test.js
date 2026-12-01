@@ -61,6 +61,29 @@ test('only the man played, or one driving himself (`overdraw`), goes past empty;
   assert.equal(man.state, 'down', 'fainted');
 });
 
+test('under fire, a spent man drives himself past his breath only for a push it will carry him through: far off across the mud he trudges, near he drives on', () => {
+  const world = scenarioWorld('agincourt', 1);
+  const knights = world.fighters.filter((fighter) => fighter.corner === 'red' && !fighter.mount && fighter.body.inputs.outfit?.kind === 'knight');
+  const shot = () => { world.underFire = { red: world.time }; };
+  for (let step = 0; step < 5; step += 1) {
+    shot();
+    advance(world, 0.1, (current, dt) => thinkAll(current, dt));
+  }
+  const far = knights.filter((fighter) => fighter.state === 'up' && fighter.mired?.sunk > 0);
+  assert.ok(far.length > 5, 'knights standing in the plough');
+  assert.ok(far.every((fighter) => !fighter.overdraw), 'forty metres of plough is more than the overdraft carries a man in plate');
+  assert.ok(far.every((fighter) => fighter.stamina >= 0), 'none in the overdraft');
+  const man = far[0];
+  const archer = world.fighters.find((fighter) => fighter.corner === 'blue' && fighter.state === 'up');
+  const dx = man.x[0] - (archer.x[0] - 3);
+  for (let index = 0; index < man.x.length; index += 3) man.x[index] -= dx;
+  man.root[0] -= dx;
+  man.focus = archer.id;
+  shot();
+  advance(world, 0.1, (current, dt) => thinkAll(current, dt));
+  assert.ok(man.overdraw, 'a few metres short of his man, he drives himself on');
+});
+
 test('a man whose weapon cannot hurt his man lets it fall and wrestles; the AI does so against plate', () => {
   const world = createWorld([{ ...structuredClone(PRESETS.contender), sex: 'male', style: 'shortSword' }, structuredClone(PRESETS.knight)], { seed: 2 });
   const [man, knight] = world.fighters;
