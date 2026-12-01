@@ -140,6 +140,55 @@ queuing ticks:
 | structured clone of a tick's discrete data | 0.12 |
 | discrete data per tick | ~4.6 KB JSON |
 
+## Measured (phase D, 2026-11-30; tools/mobilebench.mjs, phone = 844x390 at 3 with the CPU 4x slower)
+
+Chrome's CPU throttle reaches the page's thread only:
+- **The finding:** a worker's step cost was the same with the page at 1x and at 4x (3.8 and 3.9 ms a step), and the
+  DevTools protocol refuses to throttle a worker ("only supported for pages").
+- **Consequence:** a plain `?simworker=1` phone run gives the simulation a desktop core.
+- **The stand-in:** `&workerthrottle=4` makes the worker wait out three times its own work each tick. Its budget reads that
+  time too. The `on, worker 4x` rows below are the honest phone proxy.
+
+Medians and 90th percentiles, ms. The 4x worker's ms per step comes from its own tick timing. The two runs were made on the
+same machine about an hour apart. The second ran while other sessions were fighting battles headless, so compare within a
+run, not across.
+
+| Run | Scenario | Flag | Frame p50 / p90 | Page's simulation p50 | Worker ms per step | Real-time share of the fight | Frames over 100 ms |
+|---|---|---|---|---|---|---|---|
+| 1 | S1 | off | 58.4 / 73.6 | 28.4 | (24.9 on the page) | 0.33 | 7 |
+| 1 | S1 | on, desktop-speed worker | 43.6 / 58.4 | 2.3 | 5.6 | 0.95 | 9 |
+| 1 | S1 | on, worker 4x | 43.4 / 57.9 | 0.2 | ~25 | 0.42 | 8 |
+| 1 | S2 | off | 66.5 / 83.2 | 31.8 | (27.6) | 0.27 | 117 |
+| 1 | S2 | on, worker 4x | 48.0 / 59.3 | 1.5 | ~30 | 0.50 | 64 |
+| 1 | S3 | off | 74.7 / 85.2 | 45.3 | (40.9) | 0.24 | 19 |
+| 1 | S3 | on, worker 4x | 41.7 / 51.6 | 0.1 | ~37 | 0.40 | 5 |
+| 2 | S1 | off | 81.7 / 99.2 | 43.4 | (38.7) | 0.24 | 178 |
+| 2 | S1 | on, worker 4x | 32.9 / 40.2 | 0 | 25.5 | 0.50 | 1 |
+| 2 | S1 | on, desktop-speed worker | 33.9 / 42.8 | 2.4 | 6.8 | 0.99 | 1 |
+| 2 | S3 | off | 82.3 / 107 | 48.4 | (45.1) | 0.21 | 339 |
+| 2 | S3 | on, worker 4x | 26.0 / 34.3 | 0 | 36.7 | 0.36 | 1 |
+| 2 | S3 | on, desktop-speed worker | 33.3 / 41.8 | 2.2 | 9.0 | 0.99 | 1 |
+
+Desktop (1440x900 at 2, unthrottled):
+
+| Scenario | Off: frame p50 / p90 | On: frame p50 / p90 | On: page's simulation p50 | Real-time share, off then on |
+|---|---|---|---|---|
+| S1 | 58.0 / 75.0 | 58.3 / 83.1 | 0.6 (was 22.2) | 0.76, then 0.90 |
+| S2 | 50.1 / 67.8 | 50.0 / 76.1 | 0.6 | 0.82, then 0.90 |
+| S3 | 58.3 / 75.3 | 58.3 / 99.6 | 0.6 | 0.60, then 0.70 |
+
+On the desktop the frame did not move: the render submit took up what the simulation left, so this machine's frame there is
+bound by the picture, not the processor.
+
+What it means:
+- **The page:** the simulation leaves the page's thread. On the phone proxy the page then needs about 2 ms a frame for the
+  simulation (applying what came back), where it needed 28-48 ms, so the frame drops by about a third to a half.
+- **The simulation:** it gets a whole core instead of a share of the frame. On a phone-speed core it still costs about 25-37 ms
+  a step for 102 men, so the fight runs at 0.36-0.50 of real time, against 0.21-0.33 on the page. The simulation itself is
+  still about 1.5-2.5x short of real time on a phone.
+- **What is left:** that gap is the simulation's own cost (perfsim's work), not where it runs. The bar's 12 ms of simulation
+  in a frame no longer applies as such: the worker's bar is 16.7 ms a step on one core.
+
 ## What still reads the simulation's own state with the flag on
 
 With the flag on, the page reads only the mirror. What the mirror may hold stale (not in the record):
@@ -151,6 +200,9 @@ With the flag on, the page reads only the mirror. What the mirror may hold stale
   has.
 - **Simulation-internal fields:** the AI's (`ai*`), the gait's and the press. They are read on the page only by
   `judgeBattle`, which runs in the worker with the flag on.
+- **A bug found and fixed on the way:** the slow channel merged a changed weapon grip into the mirror's, which was the
+  page's shared WEAPONS table, so dropped weapons were drawn with NaN vertices. Grips are now put in place, and the world's
+  own objects are never merged into one another.
 - **What a mid-fight failure leaves:** if the worker dies mid-fight, the page steps on from the mirror, whose
   simulation-only state is stale. The console says so.
 
