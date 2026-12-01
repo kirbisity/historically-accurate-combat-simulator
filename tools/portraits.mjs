@@ -1,7 +1,7 @@
 // The pre-drawn portraits (src/portraits.js): every Deadliest Warrior man (roster.js WARRIORS, and each faction's look of a shared unit: CARDS), every army rank's sample man
 // (scenarios.js ARMIES, portraits.js rankModel) and every armour set's model (outfits.js pickableSets, main.js setModel),
 // each drawn alone in his guard as a card draws him live (main.js drawPortrait, 300×380), shrunk and packed into two WebP
-// sheets in assets/portraits/: `small.webp` (64×80, everyone) and `card.webp` (150×190, the Deadliest Warrior men), and
+// sheets in assets/portraits/: `small.webp` (64×80, everyone) and `card.webp` (300×380, the Deadliest Warrior men: the live drawing's own size, so the big card on a phone is never blown up), and
 // where each lies, with each man's print, into src/portraits-data.js.
 // Re-run it after a kit, weapon or drawing change, as with the posters: till then a man whose kit or weapons changed is drawn
 // live (his print, portraits.js, no longer matches), and a change to the drawing code alone leaves the sheets out of date.
@@ -24,7 +24,7 @@ const debugPort = option('debug', '9364');
 const quality = Number(option('quality', '0.8'));
 const chromePath = option('chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 // Each sheet's cell (px) and how many cells across (the sheet kept near square, well inside WebP's 16383 px).
-const SIZES = { small: { w: 64, h: 80, columns: 18 }, card: { w: 150, h: 190, columns: 12 } };
+const SIZES = { small: { w: 64, h: 80, columns: 18 }, card: { w: 300, h: 380, columns: 12 } };
 // Drawn this many to a call into the page, so no one call runs long.
 const BATCH = 8;
 

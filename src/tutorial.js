@@ -11,7 +11,7 @@ import { getLang, onLangChange, t } from './i18n.js';
 import { uiIconHtml } from './uiicons.js';
 
 // What the card must not cover: the order bar and the arm row of a commanded battle, the fight's own buttons, the clock.
-const TUTORIAL_KEEP_CLEAR = '.fu-orders, .fu-arms, .fight-button, footer.controls, #clock';
+const TUTORIAL_KEEP_CLEAR = '.fu-orders, .fu-arms, .fight-button, .fu-buttons .fu-btn, footer.controls, #clock';
 
 export const TUTORIAL = {
   clearGap: 8, // px between the card and the buttons it drops under (keepClear)
