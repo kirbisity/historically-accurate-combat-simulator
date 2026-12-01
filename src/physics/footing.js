@@ -96,10 +96,11 @@ export function holdsUnder(fighter, load) {
 /**
  * A sole of `mass` kg behind it coming down at `speed` m/s on `under` (partUnder), with `weight` N of the stepper's
  * weight on it: a crawler pressed flat if he cannot hold it, and the blunt crash on the part (crashHarm). `source` the
- * man who did it (the stepper, a horse's rider), `hard` how much worse his armoured foot makes it (physics.js crashHardness).
+ * man who did it (the stepper, a horse's rider), `hard` how much worse his armoured foot makes it (physics.js crashHardness),
+ * `by` and `face` the sole's surface and its radius (physics.js crashHarm: a hoof is a narrow, hard face).
  * Returns { flattened, impulse, harm } (harm: the crash event, or null if it did no harm).
  */
-export function treadOn(world, under, { mass, speed, weight, source = null, hard = 1, reason }) {
+export function treadOn(world, under, { mass, speed, weight, source = null, hard = 1, reason, by = null, face = null }) {
   const man = under.fighter;
   const whole = wholeOf(man);
   const restitution = WORLD.crash.restitution;
@@ -115,7 +116,7 @@ export function treadOn(world, under, { mass, speed, weight, source = null, hard
   // Caught between the sole and the floor, it stops all that comes down on it; a back held up gives under it.
   const backed = flattened || under.bottom < WORLD.crash.lying;
   const impulse = backed ? mass * speed * (1 + restitution) : held;
-  const harm = speed > 0 ? crashHarm(world, man, under.key, { impulse, mass: whole, closing: impulse / whole, energy: (impulse * impulse) / (2 * whole), point: under.point, normal: [0, -1, 0], source, hard }) : null;
+  const harm = speed > 0 ? crashHarm(world, man, under.key, { impulse, mass: whole, closing: impulse / whole, energy: (impulse * impulse) / (2 * whole), point: under.point, normal: [0, -1, 0], source, hard, by, face, reduced: backed ? mass : (mass * whole) / (mass + whole) }) : null;
   return { flattened, impulse, harm };
 }
 

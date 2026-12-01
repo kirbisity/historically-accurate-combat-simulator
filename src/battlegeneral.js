@@ -3,7 +3,8 @@
 // duel) each side has a commander: the man played on his side, the side's standard leader on the other (physics.js
 // raiseStandards). Every commander, the player's and the AI's, is a better fighter than his men (BATTLE_GENERAL: his skill
 // half as much again, capped at a master's, and his muscles a tenth stronger, not taller), so he lasts in the press, and
-// he is the only one who gives orders (command.js canCommand). He has elite guards, one for every ten men of his side:
+// he is the only one who gives orders (command.js canCommand). He has elite guards, a few, more the more men his side has
+// (guardCount: one at ten men, one more each time the side doubles, five at most):
 // added on top of a custom battle's men, drawn from a set battle's own (Agincourt's 35 stay 35). They take no place in the
 // ranks; they keep by him and go for whoever comes at him (ai.js keepByGeneral). Fallen, he is demoted for good: command
 // passes to an AI successor as it always has (ai.js keepGenerals), never to the man the player wakes as, and his guards,
@@ -12,6 +13,7 @@
 import { noBetterKit } from './armycost.js';
 import { P } from './body.js';
 import { handling } from './handling.js';
+import { isMounted } from './horses.js';
 import { inFight, joinWorld } from './physics.js';
 import { mountFootprint } from './physics/mounted.js';
 
@@ -19,18 +21,52 @@ export const BATTLE_GENERAL = {
   // The commander's bump: his skill × `skill` (capped at 1), his muscles' forces × `strength`.
   skill: 1.5,
   strength: 1.1,
-  // A guard for every `guardsPer` men of his side.
-  guardsPer: 10,
-  // A guard closes to `follow` m of his general when nothing is happening, and never strays past `keep` m of him.
-  follow: 2.5,
+  // His guards (guardCount): the first at `guardsFrom` men of his side, one more each time the side doubles, never more
+  // than `guardsMost`: a general's bodyguard was a handful of picked men about him, not a share of the army (a tenth of a
+  // thousand would be a company, and a hundred men about one man is a knot, not a guard).
+  guardsFrom: 10,
+  guardsMost: 5,
+  // Each guard has his own place round him (guardSlot): `ring` m from him, at the `slots` bearings (degrees from his facing,
+  // the first filled first: his flanks behind him, then his back, then his flanks before him), 60° apart, so neighbours
+  // stand `ring` m apart as well (a chord of 60° is the radius), clear of each other's elbows and of his. The front is left
+  // open: he sees and goes forward. Where a horse is among them, the ring is a horse's length (`horse` of it) at the
+  // least, so the horses stand clear nose to tail. Past the fifth place, the bearings again on rings further out.
+  ring: 2,
+  horse: 1.1,
+  slots: [120, -120, 180, 60, -60],
+  // With nothing to do a guard goes to his place and stands once within `settle` m of it (`settleRider` on a horse); he
+  // never strays past `keep` m of the general (back at a run).
+  settle: 0.6,
+  settleRider: 1.2,
   keep: 6,
-  // A custom battle's added guards stand in a ring this far (m) round him at the start (round a rider, a horse's length).
-  ring: 1.5,
 };
 
-/** How many guards a side of `sideMen` men gives its general: one for every ten, none under ten. */
+/**
+ * How many guards a side of `sideMen` men gives its general: none under `guardsFrom`, then one, and one more each time
+ * the side doubles, to `guardsMost` (10 men 1, 20 2, 40 3, 80 4, 160 and more 5).
+ */
 export function guardCount(sideMen) {
-  return Math.floor(sideMen / BATTLE_GENERAL.guardsPer);
+  const spec = BATTLE_GENERAL;
+  if (sideMen < spec.guardsFrom) return 0;
+  return Math.min(spec.guardsMost, 1 + Math.floor(Math.log2(sideMen / spec.guardsFrom) + 1e-9));
+}
+
+/**
+ * The `index`th guard's place round a general standing at `at` ([x, z]) facing `yaw` (his facing on the floor is
+ * [cos yaw, -sin yaw]), on a ring of `ring` m (guardRing): [x, z].
+ */
+export function guardSlot(at, yaw, index, ring = BATTLE_GENERAL.ring) {
+  const { slots } = BATTLE_GENERAL;
+  const out = Math.floor(index / slots.length);
+  const angle = yaw + (slots[index % slots.length] * Math.PI) / 180 + (out * Math.PI) / 6;
+  const radius = ring * (1 + out);
+  return [at[0] + Math.cos(angle) * radius, at[1] - Math.sin(angle) * radius];
+}
+
+/** The ring a general's guards stand on: BATTLE_GENERAL `ring`, or a horse's length where he or they ride (`riders`: inputs). */
+function guardRing(riders) {
+  const lengths = riders.map((inputs) => mountFootprint(inputs).length * BATTLE_GENERAL.horse);
+  return Math.max(BATTLE_GENERAL.ring, ...lengths);
 }
 
 /** Whether this man may command his side: anyone, outside Battle Mode; in it, only his side's commander. */
@@ -134,20 +170,18 @@ function drawGuards(world, general, count) {
   return guards;
 }
 
-/** A custom battle's guards: new men (guardInputs, of `retainer`) in a ring round him, the first before him, facing as he does. */
+/** A custom battle's guards: new men (guardInputs, of `retainer`), each at his own place round him (guardSlot), facing as he does. */
 function addGuards(world, general, count, retainer) {
   const at = general.mount ? general.mount.at : spotOf(general);
-  const ring = general.mount ? Math.max(BATTLE_GENERAL.ring, mountFootprint(general.body.inputs).length) : BATTLE_GENERAL.ring;
-  const guards = [];
-  for (let index = 0; index < count; index += 1) {
-    const inputs = guardInputs(general, index, retainer);
+  const yaw = general.mount ? general.mount.yaw : general.yaw;
+  const made = Array.from({ length: count }, (_, index) => guardInputs(general, index, retainer));
+  const ring = guardRing([general.body.inputs, ...made].filter(isMounted));
+  return made.map((inputs, index) => {
     inputs.name = freshName(world, inputs.name);
-    // (His facing on the floor is [cos yaw, -sin yaw]: the ring starts there and goes round.)
-    const angle = general.yaw + (index / count) * 2 * Math.PI;
-    const spot = [at[0] + Math.cos(angle) * ring, at[1] - Math.sin(angle) * ring];
-    guards.push(joinWorld(world, inputs, { corner: general.corner, at: spot, yaw: general.yaw }));
-  }
-  return guards;
+    const guard = joinWorld(world, inputs, { corner: general.corner, at: guardSlot(at, yaw, index, ring), yaw: general.yaw });
+    guard.guardRing = ring;
+    return guard;
+  });
 }
 
 /**
@@ -166,11 +200,17 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
     if (!general) continue;
     world.commanders[corner] = general.id;
     bump(general);
-    // (`guards`: a level's own count for a side, the battle tutorial's two retainers, battletutorial.js; else one for every ten.)
+    // (`guards`: a level's own count for a side, the battle tutorial's two retainers, battletutorial.js; else guardCount.)
     const count = counts?.[corner] ?? guardCount(side.length);
     if (!count) continue;
     const guards = custom ? addGuards(world, general, count, retainer) : drawGuards(world, general, count);
-    for (const guard of guards) guard.guardOf = general.id;
+    // (Each his own place round him, guardSlot: a set battle's guards, drawn from the nearest men, walk to theirs.)
+    const ring = guards[0]?.guardRing ?? guardRing([general, ...guards].filter((man) => man.mount).map((man) => man.body.inputs));
+    guards.forEach((guard, index) => {
+      guard.guardOf = general.id;
+      guard.guardIndex = index;
+      guard.guardRing = ring;
+    });
   }
 }
 

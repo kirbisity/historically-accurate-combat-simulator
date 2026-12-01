@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P, PRESETS } from '../src/body.js';
-import { advance, createWorld, crashBetween, crashBraced, crashHarm, crashHardness, crashMass, crashOf, fall, fighterParty, injuryOf, perform, placeFighter, point, wholeVelocity, WORLD } from '../src/physics.js';
+import { advance, createWorld, crashBetween, crashBraced, crashGive, crashHarm, crashHardness, crashMass, crashOf, fall, fighterParty, injuryOf, perform, placeFighter, point, wholeVelocity, WORLD } from '../src/physics.js';
 import { vec } from '../src/pose.js';
 import { crashOnce } from '../tools/crash.js';
 
@@ -304,4 +304,52 @@ test('a man on his way down has only his own weight behind him in a crash; lying
   advance(world, 3);
   assert.notEqual(man.state, 'up');
   assert.equal(fighterParty(man, 'trunk').supported, true, 'lying');
+});
+
+test('a crash\'s contact is both sides giving: two chests as the crash always took, bone on bone a fraction of it, the longer as the mass it stops', () => {
+  const world = pair('amateur', 'amateur');
+  const body = world.fighters[0].body;
+  const trunk = crashGive(body, 'trunk', 13);
+  // Two like chests: WORLD.crash.contactSeconds drawn out by the flesh, whatever the masses.
+  assert.ok(Math.abs(Math.hypot(trunk, trunk) - Math.hypot(crashGive(body, 'trunk', 60), crashGive(body, 'trunk', 60))) < 1e-12);
+  assert.ok(Math.hypot(trunk, trunk) > WORLD.crash.contactSeconds, 'a chest is drawn out by its flesh');
+  // A shin met by a horse's knee: a spring, the root of the mass longer.
+  const shin = (kg) => Math.hypot(crashGive(body, 'lShank', kg), crashGive(null, 'legs', kg, false));
+  assert.ok(Math.abs(shin(4 * WORLD.crash.boneMass) / shin(WORLD.crash.boneMass) - 2) < 1e-9);
+  assert.ok(shin(9) < 0.5 * Math.hypot(trunk, crashGive(null, 'chest', 9, true)), 'a knee on a shin is a much shorter contact than a breast on a chest');
+});
+
+test('a horse\'s knee into a man\'s shin breaks it at the gallop, not at the trot; greaves keep it whole; its breast on his thigh does not', () => {
+  const knee = (key, speed, part = 'legs', limb = 'lShank') => {
+    const world = createWorld([PRESETS[key], PRESETS.amateur], { seed: 1 });
+    const man = world.fighters[0];
+    const horse = { local: 27, whole: 500, velocity: [speed, 0, 0], supported: false };
+    const met = crashBetween(horse, fighterParty(man, limb), [1, 0, 0], speed);
+    const bony = part === 'legs';
+    const event = crashHarm(world, man, limb, { impulse: met.impulse, mass: met.massSecond, closing: speed, energy: met.energy, point: [0, 0.4, 0], normal: [-1, 0, 0], by: { key: part, soft: !bony }, face: bony ? 0.054 : 0.31 });
+    return { man, event };
+  };
+  const broken = (result, joint) => result.man.broken.has(joint);
+  assert.ok(broken(knee('street', 11), 'lKnee'), `gallop: ${(knee('street', 11).event.force / 1000).toFixed(1)} kN`);
+  assert.ok(!broken(knee('street', 3.6), 'lKnee'), 'trot');
+  assert.ok(!broken(knee('knight', 11), 'lKnee'), 'greaves');
+  assert.ok(!broken(knee('street', 11, 'chest', 'lThigh'), 'lHip'), 'a broad breast bowls him over, it does not snap his thigh');
+});
+
+test('ribs broken, his breath comes back the slower', () => {
+  const breathe = (ribs) => {
+    const world = pair('amateur', 'amateur');
+    const man = world.fighters[0];
+    placeFighter(world.fighters[1], 6);
+    if (ribs) man.injuries.push({ kind: 'rib', time: 0 });
+    man.stamina = 0.2;
+    for (let frame = 0; frame < 120; frame += 1) {
+      for (const fighter of world.fighters) fighter.move = 0;
+      advance(world, 1 / 60);
+    }
+    return man.stamina - 0.2;
+  };
+  const whole = breathe(false);
+  const broken = breathe(true);
+  assert.ok(whole > 0 && Math.abs(broken / whole - WORLD.injury.ribBreath) < 0.1, `${broken.toFixed(3)} v ${whole.toFixed(3)}`);
 });
