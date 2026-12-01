@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseInputs } from '../src/body.js';
 import { AI, exchangeFear, numbersNerve, thinkAll } from '../src/ai.js';
-import { BATTLE_END, concludeBattle, judgeBattle, momentumOf } from '../src/battleend.js';
+import { BATTLE_END, battleTimeLimit, concludeBattle, judgeBattle, momentumOf } from '../src/battleend.js';
 import { createWorld, placeFighter } from '../src/physics.js';
 import { applyAction } from '../src/sim.js';
 
@@ -94,12 +94,15 @@ test('the player concludes a standing defeat at once; with none, there is nothin
 });
 
 test('at the time limit the side with more momentum holds the field; near even, a draw', () => {
+  // (The lines met at the start: the limit counts from first contact.)
   const even = battle(5, 5);
+  even.contactAt = 0;
   even.time = BATTLE_END.timeLimit;
   assert.deepEqual([judgeBattle(even).winner, judgeBattle(even).how], [null, 'time']);
   const uneven = battle(5, 5);
   side(uneven, 'red')[0].state = 'out';
   side(uneven, 'red')[1].panicked = true;
+  uneven.contactAt = 0;
   uneven.time = BATTLE_END.timeLimit;
   assert.equal(judgeBattle(uneven).winner, 'blue');
   // Near even in strength left, but red has been cut down lately three for one: blue's momentum.
@@ -110,8 +113,30 @@ test('at the time limit the side with more momentum holds the field; near even, 
   thinkAll(killing, 0.01);
   assert.ok(momentumOf(killing, 'blue') > 0 && momentumOf(killing, 'red') < 0);
   // (The limit now: the exchange is of the last half-minute, forgotten by five minutes on.)
+  killing.contactAt = killing.time - BATTLE_END.timeLimit;
   killing.timeLimit = killing.time;
   assert.equal(judgeBattle(killing).winner, 'blue');
+});
+
+test('the time limit counts from first contact, so a long approach never eats the fight', () => {
+  const world = battle(5, 5);
+  // Six metres apart: not in contact; at the old limit, nothing yet.
+  world.time = BATTLE_END.timeLimit;
+  assert.equal(judgeBattle(world), null, 'no contact: not judged at the limit');
+  assert.equal(battleTimeLimit(world), BATTLE_END.timeLimit + BATTLE_END.approachMost);
+  // The lines meet: the limit is a full timeLimit from now.
+  for (const fighter of side(world, 'blue')) placeFighter(fighter, -1.5, fighter.id - 8);
+  const met = (world.time += BATTLE_END.contactEvery);
+  assert.equal(judgeBattle(world), null);
+  assert.equal(world.contactAt, met);
+  assert.equal(battleTimeLimit(world), met + BATTLE_END.timeLimit);
+  world.time = met + BATTLE_END.timeLimit;
+  assert.equal(judgeBattle(world)?.how, 'time');
+  // A world's own limit (a march written in) is never cut short.
+  const marched = battle(5, 5);
+  marched.timeLimit = 500;
+  marched.contactAt = 10;
+  assert.equal(battleTimeLimit(marched), 500);
 });
 
 test('a duel and a small fight end only with their last man, as before', () => {

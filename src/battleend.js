@@ -36,9 +36,12 @@
 // has half the strength left and is trading evenly. Each side's sum has `prior` average men added (one man down is no
 // trend; a side with nobody standing is not infinitely beaten).
 //
-// 3. The time limit, against a fight that goes on for ever: at `timeLimit` s of battle (a battle with a long approach,
-// its world's `timeLimit`, has the walk on top), a standing defeat is the verdict; else the side with the more
-// momentum holds the field; within `drawWithin` of even (a ratio), a draw: both sides drew off (an afternoon of
+// 3. The time limit, against a fight that goes on for ever: `timeLimit` s of fighting, counted from first contact
+// (battleTimeLimit: the first moment a man of each side, still fighting, stand within `contactRange` of each other),
+// not from the start, so a long approach (exhausted men in plate crossing a ploughed field, a march to the walls) never
+// eats the fight; never before the world's own `timeLimit` (a story battle's march written into it); lines that never
+// meet are judged at `approachMost` s past that. At the limit a standing defeat is the verdict; else the side with the
+// more momentum holds the field; within `drawWithin` of even (a ratio), a draw: both sides drew off (an afternoon of
 // fighting with neither side broken ended at dusk, each claiming it).
 //
 // Decided, the battle goes on (main.js: the player still has his man, the winners still chase): the verdict is kept
@@ -48,6 +51,7 @@
 
 import { AI, stillFighting, strengthOf } from './ai.js';
 import { boutWinner } from './physics.js';
+import { P } from './body.js';
 
 export const BATTLE_END = {
   // Men a side at the start for a fight to be a battle (AI.rout minSide: the same line, where a side can rout).
@@ -73,8 +77,14 @@ export const BATTLE_END = {
   exchangeWeight: 1,
   // Average men added to each side's recent loss and to its strength (no ratio from nothing).
   prior: 2,
-  // The battle's length (s of battle time): five minutes, and whoever has more momentum holds the field.
+  // The battle's length (s of fighting from first contact): five minutes, and whoever has more momentum holds the field.
   timeLimit: 300,
+  // First contact: a man of each side, both still fighting, this close (m, hip to hip: a long spear's reach and a step)…
+  contactRange: 3,
+  // …looked for this often (s) until found…
+  contactEvery: 0.5,
+  // …and lines that never meet (an army shot at from afar, or standing off) judged this long (s) past the world's limit.
+  approachMost: 300,
   // At the time limit, momentum within this ratio of even is a draw.
   drawWithin: 1.25,
 };
@@ -126,6 +136,45 @@ export function momentumOf(world, corner, sides = null) {
   return spec.exchangeWeight * exchange + strength;
 }
 
+/** Whether a man of each side, both still fighting, stand within `contactRange` of each other now. */
+function inContact(world) {
+  const range = BATTLE_END.contactRange;
+  const reds = [];
+  const blues = [];
+  for (const fighter of world.fighters) {
+    if (!stillFighting(fighter)) continue;
+    (fighter.corner === 'red' ? reds : fighter.corner === 'blue' ? blues : []).push(fighter);
+  }
+  for (const red of reds) {
+    const rx = red.x[P.pelvis * 3];
+    const rz = red.x[P.pelvis * 3 + 2];
+    for (const blue of blues) {
+      const dx = blue.x[P.pelvis * 3] - rx;
+      const dz = blue.x[P.pelvis * 3 + 2] - rz;
+      if (dx * dx + dz * dz <= range * range) return true;
+    }
+  }
+  return false;
+}
+
+/** First contact (world.contactAt), looked for every `contactEvery` s until it comes. */
+function keepContact(world) {
+  if (world.contactAt != null) return;
+  if (world.contactLook != null && world.time - world.contactLook < BATTLE_END.contactEvery) return;
+  world.contactLook = world.time;
+  if (inContact(world)) world.contactAt = world.time;
+}
+
+/**
+ * When the battle is judged at the latest (BATTLE_END): `timeLimit` s from first contact, never before the world's own
+ * `timeLimit`; no contact yet, `approachMost` s past the world's limit.
+ */
+export function battleTimeLimit(world) {
+  const spec = BATTLE_END;
+  const base = world.timeLimit ?? spec.timeLimit;
+  return world.contactAt == null ? base + spec.approachMost : Math.max(base, world.contactAt + spec.timeLimit);
+}
+
 /** The verdict made final from a defeat (or a time-limit call): kept on the world. */
 function settle(world, verdict) {
   world.verdictPending = null;
@@ -150,6 +199,7 @@ export function judgeBattle(world) {
     return last ? settle(world, { winner: last, how: 'last', since: world.time }) : null;
   }
   const spec = BATTLE_END;
+  keepContact(world);
   const sides = { red: sideFighting(world, 'red'), blue: sideFighting(world, 'blue') };
   const since = (world.collapseSince ??= { red: null, blue: null });
   for (const corner of BATTLE_CORNERS) {
@@ -178,7 +228,7 @@ export function judgeBattle(world) {
   }
   const howOf = (winner) => (boutWinner(world) === winner ? 'last' : 'collapsed');
   if (pending && world.time - pending.time >= spec.confirmFor) return settle(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
-  if (world.time >= (world.timeLimit ?? spec.timeLimit)) {
+  if (world.time >= battleTimeLimit(world)) {
     if (pending) return settle(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
     const red = momentumOf(world, 'red', sides);
     const even = Math.abs(red) <= Math.log(spec.drawWithin);

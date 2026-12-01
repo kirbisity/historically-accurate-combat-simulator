@@ -1,8 +1,9 @@
 // A historical battle (scenarios.js, by key) fought headless over seeds, every man AI-driven: who won, each side's dead
 // (and of a kit's men, `--kit`), the exchange (the other side's dead per one of this side's), and when it was decided (the
 // final verdict, battleend.js: a defeat that stood; the defeats called before it and cleared or reversed are counted too).
-// Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds=240] [--kit=ironMan] [--foot] (`--foot`: the
-// battle's line alone, without its wings of horse).
+// Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds] [--kit=ironMan] [--foot] (`--foot`: the
+// battle's line alone, without its wings of horse). Without `seconds`, each battle runs as the game runs it: to its verdict
+// (at the latest its time limit, battleend.js battleTimeLimit, counted from first contact) and the chase after it.
 import { thinkAll } from '../src/ai.js';
 import { advance, createWorld, seededRandom } from '../src/physics.js';
 import { judgeBattle } from '../src/battleend.js';
@@ -13,7 +14,7 @@ const DEATHS = new Set(['killed', 'bledOut', 'died', 'drowned']);
 const CHASE = 30;
 
 /** One battle at a seed: { seed, seconds, winner, sides: { corner: { men, dead, kit: { men, dead } } } }. */
-export function fightBattle(key, { seed = 1, seconds = 240, step = 0.1, kit = null, foot = false } = {}) {
+export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit = null, foot = false } = {}) {
   const scenario = foot ? { ...battleOf(key), ...SCENARIOS[key] } : battleOf(key);
   const cast = scenario.cast(seededRandom(seed));
   const fighters = Object.entries(cast).flatMap(([corner, side]) => side.map((inputs) => ({ inputs, corner })));
@@ -69,7 +70,7 @@ export function fightBattle(key, { seed = 1, seconds = 240, step = 0.1, kit = nu
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   const flags = Object.fromEntries(args.filter((arg) => arg.startsWith('--')).map((arg) => { const [name, value] = arg.slice(2).split('='); return [name, value ?? true]; }));
-  const [key, seeds = '10', seconds = '240'] = args.filter((arg) => !arg.startsWith('--'));
+  const [key, seeds = '10', seconds = 'Infinity'] = args.filter((arg) => !arg.startsWith('--'));
   const results = [];
   for (let seed = 1; seed <= Number(seeds); seed += 1) {
     const result = fightBattle(key, { seed, seconds: Number(seconds), kit: flags.kit ?? null, foot: Boolean(flags.foot) });

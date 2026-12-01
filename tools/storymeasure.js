@@ -1,7 +1,7 @@
 // Every story battle (src/story/battles/index.js) measured the one way, headless over seeds, so the eight can be set side by
 // side and against the record: the hero AI-driven as every other man, at his chapter's usual rank, with three living comrades.
 // Each battle is fought to its FULL time: to its verdict (battleend.js judgeBattle) and the winners' chase after it (main.js),
-// the verdict at the latest the world's own `timeLimit` (a battle with a march, Pyongyang and the Hun River, has the march on
+// the verdict at the latest its time limit (battleend.js battleTimeLimit: from first contact, never before the world's own `timeLimit`; a battle with a march, Pyongyang and the Hun River, has the march on
 // top of BATTLE_END.timeLimit), never cut short. (tools/storybattles.js's default cap of 240 s ends Pyongyang inside its
 // 375 s march: every seed "undecided". That cap, not the battle, was why it disagreed with the run that gave the Ming 10/10.)
 // Beside the verdict it gives what the story itself would read when it stops at the battle's `seconds` (runner.js
@@ -13,7 +13,7 @@ import { storyNorthLife } from './storynorth.js';
 import { storyBattleWorld } from '../src/story/runner.js';
 import { stillFighting, thinkAll } from '../src/ai.js';
 import { advance, inFight } from '../src/physics.js';
-import { BATTLE_END, judgeBattle } from '../src/battleend.js';
+import { battleTimeLimit, judgeBattle } from '../src/battleend.js';
 
 export const STORY_MEASURE = {
   // The headless step (s), as runner.js STORY_RUN.step and tools/levels.js.
@@ -87,12 +87,11 @@ export function storyMeasureBattle(battle, seed = 1, { step = STORY_MEASURE.step
   const life = storyNorthLife(battle, { rank, place: STORY_MEASURE.place });
   const setup = battle.setup(life, seed);
   const world = storyBattleWorld(setup, life);
-  const timeLimit = world.timeLimit ?? BATTLE_END.timeLimit;
   // A stall is one hesitation (ai.js AI.hesitation) that stalled: each its own object on the man while it lasts.
   const stalled = new WeakSet();
   let stalls = 0;
   let atStory = null;
-  while (!(world.verdict && world.time >= world.verdict.time + STORY_MEASURE.chase) && world.time < timeLimit + STORY_MEASURE.chase + 1) {
+  while (!(world.verdict && world.time >= world.verdict.time + STORY_MEASURE.chase) && world.time < battleTimeLimit(world) + STORY_MEASURE.chase + 1) {
     advance(world, step, (current, dt) => thinkAll(current, dt));
     const verdict = judgeBattle(world);
     for (const fighter of world.fighters) {
@@ -116,7 +115,7 @@ export function storyMeasureBattle(battle, seed = 1, { step = STORY_MEASURE.step
     how: howDecided(world, verdict),
     decidedAt: verdict ? Number(verdict.time.toFixed(1)) : null,
     storySeconds: battle.seconds,
-    timeLimit,
+    timeLimit: Number(battleTimeLimit(world).toFixed(1)),
     atStory: atStory ?? (verdict ? verdict.winner ?? 'draw' : 'undecided'),
     red: sideLosses(world, 'red', deaths),
     blue: sideLosses(world, 'blue', deaths),
