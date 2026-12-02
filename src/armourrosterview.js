@@ -9,11 +9,14 @@ import { openRoster } from './rosterview.js';
 import { setCardElement } from './setcard.js';
 import { t, tname } from './i18n.js';
 
+/** A tier's name: the builder's armour picker's words (builder.tier.*), and the roster's own for no armour. */
+const tierName = (tier) => (tier === 'none' ? t('roster.armour.tier.none') : t(`builder.tier.${tier}`));
+
 /** The line under a set's card: its tier, people, period and price. */
 function metaLine(entry) {
   const line = document.createElement('div');
   line.className = 'roster-meta';
-  const bits = [t(`roster.armour.tier.${entry.tier}`), tname(FACTIONS[entry.faction]?.label ?? entry.faction), t(`roster.armour.era.${entry.era}`)];
+  const bits = [tierName(entry.tier), tname(FACTIONS[entry.faction]?.label ?? entry.faction), t(`roster.armour.era.${entry.era}`)];
   line.append(...bits.map((text) => Object.assign(document.createElement('span'), { textContent: text })),
     Object.assign(document.createElement('b'), { className: 'roster-price', textContent: t('roster.armour.price', { n: priceText(entry.price) }) }));
   return line;
@@ -32,7 +35,7 @@ export function openArmourRoster({ portrait = null, chosen = null, onPick = null
     lede: onPick ? t('roster.armour.pickLede') : t('roster.armour.lede'),
     entries,
     filters: [
-      { key: 'tier', label: t('roster.armour.tier'), options: ARMOUR_TIERS.map((tier) => [tier, t(`roster.armour.tier.${tier}`)]) },
+      { key: 'tier', label: t('roster.armour.tier'), options: ARMOUR_TIERS.map((tier) => [tier, tierName(tier)]) },
       { key: 'people', label: t('roster.armour.people'), options: factions.map((faction) => [faction, tname(FACTIONS[faction].label)]) },
     ],
     tile: (entry) => {

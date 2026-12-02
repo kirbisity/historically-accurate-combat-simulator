@@ -41,10 +41,10 @@ test('the price is armycost.js armourCost on the default man in the set, in silv
 });
 
 test('the roster words are in English and Chinese', () => {
-  const keys = Object.values(UI_TABLES).flatMap((table) => Object.entries(table)).filter(([key]) => key.startsWith('roster.'));
+  const keys = Object.values(UI_TABLES).flatMap((table) => Object.entries(table)).filter(([key]) => key.startsWith('roster.') || key.startsWith('builder.tier.'));
   assert.ok(keys.length > 10);
   for (const [key, words] of keys) assert.ok(words.en && words.zh, key);
-  for (const tier of ARMOUR_TIERS) assert.ok(keys.some(([key]) => key === `roster.armour.tier.${tier}`), tier);
+  for (const tier of ARMOUR_TIERS) assert.ok(keys.some(([key]) => key === (tier === 'none' ? 'roster.armour.tier.none' : `builder.tier.${tier}`)), tier);
   for (const era of new Set(armourRoster().map((entry) => entry.era))) assert.ok(keys.some(([key]) => key === `roster.armour.era.${era}`), era);
 });
 

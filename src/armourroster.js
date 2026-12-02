@@ -6,14 +6,11 @@
 import { PRESETS } from './body.js';
 import { armourCost, eraOf } from './armycost.js';
 import { ARMOR_KINDS } from './armourkinds.js';
-import { firstDesignOf, OUTFITS, pickableSets, setCard, setSpec } from './outfits.js';
+import { ARMOUR_TIERS, armourTier, firstDesignOf, OUTFITS, pickableSets, setCard, setSpec } from './outfits.js';
 
-// The tiers, lightest first: nothing worth the name, cloth or hide (quilted, padded, leather), light metal, mail, heavy metal
-// (lamellar, scale, brigandine and the like over most of the body), and plate (a rigid breastplate).
-export const ARMOUR_TIERS = ['none', 'padded', 'light', 'mail', 'heavy', 'plate'];
-// A kit's torso turning less than this of a cut is cloth (armycost.js CLOTH_CUT, the same line), and one this light (kg) and no
-// better is no armour; metal of this weight or more (kg, on a 75 kg man) is heavy; a breastplate this rigid or more is plate.
-const TIER_LINES = { clothCut: 0.5, noneKg: 1, heavyKg: 14, plate: 0.6 };
+// The tiers are the builder's armour picker's (outfits.js ARMOUR_TIERS, armourTier): a set's is its trunk's, by the share of a
+// cut its trunk stops, whether that turns blows, and mail where the trunk's outermost piece is woven rings.
+export { ARMOUR_TIERS };
 
 /** Whether a kit's torso is mail on the outside (its armour kind's outermost trunk piece is woven rings). */
 function mailTrunk(kind, design) {
@@ -24,15 +21,12 @@ function mailTrunk(kind, design) {
   return Boolean(outer?.[3]?.mail);
 }
 
-/** A set's tier (ARMOUR_TIERS), from its card and its kit's traits. */
-export function armourTier(kind, key, card = setCard(kind, key)) {
+/** A set's tier (ARMOUR_TIERS): outfits.js armourTier of its card's trunk guard. */
+export function setTier(kind, key, card = setCard(kind, key)) {
   const spec = setSpec(kind, key);
-  const metal = Boolean(spec.metal) || card.torso.cut >= TIER_LINES.clothCut;
-  if (card.kg < TIER_LINES.noneKg && card.torso.cut < TIER_LINES.clothCut) return 'none';
-  if (!metal) return 'padded';
-  if ((spec.breastplate ?? 0) >= TIER_LINES.plate) return 'plate';
-  if (mailTrunk(kind, firstDesignOf(kind, key))) return 'mail';
-  return card.kg >= TIER_LINES.heavyKg ? 'heavy' : 'light';
+  const protection = spec.protection ?? {};
+  const deflects = Boolean(protection.regions?.torso?.deflects ?? protection.deflects ?? spec.deflects);
+  return armourTier({ ...card.torso, deflects }, { stuff: mailTrunk(kind, firstDesignOf(kind, key)) ? 'mail' : null });
 }
 
 /** The fighter a set is priced on: the builder's default man in its first design. */
@@ -49,7 +43,7 @@ export function armourRoster() {
     const card = setCard(kind, key);
     const inputs = pricedOn(kind, key);
     return {
-      id: `${kind}/${key}`, kind, key, name: card.name, blurb: card.blurb, faction, era: eraOf(inputs), tier: armourTier(kind, key, card),
+      id: `${kind}/${key}`, kind, key, name: card.name, blurb: card.blurb, faction, era: eraOf(inputs), tier: setTier(kind, key, card),
       kg: card.kg, movement: card.movement, torso: card.torso, head: card.head, arm: card.arm, face: card.face, helmetKg: card.helmetKg,
       price: armourCost(inputs), card,
     };
