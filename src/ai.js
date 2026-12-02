@@ -16,7 +16,7 @@ import { MAIMING, maimFear } from './maiming.js';
 import { parryWilling, timedParryAt } from './parrykeen.js';
 import { aimPoint, armGone, openVessel, inRiderArc, bladeFor, blockFor, bodyHarm, chinNow, couchedGap, crawlingAway, dazedShare, dropShield, dropWeapon, fightTier, guardReading, holdGuard, hostile, fillGrid, floorGrid, gridAround, inFight, legGone, legShare, limbGone, longPoint, nearestOpponent, perform, point, protectionAt, reachOf, goToGrips, shedStandard, sightAngle, staggerShare, startCrawl, startPickup, strikeThreat, throwPunch, toLocal, useMounted, WORLD, undeflectable, guardOverrun } from './physics.js';
 import { vec, yawRotate } from './pose.js';
-import { BLADES, GUN, offHandAlong, WEAPONS } from './weapons.js';
+import { BLADES, cuttingWidth, edgeProofOf, GUN, offHandAlong, pointThrough, pointWidthOf, WEAPONS } from './weapons.js';
 import { FACTIONS, factionOf } from './outfits.js';
 import { castNet } from './physics/net.js';
 import { diveRollOutlook, startDiveRoll, wantsDiveRoll } from './physics/diveroll.js';
@@ -119,21 +119,25 @@ export const AI = {
   // an unarmoured man a few (the body is the bigger mark and the surer kill); at one whose breast and head turn the point
   // and whose thighs do not, the armour sense weights it up (an elite's thrusts at a dō over bare thighs go mostly low).
   thighShare: 0.1,
-  // Armour sense: a trained man fights the kit in front of him, not his drill. Each move he might make (and the zone he aims
-  // it at) is weighted by the share of its harm that gets through that man's kit there (harmThrough: its cut/pierce/blunt
-  // against the protection, a point's chance of a gap in rigid armour) raised to `power` × his sense: none below `from`
-  // (WORLD.guardRead's untrained: he swings as drilled), all of it from `full` (an elite: OUTFITS' tiers). On a knight a
-  // longsword's cut lets ~0.13 of itself through (the edge glances, the blow is spread), its thrust at the body ~0.10 and at
-  // the head ~0.13 (the gaps only where they are: a point aimed at the breast meets the breastplate, one at the head
-  // sometimes the sights or the throat; physics/gaps.js), so against plate he no longer weights the thrust over the cut;
-  // on an unarmoured man every move gets through alike and he fights as his style says. A combination is tried as often
-  // as its moves are worth it (the mean of their weights against the best).
-  armourSense: { from: 0.3, full: 0.7, power: 3 },
+  // Armour sense: a trained man fights the kit in front of him as well as his drill. What of a move's harm gets through that
+  // man's kit where it is aimed (harmThrough) is reckoned as the physics meets it: an edge past the armour's proof, a point
+  // past its puncture (weapons.js EDGE_PROOF, PUNCTURE) for a blow of `joules` (a hand weapon's cut ~100-170 J, its thrust
+  // ~20-65 J: tools/weapon-strikes.js), an edge or point the armour stops landing as a blow (BLADES.stopped), a point's chance
+  // of a gap in rigid armour. A move (or a place to aim it) that gets plainly less through than his drilled mix is made the
+  // less, its share of that mix's mean raised to `power` × his sense (sensedWorth); none below `from` (WORLD.guardRead's
+  // untrained: he swings as drilled), all of it from `full` (an elite: OUTFITS' tiers). Never raised past the drill: the drill
+  // weighs what this reckoning cannot (a cut's two or three times a thrust's joules, how surely it lands). On a knight the
+  // rising cut at the breastplate goes; on a samurai, whose lamellar takes a cut as a blow, he cuts as drilled; on an
+  // unarmoured man every move gets through alike. The same sense on his own kit: a blow his harness turns he takes on it
+  // rather than spend breath meeting it (guardWorth). (It was `power` 3 against the best move, under a linear reckoning of
+  // the armour: a samurai at a samurai thrust 80% of the time at the thigh, and one who read nothing beat him ×2.7.)
+  armourSense: { from: 0.3, full: 0.7, power: 1, joules: { swing: 120, thrust: 50 } },
   // `gapAim`: the share of his thrusts at a man in rigid armour (cut proof from BLADES.gaps.rigidFrom, at that zone) a man
   // who fully reads armour (armourSense 1) lays for where it parts (BLADES.gaps.aimFor: the armpit, the throat), not the
   // middle of the plate; the rest at the man, to drive him and open him (the user's call, 2026-11-09: a spear that always
   // struck the breastplate was no weapon against armour). Laid there, the point finds the opening as any point in a gap
-  // does (physics/gaps.js: the kit's openings, his technique and skill).
+  // does (physics/gaps.js: the kit's openings, his technique and skill); laid there only where that gets more through than
+  // the point driven at the man (aimsForGap: not where a hand thrust stops in the mail under the gap as on the plate).
   gapAim: 0.5,
   // Seconds between attacks; pros throw ~40–60 strikes a round, in bursts.
   restMin: 0.9,
@@ -203,7 +207,7 @@ export const AI = {
   overdraw: { underFire: 5, short: 1 },
   // Going to grips (goesToGrips): his man within both their reaches and `within` m, his best blow getting less than `through` of its
   // harm through the man's kit, at `rate` a second.
-  grips: { within: 1, through: 0.2, spent: 0.25, footing: 0.85, rate: 0.5 },
+  grips: { within: 1, through: 0.25, spent: 0.25, footing: 0.85, rate: 0.5 },
   // To the half-sword (keepHalfSword; a weapon with a `halfSword` grip, weapons.js: the long sword): the bind won, his man's blade
   // parried or deflected off him (physics.js 'parry', 'deflect'), he lets go of the grip with his left hand, takes his blade by
   // the middle and goes in for a gap, as the armoured fight of Liechtenauer's tradition (Ringeck, Talhoffer) has it, if:
@@ -4618,7 +4622,8 @@ function decide(world, fighter, dt) {
       // (And the less the more of the blow his block would let through: a guard that will fail is not what he answers with.)
       // (And the more readily the better his blade parries, unless it is a shield he puts up: parrykeen.js parryWilling.)
       const willing = fighter.shield ? 1 : parryWilling(fighter);
-      const guards = !longPoint(striker, incoming) && random() < WORLD.guardRead.chance.most * (guardReading(fighter) ?? 0) ** WORLD.guardRead.chance.power * (incoming.spec.art ? AI.art.guardRead : 1) * will * (incoming.spec.mode === 'thrust' ? WORLD.guardRead.thrust.chance : 1) * (1 - guardOverrun(striker, fighter)) * willing;
+      // (And as much as the blow would do to him: one his own kit turns he takes on it and keeps his breath, guardWorth.)
+      const guards = !longPoint(striker, incoming) && random() < WORLD.guardRead.chance.most * (guardReading(fighter) ?? 0) ** WORLD.guardRead.chance.power * (incoming.spec.art ? AI.art.guardRead : 1) * will * (incoming.spec.mode === 'thrust' ? WORLD.guardRead.thrust.chance : 1) * (1 - guardOverrun(striker, fighter)) * willing * guardWorth(fighter, striker, incoming);
       if (guards) name = blockFor(fighter);
       // A blade coming is got away from, not blocked with an arm.
       else if (incoming.spec.path === 'blade' && wary && name !== 'sidestep' && !longPoint(striker, incoming) && random() < AI.blade.stepBackChance) name = 'stepBack';
@@ -4739,6 +4744,7 @@ function decide(world, fighter, dt) {
     const free = (fighter.clinch.hands ?? ['l', 'r']).length < 2;
     if (free) for (const [name, weight] of Object.entries(style.clinchStrikes)) if (!fighter.clinch.hands.includes(MOVES[name].limb[0])) choices[name] = weight;
   }
+  const drilled = { ...choices };
   const worth = senseArmour(fighter, opponent, choices);
   let move = pickWeighted(choices, random);
   if (!move) return;
@@ -4748,8 +4754,12 @@ function decide(world, fighter, dt) {
   const openerFit = (sequence) => fitOf[sequence.split(' ')[0]] ?? 1;
   const comboWorth = (sequence) => sequence.split(' ').reduce((sum, name) => sum + worth(name), 0) / sequence.split(' ').length;
   const openers = style.combos && !fighter.clinch ? Object.fromEntries(Object.entries(style.combos).filter(([sequence]) => choices[sequence.split(' ')[0]]).map(([sequence, weight]) => [sequence, weight * comboWorth(sequence) * openerFit(sequence)])) : null;
-  // (None open from here: tried as ever, and come to nothing.)
-  const comboOdds = openers && Object.keys(openers).length ? Math.max(...Object.keys(openers).map(comboWorth)) : 1;
+  // (None open from here: tried as ever, and come to nothing.) As often as its moves are worth what he would throw alone (his
+  // drilled choice's worth through the kit, senseArmour): kit that turns all his blows alike does not stop him combining them.
+  const strikes = Object.keys(drilled).filter((name) => MOVES[name]?.kind === 'strike');
+  const drilledWeight = strikes.reduce((sum, name) => sum + drilled[name], 0);
+  const alone = drilledWeight > 0 ? strikes.reduce((sum, name) => sum + drilled[name] * worth(name), 0) / drilledWeight : 1;
+  const comboOdds = openers && Object.keys(openers).length ? Math.min(1, Math.max(...Object.keys(openers).map(comboWorth)) / Math.max(1e-6, alone)) : 1;
   if (openers && random() < (style.comboChance ?? 0) * comboOdds) {
     const sequence = pickWeighted(openers, random);
     if (sequence) [move, ...combo] = sequence.split(' ');
@@ -4808,7 +4818,8 @@ function timedBeat(world, fighter) {
 function keepGuard(world, fighter) {
   if (!fighter.guardHeld) return;
   const striker = fighter.state === 'up' ? world.fighters.find((other) => hostile(other, fighter) && other.punch?.target === fighter.id) : null;
-  if (striker) fighter.guardUntil = world.time + (fighter.guardLinger ?? WORLD.guardRead.linger);
+  // (Kept up after a blow as long as that blow was worth meeting: one his kit turns, not long, guardWorth.)
+  if (striker) fighter.guardUntil = world.time + (fighter.guardLinger ?? WORLD.guardRead.linger) * guardWorth(fighter, striker, striker.punch);
   // (Blown, he lets it down: WORLD.guardHeld willFrom.)
   if (fighter.state !== 'up' || !(world.time < fighter.guardUntil) || fighter.stamina < WORLD.guardHeld.willFrom) {
     fighter.guardHeld = false;
@@ -4859,15 +4870,13 @@ export function armourSense(fighter) {
 }
 
 /**
- * The share of a move's harm that gets through `defender`'s kit at `zone`
- * (physics registerWeaponImpact, in expectation): its weapon's harm mix for
- * the move's mode (a blow with no weapon: all blunt) against the protection
- * there, the blunt of a heavy head driven through (`crush`), and an edge or
- * point put into a gap in rigid armour as often as this man finds one
- * (physics/gaps.js expectedGap: as often as such blows land where there is
- * one, × his technique and skill), meeting only what is under it.
+ * The share of a move's harm that gets through `defender`'s kit at `zone`, against what the same blow does to a bare man
+ * (physics registerWeaponImpact, in expectation): its weapon's harm mix for the move's mode (a blow with no weapon: all
+ * blunt) against the protection there as the physics meets it, and an edge or point put into a gap in rigid armour as
+ * often as this man finds one (physics/gaps.js expectedGap: as often as such blows land where there is one, × his
+ * technique and skill), meeting only what is under it (blowThrough).
  */
-export function harmThrough(attacker, defender, spec, zone = 'body') {
+export function harmThrough(attacker, defender, spec, zone = 'body', { laid = false } = {}) {
   const gear = defender.body?.gear;
   if (!gear?.protection) return 1;
   const armed = spec.path === 'blade' || spec.reach === 'weapon';
@@ -4876,22 +4885,57 @@ export function harmThrough(attacker, defender, spec, zone = 'body') {
   // (A blow with the hilt, moves.js `hilt`: all blunt, the mordhau's cross driving through as a hammer's face, physics/arts.js.)
   const table = wspec && spec.hilt ? hiltMix() : wspec ? (wspec.harm[spec.mode] ?? wspec.harm.swing ?? { blunt: 1 }) : { blunt: 1 };
   const crush = spec.hilt === 'cross' ? hiltCrush() : spec.hilt ? 0 : wspec?.crush ?? 0;
-  const [blunt, cut, pierce] = [table.blunt ?? 0, table.cut ?? 0, table.pierce ?? 0];
-  const total = blunt + cut + pierce;
+  const mix = { blunt: table.blunt ?? 0, cut: table.cut ?? 0, pierce: table.pierce ?? 0 };
+  const total = mix.blunt + mix.cut + mix.pierce;
   if (total <= 0) return 1;
   const part = ZONE_PART[zone] ?? 'trunk';
   const covered = protectionAt(gear, part);
-  const rigid = rigidAt(covered, gear) && cut + pierce > 0.2;
+  const rigid = rigidAt(covered, gear) && mix.cut + mix.pierce > 0.2;
   // (A point laid in by a hand on the blade, `placed` (the half-sword's), at a gap's own place (the throat, the armpit, the
   // sights: BLADES.gaps.marks): found as often as it is placed there, physics.js registerWeaponImpact, not as often as a point
   // thrown at the part lands in a gap.)
-  const marked = rigid && spec.placed !== undefined ? markGap(gear, zone) : null;
+  // (`laid`: a thrown point laid for where the armour parts at that zone, aimsForGap, BLADES.gaps.aimFor: met at its mark.)
+  const mark = spec.placed !== undefined ? zone : laid && spec.mode === 'thrust' ? BLADES.gaps.aimFor[zone] : null;
+  const marked = rigid && mark ? markGap(gear, mark) : null;
   const open = marked && BLADES.gaps.zones[marked].open;
-  const gap = marked ? { found: open ? gapChance(gear, marked, spec.mode) : spec.placed, under: gapUnder(gear, marked, covered), met: Boolean(open) } : rigid ? expectedGap(gear, part, spec.mode, covered) : { found: 0, under: covered };
+  const gap = marked ? { found: open ? gapChance(gear, marked, spec.mode) : spec.placed ?? gapChance(gear, marked, spec.mode), under: gapUnder(gear, marked, covered), met: Boolean(open) } : rigid ? expectedGap(gear, part, spec.mode, covered) : { found: 0, under: covered };
   const found = Math.min(1, gap.met ? gap.found : gap.found * attacker.body.technique * (0.5 + (attacker.body.skill ?? 0.5)));
-  const edge = (on) => cut * (1 - (on.cut ?? 0)) + pierce * (1 - (on.pierce ?? 0));
-  const felt = blunt * (1 - (covered.blunt ?? 0) * (1 - crush));
-  return (felt + (1 - found) * edge(covered) + found * edge(gap.under)) / total;
+  const joules = AI.armourSense.joules[spec.mode === 'thrust' ? 'thrust' : 'swing'];
+  const width = wspec ? pointWidthOf(wspec) : null;
+  const met = (on) => blowThrough(mix, on, crush, joules, width);
+  return ((1 - found) * met(covered) + (found > 0 ? found * met(gap.under) : 0)) / total;
+}
+
+// (The armour's draws a blow meets, physics registerWeaponImpact `edgeDraw`, `pointDraw`: its expectation over them.)
+const ARMOUR_DRAWS = [1 / 6, 1 / 2, 5 / 6];
+
+/**
+ * What of a blow of `joules` and harm `mix` (a weapon's, weapons.js `harm`) gets past protection `on`, in the mix's own units,
+ * as physics registerWeaponImpact reckons it: an edge cuts only with what it brings past the armour's proof (EDGE_PROOF, and
+ * then its 1 − cut share), a point only past its puncture (PUNCTURE, pointThrough, its width as it opens the armour); an edge
+ * or a point the armour stops still lands as a blow, BLADES.stopped of it (an edge only where the armour does not turn it
+ * aside: mail, lamellar, cloth, not plate), and the blow through the armour's `blunt` (a heavy head's `crush` driven through).
+ * So a sword's cut on lamellar is a blow on it that bruises and stuns, and a hand thrust at a haidate's mail is a shove.
+ */
+function blowThrough(mix, on, crush, joules, width) {
+  let edge = 0;
+  let point = 0;
+  let stopped = 0;
+  for (const draw of ARMOUR_DRAWS) {
+    if (mix.cut > 0) {
+      const edgeJoules = joules * mix.cut;
+      const proof = edgeProofOf(on.cut ?? 0, draw);
+      edge += (mix.cut * Math.max(0, edgeJoules - proof) / edgeJoules) * (1 - (on.cut ?? 0));
+      if (!on.deflects) stopped += mix.cut * (Math.min(edgeJoules, proof) / edgeJoules) * BLADES.stopped;
+    }
+    if (mix.pierce > 0) {
+      const goes = pointThrough(joules, on.pierce ?? 0, draw, mix.cut > 0 && width ? cuttingWidth(width, on.cut ?? 0) : width ?? undefined);
+      point += mix.pierce * goes;
+      stopped += mix.pierce * (1 - goes) * BLADES.stopped;
+    }
+  }
+  const blunt = (mix.blunt + stopped / ARMOUR_DRAWS.length) * (1 - (on.blunt ?? 0) * (1 - crush));
+  return (edge + point) / ARMOUR_DRAWS.length + blunt;
 }
 
 /**
@@ -4924,38 +4968,78 @@ export function bestHarmThrough(fighter, opponent) {
 }
 
 /**
- * Weights the moves he might make (`choices`, in place) by how much of each
- * gets through the kit of the man in front of him, as far as he reads it
- * (AI.armourSense). Returns each move's worth against the best of them (1
- * for all when he reads nothing, or nothing differs).
+ * What putting his guard up against a blow is worth to him (1: all it ever was): as much as the blow would get through his
+ * own kit where it is coming (harmThrough), to his armour sense's power. The guard held costs breath by the second
+ * (WORLD.guardHeld); a man who reads armour takes on his harness the blows it turns, as men-at-arms did, and keeps his breath
+ * for his own (a skilled knight who met every cut with his blade was spent first and wrestled down, 2026-12-01).
+ */
+function guardWorth(fighter, striker, incoming) {
+  const power = AI.armourSense.power * armourSense(fighter);
+  if (!(power > 0) || !fighter.body.gear?.protection) return 1;
+  return harmThrough(striker, fighter, incoming.spec, incoming.zone ?? 'body') ** power;
+}
+
+/**
+ * What reading the kit does to a choice he was drilled to make (AI.armourSense): a blow (or a place to put it) that gets
+ * plainly less through this man's kit than his drilled choices do on the whole (`mean`, their drilled mix) is made the less
+ * (its share of that mean, to his sense's power); one that gets as much or more stays as drilled. The drill already weighs
+ * what the reckoning of armour cannot (a cut brings two or three times a thrust's joules, lands more surely, opens the next
+ * blow): reading the kit drops the blows that fail on it, it does not chase the one the reckoning rates best (a samurai who
+ * did, all thrusts at the thigh, fought worse than one who read nothing, 2026-12-01).
+ */
+function sensedWorth(through, mean, power) {
+  return power > 0 ? Math.min(1, through / Math.max(1e-6, mean)) ** power : 1;
+}
+
+/** The places a move is aimed at (aimZone) and the weight of each: its drilled shares, then his reading of the kit. */
+function zoneWeights(fighter, opponent, spec, power) {
+  const zones = spec.zones ?? ['body'];
+  const thigh = zones.length > 2 && zones[2] === 'legs' ? AI.thighShare : 0;
+  const base = [(1 - thigh) * (1 - AI.bodyShotShare), (1 - thigh) * AI.bodyShotShare, thigh];
+  const drilled = zones.length === 1 ? [1] : zones.slice(0, 3).map((zone, index) => base[index] ?? 0);
+  if (!(power > 0) || !opponent?.body?.gear) return { zones, weights: drilled, through: null };
+  const through = drilled.map((weight, index) => harmThrough(fighter, opponent, spec, zones[index]));
+  const total = drilled.reduce((sum, weight) => sum + weight, 0);
+  const mean = drilled.reduce((sum, weight, index) => sum + weight * through[index], 0) / Math.max(1e-6, total);
+  return { zones, weights: drilled.map((weight, index) => weight * sensedWorth(through[index], mean, power)), through };
+}
+
+/**
+ * Weights the moves he might make (`choices`, in place) by how much of each gets through the kit of the man in front of him,
+ * as far as he reads it (AI.armourSense, sensedWorth: each where he would put it, zoneWeights, against his drilled mix of
+ * them). Returns each move's worth (1 for all when he reads nothing, or nothing falls short).
  */
 export function senseArmour(fighter, opponent, choices) {
   const power = AI.armourSense.power * armourSense(fighter);
   if (power <= 0 || !opponent?.body?.gear) return () => 1;
-  // (A blow at its best zone: aimZone puts it there the more. A grab or a charge harms nothing itself: left as it was.)
+  // (A grab or a charge harms nothing itself: left as it was.)
   const strike = (name) => MOVES[name]?.kind === 'strike';
-  const through = (name) => Math.max(...(MOVES[name].zones ?? ['body']).map((zone) => harmThrough(fighter, opponent, MOVES[name], zone)));
-  const best = Math.max(1e-6, ...Object.keys(choices).filter(strike).map(through));
-  const worth = (name) => (strike(name) ? Math.min(1, through(name) / best) ** power : 1);
-  for (const name of Object.keys(choices)) choices[name] *= worth(name);
+  const aimed = (name) => {
+    const { weights, through } = zoneWeights(fighter, opponent, MOVES[name], power);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    return weights.reduce((sum, weight, index) => sum + weight * through[index], 0) / Math.max(1e-6, total);
+  };
+  const strikes = Object.keys(choices).filter(strike);
+  const through = Object.fromEntries(strikes.map((name) => [name, aimed(name)]));
+  const total = strikes.reduce((sum, name) => sum + choices[name], 0);
+  const mean = total > 0 ? strikes.reduce((sum, name) => sum + choices[name] * through[name], 0) / total : 1;
+  const worth = (name) => (strike(name) ? sensedWorth(through[name] ?? aimed(name), mean, power) : 1);
+  for (const name of strikes) choices[name] *= worth(name);
   return worth;
 }
 
 /**
  * The zone a move is aimed at: its first, or its second `AI.bodyShotShare` of the time (a move's two places), and a
- * weapon thrust's third, the thigh (moves.js: a thrust laid at the body laid lower), `AI.thighShare` of the time; each
- * weighted by how much of it gets through his kit there, as far as the striker reads it (AI.armourSense).
+ * weapon thrust's third, the thigh (moves.js: a thrust laid at the body laid lower), `AI.thighShare` of the time; a place
+ * that gets plainly less through his kit than the others made the less, as far as the striker reads it (zoneWeights).
  */
 function aimZone(fighter, opponent, spec, random) {
   const zones = spec.zones;
   const power = AI.armourSense.power * armourSense(fighter);
-  const sensed = (zone) => (power > 0 && opponent ? harmThrough(fighter, opponent, spec, zone) ** power : 1);
   // (A point laid in by the hand on the blade, `placed`, the half-sword's: put on the mark that is open from where it is,
   // halfMarkWorth, each as much as it gets through there; no drilled shares of head and body.)
   if (spec.placed !== undefined && spec.half && opponent && fighter.weapon?.spec.halfSword) return pickWeighted(Object.fromEntries(zones.map((zone) => [zone, halfMarkWorth(fighter, opponent, spec, zone, power)])), random) ?? zones[0];
-  const thigh = zones.length > 2 && zones[2] === 'legs' ? AI.thighShare : 0;
-  const base = [(1 - thigh) * (1 - AI.bodyShotShare), (1 - thigh) * AI.bodyShotShare, thigh];
-  const weights = zones.length === 1 ? [1] : zones.slice(0, 3).map((zone, index) => (base[index] ?? 0) * sensed(zone));
+  const { weights } = zoneWeights(fighter, opponent, spec, power);
   let pick = random() * weights.reduce((sum, weight) => sum + weight, 0);
   for (let index = 0; index < weights.length; index += 1) {
     pick -= weights[index];
@@ -5087,12 +5171,17 @@ function keepHalfSword(world, fighter, opponent, distance) {
   return fighter.halfSword.guard === 'low' && grip.low ? grip.low.move : grip.move;
 }
 
-/** Whether a thrust at `zone` is laid for where his armour parts there (AI.gapAim): only at rigid armour, as he reads it. */
+/**
+ * Whether a thrust at `zone` is laid for where his armour parts there (AI.gapAim): only at rigid armour, as he reads it, and
+ * only where it pays: a point laid there gets more through (harmThrough `laid`: as often as he finds the opening, what is under
+ * it) than one driven at the man. A hand thrust at an armpit backed with mail is stopped there as on the plate.
+ */
 function aimsForGap(fighter, opponent, spec, zone, random) {
   if (spec?.mode !== 'thrust' || !opponent || !BLADES.gaps.aimFor[zone]) return false;
   const gear = opponent.body.gear;
   const rigid = rigidAt(protectionAt(gear, zone === 'head' ? 'head' : 'trunk'), gear);
-  return rigid && random() < AI.gapAim * armourSense(fighter);
+  if (!rigid || !(random() < AI.gapAim * armourSense(fighter))) return false;
+  return harmThrough(fighter, opponent, spec, zone, { laid: true }) > harmThrough(fighter, opponent, spec, zone);
 }
 
 /** Seconds before the next attack: the style's tempo, slower when tired, quicker in the clinch. */

@@ -21,13 +21,15 @@ test('the low half-sword guard: its thrust rises to the throat, the armpit, the 
   assert.ok(!MOVES.halfSwordLow.zones.includes('sights'), 'no sights from below');
 });
 
-test('the guard is the one whose gap is open: high against a closed helm with its sights clear, low when the high lines are covered', () => {
+test('the guard is the one whose gap is open: high against a closed helm with its sights clear, the one he is in when neither is clearly better', () => {
   const [a, plate] = pair('plate').fighters;
   assert.equal(halfGuardFor(a, plate, a.weapon.spec.halfSword), 'high');
-  // (The samurai's guard, up before his face at this moment, lies across the lines to his sights and throat from above.)
+  // (The samurai's guard, up before his face at this moment, lies across the lines to his sights and throat from above; what
+  // is open below, his groin and the inside of his thigh, is backed by the same arming coat as his armpit, in which a
+  // half-sword's point is stopped as often as not (weapons.js PUNCTURE): neither guard clearly better, the one he is in is
+  // kept, AI.halfSword.guard keep.)
   const [b, tosei] = pair('tosei').fighters;
-  assert.equal(halfGuardFor(b, tosei, b.weapon.spec.halfSword), 'low');
-  // (Kept unless the other is the clearly better, AI.halfSword.guard keep.)
+  assert.equal(halfGuardFor(b, tosei, b.weapon.spec.halfSword, 'high'), 'high');
   assert.equal(halfGuardFor(b, tosei, b.weapon.spec.halfSword, 'low'), 'low');
 });
 

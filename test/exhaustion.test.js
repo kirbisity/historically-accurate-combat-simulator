@@ -87,7 +87,7 @@ test('under fire, a spent man drives himself past his breath only for a push it 
 test('a man whose weapon cannot hurt his man lets it fall and wrestles; the AI does so against plate', () => {
   const world = createWorld([{ ...structuredClone(PRESETS.contender), sex: 'male', style: 'shortSword' }, structuredClone(PRESETS.knight)], { seed: 2 });
   const [man, knight] = world.fighters;
-  assert.ok(bestHarmThrough(man, knight) < 0.2, `a short sword on plate: ${bestHarmThrough(man, knight)}`);
+  assert.ok(bestHarmThrough(man, knight) < 0.25, `a short sword on plate: ${bestHarmThrough(man, knight)}`);
   assert.ok(bestHarmThrough(knight, man) > 0.3, 'a sword on a man in a shirt');
   // (A dagger's point finds the gaps: it is kept for them.)
   const dagger = createWorld([{ ...structuredClone(PRESETS.contender), style: 'knife' }, structuredClone(PRESETS.knight)], { seed: 2 });

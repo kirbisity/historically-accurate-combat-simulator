@@ -121,7 +121,7 @@ export const CONTROL = {
   // The special button offers Wrestle (contextAction) with his man this near (m beyond both reaches) and his best blow getting less
   // than this share of its harm through the man's armour (ai.js bestHarmThrough).
   wrestleWithin: 1.2,
-  wrestleBelow: 0.2,
+  wrestleBelow: 0.25,
   tapOver: 0.15,
   gapSnap: 0.12,
   // A press held on a man down within this (m) of where it points: he goes to hold him down.
