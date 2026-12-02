@@ -88,7 +88,7 @@ const HARNESS = `(async () => {
   style.textContent = [
     'body > *:not(.arena):not(canvas):not(#poster-grade) { visibility: hidden !important }',
     '#side-pick, .arena > *:not(canvas) { display: none !important } .arena::after, .arena::before { display: none !important }',
-    '.arena canvas { filter: contrast(1.12) saturate(1.12) brightness(0.96) }',
+    '.arena canvas { filter: contrast(1.12) saturate(1.12) brightness(0.96) } #stage { visibility: visible !important }',
     '#poster-grade { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; visibility: visible !important; display: block !important }',
     '#poster-grade > i { position: absolute; inset: 0 }',
   ].join('\\n');
