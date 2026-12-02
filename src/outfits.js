@@ -3953,6 +3953,13 @@ function armsChanged(inputs, kind, design) {
   return inputs.outfit.bareArms ? NO_ARMS : wornArms(inputs);
 }
 
+/** The arm slot as it bears on his kit: { worn (the piece, or NO_ARMS), own (the kit's own arm guard) }, or null for the kit's own. */
+export function armSlotPieces(inputs) {
+  const { kind, design } = outfitOf(inputs);
+  const worn = armsChanged(inputs, kind, design);
+  return worn ? { worn, own: armPieceOf(kind, design) } : null;
+}
+
 /** A kit's protection with the arm slot's piece on the arms: its arm regions the piece's (before the layer under the kit). */
 function armedBy(protection, arms) {
   const regions = Object.fromEntries(Object.entries(protection.regions ?? {}).filter(([key]) => !ARM_REGION.test(key)));
@@ -3996,6 +4003,11 @@ export function armChoices() {
 /** An arm piece's key: the armour kind it is drawn from, and its kit where two kits draw the same arms with other figures. */
 function armKey(kind, design) {
   return `${OUTFITS[kind].designs[design]?.armor?.kind}:${kind}`;
+}
+
+/** The arm guards by tier, lightest first (ARMOUR_TIERS): [[tier, choices], ...], tiers with none left out. */
+export function armChoicesByTier() {
+  return ARMOUR_TIERS.map((tier) => [tier, armChoices().filter((choice) => choice.tier === tier)]).filter(([, list]) => list.length);
 }
 
 /** The arm slot as it stands: 'own', 'none', or the key of the arm guard worn (armChoices). */
