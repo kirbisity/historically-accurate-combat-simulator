@@ -61,7 +61,7 @@ export function benchMan(kind, set, { name, style = 'unskilled' } = {}) {
 // shooters at its ends; a shooter looses only at a man within `shootWithin` m of him (nearer him than his neighbour). Each
 // steps out to a man `engage` m past both their reaches, and goes after him as far as `leash` m from his post
 // (command.js standingHold).
-export const GAUNTLET = { place: 'field', from: -6, ahead: 9, apart: 8, hold: { shootWithin: 7, engage: 1.5, leash: 2.5 } };
+export const GAUNTLET = { place: 'field', from: -10, ahead: 14, apart: 8, hold: { shootWithin: 7, engage: 1.5, leash: 2.5 } };
 
 /** The gauntlet's weapons in their places along the row: the hand weapons in the middle, the bows and guns at its ends. */
 export function gauntletOrder(keys) {

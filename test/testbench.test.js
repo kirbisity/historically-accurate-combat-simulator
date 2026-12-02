@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseInputs } from '../src/body.js';
 import { armourRoster } from '../src/armourroster.js';
+import { clearOrders } from '../src/command.js';
 import { newOrders } from '../src/control.js';
 import { openArmourRoster } from '../src/armourrosterview.js';
 import { openUnitRoster } from '../src/unitrosterview.js';
@@ -145,8 +146,8 @@ test('the gauntlet fights headless: the man he walks up to goes for him, the oth
   const post = bench.posts.blue[0];
   const shot = runBench(bench, 6, { held, before: (world) => placeFighter(redOf(world), post[0] - GAUNTLET.hold.shootWithin + 2, post[1]) });
   assert.ok(shot.swung.has(bluesOf(shot.world)[0].id), `the ${bench.weapons[0]} loosed`);
-  // Where he starts, nobody comes for him or shoots.
-  const still = runBench(bench, 4, { held });
+  // Where he starts, nobody comes for him or shoots (the hold outlasting the orders cleared as play is taken up: main.js).
+  const still = runBench(bench, 4, { held, before: (world) => clearOrders(world) });
   assert.equal(still.blueSwung, 0);
   for (const [index, man] of bluesOf(still.world).entries()) assert.ok(apart(hip(man), bench.posts.blue[index]) < 1, bench.weapons[index]);
 });

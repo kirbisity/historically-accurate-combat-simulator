@@ -624,7 +624,8 @@ export function hasShot(world, by) {
 /** Every order taken back (leaving play: the side goes its own way). */
 export function clearOrders(world) {
   if (!world) return;
-  world.commands = {};
+  // (A standing order nobody gave, standingHold, is the setup's, not anyone's to take back.)
+  world.commands = Object.fromEntries(Object.entries(world.commands ?? {}).filter(([, command]) => command.by === null));
   world.groupCommands = {};
   world.orderGroups = {};
   world.holdFire = {};
