@@ -1838,7 +1838,7 @@ function horseEngaged(world, horse, watched = null) {
 }
 
 /** A man of the horse's own side in its way: eased out of it (he steps aside, the lighter further), no blow, no harm. */
-function yieldTo(horse, man, pelvis, neck, radius) {
+function horseYieldTo(horse, man, pelvis, neck, radius) {
   let deepest = null;
   for (const capsule of horse.capsules) {
     if (capsule.part === 'legs') continue;
@@ -1953,7 +1953,7 @@ function rideDown(world, horse) {
     const radius = fighter.body.segments.trunk.skinRadius;
     // A man of its own side is not ridden down: he gives way (a horse and a man that yield to one another, as friendly horses do).
     if (fighter.corner === horse.corner) {
-      yieldTo(horse, fighter, pelvis, neck, radius);
+      horseYieldTo(horse, fighter, pelvis, neck, radius);
       continue;
     }
     let best = null;
