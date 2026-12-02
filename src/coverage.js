@@ -25,6 +25,11 @@ export const ARMOUR_COVER = {
   armour: ['steel', 'mail', 'kozane', 'lamellae', 'scales', 'studded', 'armor', 'pad', 'splint'],
 };
 
+// A piece of another stuff than the kit's own, over a place the kit does not name: what that stuff stops (the mail sleeves
+// and skirt under a conquistador's breastplate are mail, not the breastplate). Mail: riveted mail on its padding, as the mail
+// shirt worn under a coat (outfits.js UNDER_ARMOUR.mail).
+export const COVERED_STUFF = { mail: { blunt: 0.3, cut: 0.85, pierce: 0.65 } };
+
 // Armour drawn whole outside the table (wardrobe.js), its coverage given here: the knight's harness, steel from the neck to
 // the sabatons, the gauntlets on his hands.
 const whole = (material) => ({ fists, feet }) => ({
@@ -36,8 +41,8 @@ const whole = (material) => ({ fists, feet }) => ({
 const FULL = { plate: whole('steel') };
 
 /** Whether coverage is known for an armour kind (drawn from the table, or whole): else a kit keeps its figures everywhere. */
-export function coverageKnown(armorKind, also = null) {
-  return Boolean(also || FULL[armorKind] || ARMOR_KINDS[armorKind]);
+export function coverageKnown(armorKind, also = null, arms = null) {
+  return Boolean(also || arms || FULL[armorKind] || ARMOR_KINDS[armorKind]);
 }
 
 // The drawn slots a struck part is covered by (a part's own slot, and the trunk's skirt over the thighs).
@@ -66,7 +71,7 @@ function materialOf(paint) {
  * forearm, thigh, shank, and the hand and the foot): a list of { from, to, material, slot } per part, the hand and the foot each
  * a material or null. `fists`, `hands`, `feet`: the kit's (outfits.js), for the hand and the foot.
  */
-export function coverageOf(armorKind, { fists = null, hands = null, feet = null, side = 'l', also = null } = {}) {
+export function coverageOf(armorKind, { fists = null, hands = null, feet = null, side = 'l', also = null, arms = null } = {}) {
   // A harness drawn whole elsewhere (wardrobe.js: the knight's plate, cap-a-pie): steel over every part. A kit whose armour is
   // drawn whole by a module of its own (`also: 'whole'`: the exoframe's plates, exoview.js) likewise, in its own stuff.
   if (also === 'whole') return whole('pad')({ fists, hands, feet });
@@ -79,6 +84,9 @@ export function coverageOf(armorKind, { fists = null, hands = null, feet = null,
     const added = extra.map((piece) => (slot === 'skirt' ? [piece[0], 0, 1, { stuff: piece[1] }] : [piece[0], piece[1], 1, { stuff: piece[2] }]));
     kind[slot] = [...own, ...added];
   }
+  // An arm piece of another kit worn in the arm slot (`arms`, outfits.js armPieceOf: its upperArm and forearm pieces by side) in
+  // place of the kit's own sleeves of armour: the trunk's pieces stay, the arms' are the piece's.
+  if (arms) for (const slot of ['upperArm', 'forearm']) kind[slot] = arms[slot] ?? null;
   const cover = { trunk: [], upperArm: [], forearm: [], thigh: [], shank: [], hand: null, foot: null };
   if (kind) {
     for (const [part, slot] of Object.entries(SLOT_OF)) {

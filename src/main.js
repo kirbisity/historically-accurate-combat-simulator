@@ -67,7 +67,7 @@ import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from 
 import { createLoadScreen } from './loadscreen.js';
 import { installMenuBackdrop } from './menubackdrop.js';
 import { largeBattleOf, tableOn } from './tableduel.js';
-import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
+import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, armChoicesByTier, armSlotOf, armSlotOpen, setArmSlot, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { openArmourRoster } from './armourrosterview.js';
 import { sheetPortrait } from './portraits.js';
@@ -3271,6 +3271,15 @@ function fillHelmOptions(select) {
     return optgroup;
   }).filter(Boolean));
 }
+/** The arm slot's options: the set's own, none, and every arm guard offered, by tier (outfits.js armChoicesByTier), lightest first. */
+function fillArmOptions(select) {
+  select.replaceChildren(keyedOption('builder.armsOwn', 'own'), keyedOption('builder.noArms', 'none'), ...armChoicesByTier().map(([tier, group]) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = t(`builder.tier.${tier}`);
+    optgroup.append(...group.map((arms) => nameOption(arms.name, arms.key, { suffix: ` (${arms.kg.toFixed(1)} kg)` })));
+    return optgroup;
+  }));
+}
 /** An option whose words are a UI key (src/i18n/ui-builder.js): renamed on a switch by translatePage. */
 function keyedOption(key, value) {
   const option = new Option(t(key), value);
@@ -3308,6 +3317,12 @@ const OUTFIT_FIELDS = [
     // The helmet slot: the set's own helm, none, or another kit's (outfits.js helmChoices), under the factions (fillHelmOptions).
     key: 'helm', label: 'Helmet', options: [], names: null,
     get: (inputs) => helmSlotOf(inputs), set: (inputs, value) => setHelmSlot(inputs, value),
+  },
+  {
+    // The arm slot: the set's own arm guard, none, or another kit's (outfits.js armChoices), by tier (fillArmOptions); shown
+    // only for a body whose arms are a piece of their own (armSlotOpen).
+    key: 'arms', label: 'Arm guard', options: [], names: null,
+    get: (inputs) => armSlotOf(inputs), set: (inputs, value) => setArmSlot(inputs, value),
   },
   {
     // A finish of the set: its colours, crest, lacing; the same stats.
@@ -3538,6 +3553,7 @@ function buildCornerForm(corner) {
   looks.after(outfit);
   fillSetOptions(outfit.querySelector('[data-outfit="set"]'));
   fillHelmOptions(outfit.querySelector('[data-outfit="helm"]'));
+  fillArmOptions(outfit.querySelector('[data-outfit="arms"]'));
   outfit.querySelector('[data-outfit="set"]').closest('label').classList.add('set-row');
   // The set worn: its picture and name, its description and stats in a pop-up (filled by fillCornerForm).
   const card = document.createElement('div');
@@ -3740,6 +3756,8 @@ function fillCornerForm(corner) {
   const offered = OUTFITS[kind].designs.map((design, index) => [design, index]).filter(([design, index]) => set.designs.includes(index) && (!design.levelOnly || index === outfitOf(inputs).design));
   designSelect.replaceChildren(...offered.map(([design, index]) => nameOption(design.label, String(index))));
   designSelect.closest('label').hidden = offered.length < 2;
+  // The arm slot, only where the body's arms are a piece of their own.
+  outfit.querySelector('[data-outfit="arms"]').closest('label').hidden = !armSlotOpen(kind, outfitOf(inputs).design);
   // Headgear this outfit allows; anything else is taken off.
   const headOptions = headgearOptions(kind);
   if (!headOptions.includes((inputs.accessories ?? [])[0] ?? 'none')) inputs.accessories = [];
@@ -3752,7 +3770,7 @@ function fillCornerForm(corner) {
   }
   for (const field of OUTFIT_FIELDS) showValue(outfit.querySelector(`[data-outfit="${field.key}"]`), field.get(inputs), field.names);
   const slot = outfit.querySelector('.set-slot');
-  const shown = `${kind}/${set.key}/${helmSlotOf(inputs)}`;
+  const shown = `${kind}/${set.key}/${helmSlotOf(inputs)}/${armSlotOf(inputs)}`;
   if (slot.dataset.set !== shown) {
     slot.dataset.set = shown;
     const card = wornCard(inputs, buildBody(inputs).bodyMassKg);

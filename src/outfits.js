@@ -18,6 +18,8 @@
 import { HELM_NAMES, OUTFIT_BLURBS, OUTFIT_SETS } from './outfitsets.js';
 import { cutOfEdgeProof, edgeProofOf, pierceOfPuncture, punctureOf } from './weapons.js';
 import { KIT_ARMS, resolveArms } from './loadout.js';
+import { ARMOR_KINDS } from './armourkinds.js';
+import { ARMOUR_COVER, COVERED_STUFF, coverageOf, coveredShare } from './coverage.js';
 
 export const DAMAGE_TYPES = ['blunt', 'cut', 'pierce'];
 
@@ -3709,7 +3711,10 @@ export function outfitOf(inputs) {
   const helm = wornHelm(inputs);
   const drawn = inputs.outfit?.bareHead ? { ...OUTFITS[kind].designs[design], head: null } : helm ? { ...OUTFITS[kind].designs[design], head: helm.head } : OUTFITS[kind].designs[design];
   // (An army's colours over it: armythemes.js, colour only.)
-  return { kind, design, set: set.key, spec: setSpec(kind, set.key), look: paintedLook(finishedLook(kind, inputs.outfit, drawn), inputs.outfit?.paint) };
+  // (And the arm slot's piece, drawn from its own kit's table in place of the kit's sleeves of armour: `armor.arms`.)
+  const arms = armsChanged(inputs, kind, design);
+  const armed = arms ? { ...drawn, armor: { ...drawn.armor, arms: arms.table } } : drawn;
+  return { kind, design, set: set.key, spec: setSpec(kind, set.key), look: paintedLook(finishedLook(kind, inputs.outfit, armed), inputs.outfit?.paint) };
 }
 
 /** The helm of another kit worn over this one (`outfit.helm`: { kind, design }: the helmet slot, or a dead man's taken up), or null. */
@@ -3792,11 +3797,252 @@ export function helmCardOf(inputs) {
 
 /** The card of the kit a fighter has on (setCard), with the helm in his helmet slot in place of the set's own. */
 export function wornCard(inputs, bodyKg = 75) {
-  const { kind, set } = outfitOf(inputs);
-  const card = setCard(kind, set, bodyKg);
+  const { kind, design, set } = outfitOf(inputs);
+  const setOwn = setCard(kind, set, bodyKg);
+  // (The arm slot's piece: its figures on the arms, its weight in place of the kit's own arm guard's.)
+  const arms = armsChanged(inputs, kind, design);
+  const card = arms ? armedCard(setOwn, arms, armPieceOf(kind, design), inputs, bodyKg) : setOwn;
   const helm = helmCardOf(inputs);
   if (!helm) return card;
   return { ...card, helm: helm.name, head: helm.head, helmetKg: helm.kg, face: helm.face, kg: Math.max(0, card.kg + helm.kg - card.helmetKg) };
+}
+
+/** A set's card with the arm slot's piece (`arms`) in place of its own (`own`): the arms' figures, its name, the weight changed. */
+function armedCard(card, arms, own, inputs, bodyKg) {
+  const guard = arms.regions.UpperArm ?? arms.regions.rUpperArm ?? arms.regions.lUpperArm;
+  const name = arms === NO_ARMS ? 'No arm guard' : outfitSets(arms.kind).find((each) => each.designs.includes(arms.design))?.name ?? arms.spec.label;
+  return { ...card, arms: name, armsSlot: armSlotOf(inputs), arm: { blunt: guard.blunt ?? 0, cut: guard.cut ?? 0, pierce: guard.pierce ?? 0 }, kg: Math.max(0, card.kg + (arms.extraMass - own.extraMass) * bodyKg) };
+}
+
+// ---- The arm slot: a kit's arm guard worn as a piece of its own, as the helm is ----
+// Most armour's arm defences were their own pieces, put on and laced or strapped to the arm apart from the body armour: the
+// Ming elite's spaulder and lames, the samurai's sode and kote, the European soldier's spaulders and vambraces, the
+// gladiator's manica. So a man in the character builder may wear one kit's body with another kit's arm guard, or none. Not
+// where the arms are of a piece with the body: a mail hauberk's sleeves woven on to it, a harness drawn whole (the knight's
+// plate), a machine's shell, a frame's armour, a kit whose arms its own module draws.
+//
+// A piece is read off its kit as that kit has it (nothing typed per kit): what its upperArm and forearm pieces of the armour
+// table cover (coverage.js) and are made of, its figures at each arm part (the kit's region there, else its limbs', else its
+// whole), what is on the hands, the gaps of the arm's own joint (the elbow: closed, or mail under it), and its weight. Where
+// the pieces worn leave a place bare (a sleeveless cuirass with vambraces: the upper arm; spaulders that stop short of a
+// vambrace: the elbow), coverage.js finds it bare along the arm, and the armpit stays the body armour's gap.
+export const ARM_SLOT = {
+  // An arm guard's weight as a share of the kit's armour, both arms covered from shoulder to wrist: a pair of arm harnesses
+  // ~4.5 kg of a ~27 kg harness (Gothic harnesses), a samurai's kote and sode ~3-4 kg of a ~20 kg gusoku. Scaled by how much
+  // of the arms the piece covers.
+  share: 0.17,
+  // The arm parts the slot holds (region keys, with a side before them), and the zone of their own joint (BLADES.gaps.zones).
+  parts: ['UpperArm', 'Forearm', 'Hand'],
+  zones: ['elbow'],
+};
+const ARM_REGION = /^[lr]?(UpperArm|Forearm|Hand)$/;
+const ARM_SIDES = ['l', 'r'];
+
+/** The pieces of slot `slot` of an armour kind on `side`, as the table holds them (a list, or null). */
+function tableSide(kind, slot, side) {
+  const value = kind?.[slot];
+  if (!value) return null;
+  const forSide = Array.isArray(value) ? value : value[side];
+  if (!forSide) return null;
+  return Array.isArray(forSide[0]) ? forSide : [forSide];
+}
+
+/** Whether a kit's arms are of a piece with its body (not a piece of their own): see ARM_SLOT. */
+function armsIntegral(spec, look) {
+  const kind = look.armor?.kind ?? null;
+  if (spec.machine || spec.coverAlso === 'whole' || spec.headLocked) return true;
+  // Arms the table does not draw: a harness drawn whole (coverage.js FULL), a kit whose own module draws them (`coverAlso`'s arms).
+  if (kind && !ARMOR_KINDS[kind]) return true;
+  if (spec.coverAlso && (spec.coverAlso.upperArm || spec.coverAlso.forearm)) return true;
+  // Mail sleeves on a mail body: one garment, the hauberk's sleeves woven on.
+  const cover = coverageOf(kind, { fists: spec.fists, hands: spec.hands });
+  const mailArms = [...cover.upperArm, ...cover.forearm].some((piece) => piece.material === 'mail');
+  return mailArms && cover.trunk.some((piece) => piece.material === 'mail');
+}
+
+const armPieces = new Map();
+/**
+ * A kit's arm guard as a piece (memoised): `table` (its upperArm and forearm pieces by side, for coverage.js and the drawing),
+ * `regions` (its figures at each arm part by side, in its own metal), `handCover`, `fists`, `hands`, `gaps` (its elbow's),
+ * `extraMass` (its share of a body's mass), `armour` (any armour on the arms), `integral` (of a piece with the body), `tier`.
+ */
+export function armPieceOf(kind, design) {
+  const id = `${kind}/${design}`;
+  if (armPieces.has(id)) return armPieces.get(id);
+  const designs = OUTFITS[kind].designs;
+  const at = Math.max(0, Math.min(designs.length - 1, design));
+  const look = designs[at];
+  const spec = setSpec(kind, setOfDesign(kind, at).key);
+  const armorKind = look.armor?.kind ?? null;
+  const table = { upperArm: {}, forearm: {} };
+  for (const slot of ['upperArm', 'forearm']) for (const side of ARM_SIDES) table[slot][side] = tableSide(ARMOR_KINDS[armorKind], slot, side);
+  const known = Boolean(ARMOR_KINDS[armorKind]);
+  const cover = Object.fromEntries(ARM_SIDES.map((side) => [side, coverageOf(armorKind, { fists: spec.fists, hands: spec.hands, side, arms: table })]));
+  const protection = tempered({ ...NO_PROTECTION, ...spec.protection }, spec.metal ?? 'iron', spec.metalTo ?? null);
+  const whole = { blunt: protection.blunt, cut: protection.cut, pierce: protection.pierce, deflects: Boolean(protection.deflects ?? spec.deflects) };
+  const own = protection.regions ?? {};
+  const trunkArmour = cover.l.trunk.filter((piece) => ARMOUR_COVER.armour.includes(piece.material));
+  const main = trunkArmour.length ? trunkArmour[trunkArmour.length - 1].material : 'cloth';
+  const regions = {};
+  const stuffs = new Set();
+  let covered = 0;
+  for (const side of ARM_SIDES) {
+    for (const part of ['UpperArm', 'Forearm']) {
+      const name = part === 'UpperArm' ? 'upperArm' : 'forearm';
+      const named = own[`${side}${part}`] ?? own[part];
+      const armour = cover[side][name].filter((piece) => ARMOUR_COVER.armour.includes(piece.material));
+      for (const piece of armour) stuffs.add(piece.material);
+      // (Unnamed, its figures are the kit's limbs', else its whole; a piece of another stuff than the kit's own, that stuff's.)
+      const stuff = !named && armour.length && armour.every((piece) => piece.material === armour[0].material) && armour[0].material !== main ? COVERED_STUFF[armour[0].material] : null;
+      regions[`${side}${part}`] = { ...(named ?? (stuff ? { ...stuff, deflects: false } : own.limb ?? whole)) };
+      // (Armour the table draws as cloth but the kit names as worn armour, proof against an edge: the gladiator's manica.)
+      covered += named?.worn && (named.cut ?? 0) >= 0.5 ? coveredShare(cover[side], name, { any: true }) : coveredShare(cover[side], name);
+    }
+    const hand = own[`${side}Hand`] ?? own.Hand;
+    if (hand) regions[`${side}Hand`] = hand;
+    else if (spec.fists === 'gauntlet') regions[`${side}Hand`] = { ...whole };
+  }
+  // (The same both sides: one sideless region, as kits name them, so a layer under the kit, layeredProtection, lies under it.)
+  for (const part of ARM_SLOT.parts) {
+    const [l, r] = ARM_SIDES.map((side) => regions[`${side}${part}`]);
+    if (l && r && JSON.stringify(l) === JSON.stringify(r)) {
+      regions[part] = l;
+      delete regions[`l${part}`];
+      delete regions[`r${part}`];
+    }
+  }
+  const handCover = HAND_COVERS[spec.hands ?? (spec.fists === 'gauntlet' ? 'gauntlet' : 'bare')] ?? null;
+  const pick = (list) => (list === 'all' ? ARM_SLOT.zones : (list ?? []).filter((zone) => ARM_SLOT.zones.includes(zone)));
+  const best = ARM_SIDES.flatMap((side) => [regions[`${side}UpperArm`] ?? regions.UpperArm, regions[`${side}Forearm`] ?? regions.Forearm]).reduce((a, b) => ((b.cut ?? 0) > (a.cut ?? 0) ? b : a));
+  const piece = {
+    kind, design: at, spec, table, regions, handCover, fists: spec.fists ?? null, hands: spec.hands ?? null,
+    gaps: { closed: pick(spec.gaps?.closed), mail: pick(spec.gaps?.mail), hung: spec.gaps?.hung ?? null },
+    extraMass: (spec.extraMass ?? 0) * ARM_SLOT.share * (covered / 4),
+    armour: known && covered > 0,
+    integral: armsIntegral(spec, look),
+    coverKnown: known,
+    tier: covered > 0 ? armourTier(best, { stuff: stuffs.size === 1 ? [...stuffs][0] : null }) : 'none',
+  };
+  armPieces.set(id, piece);
+  return piece;
+}
+
+/** The arm piece in a man's arm slot (`outfit.arms`: { kind, design } of the kit it comes from), or null for his kit's own. */
+function wornArms(inputs) {
+  const from = inputs.outfit?.arms;
+  return from && OUTFITS[from.kind] ? armPieceOf(from.kind, from.design ?? 0) : null;
+}
+
+// No arm guard: the arms bare but for what is under the kit.
+const NO_ARMS = {
+  table: { upperArm: { l: null, r: null }, forearm: { l: null, r: null } },
+  regions: Object.fromEntries(ARM_SIDES.flatMap((side) => ARM_SLOT.parts.map((part) => [`${side}${part}`, { blunt: 0, cut: 0, pierce: 0, deflects: false }]))),
+  handCover: HAND_COVERS.bare, fists: null, hands: null, gaps: { closed: [], mail: [], hung: null }, extraMass: 0, armour: false, tier: 'none',
+};
+
+/** Whether a kit's body may take another arm guard: its armour drawn from the table and its arms not of a piece with it. */
+export function armSlotOpen(kind, design) {
+  const piece = armPieceOf(kind, design);
+  return piece.coverKnown && !piece.integral;
+}
+
+/** The arm piece in his slot as it bears on him: the piece, NO_ARMS (`bareArms`), or null for his kit's own (or a closed slot). */
+function armsChanged(inputs, kind, design) {
+  if (!inputs.outfit?.bareArms && !inputs.outfit?.arms) return null;
+  if (!armSlotOpen(kind, design)) return null;
+  return inputs.outfit.bareArms ? NO_ARMS : wornArms(inputs);
+}
+
+/** The arm slot as it bears on his kit: { worn (the piece, or NO_ARMS), own (the kit's own arm guard) }, or null for the kit's own. */
+export function armSlotPieces(inputs) {
+  const { kind, design } = outfitOf(inputs);
+  const worn = armsChanged(inputs, kind, design);
+  return worn ? { worn, own: armPieceOf(kind, design) } : null;
+}
+
+/** A kit's protection with the arm slot's piece on the arms: its arm regions the piece's (before the layer under the kit). */
+function armedBy(protection, arms) {
+  const regions = Object.fromEntries(Object.entries(protection.regions ?? {}).filter(([key]) => !ARM_REGION.test(key)));
+  for (const [key, value] of Object.entries(arms.regions)) regions[key] = value;
+  // (A hand the piece covers with a cover of its own, HAND_COVERS, is left to it; a hand it leaves bare, bare.)
+  if (!arms.handCover && !arms.regions.lHand && !arms.regions.Hand) for (const side of ARM_SIDES) regions[`${side}Hand`] = { blunt: 0, cut: 0, pierce: 0, deflects: false };
+  return { ...protection, regions };
+}
+
+/** The kit's gaps with the arm slot's piece: the elbow's (closed, mail under it) and what hangs off the arm go with the piece. */
+function gapsWithArms(gaps, arms) {
+  const strip = (zones) => (zones ?? []).filter((zone) => !ARM_SLOT.zones.includes(zone));
+  const zones = (list) => (gaps?.[list] === 'all' ? 'all' : [...strip(gaps?.[list]), ...arms.gaps[list]]);
+  const out = { ...gaps, closed: zones('closed'), mail: zones('mail') };
+  if (arms.gaps.hung) out.hung = arms.gaps.hung;
+  else delete out.hung;
+  return out;
+}
+
+let armChoiceList = null;
+/**
+ * The arm guards the arm slot offers, one of each drawn alike: { kind, design, key, name, faction, kg, tier }; not a kit's whose
+ * arms are of a piece with its body, nor one with no armour on the arms.
+ */
+export function armChoices() {
+  if (armChoiceList) return armChoiceList;
+  const seen = new Set();
+  armChoiceList = [];
+  for (const each of pickableSets()) {
+    const design = firstDesignOf(each.kind, each.key);
+    const piece = armPieceOf(each.kind, design);
+    if (piece.integral || !piece.armour) continue;
+    const key = armKey(each.kind, design);
+    // (Two kits with the same arm guard, drawn and guarding alike, offer it once: the Han foot and horse.)
+    const same = `${OUTFITS[each.kind].designs[design].armor?.kind}|${JSON.stringify(piece.regions)}|${piece.extraMass.toFixed(4)}`;
+    if (seen.has(same)) continue;
+    seen.add(same);
+    armChoiceList.push({ kind: each.kind, design, key, name: each.name, faction: each.faction, kg: piece.extraMass * HELM_SLOT_BODY_KG, tier: piece.tier });
+  }
+  return armChoiceList;
+}
+
+/** An arm piece's key: the armour kind it is drawn from, and its kit where two kits draw the same arms with other figures. */
+function armKey(kind, design) {
+  return `${OUTFITS[kind].designs[design]?.armor?.kind}:${kind}`;
+}
+
+/** The arm guards by tier, lightest first (ARMOUR_TIERS): [[tier, choices], ...], tiers with none left out. */
+export function armChoicesByTier() {
+  return ARMOUR_TIERS.map((tier) => [tier, armChoices().filter((choice) => choice.tier === tier)]).filter(([, list]) => list.length);
+}
+
+/** The arm slot as it stands: 'own', 'none', or the key of the arm guard worn (armChoices). */
+export function armSlotOf(inputs) {
+  if (inputs.outfit?.bareArms) return 'none';
+  const from = inputs.outfit?.arms;
+  return from && OUTFITS[from.kind] ? armKey(from.kind, from.design ?? 0) : 'own';
+}
+
+/** The arm slot set: 'own', 'none' or an armChoices key; writes `outfit.arms` and `outfit.bareArms`. */
+export function setArmSlot(inputs, key) {
+  const outfit = (inputs.outfit ??= { kind: 'boxing', design: 0 });
+  delete outfit.arms;
+  delete outfit.bareArms;
+  if (key === 'none') outfit.bareArms = true;
+  const choice = armChoices().find((each) => each.key === key);
+  if (choice) outfit.arms = { kind: choice.kind, design: choice.design };
+}
+
+// The tiers armour is chosen by (the builder's armour picker), lightest first.
+export const ARMOUR_TIERS = ['none', 'cloth', 'light', 'mail', 'heavy', 'plate'];
+/**
+ * The tier of armour with figures `guard` (blunt, cut, pierce) and its `stuff`: by what an edge must do to get through it
+ * (cut: the share of an edge's harm it stops), mail by its stuff, plate where it is near proof and turns blows.
+ */
+export function armourTier(guard, { stuff = null } = {}) {
+  const cut = guard?.cut ?? 0;
+  if (cut <= 0.05) return 'none';
+  if (stuff === 'mail') return 'mail';
+  if (cut < 0.5) return 'cloth';
+  if (cut < 0.8) return 'light';
+  if (guard.deflects && cut >= 0.95) return 'plate';
+  return 'heavy';
 }
 
 // What a kit's own helm weighs is counted in its `extraMass` (a share of the body); a helm changed in the slot moves it by the
@@ -4045,9 +4291,12 @@ export function gearTraits(inputs) {
   const bare = Boolean(inputs.outfit?.bareHead);
   const headChanged = bare || Boolean(helm);
   const helmShift = headChanged ? ((bare ? 0 : helm.helmet.mass) - ownHelmet(spec, kind, design).mass) / HELM_SLOT_BODY_KG : 0;
+  // The arm slot: another kit's arm guard (armPieceOf) or none (`bareArms`) in place of the kit's own; its weight, figures, gaps.
+  const arms = armsChanged(inputs, kind, design);
+  const armShift = arms ? arms.extraMass - armPieceOf(kind, design).extraMass : 0;
   const female = inputs.sex === 'female';
   // His weapons by slot (loadout.js).
-  const arms = resolveArms({ ...inputs, outfit: { ...inputs.outfit, kind } });
+  const weapons = resolveArms({ ...inputs, outfit: { ...inputs.outfit, kind } });
   const bySex = female ? spec.female ?? {} : {};
   const feet = (female && look.femaleFeet) || look.feet;
   const under = underArmourOf(inputs, spec);
@@ -4060,25 +4309,28 @@ export function gearTraits(inputs) {
     kick: bySex.kick ?? spec.kick ?? 1,
     // The kit's weight as a share of the body's; a man's own (`outfit.extraMass`) before the kit's (a giant in a harness that weighs what a harness weighs).
     // (And a layer under the kit, UNDER_ARMOUR: its weight added.)
-    extraMass: inputs.outfit?.extraMass ?? Math.max(0, (spec.extraMass ?? 0) + (under?.extraMass ?? 0) + helmShift),
+    extraMass: inputs.outfit?.extraMass ?? Math.max(0, (spec.extraMass ?? 0) + (under?.extraMass ?? 0) + helmShift + armShift),
     // The part of that weight that is not armour (an exoframe's frame, a robot's battery): poise counts it as a load (physics poiseOf).
     carriedShare: inputs.outfit?.carriedShare ?? spec.carriedShare ?? 0,
     // (In the kit's own metal: ARMOUR_METALS.)
     protection: layeredProtection((() => {
       const own = tempered({ ...NO_PROTECTION, ...spec.protection }, spec.metal ?? 'iron', spec.metalTo ?? null);
-      return inputs.outfit?.bareHead ? bareHeaded(own) : helmedBy(own, wornHelm(inputs));
+      const headed = inputs.outfit?.bareHead ? bareHeaded(own) : helmedBy(own, wornHelm(inputs));
+      return arms ? armedBy(headed, arms) : headed;
     })(), under),
     metal: spec.metal ?? 'iron',
     // The layer under his kit (UNDER_ARMOUR), or null: under its gaps (physics/gaps.js gapUnder), and its heat (physics/heat.js).
     under,
     deflects: Boolean(spec.deflects),
     // What covers his hands (HAND_COVERS): null, a gauntlet (the harness carries on over them); else its figures.
-    handCover: HAND_COVERS[spec.hands ?? (spec.fists === 'gauntlet' ? 'gauntlet' : 'bare')] ?? null,
+    handCover: arms ? arms.handCover : HAND_COVERS[spec.hands ?? (spec.fists === 'gauntlet' ? 'gauntlet' : 'bare')] ?? null,
     // What covers his feet (FOOT_COVERS): null, a sabaton (the harness carries on over them); else the shoe's own figures.
     footCover: footCoverOf(feet?.kind ?? 'bare'),
     // What his armour is drawn as, and what is on his hands and feet: what covers each place on him (coverage.js, read by
     // physics.js protectionAt where a blow lands).
-    cover: { armor: look.armor?.kind ?? null, fists: spec.fists ?? null, hands: spec.hands ?? null, feet: feet?.kind ?? null, also: spec.coverAlso ?? null,
+    cover: { armor: look.armor?.kind ?? null, fists: arms ? arms.fists : spec.fists ?? null, hands: arms ? arms.hands : spec.hands ?? null, feet: feet?.kind ?? null, also: spec.coverAlso ?? null,
+      // (The arm slot's piece: its upperArm and forearm pieces in place of the kit's, coverage.js.)
+      ...(arms ? { arms: arms.table } : {}),
       // (And the helmet he wears and its aventail: its neck guard wears as laced, mail or cloth, physics/armourwear.js.)
       head: bare ? null : (helm ? helm.head : look.head)?.kind ?? null, aventail: bare ? null : (helm ? helm.head : look.head)?.aventail ?? null },
     // The helm bolted to the cuirass: the head moves only with the trunk (physics lockHead, pose, rig), and he sees only ahead.
@@ -4105,7 +4357,7 @@ export function gearTraits(inputs) {
     sight: bare ? null : (helm ? helm.spec.sight : spec.sight) ?? null,
     // The kit's own say of the gaps in its rigid armour (BLADES.gaps): their chances, what is under them (`under`, `mail`), its
     // `lacing`, the zones it has none of (`closed`).
-    gaps: headChanged ? gapsWithHelm(spec.gaps, helm) : spec.gaps ?? null,
+    gaps: arms ? gapsWithArms(headChanged ? gapsWithHelm(spec.gaps, helm) : spec.gaps, arms) : headChanged ? gapsWithHelm(spec.gaps, helm) : spec.gaps ?? null,
     // How much wider than the head what is worn on it is, where heads and bodies meet (not where blows land).
     headBulk: (helm ? helm.spec.headBulk : bare ? 1 : spec.headBulk) ?? 1,
     // What is on his head, as a blow there meets it (HELMETS): its mass, padding and curve; or the kit's own (`helmet`: a machine's head shell).
@@ -4118,9 +4370,9 @@ export function gearTraits(inputs) {
     helmFace: helmFaceOf(inputs, spec, look),
     // His second weapon (loadout.js: slot 2, a weapon kind at his belt, by his kit and his first, or his own choice), drawn when the
     // first is lost or put by; a kit loadout.js does not list keeps its own (`sidearm`, a style key) or the man's.
-    sidearm: KIT_ARMS[kind] ? arms.second : inputs.sidearm ?? spec.sidearm ?? null,
+    sidearm: KIT_ARMS[kind] ? weapons.second : inputs.sidearm ?? spec.sidearm ?? null,
     // His third (slot 3: a weapon at the saddle, for a man who rides), drawn from the saddle when the first two are gone.
-    saddle: arms.third,
+    saddle: weapons.third,
     // A hand grenade carried with this kit (weapons.js THROWABLES: 'frag', 'flashbang'), thrown once (physics/throwable.js); a man's own (`inputs.throwable`, null for none) before the kit's.
     throwable: inputs.throwable !== undefined ? inputs.throwable : spec.throwable ?? null,
     // Weapons built into the forearms, by side (`mounted`: { r, l }, weapon kinds): one in use at a time, the other drawn on its arm.

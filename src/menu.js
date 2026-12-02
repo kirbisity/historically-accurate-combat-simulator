@@ -8,7 +8,7 @@
 import { normaliseInputs, PRESETS } from './body.js';
 import { randomCharacter } from './cast.js';
 import { STYLE_KEYS, STYLES } from './moves.js';
-import { CLOTH_COLORS, FACTION_KEYS, FACTIONS, factionOf, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, helmChoices, helmSlotOf, outfitOf, outfitSets, OUTFITS, pickableSets, randomColors, setCard, setHelmSlot, withFinish, wornCard } from './outfits.js';
+import { CLOTH_COLORS, FACTION_KEYS, FACTIONS, factionOf, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, helmChoices, helmSlotOf, armChoicesByTier, armSlotOf, armSlotOpen, setArmSlot, outfitOf, outfitSets, OUTFITS, pickableSets, randomColors, setCard, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { openArmourRoster } from './armourrosterview.js';
 import { openInfoPop, withInfo } from './infopop.js';
@@ -1096,7 +1096,7 @@ export function installMenus(game) {
         gearTouched = true;
         const changed = kind !== outfit.kind;
         // (The helmet slot kept: a helm chosen stays on over whatever set is worn.)
-        inputs.outfit = { kind, design: firstDesignOf(kind, key), colors: changed ? randomColors(kind) : outfit.colors, ...(outfit.helm ? { helm: outfit.helm } : {}), ...(outfit.bareHead ? { bareHead: true } : {}) };
+        inputs.outfit = { kind, design: firstDesignOf(kind, key), colors: changed ? randomColors(kind) : outfit.colors, ...(outfit.helm ? { helm: outfit.helm } : {}), ...(outfit.bareHead ? { bareHead: true } : {}), ...(outfit.arms ? { arms: outfit.arms } : {}), ...(outfit.bareArms ? { bareArms: true } : {}) };
         if (changed) inputs.accessories = headgearOptions(kind).includes(inputs.accessories?.[0]) ? inputs.accessories : [];
         draw();
       };
@@ -1110,6 +1110,7 @@ export function installMenus(game) {
         // The armour roster as a picker (armourrosterview.js): a set tapped there is put on as one tapped below.
         el('button', { className: 'browse-armour', type: 'button', textContent: t('roster.armour.browse'), onclick: () => openArmourRoster({ portrait: game.setPortrait, chosen: `${worn.kind}/${worn.set}`, onPick: (entry) => pickSet(entry.kind, entry.key) }) }),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.helmet') }), helmPicker()),
+        ...(armSlotOpen(worn.kind, worn.design) ? [el('div', { className: 'field' }, el('b', { textContent: t('wizard.arms') }), armPicker())] : []),
         // How armour's protection is worked out (assets/armour.html, made by tools/armour-page.mjs), in the language in force.
         el('a', { className: 'armour-how', href: `assets/armour.html#${getLang() === 'zh' ? 'zh' : 'en'}`, target: '_blank', rel: 'noopener', textContent: t('wizard.armourHow') }),
         ...armsFields(),
@@ -1140,6 +1141,15 @@ export function installMenus(game) {
           ...group.map((helm) => el('option', { value: helm.key, textContent: `${tname(helm.name)} (${helm.kg.toFixed(1)} kg)` })))));
       select.value = helmSlotOf(inputs);
       select.onchange = () => { gearTouched = true; setHelmSlot(inputs, select.value); draw(); };
+      return select;
+    }
+    // The arm slot: the set's own arm guard, none, or another kit's (outfits.js armChoices), by tier, lightest first.
+    function armPicker() {
+      const select = el('select', { ariaLabel: t('wizard.arms') }, el('option', { value: 'own', textContent: t('wizard.arms.own') }), el('option', { value: 'none', textContent: t('wizard.arms.none') }),
+        ...armChoicesByTier().map(([tier, group]) => el('optgroup', { label: t(`builder.tier.${tier}`) },
+          ...group.map((arms) => el('option', { value: arms.key, textContent: `${tname(arms.name)} (${arms.kg.toFixed(1)} kg)` })))));
+      select.value = armSlotOf(inputs);
+      select.onchange = () => { gearTouched = true; setArmSlot(inputs, select.value); draw(); };
       return select;
     }
     // The colour of the clothes under the kit (`outfit.colors`): its own, or one picked from the cloth colours.

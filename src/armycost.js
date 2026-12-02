@@ -23,7 +23,7 @@
 import { normaliseInputs } from './body.js';
 import { BARDING, breedKeyOf, isMounted } from './horses.js';
 import { STYLES } from './moves.js';
-import { factionOf, outfitOf, UNDER_ARMOUR } from './outfits.js';
+import { armSlotPieces, factionOf, outfitOf, UNDER_ARMOUR } from './outfits.js';
 import { pricesOfPeople } from './factions.js';
 import { WEAPONS } from './weapons.js';
 
@@ -190,11 +190,14 @@ export function weaponKind(key) {
 /** A kit's armour, by the kilo at its grade (cloth, or metal at METAL_GRADE), with any mail worn under it. */
 function armourPrice(inputs, prices) {
   const { spec } = outfitOf(inputs);
-  const kg = (spec.extraMass ?? 0) * ARMY_COST.kitBodyKg;
-  const cloth = (spec.protection?.cut ?? 0) < CLOTH_CUT;
-  const own = kg * (cloth ? prices.cloth : prices.metal * (METAL_GRADE[spec.metal] ?? 1));
+  // (By the kilo at a kit's own grade: its armour, or a piece of it.)
+  const priced = (share, of) => share * ARMY_COST.kitBodyKg * ((of.protection?.cut ?? 0) < CLOTH_CUT ? prices.cloth : prices.metal * (METAL_GRADE[of.metal] ?? 1));
+  // The arm slot (outfits.js armSlotPieces): another kit's arm guard priced at its own kit's grade, in place of this one's.
+  const arms = armSlotPieces(inputs);
+  const swapped = arms ? priced(arms.worn.extraMass, arms.worn.spec ?? spec) - priced(arms.own.extraMass, spec) : 0;
+  const own = priced(spec.extraMass ?? 0, spec) + swapped;
   const under = UNDER_ARMOUR[inputs.outfit?.under ?? spec.under];
-  return own + (under ? under.extraMass * ARMY_COST.kitBodyKg * prices.metal : 0);
+  return Math.max(0, own) + (under ? under.extraMass * ARMY_COST.kitBodyKg * prices.metal : 0);
 }
 
 /** His weapons: his style's arm, the one in his other hand or his shield, and his kit's sidearm. */
