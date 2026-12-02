@@ -186,7 +186,7 @@ export function battleTimeLimit(world) {
 }
 
 /** The verdict made final from a defeat (or a time-limit call): kept on the world. */
-function settle(world, verdict) {
+function settleVerdict(world, verdict) {
   world.verdictPending = null;
   return (world.verdict = { ...verdict, time: world.time });
 }
@@ -206,7 +206,7 @@ export function judgeBattle(world) {
   const battle = isBattle(world);
   if (!battle) {
     const last = boutWinner(world);
-    return last ? settle(world, { winner: last, how: 'last', since: world.time }) : null;
+    return last ? settleVerdict(world, { winner: last, how: 'last', since: world.time }) : null;
   }
   const spec = BATTLE_END;
   keepContact(world);
@@ -237,12 +237,12 @@ export function judgeBattle(world) {
     }
   }
   const howOf = (winner) => (boutWinner(world) === winner ? 'last' : 'collapsed');
-  if (pending && world.time - pending.time >= spec.confirmFor) return settle(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
+  if (pending && world.time - pending.time >= spec.confirmFor) return settleVerdict(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
   if (world.time >= battleTimeLimit(world)) {
-    if (pending) return settle(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
+    if (pending) return settleVerdict(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
     const red = momentumOf(world, 'red', sides);
     const even = Math.abs(red) <= Math.log(spec.drawWithin);
-    return settle(world, { winner: even ? null : red > 0 ? 'red' : 'blue', how: 'time', since: world.time });
+    return settleVerdict(world, { winner: even ? null : red > 0 ? 'red' : 'blue', how: 'time', since: world.time });
   }
   return null;
 }
@@ -255,7 +255,7 @@ export function concludeBattle(world) {
   if (world.verdict) return world.verdict;
   const pending = world.verdictPending;
   if (!pending) return null;
-  return settle(world, { winner: pending.winner, how: boutWinner(world) === pending.winner ? 'last' : 'collapsed', since: pending.time, concluded: true });
+  return settleVerdict(world, { winner: pending.winner, how: boutWinner(world) === pending.winner ? 'last' : 'collapsed', since: pending.time, concluded: true });
 }
 
 /**
