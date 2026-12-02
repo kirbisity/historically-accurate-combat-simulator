@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOUR_TIERS, armourRoster, priceText } from '../src/armourroster.js';
+import { armourRoster, priceText } from '../src/armourroster.js';
 import { armourCost } from '../src/armycost.js';
 import { PRESETS } from '../src/body.js';
-import { firstDesignOf, pickableSets } from '../src/outfits.js';
+import { ARMOUR_TIERS, firstDesignOf, pickableSets } from '../src/outfits.js';
 import { filterEntries, openRoster } from '../src/rosterview.js';
 import { UI_TABLES } from '../src/i18n/ui.js';
 

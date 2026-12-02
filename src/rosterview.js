@@ -10,7 +10,7 @@
 //     filters: [{ key, label, options: [[value, label], ...] }],   a select per filter, 'all' first; entries match on entry.filters[key]
 //     tile(entry) -> Element,                 the entry's card in the list (a button is made round it)
 //     detail(entry) -> Element,               its full card, for the pop-up
-//     detailLabel(entry) -> string,           the pop-up's accessible name (optional)
+//     detailLarosterEl(entry) -> string,           the pop-up's accessible name (optional)
 //     chosen,                                 the id now worn or held (marked; picker mode scrolls to it)
 //     onPick(entry),                          picker mode: called with the entry tapped, then the page closes
 //     onClose(),                              called when the page closes, however it is closed
@@ -19,7 +19,7 @@
 import { t } from './i18n.js';
 import { openInfoPop, withInfo } from './infopop.js';
 
-const el = (tag, props = {}, ...children) => {
+const rosterEl = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter((child) => child !== null && child !== undefined));
   return node;
@@ -30,16 +30,16 @@ export function filterEntries(entries, picked) {
   return entries.filter((entry) => Object.entries(picked).every(([key, value]) => value === 'all' || entry.filters?.[key] === value));
 }
 
-let openPage = null;
+let openRosterPage = null;
 
 /** Open a roster page (see the head of this file); returns the function that closes it. */
 export function openRoster({ title, lede = '', entries, filters = [], tile, detail, detailLabel = null, chosen = null, onPick = null, onClose = null }) {
-  openPage?.();
+  openRosterPage?.();
   const picked = Object.fromEntries(filters.map((filter) => [filter.key, 'all']));
-  const root = el('div', { className: `screen roster-screen${onPick ? ' picking' : ''}`, role: 'dialog', ariaModal: 'true', ariaLabel: title });
+  const root = rosterEl('div', { className: `screen roster-screen${onPick ? ' picking' : ''}`, role: 'dialog', ariaModal: 'true', ariaLabel: title });
   const close = () => {
-    if (openPage !== close) return;
-    openPage = null;
+    if (openRosterPage !== close) return;
+    openRosterPage = null;
     window.removeEventListener('keydown', onKey, true);
     root.remove();
     onClose?.();
@@ -51,24 +51,24 @@ export function openRoster({ title, lede = '', entries, filters = [], tile, deta
     press.stopImmediatePropagation();
     close();
   };
-  const head = el('header', { className: 'screen-head' },
-    el('button', { className: 'back', type: 'button', textContent: t('common.back'), onclick: close }),
-    el('div', { className: 'titles' }, el('h1', { textContent: title }), lede ? el('p', { className: 'lede', textContent: lede }) : null));
-  const count = el('span', { className: 'roster-count' });
-  const list = el('div', { className: 'roster-list' });
-  const bar = el('div', { className: 'roster-filters' }, ...filters.map((filter) => {
-    const select = el('select', { ariaLabel: filter.label },
-      el('option', { value: 'all', textContent: t('roster.all', { what: filter.label }) }),
-      ...filter.options.map(([value, label]) => el('option', { value, textContent: label })));
+  const head = rosterEl('header', { className: 'screen-head' },
+    rosterEl('button', { className: 'back', type: 'button', textContent: t('common.back'), onclick: close }),
+    rosterEl('div', { className: 'titles' }, rosterEl('h1', { textContent: title }), lede ? rosterEl('p', { className: 'lede', textContent: lede }) : null));
+  const count = rosterEl('span', { className: 'roster-count' });
+  const list = rosterEl('div', { className: 'roster-list' });
+  const bar = rosterEl('div', { className: 'roster-filters' }, ...filters.map((filter) => {
+    const select = rosterEl('select', { ariaLabel: filter.label },
+      rosterEl('option', { value: 'all', textContent: t('roster.all', { what: filter.label }) }),
+      ...filter.options.map(([value, label]) => rosterEl('option', { value, textContent: label })));
     select.onchange = () => { picked[filter.key] = select.value; fill(); };
-    return el('label', { className: 'roster-filter' }, el('span', { textContent: filter.label }), select);
+    return rosterEl('label', { className: 'roster-filter' }, rosterEl('span', { textContent: filter.label }), select);
   }), count);
   const open = (entry) => openInfoPop(detail(entry), { label: detailLabel?.(entry) ?? t('cards.details') });
   function fill() {
     const shown = filterEntries(entries, picked);
     count.textContent = t('roster.count', { n: shown.length });
     list.replaceChildren(...shown.map((entry) => {
-      const button = el('button', { type: 'button', className: `roster-entry${entry.id === chosen ? ' chosen' : ''}` }, tile(entry));
+      const button = rosterEl('button', { type: 'button', className: `roster-entry${entry.id === chosen ? ' chosen' : ''}` }, tile(entry));
       button.dataset.id = entry.id;
       button.onclick = () => {
         if (!onPick) return open(entry);
@@ -78,13 +78,13 @@ export function openRoster({ title, lede = '', entries, filters = [], tile, deta
       // Picking: the details behind the info button; browsing: the tap itself opens them.
       return onPick ? withInfo(button, () => detail(entry), detailLabel?.(entry)) : button;
     }));
-    if (!shown.length) list.append(el('p', { className: 'roster-empty', textContent: t('roster.none') }));
+    if (!shown.length) list.append(rosterEl('p', { className: 'roster-empty', textContent: t('roster.none') }));
   }
   fill();
-  root.append(head, el('div', { className: 'screen-body roster-body' }, bar, list));
+  root.append(head, rosterEl('div', { className: 'screen-body roster-body' }, bar, list));
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
-  openPage = close;
+  openRosterPage = close;
   if (chosen) list.querySelector(`[data-id="${CSS.escape(chosen)}"]`)?.scrollIntoView({ block: 'center' });
   root.querySelector('.back').focus({ preventScroll: true });
   return close;

@@ -3,20 +3,20 @@
 // people, period and price; its full card in the pop-up. Opened from the home screen's bottom links, and as a picker from the
 // character creator's and the builder's armour choice ("Browse armour").
 
-import { ARMOUR_TIERS, armourRoster, priceText } from './armourroster.js';
-import { FACTION_KEYS, FACTIONS } from './outfits.js';
+import { armourRoster, priceText } from './armourroster.js';
+import { ARMOUR_TIERS, FACTION_KEYS, FACTIONS } from './outfits.js';
 import { openRoster } from './rosterview.js';
 import { setCardElement } from './setcard.js';
 import { t, tname } from './i18n.js';
 
 /** A tier's name: the builder's armour picker's words (builder.tier.*), and the roster's own for no armour. */
-const tierName = (tier) => (tier === 'none' ? t('roster.armour.tier.none') : t(`builder.tier.${tier}`));
+const armourTierName = (tier) => (tier === 'none' ? t('roster.armour.tier.none') : t(`builder.tier.${tier}`));
 
 /** The line under a set's card: its tier, people, period and price. */
-function metaLine(entry) {
+function armourMetaLine(entry) {
   const line = document.createElement('div');
   line.className = 'roster-meta';
-  const bits = [tierName(entry.tier), tname(FACTIONS[entry.faction]?.label ?? entry.faction), t(`roster.armour.era.${entry.era}`)];
+  const bits = [armourTierName(entry.tier), tname(FACTIONS[entry.faction]?.label ?? entry.faction), t(`roster.armour.era.${entry.era}`)];
   line.append(...bits.map((text) => Object.assign(document.createElement('span'), { textContent: text })),
     Object.assign(document.createElement('b'), { className: 'roster-price', textContent: t('roster.armour.price', { n: priceText(entry.price) }) }));
   return line;
@@ -35,17 +35,17 @@ export function openArmourRoster({ portrait = null, chosen = null, onPick = null
     lede: onPick ? t('roster.armour.pickLede') : t('roster.armour.lede'),
     entries,
     filters: [
-      { key: 'tier', label: t('roster.armour.tier'), options: ARMOUR_TIERS.map((tier) => [tier, tierName(tier)]) },
+      { key: 'tier', label: t('roster.armour.tier'), options: ARMOUR_TIERS.map((tier) => [tier, armourTierName(tier)]) },
       { key: 'people', label: t('roster.armour.people'), options: factions.map((faction) => [faction, tname(FACTIONS[faction].label)]) },
     ],
     tile: (entry) => {
       const card = setCardElement(entry.card, picture(entry), { compact: true });
-      card.querySelector('.set-text').append(metaLine(entry));
+      card.querySelector('.set-text').append(armourMetaLine(entry));
       return card;
     },
     detail: (entry) => {
       const card = setCardElement(entry.card, picture(entry));
-      card.querySelector('.set-text').append(metaLine(entry), Object.assign(document.createElement('p'), { className: 'roster-note', textContent: t('roster.armour.priceNote') }));
+      card.querySelector('.set-text').append(armourMetaLine(entry), Object.assign(document.createElement('p'), { className: 'roster-note', textContent: t('roster.armour.priceNote') }));
       return card;
     },
     detailLabel: (entry) => t('builder.storyOf', { name: tname(entry.name) }),
