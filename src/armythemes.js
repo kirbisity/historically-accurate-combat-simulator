@@ -182,6 +182,18 @@ export const ARMY_THEMES = {
   jaguarEagle: { label: 'Jaguar and eagle', field: THEME_COLOURS.jaguar, accent: THEME_COLOURS.eagle, sign: THEME_COLOURS.jaguar, kinds: {
     mexicaWarrior: { paint: { 'armor.color': { mix: [THEME_COLOURS.jaguar, THEME_COLOURS.eagle] }, 'armor.cloth': 'armor.color' } },
   } },
+  // ---- The Mongol wars (Mohi, Ain Jalut) ----
+  // Béla's Hungary: the Árpáds' red and silver (the barry shield of the house), the knights' surcoats and the foot's coats red.
+  hungary: { label: 'Árpád red and silver', field: '#a3221e', accent: THEME_COLOURS.crossWhite, sign: '#a3221e', kinds: {
+    templar: { paint: { 'armor.cloth': 'field', 'armor.cloth2': 'deep' } },
+    knight: { paint: { top: 'field', bottom: 'deep' } },
+    footman: { paint: { 'armor.cloth': 'field' } },
+  }, every: { sash: THEME_COLOURS.crossWhite } },
+  // The Mamluk sultans' yellow (their banners and the royal Mamluks' coats, al-Qalqashandi), over the mail and plates.
+  mamluks: { label: 'Mamluk yellow', field: '#c9962a', accent: THEME_COLOURS.crossWhite, sign: '#c9962a', kinds: {
+    ottomanHeavy: { paint: { top: 'field', bottom: 'deep' } },
+    steppeLight: { paint: { top: 'field', 'armor.color': 'field', 'armor.cloth': 'field' } },
+  } },
   knightsRed: { label: 'Red and white', field: '#9e1b1b', accent: THEME_COLOURS.crossWhite, sign: THEME_COLOURS.crossWhite, kinds: {
     knight: { paint: { top: 'field', bottom: 'deep' } },
     footman: { paint: { 'armor.cloth': 'field' } },
@@ -202,6 +214,11 @@ export const BATTLE_THEMES = {
   carrhae: { red: ['romans'], blue: ['parthians'] },
   catalaunian: { red: ['lateRomans', 'visigoths'], blue: ['huns', 'germans'] },
   mobei: { red: ['han'], blue: ['xiongnu'] },
+  // The Mongol wars: the steppe in Mongol blue (its felt browns too like Béla's red, the Mamluks' yellow and the Ming red to
+  // tell apart: sameLook) against them.
+  mohi: { red: ['hungary'], blue: ['mongolBlue'] },
+  ainJalut: { red: ['mamluks'], blue: ['mongolBlue'] },
+  tumu: { red: ['mingRed'], blue: ['mongolBlue'] },
   // The Wokou raids: the Qi side's men keep their native dress (the elite infantry's own); only the raiders and the coast's
   // brigandine men are dressed.
   wokou: { red: ['raiders'], blue: ['mingRed'] },
@@ -221,6 +238,7 @@ export const ARMY_DEFAULT = {
   dutch: 'dutch', hospitallers: 'hospitallers', ottomans: 'ottomans', legion: 'romans', crassus: 'romans', parthians: 'parthians',
   lateRome: 'lateRomans', visigoths: 'visigoths', huns: 'huns', germans: 'germans', han: 'han', xiongnu: 'xiongnu', raiders: 'raiders',
   france1415: 'french', england: 'english',
+  mongols: 'steppe', oirats: 'steppe', hungary1241: 'hungary', mamluks: 'mamluks', ming1449: 'mingRed',
 };
 
 /** A custom battle's factions (factions.js POLITIES `theme`): a main theme and an alternate. The rest keep their own colours. */

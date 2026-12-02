@@ -558,12 +558,51 @@ export function ottomanSoldier(random = Math.random, style = 'yatagan', rank = '
   return builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [] }, PERIOD_BUILD.ottoman[rank], random);
 }
 
-/** A steppe warrior of the 1400s: an archer in his deel, a man in leather lamellar (a heavier man in the same). */
-export function steppeWarrior(random = Math.random, style = 'steppeBow', rank = 'light') {
+/**
+ * A steppe warrior of the 1200s-1400s: an archer in his deel, a man in leather lamellar (a heavier man in the same); on his
+ * steppe horse (`mounted`: every one of them rode to war), as the Mongols at Mohi and Ain Jalut and Esen's Oirats at Tumu.
+ */
+export function steppeWarrior(random = Math.random, style = 'steppeBow', rank = 'light', { mounted = false } = {}) {
   const kind = { light: 'steppeLight', medium: 'steppeMedium', heavy: 'steppeMedium' }[rank];
   const base = varyCharacter(rank === 'heavy' ? PRESETS.maceShield : rank === 'medium' ? PRESETS.saberShield : PRESETS.steppeBow, random, { sex: 'male' });
   const name = pickOne(['Batu', 'Bayar', 'Ganbold', 'Temür', 'Toghon', 'Bolad', 'Arslan', 'Esen', 'Sübe', 'Khasar', 'Jochi', 'Mönke'], random);
-  return builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [] }, PERIOD_BUILD.steppe[rank], random);
+  const man = builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [] }, PERIOD_BUILD.steppe[rank], random);
+  return mounted ? Object.assign(man, { mounted: true }) : man;
+}
+
+/**
+ * A Mamluk of Qutuz's army at Ain Jalut, 1260 (peoples.js mamluk): a Kipchak bought as a boy and trained to the bow and
+ * the lance from the saddle, in mail with plates over it and the pointed helmet (the Ottoman sipahi's kit, ottomanHeavy,
+ * its mail-and-plate designs: the nearest the game has to the Mamluk's jawshan and kazaghand), the kılıç at his belt;
+ * a trooper of the royal Mamluks (`trooper`) or an emir (`emir`). On his horse (`mounted`), as they fought.
+ */
+export function mamluk(random = Math.random, style = 'steppeBow', rank = 'trooper', { mounted = false } = {}) {
+  const kind = 'ottomanHeavy';
+  const base = varyCharacter(PRESETS.sipahi, random, { sex: 'male' });
+  const name = `${pickOne(['Aybak', 'Aqtay', 'Qalawun', 'Sunqur', 'Baktut', 'Balaban', 'Aydamur', 'Sanjar', 'Kitbugha', 'Lajin', 'Baydara', 'Qutlugh'], random)} ${pickOne(['al-Salihi', 'al-Muizzi', 'al-Bunduqdari', 'al-Rumi', 'al-Ashqar', 'al-Halabi'], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'lightTan', 'light', 'medium'], random), hairColor: pickOne(['#120d0a', '#2a1a10', '#4a3020'], random), facialHair: pickOne(['beard', 'mustache', 'beard'], random) };
+  const man = builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: Math.floor(random() * 3) }, accessories: [], look }, PERIOD_BUILD.mamluk[rank], random);
+  return mounted ? Object.assign(man, { mounted: true }) : man;
+}
+
+// The Templar kit's secular knight (outfits.js templar): a plain red surcoat, no cross.
+const HUNGARIAN_KNIGHT_DESIGN = 3;
+const HUNGARIAN_NAMES = [['András', 'Miklós', 'Tamás', 'Péter', 'Pál', 'Lőrinc', 'Benedek', 'Demeter', 'Dénes', 'Mihály', 'István', 'János'], ['Csák', 'Aba', 'Gutkeled', 'Kán', 'Rátót', 'Hont-Pázmány', 'Héder', 'Pok', 'Tomaj', 'Ákos', 'Bár-Kalán', 'Győr']];
+
+/**
+ * A man of Béla IV's army at Mohi, 1241 (peoples.js hungarian): a noble of the kingdom's clans in the harness of his day
+ * (`knight`: the hauberk, surcoat and great helm of the Templar's kit, its secular design, on his unbarded horse when
+ * `mounted`; the knight's full plate is two centuries later) or a man of the foot in whatever armour he had (`foot`: the
+ * footman's kit) with the spear, the bow or the crossbow.
+ */
+export function hungarian(random = Math.random, style = 'spear', rank = 'foot', { mounted = false } = {}) {
+  const knightly = rank === 'knight';
+  const base = varyCharacter(knightly ? PRESETS.knight : PRESETS.contender, random, { sex: 'male' });
+  const kind = knightly ? 'templar' : 'footman';
+  const name = `${pickOne(HUNGARIAN_NAMES[0], random)} ${pickOne(knightly ? HUNGARIAN_NAMES[1] : ['Kovács', 'Szabó', 'Varga', 'Molnár', 'Takács', 'Halász', 'Juhász', 'Fazekas'], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['light', 'light', 'lightTan'], random), hairColor: pickOne(['#2a1a10', '#6b4a2a', '#120d0a', '#8a6a3a'], random), facialHair: pickOne(['beard', 'mustache', 'beard', 'stubble'], random) };
+  const man = builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: knightly ? HUNGARIAN_KNIGHT_DESIGN : randomDesign(kind, random) }, accessories: [], look }, PERIOD_BUILD.hungarian[rank], random);
+  return mounted ? Object.assign(man, { mounted: true }) : man;
 }
 
 /** This man at a period's build: its height and training, give or take, fed to its weight. */

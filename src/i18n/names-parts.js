@@ -110,6 +110,13 @@ export const NAME_PARTS = {
   'von Uri': '冯·乌里', Zurbriggen: '楚尔布里根', Ammann: '阿曼', Kälin: '凯林', Stauffacher: '施陶法赫', Imhof: '因霍夫', Schwarzmurer: '施瓦茨穆雷尔', Winkelried: '温克尔里德',
   Jakob: '雅各布', Lienhard: '林哈德', Wolf: '沃尔夫', Michel: '米歇尔', Konrad: '康拉德', Sebastian: '塞巴斯蒂安', Ulrich: '乌尔里希',
   Schertlin: '舍特林', Frundsberg: '弗伦茨贝格', Weber: '韦伯', Kessler: '凯斯勒', Gruber: '格鲁伯', Bauer: '鲍尔', Vogt: '福格特', Raidt: '赖特',
+  // Béla IV's Hungarians (1241): given names, the noble kindreds (nemzetség), the foot's trade names.
+  András: '安德拉什', Miklós: '米克洛什', Tamás: '托马什', Péter: '彼得', Pál: '帕尔', Lőrinc: '勒林茨', Benedek: '贝内德克', Demeter: '代梅泰尔', Dénes: '代奈什', Mihály: '米哈伊', István: '伊什特万', János: '亚诺什',
+  Csák: '恰克', Aba: '奥鲍', Gutkeled: '古特凯莱德', Kán: '卡恩', Rátót: '拉托特', 'Hont-Pázmány': '洪特-帕兹马尼', Héder: '赫德尔', Pok: '波克', Tomaj: '托马伊', Ákos: '阿科什', 'Bár-Kalán': '巴尔-卡兰', Győr: '杰尔',
+  Kovács: '科瓦奇', Szabó: '萨博', Varga: '瓦尔加', Molnár: '莫尔纳', Takács: '陶卡奇', Halász: '霍拉斯', Juhász: '尤哈斯', Fazekas: '福泽卡什',
+  // The Mamluks of 1260: Kipchak names, and the nisba after them (the master or the place a Mamluk was known by).
+  Aybak: '艾伊拜克', Aqtay: '阿克台', Qalawun: '盖拉温', Sunqur: '松古尔', Baktut: '拜克图特', Balaban: '巴拉班', Aydamur: '艾达穆尔', Sanjar: '桑贾尔', Kitbugha: '基特布哈', Lajin: '拉金', Baydara: '拜达拉', Qutlugh: '古特鲁格',
+  'al-Salihi': '萨利希', 'al-Muizzi': '穆伊兹', 'al-Bunduqdari': '本杜克达里', 'al-Rumi': '鲁米', 'al-Ashqar': '阿什卡尔', 'al-Halabi': '哈拉比',
 };
 
 export const NAME_TITLES = {

@@ -454,6 +454,14 @@ export const WORLD = {
       nanjing1659: { air: 25, humidity: 0.78 },
       // Ulsan, the siege of 29 January - 19 February 1598: Ulsan's January mean 2.4 °C (nights -1.8), humidity ~49%.
       ulsan: { air: 1, humidity: 0.5 },
+      // The Mongol wars (scenarios.js MOHI, AIN_JALUT, TUMU): modern normals of the nearest station, the morning or the
+      // afternoon each was fought in. Mohi, by the Sajó at dawn, 11 April 1241: Miskolc's April mean ~11 °C, a dawn colder,
+      // ~8, damp by the river (~80%). Ain Jalut, the valley of Jezreel, 3 September 1260: Afula's September days ~33 °C, a
+      // morning's ~29, humidity ~55%. Tumu, by Huailai, 1 September 1449: Huailai's late-August days ~27 °C on the dry
+      // upland (~45%), the year's drought (no water in wells two zhang deep).
+      mohi: { air: 8, humidity: 0.8 },
+      ainJalut: { air: 29, humidity: 0.55 },
+      tumu: { air: 27, humidity: 0.45 },
     },
   },
   // The share of that he still gets in the middle of a blow of his own: he does not stop breathing to swing (at 0, as it was,

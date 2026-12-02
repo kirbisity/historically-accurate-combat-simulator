@@ -186,6 +186,26 @@ export const PEOPLES = {
       heavy: { heightCm: 3, weightKg: 9, exercise: -0.08 },
     },
   },
+  // The Mamluks of Egypt, 1260: Kipchak Turks of the steppe bought as boys (the Mongols' own wars of the 1230s-40s filled the
+  // slave markets with them), raised in the Cairo barracks (tibaq) and trained there for years at the bow, the lance and the
+  // sword from the saddle (furusiyya); fed on the sultan's meat and bread. Steppe men of the steppe's stature (as `steppe`,
+  // lifted as above), less heavy for it than the herders and harder worked; their emirs a little bigger and better fed.
+  mamluk: {
+    heightCm: 169, weightKg: 74, exercise: 0.84,
+    ranks: {
+      trooper: {},
+      emir: { heightCm: 1, weightKg: 3, exercise: 0.02 },
+    },
+  },
+  // Hungarians of 1241: Árpád-age cemetery series give men about 166-168 cm (lifted as above); the nobles who rode with
+  // Béla fed and trained to arms from boyhood (as the French knights, below), the foot the commons and the castle folk.
+  hungarian: {
+    heightCm: 170, weightKg: 67, exercise: 0.62,
+    ranks: {
+      foot: {},
+      knight: { heightCm: 3, weightKg: 8, exercise: 0.14 },
+    },
+  },
   // Dutch soldiers of the 1660s, among Europe's taller men then (Dutch conscripts and skeletons of the 1600s about
   // 166-170 cm).
   dutch: {

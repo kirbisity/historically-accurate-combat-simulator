@@ -91,6 +91,11 @@ export const SCENE_MUSIC = {
   carrhae: 'mongol',
   // Sarhu: the Ming army's (the side the player leads).
   sarhu: 'china',
+  // The Mongol wars: the side the player leads, as Sarhu's. Béla's Hungary at Mohi, the Mamluks at Ain Jalut (the sultanates'
+  // cue), the Ming at Tumu.
+  mohi: 'medieval',
+  ainJalut: 'ottoman',
+  tumu: 'china',
 };
 
 // (Dunnottar's boss: the supplied choir track; the 'boss' cue for any boss given no track of its own.)

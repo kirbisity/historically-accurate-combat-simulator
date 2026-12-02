@@ -18,6 +18,11 @@ export const BATTLE_BRANCHES = [
     battles: ['mobei'], emblems: ['han', 'xiongnu'],
   },
   {
+    key: 'mongols', title: { en: 'The Mongol wars', zh: '蒙古征战' }, years: { en: '1241 – 1449', zh: '1241年 – 1449年' },
+    blurb: { en: 'The Mongols ride over Hungary\'s knights, are stopped by the Mamluks in Palestine, and two centuries on Esen\'s Oirats take a Ming emperor.', zh: '蒙古人踏平匈牙利的骑士，在巴勒斯坦被马穆鲁克挡住；两百年后，也先的瓦剌又俘虏了一位明朝皇帝。' },
+    battles: ['mohi', 'ainJalut', 'tumu'], emblems: ['mongols', 'ming'], poster: 'map-field',
+  },
+  {
     key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1381 – 1522', zh: '1381年 – 1522年' },
     blurb: { en: 'Peasants, longbowmen, the first arquebus volleys and the knights of Rhodes.', zh: '农民起义、长弓手、最早的火绳枪齐射，还有罗得岛的骑士。' },
     battles: ['rebellion', 'agincourt', 'cerignola', 'rhodes'], emblems: ['england', 'france'],

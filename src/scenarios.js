@@ -11,6 +11,7 @@ import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
 import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, pinNamedSides, qingGeneral, qingMan } from './cast.js';
+import { hungarian, mamluk, steppeWarrior } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -1357,6 +1358,225 @@ Object.assign(ARMIES, {
   },
 });
 
+// ---- The Mongol wars: Mohi (1241), Ain Jalut (1260) and Tumu (1449) ----
+// Battles of the steppe's horse against the armies that met it, on the open floors of the horse-archer battles (Mobei,
+// Carrhae: wide and long, `spread` 1, the gaps already a horse archer's range). Each is set up as it was, as far as the
+// game's numbers go: who came, in what kit, how many to how many, in what order, in what air; nothing in it is set to an
+// outcome.
+
+// Mohi, 11 April 1241. Batu and Subutai came over the Carpathians into Hungary; King Béla IV's army (perhaps 25-30,000)
+// lay in a camp ringed with its wagons on the plain by the Sajó. In the night the Mongols forced the bridge with
+// stone-throwers while Subutai crossed downstream; at dawn they ringed the camp and shot into it, then left a gap in the
+// ring, and the Hungarians who broke out through it were cut down for two days' ride (Rogerius, Carmen miserabile;
+// Thomas of Split, Historia Salonitana 36-37; Juvaini). Archbishop Ugrin, Archbishop Matthias and the Templars' master
+// fell; Béla escaped, his brother Koloman died of his wounds. Here: the camp's men come out against the ring, the foot
+// in its block holding its ground, the bows and crossbows in front, a few knights on horse on its flank, the knights in
+// the mail, surcoat and great helm of their day (cast.js hungarian: the Templar's kit, not the knight's plate of two
+// centuries on, which with its barded horse made the few knights near proof against the steppe's arrows), the foot in
+// the footman's kit; against them the Mongols, nearly all horse archers in the deel, the rest in leather lamellar with bow and lance.
+// The two sides about even, as the chroniclers' numbers make them.
+const MOHI = {
+  hungary: { knight: { lance: 6 }, foot: { spear: 16, bow: 8, crossbow: 6 } },
+  // (Some two in five of a Mongol army in lamellar, the rest light horse archers: Carpini, Ystoria Mongalorum 16; Smith,
+  // 'Mongol society and military in the Middle East', 1997.)
+  mongols: { light: { steppeBow: 18 }, medium: { kheshigBow: 6 }, heavy: { spear: 8 } },
+  arena: { halfX: 60, halfZ: 38 },
+  front: { hungary: 24, mongols: 22 },
+};
+
+// Ain Jalut, 3 September 1260. Hülegü had taken Baghdad (1258) and Aleppo and Damascus (1260), then gone east with most
+// of his army on the Great Khan Möngke's death, leaving Kitbuqa in Syria with perhaps 10-20,000 (Mongols, and Georgian
+// and Armenian allies). Sultan Qutuz brought the Mamluks of Egypt north, about as many or more, and met him by the Spring
+// of Goliath in the valley of Jezreel: Baybars's vanguard drew the Mongols on into the hills where the main army waited;
+// the Mongols broke the Mamluk left, Qutuz rallied it, and Kitbuqa was taken and beheaded (al-Maqrizi, Kitab al-suluk;
+// Rashid al-Din; Amitai-Preiss, Mongols and Mamluks, 1995). Qutuz's army was not all Mamluks: the royal and the emirs'
+// Mamluks its core, the rest Turkmen, Khwarazmian and Bedouin horse and the Syrian troops who had fled the Mongols. Here:
+// a core of Mamluks, Kipchaks bought as boys and trained for years to the bow and the lance in the saddle (peoples.js
+// mamluk), in mail and plate (cast.js mamluk), and more light horse archers of the Turkmen and Khwarazmians beside them
+// (the steppe's light rider: they were steppe Turks); against Kitbuqa's Mongols, two in five of them in lamellar, three
+// to two: horse against horse, archer against archer.
+const AIN_JALUT = {
+  mamluks: { trooper: { steppeBow: 8, spear: 4 }, emir: { maceShield: 2 } },
+  auxiliaries: { steppeBow: 14, spear: 6 },
+  mongols: { light: { steppeBow: 13 }, medium: { kheshigBow: 4 }, heavy: { spear: 6, maceShield: 1 } },
+  arena: { halfX: 60, halfZ: 38 },
+  front: { mamluks: 22, mongols: 22 },
+};
+
+// Tumu, 1 September 1449 (正統十四年八月十五). The Zhengtong Emperor, twenty-one, marched out of Beijing against Esen's
+// Oirats at his eunuch Wang Zhen's urging with an army the histories call half a million (some 200,000 at most), and
+// turned back at Datong; his rearguards were destroyed at Yaoerling. The army camped on the dry rise at Tumu, short of
+// Huailai's walls: wells dug two zhang deep found no water, the river to the south was held by the enemy, and the men
+// went two days without drinking. On the second day Esen offered a truce; the army broke camp for the river, out of
+// order, and the Oirat horse (some 20,000) came down on it from every side. Half the army was killed, Wang Zhen and
+// the ministers with it, and the emperor taken (Ming shilu, Yingzong; Ming shi 10, 170; Frederick Mote, 'The T'u-mu
+// incident of 1449', 1974). Here: fifty of the Ming as they come off the rise: garrison men with spear, sword and
+// crossbow, regulars of the capital's camps in brigandine with spear, shield and the three-eyed gun (the hand gun of
+// the Shenji ying, as near as the game has it), the emperor among his guard, a few horse; scattered and undrilled, no
+// discipline of their own, in the late summer's heat. Against them twenty-five Oirat riders, two to one, as near as
+// the game's numbers come to the day's (the Ming outnumbered Esen's horse many times over). Their thirst the game has
+// no way to give.
+const TUMU = {
+  ming: { elite: { guandao: 3 }, brigandine: { spear: 6, swordShield: 4, threeEyed: 4 }, garrison: { spear: 13, dao: 6, nu: 10 }, horse: { spear: 2, dao: 2 } },
+  oirats: { light: { steppeBow: 14 }, medium: { kheshigBow: 4 }, heavy: { spear: 6, maceShield: 1 } },
+  arena: { halfX: 60, halfZ: 38 },
+  front: { ming: 24, oirats: 22 },
+};
+
+/** A steppe army's riders (`ranks`: { light | medium | heavy: { style: count } }), every man mounted (cast.js steppeWarrior). */
+function steppeRiders(random, ranks) {
+  return Object.entries(ranks).flatMap(([rank, styles]) => company(styles, (style) => steppeWarrior(random, style, rank, { mounted: true })));
+}
+
+/** Béla's army at Mohi: the knights on horse, the foot (its shooters in front: shootersBehind); Batu's Mongols. */
+function mohiSides(random) {
+  const knights = company(MOHI.hungary.knight, (style) => hungarian(random, style, 'knight', { mounted: true }));
+  knights[0] = { ...knights[0], name: 'Béla IV', age: 34, leads: true };
+  knights[1] = { ...knights[1], name: 'Koloman of Galicia', age: 33 };
+  knights[2] = { ...knights[2], name: 'Ugrin Csák' };
+  const foot = shootersBehind(company(MOHI.hungary.foot, (style) => hungarian(random, style, 'foot')));
+  const mongols = steppeRiders(random, MOHI.mongols);
+  const heavy = mongols.length - total(MOHI.mongols.heavy);
+  mongols[heavy] = { ...mongols[heavy], name: 'Batu', age: 34, leads: true };
+  mongols[heavy + 1] = { ...mongols[heavy + 1], name: 'Subutai', age: 65 };
+  return { red: [...foot, ...knights], blue: mongols };
+}
+
+/** Qutuz's Mamluks and Kitbuqa's Mongols at Ain Jalut. */
+function ainJalutSides(random) {
+  const mamluks = Object.entries(AIN_JALUT.mamluks).flatMap(([rank, styles]) => company(styles, (style) => mamluk(random, style, rank, { mounted: true })));
+  const emirs = mamluks.length - total(AIN_JALUT.mamluks.emir);
+  mamluks[emirs] = { ...mamluks[emirs], name: 'Qutuz', leads: true };
+  mamluks[emirs + 1] = { ...mamluks[emirs + 1], name: 'Baybars', age: 37 };
+  const auxiliaries = company(AIN_JALUT.auxiliaries, (style) => steppeWarrior(random, style, 'light', { mounted: true }));
+  const mongols = steppeRiders(random, AIN_JALUT.mongols);
+  mongols[mongols.length - 1] = { ...mongols[mongols.length - 1], name: 'Kitbuqa', leads: true };
+  return { red: [...mamluks, ...auxiliaries], blue: mongols };
+}
+
+/** The Ming army coming off the rise at Tumu (in no order: the shooters among the rest), and Esen's Oirats. */
+function tumuSides(random) {
+  const { horse, ...foot } = TUMU.ming;
+  const ming = Object.entries(foot).flatMap(([rank, styles]) => company(styles, (style) => mingSoldier(random, style, rank, { people: 'ming' })));
+  ming[0] = { ...ming[0], name: 'Zhu Qizhen, the Zhengtong Emperor', age: 21, leads: true };
+  ming[1] = { ...ming[1], name: 'Wang Zhen', age: 49 };
+  ming[2] = { ...ming[2], name: 'Fan Zhong' };
+  const oirats = steppeRiders(random, TUMU.oirats);
+  oirats[oirats.length - 1] = { ...oirats[oirats.length - 1], name: 'Esen Taishi', age: 42, leads: true };
+  return { red: [...ming, ...company(horse, (style) => mingHorseman(random, style))], blue: oirats };
+}
+
+const MOHI_LEVEL = {
+  title: 'Mohi',
+  place: 'The Sajó by Muhi, Hungary · 11 April 1241',
+  blurb: {
+    en: "Batu and Subutai have come over the Carpathians. King Béla IV's army lies in a camp ringed with its wagons on the plain by the Sajó; in the night the Mongols forced the bridge with their stone-throwers, and Subutai has crossed the river downstream. At first light the camp is ringed with riders shooting into it. Six of Béla's knights in mail on their horses and thirty of his foot — spearmen, bowmen and crossbowmen — come out to meet thirty-two Mongols: horse archers in their deels, and men in leather lamellar with bow and lance.\nIn 1241 the Mongols left a gap in their ring, and cut the Hungarians down as they fled through it, for two days' ride.",
+    zh: '拔都和速不台翻过了喀尔巴阡山。匈牙利国王贝拉四世的大军驻在绍约河边的平原上，营外一圈车阵；夜里蒙古人用抛石机打下了桥，速不台又从下游渡了河。天一亮，营地四面都是放箭的骑兵。贝拉的骑士六人披锁甲骑马，步兵三十人——长枪手、弓手、弩手——出营迎战三十二名蒙古兵：穿蒙古袍的骑射手，还有披皮札甲、带弓提枪的。\n一二四一年，蒙古人在包围圈上留了一道口子，匈牙利人从那里逃，一路被追杀了两天。',
+  },
+  scene: 'field',
+  climate: 'mohi',
+  arena: MOHI.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Six Hungarian knights on horse and thirty foot: sixteen spears, eight bows, six crossbows · thirty-two Mongols on horse: eighteen horse archers, fourteen in lamellar', zh: '匈牙利骑士六人（骑马）、步兵三十人：长枪十六、弓八、弩六 · 蒙古骑兵三十二人：骑射手十八人、披札甲者十四人' },
+  // The camp's foot in a block, holding, its shooters in front; the knights on its flank; the Mongols a loose mass of riders.
+  formation: {
+    red: { front: MOHI.front.hungary, spacing: 1.1, rowSpacing: 1.4, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.15, drill: HOLD_GROUND, wings: { back: 0 } },
+    blue: { front: MOHI.front.mongols, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 10, loose: RIDERS_LOOSE.loose },
+  },
+  cast: (random) => mohiSides(random),
+  armies: { red: ['hungary1241'], blue: ['mongols'] },
+  fighters: [],
+};
+
+const AIN_JALUT_LEVEL = {
+  title: 'Ain Jalut',
+  place: 'The Spring of Goliath, the valley of Jezreel · 3 September 1260',
+  blurb: {
+    en: "Hülegü has taken Baghdad and Aleppo and gone home with most of his army, leaving Kitbuqa in Syria with the rest. Sultan Qutuz has brought the Mamluks of Egypt north to meet him by the Spring of Goliath. Fourteen Mamluks — Kipchaks bought as boys and raised to the bow and the lance in the saddle, in mail and plate — and twenty Turkmen and Khwarazmian horse archers ride against twenty-four of Kitbuqa's Mongols, horse archers and men in lamellar with bow and lance.\nIn 1260 Baybars drew the Mongols on into the hills where Qutuz waited. Kitbuqa was taken and beheaded, and the Mongols never came so far west again.",
+    zh: '旭烈兀拿下巴格达和阿勒颇之后，带着大部分兵马回了东方，只留怯的不花领着余部驻在叙利亚。苏丹忽都斯把埃及的马穆鲁克带到北边，在歌利亚泉边迎战。马穆鲁克十四人——都是小时候被买来的钦察人，在马背上练弓练枪长大，披锁甲、缀铁板——加上土库曼与花剌子模的骑射手二十人，迎战怯的不花的蒙古兵二十四人：骑射手，还有披札甲、带弓提枪的。\n一二六〇年，拜巴尔斯把蒙古人引进了忽都斯埋伏的山里。怯的不花被擒斩首，蒙古人此后再没往西打到这么远。',
+  },
+  scene: 'mobei',
+  climate: 'ainJalut',
+  arena: AIN_JALUT.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Fourteen Mamluks on horse (eight archers, four lances, two emirs) and twenty Turkmen and Khwarazmian horse · twenty-four Mongols on horse: thirteen horse archers, eleven in lamellar', zh: '马穆鲁克骑兵十四人（弓手八、长枪四、埃米尔二）、土库曼与花剌子模骑兵二十人 · 蒙古骑兵二十四人：骑射手十三人、披札甲者十一人' },
+  // Horse against horse: the Mamluks closer ordered than the Mongols' loose mass.
+  formation: {
+    red: { front: AIN_JALUT.front.mamluks, spacing: 3, rowSpacing: 4, perRow: 10, loose: 0.4 },
+    blue: { front: AIN_JALUT.front.mongols, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 8, loose: RIDERS_LOOSE.loose },
+  },
+  cast: (random) => ainJalutSides(random),
+  armies: { red: ['mamluks'], blue: ['mongols'] },
+  fighters: [],
+};
+
+const TUMU_LEVEL = {
+  title: 'Tumu Fortress',
+  place: 'Tumu, by Huailai · 1 September 1449',
+  blurb: {
+    en: "The Zhengtong Emperor marched out against the Oirats at his eunuch Wang Zhen's urging, and is marching home. The army has camped on the dry rise at Tumu, short of the walls of Huailai; the wells dug there found no water, and the river is held by the enemy. On the second morning Esen offers a truce, and the army breaks camp for the river. Fifty of the Ming — garrison spearmen, crossbowmen and swordsmen, regulars in brigandine with three-eyed guns, the emperor among his guard — straggle down off the rise, thirsty and out of order. Twenty-five Oirat riders come at them out of the hills.\nIn 1449 the army was destroyed and the emperor taken. Esen held him for a year.",
+    zh: '正统皇帝听了太监王振的话，御驾亲征瓦剌，这会儿正往回撤。大军扎在土木堡的高岗上，离怀来城只差一步；营里掘井两丈不见水，河又在敌人手里。第二天早上，也先遣使议和，大军拔营往河边去。明军五十人——卫所的长枪手、弩手、刀手，穿布面甲、拿三眼铳的京营兵，皇帝在亲兵当中——渴着嗓子，乱哄哄地走下高岗。瓦剌骑兵二十五人从山里冲了出来。\n一四四九年，这支大军全军覆没，皇帝被俘。也先把他扣了一年。',
+  },
+  scene: 'sarhu',
+  climate: 'tumu',
+  arena: TUMU.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Fifty Ming: the emperor and two of his guard, fourteen regulars in brigandine, twenty-nine garrison men, four horse · twenty-five Oirat riders, Esen Taishi among them', zh: '明军五十人：皇帝与亲兵二人、布面甲兵十四人、卫所兵二十九人、骑兵四人 · 瓦剌骑兵二十五人，也先太师在其中' },
+  // The Ming in no order to speak of (`loose`), their few horse on the flank; the Oirats a loose mass of riders.
+  formation: {
+    red: { front: TUMU.front.ming, spacing: 1.3, rowSpacing: 1.6, perRow: 12, loose: 0.5, wings: { back: 0 } },
+    blue: { front: TUMU.front.oirats, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose },
+  },
+  cast: (random) => tumuSides(random),
+  armies: { red: ['ming1449'], blue: ['oirats'] },
+  fighters: [],
+};
+
+// Their armies, for the setup screen (muster.js). The steppe's riders (the Mongols of 1241-60, Esen's Oirats of 1449: one
+// kit, two centuries apart) as two ranks, the deel and the lamellar, every man of them mounted.
+const steppeHorse = (label) => ({
+  label,
+  ranks: {
+    rider: { label: 'Horse archer', kinds: ['steppeLight'], mounted: true, styles: ['steppeBow', 'spear'], make: (random, style) => steppeWarrior(random, style, 'light', { mounted: true }) },
+    armoured: { label: 'Lamellar horseman', kinds: ['steppeMedium'], mounted: true, styles: ['spear', 'kheshigBow', 'maceShield', 'saberShield'], make: (random, style) => steppeWarrior(random, style, ['kheshigBow', 'saberShield'].includes(style) ? 'medium' : 'heavy', { mounted: true }) },
+  },
+});
+const ming1449Rank = (rank) => (random, style) => mingSoldier(random, style, rank, { people: 'ming' });
+Object.assign(ARMIES, {
+  mongols: steppeHorse('The Mongol army'),
+  oirats: steppeHorse("Esen's Oirats"),
+  hungary1241: {
+    label: "Béla's army",
+    ranks: {
+      knight: { label: 'Knight, mounted', kinds: ['templar'], designs: [3], mounted: true, styles: ['lance', 'longsword'], make: (random, style) => hungarian(random, style, 'knight', { mounted: true }) },
+      knightFoot: { label: 'Knight', kinds: ['templar'], designs: [3], styles: ['longsword', 'warhammer'], make: (random, style) => hungarian(random, style, 'knight') },
+      foot: { label: 'Foot soldier', kinds: ['footman'], styles: ['spear', 'bow', 'crossbow'], make: (random, style) => hungarian(random, style, 'foot') },
+    },
+  },
+  mamluks: {
+    label: 'The Mamluks',
+    ranks: {
+      trooper: { label: 'Mamluk', kinds: ['ottomanHeavy'], mounted: true, styles: ['steppeBow', 'spear', 'kilijShield'], make: (random, style) => mamluk(random, style, 'trooper', { mounted: true }) },
+      emir: { label: 'Emir', kinds: ['ottomanHeavy'], mounted: true, styles: ['maceShield'], make: (random, style) => mamluk(random, style, 'emir', { mounted: true }) },
+      // Qutuz's Turkmen, Khwarazmian and Bedouin horse: steppe Turks most of them, light horse archers (the steppe's light rider).
+      auxiliary: { label: 'Turkmen horse', kinds: ['steppeLight'], mounted: true, styles: ['steppeBow', 'spear'], make: (random, style) => steppeWarrior(random, style, 'light', { mounted: true }) },
+    },
+  },
+  // No matchlock: the guns of 1449 the hand guns of the capital's firearms camp (the three-eyed gun, as near as the game has).
+  ming1449: {
+    label: 'The Ming army, 1449',
+    ranks: {
+      garrison: { label: 'Garrison', kinds: ['mingGarrison'], styles: ['spear', 'dao', 'nu'], make: ming1449Rank('garrison') },
+      brigandine: { label: 'Brigandine', kinds: ['mingBrigandine'], styles: ['spear', 'swordShield', 'threeEyed'], make: ming1449Rank('brigandine') },
+      elite: { label: 'Guard', kinds: ['mingElite'], styles: ['guandao', 'swordShield'], make: ming1449Rank('elite') },
+      horse: { label: 'Horse', kinds: ['mingIronLamellar'], mounted: true, styles: ['spear', 'dao'], make: (random, style) => mingHorseman(random, style) },
+    },
+  },
+});
+
 // Their armies, for the setup screen (muster.js): each the kinds of men the level's own side is drawn from.
 Object.assign(ARMIES, {
   england: {
@@ -1701,6 +1921,9 @@ export const SCENARIOS = {
     leave: { red: ['koxinga.ronin'] },
     fighters: [],
   },
+  mohi: MOHI_LEVEL,
+  ainJalut: AIN_JALUT_LEVEL,
+  tumu: TUMU_LEVEL,
   rhodes: {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',

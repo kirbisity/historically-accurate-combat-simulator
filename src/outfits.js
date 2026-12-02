@@ -1289,6 +1289,12 @@ export const OUTFITS = {
       templarDesign('Knight brother (white)', '#ece8dc', '#a2201e', null),
       templarDesign('Sergeant brother (black)', '#1c1a1c', '#a2201e', null),
       templarDesign('Beauséant (black and white)', '#ece8dc', '#1c1a1c', 'pale'),
+      // A secular knight of the 1240s in the same harness (Béla IV's Hungarian nobles at Mohi, scenarios.js MOHI): the
+      // hauberk and great helm of his day under a plain surcoat in his kindred's colour, no cross and no Order's mantle.
+      (() => {
+        const { armor: { charge, ...armor }, extras, ...rest } = templarDesign('Secular knight (red surcoat)', '#a3221e', '#6a1612', null);
+        return { ...rest, armor };
+      })(),
     ],
   },
   // A foot soldier: whatever he could get — a brigandine (plates riveted
