@@ -15,6 +15,8 @@
 //     chosen,                                 the id now worn or held (marked; picker mode scrolls to it)
 //     onPick(entry),                          picker mode: called with the entry tapped, then the page closes
 //     onClose(),                              called when the page closes, however it is closed
+//     test: { label, title, run(entry) },     a Test button in an entry's pop-up (testbench.js): the pop-up and the page
+//                                             closed, then `run` (browsing only, not in picker mode)
 //   }) -> close
 
 import { t } from './i18n.js';
@@ -34,7 +36,7 @@ export function filterEntries(entries, picked) {
 let openRosterPage = null;
 
 /** Open a roster page (see the head of this file); returns the function that closes it. */
-export function openRoster({ title, lede = '', more = null, entries, filters = [], tile, detail, detailLabel = null, chosen = null, onPick = null, onClose = null }) {
+export function openRoster({ title, lede = '', more = null, entries, filters = [], tile, detail, detailLabel = null, chosen = null, onPick = null, onClose = null, test = null }) {
   openRosterPage?.();
   const picked = Object.fromEntries(filters.map((filter) => [filter.key, 'all']));
   const root = rosterEl('div', { className: `screen roster-screen${onPick ? ' picking' : ''}`, role: 'dialog', ariaModal: 'true', ariaLabel: title });
@@ -64,7 +66,22 @@ export function openRoster({ title, lede = '', more = null, entries, filters = [
     select.onchange = () => { picked[filter.key] = select.value; fill(); };
     return rosterEl('label', { className: 'roster-filter' }, rosterEl('span', { textContent: filter.label }), select);
   }), count);
-  const open = (entry) => openInfoPop(detail(entry), { label: detailLabel?.(entry) ?? t('cards.details') });
+  const open = (entry) => {
+    const card = detail(entry);
+    let closePop = null;
+    if (test && !onPick) {
+      const button = rosterEl('button', { type: 'button', className: 'roster-test', textContent: test.label, title: test.title ?? '' });
+      button.dataset.test = entry.id;
+      button.onclick = () => {
+        closePop?.();
+        close();
+        test.run(entry);
+      };
+      (card.querySelector('.set-text') ?? card).append(button);
+    }
+    closePop = openInfoPop(card, { label: detailLabel?.(entry) ?? t('cards.details') });
+    return closePop;
+  };
   function fill() {
     const shown = filterEntries(entries, picked);
     count.textContent = t('roster.count', { n: shown.length });

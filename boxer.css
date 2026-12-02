@@ -2898,6 +2898,9 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 .roster-screen .armour-how, .info-pop .armour-how { font-size: 0.85rem; color: inherit; opacity: 0.8; text-underline-offset: 3px; }
 .roster-screen .armour-how:hover, .info-pop .armour-how:hover, .roster-screen .armour-how:focus-visible, .info-pop .armour-how:focus-visible { opacity: 1; }
 .info-pop .armour-how { display: inline-block; margin-top: 6px; }
+/* The rosters' Test button in an entry's pop-up (rosterview.js `test`, testbench.js). */
+.info-pop .roster-test { display: block; min-height: 44px; margin-top: 10px; padding: 8px 18px; border-radius: var(--r-pill); font: 600 12px var(--display); letter-spacing: 0.08em; text-transform: uppercase; justify-self: start; }
+html:lang(zh) .info-pop .roster-test { letter-spacing: 0.06em; }
 .browse-armour { justify-self: start; min-height: 40px; }
 .outfit .browse-armour { grid-column: 1 / -1; }
 .look-field .browse-weapons { grid-column: 2; min-height: 34px; }

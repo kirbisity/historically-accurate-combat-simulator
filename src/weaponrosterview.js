@@ -67,7 +67,7 @@ function weaponCard(entry, { compact = false } = {}) {
  * Open the weapon roster. With `onPick(entry)` it is a picker: `only` the ids it offers (the builder's choices), `chosen` the id
  * held; returns the function that closes it.
  */
-export function openWeaponRoster({ only = null, chosen = null, onPick = null, onClose = null } = {}) {
+export function openWeaponRoster({ only = null, chosen = null, onPick = null, onClose = null, onTest = null } = {}) {
   const entries = weaponRoster().filter((entry) => !only || only.includes(entry.id)).map((entry) => ({ ...entry, filters: { kind: entry.kind, people: entry.faction } }));
   const kinds = WEAPON_ROSTER_KINDS.filter((kind) => entries.some((entry) => entry.kind === kind));
   const factions = FACTION_KEYS.filter((faction) => entries.some((entry) => entry.faction === faction));
@@ -83,5 +83,7 @@ export function openWeaponRoster({ only = null, chosen = null, onPick = null, on
     detail: (entry) => weaponCard(entry),
     detailLabel: (entry) => tname(entry.name),
     chosen, onPick, onClose,
+    // Browsing: the pop-up's Test weapon (testbench.js, main.js testBench).
+    test: onTest ? { label: t('bench.weapon'), title: t('bench.weaponTitle'), run: onTest } : null,
   });
 }

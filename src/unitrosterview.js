@@ -77,7 +77,7 @@ function unitCard(entry, portrait, { compact = false } = {}) {
  * Open the unit roster. `portrait(key, inputs)`: a promise of a man's portrait URL (main.js's portrait), or none. With
  * `onPick(entry)` it is a picker (`only(entry)`: which it offers); returns the function that closes it.
  */
-export function openUnitRoster({ portrait = null, only = null, chosen = null, onPick = null, onClose = null } = {}) {
+export function openUnitRoster({ portrait = null, only = null, chosen = null, onPick = null, onClose = null, onTest = null } = {}) {
   const entries = unitRoster().filter((entry) => !only || only(entry))
     .map((entry) => ({ ...entry, filters: { source: entry.source, faction: entry.faction, era: entry.era, type: entry.type } }));
   const factions = POLITY_KEYS.filter((faction) => entries.some((entry) => entry.faction === faction));
@@ -96,5 +96,7 @@ export function openUnitRoster({ portrait = null, only = null, chosen = null, on
     detail: (entry) => unitCard(entry, portrait),
     detailLabel: (entry) => unitName(entry),
     chosen, onPick, onClose,
+    // Browsing: the pop-up's Test unit (testbench.js, main.js testBench).
+    test: onTest ? { label: t('bench.unit'), title: t('bench.unitTitle'), run: onTest } : null,
   });
 }

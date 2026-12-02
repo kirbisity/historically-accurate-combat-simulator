@@ -13,6 +13,8 @@ import { setCardElement } from './setcard.js';
 import { openArmourRoster } from './armourrosterview.js';
 import { openWeaponRoster } from './weaponrosterview.js';
 import { openUnitRoster } from './unitrosterview.js';
+import { armourBench, unitBench, weaponBench } from './testbench.js';
+import { unitRoster } from './unitroster.js';
 import { openInfoPop, withInfo } from './infopop.js';
 import { originOf, REGION_ORIGINS, regionName, regionTone, setShade, settleOrigin, skinShadeOf, toneSpan } from './faceregions.js';
 import { photoFaceRegions } from './photoface.js';
@@ -156,9 +158,14 @@ export function installMenus(game) {
         el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('menu.home.battleTutorial'), onclick: () => { close(); game.battleTutorial(); } }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
         // The rosters (rosterview.js): every armour set, weapon and unit, its story, figures and price.
-        el('button', { className: 'replay-intro', type: 'button', icon: 'shield', textContent: t('roster.armour.title'), onclick: () => openArmourRoster({ portrait: game.setPortrait }) }),
-        el('button', { className: 'replay-intro', type: 'button', icon: 'swords', textContent: t('roster.weapons.title'), onclick: () => openWeaponRoster() }),
-        el('button', { className: 'replay-intro', type: 'button', icon: 'figure', textContent: t('roster.units.title'), onclick: () => openUnitRoster({ portrait: game.portrait }) }),
+        // Each entry's pop-up has a Test button (testbench.js): a bench fought as the player, Back from it the home screen.
+        el('button', { className: 'replay-intro', type: 'button', icon: 'shield', textContent: t('roster.armour.title'), onclick: () => openArmourRoster({ portrait: game.setPortrait, onTest: (entry) => { close(); game.testBench(armourBench(entry)); } }) }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'swords', textContent: t('roster.weapons.title'), onclick: () => openWeaponRoster({ onTest: (entry) => { close(); game.testBench(weaponBench(entry)); } }) }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'figure', textContent: t('roster.units.title'), onclick: () => openUnitRoster({ portrait: game.portrait, onTest: (entry) => {
+          const again = () => unitBench(entry, unitRoster());
+          close();
+          game.testBench(again(), again);
+        } }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'cog', textContent: t('menu.home.settings'), onclick: settings })));
     show('home');
   }

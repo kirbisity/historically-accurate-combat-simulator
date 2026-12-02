@@ -32,7 +32,7 @@ function armourMetaLine(entry) {
  * Open the armour roster. `portrait(kind, key)`: a promise of a set's portrait URL (main.js's setPortrait), or none for no
  * pictures. With `onPick(entry)` it is a picker (`chosen`: the 'kind/key' worn); returns the function that closes it.
  */
-export function openArmourRoster({ portrait = null, chosen = null, onPick = null, onClose = null } = {}) {
+export function openArmourRoster({ portrait = null, chosen = null, onPick = null, onClose = null, onTest = null } = {}) {
   const entries = armourRoster().map((entry) => ({ ...entry, filters: { tier: entry.tier, people: entry.faction } }));
   const picture = (entry) => (portrait ? () => portrait(entry.kind, entry.key) : null);
   const factions = FACTION_KEYS.filter((faction) => entries.some((entry) => entry.faction === faction));
@@ -57,5 +57,7 @@ export function openArmourRoster({ portrait = null, chosen = null, onPick = null
     },
     detailLabel: (entry) => t('builder.storyOf', { name: tname(entry.name) }),
     chosen, onPick, onClose,
+    // Browsing: the pop-up's Test armour (testbench.js, main.js testBench).
+    test: onTest ? { label: t('bench.armour'), title: t('bench.armourTitle'), run: onTest } : null,
   });
 }

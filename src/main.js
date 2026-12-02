@@ -223,6 +223,8 @@ const state = {
   next: null,
   // The sandbox's own fighters, sizes and place, kept while elsewhere.
   sandbox: null,
+  // A roster's Test bench being fought (testbench.js, testBench): its ground's weapons and whether its blue side stands still; null otherwise.
+  bench: null,
 };
 const realSeconds = () => performance.now() / 1000;
 /** A short name for crowded places: the first name, and its number if it has one ("Dave 2"). */
@@ -596,6 +598,8 @@ function* newBoutSteps() {
   // settings, else the device's own start, deviceclass.js. Part of the setup, never changed mid-bout: the fight's outcome
   // reads no clock.)
   Object.assign(setup, { entries: [...sides[0], ...sides[1]], seed: state.seed, place, general, battleMode, simQuality: pictureTier() });
+  // A roster's Test bench: the weapons laid behind the man played (sim.js layBenchWeapons).
+  if (state.bench?.groundWeapons.length) setup.groundWeapons = [...state.bench.groundWeapons];
   // (Any battle of more than seventy men is fought as a large one, tableduel.js largeBattleOf: createSim.)
   state.world = createSim(setup, scenario);
   // (boxer.record: the bout's setup and everything that reaches it, step by step, for a replay headless: sim.js createRecorder.)
@@ -1048,7 +1052,8 @@ function boutCommand(world) {
     command.held = [...story.held()];
     command.scene = story.holding();
   }
-  command.standStill = state.scenario ? '' : state.standStill;
+  // (A roster's Test bench with a still side: that side, whatever the sandbox's choice.)
+  command.standStill = state.scenario ? '' : state.bench?.opponentMode === 'passive' ? 'blue' : state.standStill;
   // The battle tutorial's spearmen's leader, held where he stands while his men wait in their line (placeBattle).
   if (battleTut.active) command.held = [...battleTut.held];
   if (me) {
@@ -4004,6 +4009,7 @@ function setGame(game, next = null) {
   if (state.game === 'story' && game !== 'story') story.leave();
   state.game = game;
   state.next = next;
+  state.bench = null;
   labelKeyed($('#restart'), 'fight.restart');
   document.body.dataset.game = game;
   if (next?.textKey || !next?.text) labelKeyed($('#banner-again'), next?.textKey ?? 'fight.nextBout');
@@ -4025,8 +4031,9 @@ function match(setup) {
   runSteps(matchSteps(setup));
 }
 
-function* matchSteps({ red, blue, place, game, next }) {
+function* matchSteps({ red, blue, place, game, next, bench = null }) {
   setGame(game, next);
+  state.bench = bench;
   state.scenario = null;
   state.muster = null;
   state.lead = { red: 0, blue: 0 };
@@ -4035,7 +4042,25 @@ function* matchSteps({ red, blue, place, game, next }) {
   state.editing = { red: 0, blue: 0 };
   state.place = place;
   yield* newBoutSteps();
-  if (game !== 'home') askSide();
+  // A roster's Test bench is played as its red man at once (no side asked).
+  if (bench) {
+    state.sideAsked = true;
+    takeSide('red');
+  } else if (game !== 'home') askSide();
+}
+
+/**
+ * A roster's Test bench (testbench.js: { player, opponents, groundWeapons, opponentMode, place }), fought as a Deadliest
+ * Warrior bout is: the player the red man, played at once. `again` makes the next one (Test unit: a new opponent each time,
+ * its Retry the same bout); without it the banner's button is the same bout again.
+ */
+function testBench(bench, again = null) {
+  const setup = {
+    red: [bench.player], blue: bench.opponents, place: bench.place, game: 'versus', label: t('bench.kicker'),
+    bench: { groundWeapons: bench.groundWeapons ?? [], opponentMode: bench.opponentMode },
+    next: again ? { text: t('bench.newOpponent'), run: () => testBench(again(), again) } : { textKey: 'fight.retry', retry: true, run: () => testBench(bench) },
+  };
+  return loadInto(matchLoadInfo(setup), () => matchSteps(setup));
 }
 
 // ---- Choosing a side ------------------------------------------------------------
@@ -5508,6 +5533,7 @@ const menuGame = {
     if (!loading) enterMenuIdle();
   },
   match: (setup) => loadInto(matchLoadInfo(setup), () => matchSteps(setup)),
+  testBench,
   sandbox: () => loadInto({ title: t('menu.home.sandbox.title') }, enterSandboxSteps),
   level: (key, setup = null) => loadInto(levelLoadInfo(key, setup), () => enterLevelSteps(key, setup)),
   tutorial: () => loadInto({ title: t('menu.levels.yard.title') }, enterTutorialSteps),
