@@ -23,8 +23,8 @@ const unitEl = (tag, props = {}, ...children) => {
 /** A unit's name in the language in force (a rank's two parts each looked up). */
 export const unitName = (entry) => (Array.isArray(entry.name) ? entry.name.map((part) => tname(part)).join(' · ') : tname(entry.name));
 
-/** His description: his legend's line, else his style's note. */
-const unitBlurb = (entry) => (entry.legend?.line ? pick(entry.legend.line) : STYLE_NOTES[entry.style] ? pick(STYLE_NOTES[entry.style]) : '');
+/** His description: his note (unitnotes.js), else his legend's line, else his style's note. */
+const unitBlurb = (entry) => (entry.note ? pick(entry.note) : entry.legend?.line ? pick(entry.legend.line) : STYLE_NOTES[entry.style] ? pick(STYLE_NOTES[entry.style]) : '');
 
 /** His period: his faction's period's name and years. */
 function unitPeriodWords(entry) {

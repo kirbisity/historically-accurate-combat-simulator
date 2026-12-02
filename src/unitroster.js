@@ -13,6 +13,7 @@ import { resolveArms } from './loadout.js';
 import { STYLES } from './moves.js';
 import { outfitOf, outfitSets } from './outfits.js';
 import { CARDS, ratingOf } from './roster.js';
+import { unitNote } from './unitnotes.js';
 
 /** The roster's types of unit, in its filter's order. */
 export const UNIT_TYPES = ['foot', 'horse', 'missile'];
@@ -32,7 +33,7 @@ function unitKit(inputs) {
 function unitEntry({ id, source, name, faction, period, line, legend, inputs }) {
   return {
     id, source, name, faction, period, line, legend, inputs, era: eraOf(inputs), type: unitType(inputs), style: inputs.style,
-    kit: unitKit(inputs), rating: ratingOf(inputs), price: manCost(inputs).total,
+    kit: unitKit(inputs), rating: ratingOf(inputs), price: manCost(inputs).total, note: unitNote(id),
   };
 }
 
@@ -43,7 +44,7 @@ let unitEntries = null;
 /**
  * Every unit: the factions' fighters (CARDS order), then the period armies' ranks (Battle Mode's factions in order, each rank
  * once, under the first faction that fields it): { id (a card key, or 'army.rank.style'), source ('fighter' | 'army'), name
- * (a rank's: [rank, style] where the rank fights in several),
+ * (a rank's: [rank, style] where the rank fights in several), note (unitnotes.js: who he was, { en, zh }, or null),
  * faction, period (its faction's period key), line, legend, inputs (one man of it), era, type (UNIT_TYPES), style, kit
  * ({ armour, weapons, shield }), rating (or null), price (silver oz PPP for a season: manCost total) }.
  */
