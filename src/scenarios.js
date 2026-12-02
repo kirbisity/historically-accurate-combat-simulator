@@ -1243,15 +1243,16 @@ const CERIGNOLA_LEVEL = {
 // are a later story). Katsuyori's men came across the stream at the fence in attack after attack from dawn into the
 // afternoon, the horse among them, and were shot down at it; the Oda-Tokugawa came out through the fence after them. The
 // Takeda lost perhaps ten thousand, Yamagata Masakage, Baba Nobuharu and Naitō Masatoyo among them; the allies some six
-// thousand (the later chronicles' figures; Turnbull, Nagashino 1575, 2000). Here: forty-two of the allies (sixteen teppō at
-// the fence, spears and a few samurai behind) against twenty-six Takeda, ten of them mounted samurai; the stream before the
+// thousand (the later chronicles' figures; Turnbull, Nagashino 1575, 2000). Here, about as outnumbered as the Takeda were (some
+// two and a half to one): forty-eight of the allies (eighteen teppō at the fence, spears and samurai behind) against
+// twenty-two Takeda, six of them mounted samurai (most of the Takeda samurai went at the fence on foot); the stream before the
 // fence. The fence, its gaps, the stream and the guns held until the Takeda are in range (HOLD_AND_VOLLEY) are the allies'
 // whole advantage besides their numbers: nothing else is the battle's own.
 const NAGASHINO = {
   arena: { halfX: 34, halfZ: 12 },
-  oda: { ashigaru: { matchlock: 16, spear: 16 }, samurai: { katana: 4, naginata: 2, yari: 4 } },
-  takeda: { samurai: { katana: 3, naginata: 2, yari: 3 }, ashigaru: { spear: 6, matchlock: 2 } },
-  takedaHorse: { yari: 8, katana: 2 },
+  oda: { ashigaru: { matchlock: 18, spear: 18 }, samurai: { katana: 4, naginata: 3, yari: 5 } },
+  takeda: { samurai: { katana: 3, naginata: 2, yari: 2 }, ashigaru: { spear: 7, matchlock: 2 } },
+  takedaHorse: { yari: 5, katana: 1 },
   front: { oda: 9, takeda: 18 },
   // The fence: `before` m in front of the allies' front rank, the whole width, `height` m (posts and two rails, to a man's
   // chest), open for `gap` m every `every` m along it (the sally ports).
@@ -1282,8 +1283,8 @@ const NAGASHINO_LEVEL = {
   title: 'Nagashino',
   place: 'Shitaragahara, Mikawa · 29 June 1575',
   blurb: {
-    en: "Takeda Katsuyori's army comes across the Rengo stream at the allies' line: the mounted samurai first, in red lacquer, then the foot. Oda Nobunaga and Tokugawa Ieyasu wait behind a fence of posts and rails on the rise beyond it, open only here and there, sixteen teppō at the fence holding their fire and the spears behind. Forty-two of the allies against twenty-six of the Takeda, ten of them on horse.\nThe Takeda horse had been the finest in Japan. Most of its captains died at the fence that day.",
-    zh: '武田胜赖的军队渡过连吾川，扑向联军的阵线：红漆铠甲的骑马武士在前，步卒在后。织田信长与德川家康守在对岸坡上的一道马防栅后面，栅栏只在几处留着缺口；十六挺铁炮伏在栅前，按住不放，长枪排在后头。联军四十二人，对武田二十六人，其中骑马者十人。\n武田的骑兵曾是日本最好的骑兵。那一天，它的大将多半死在了栅栏前。',
+    en: "Takeda Katsuyori's army comes across the Rengo stream at the allies' line: the mounted samurai first, in red lacquer, then the foot. Oda Nobunaga and Tokugawa Ieyasu wait behind a fence of posts and rails on the rise beyond it, open only here and there, eighteen teppō at the fence holding their fire and the spears behind. Forty-eight of the allies against twenty-two of the Takeda, six of them on horse.\nThe Takeda horse had been the finest in Japan. Most of its captains died at the fence that day.",
+    zh: '武田胜赖的军队渡过连吾川，扑向联军的阵线：红漆铠甲的骑马武士在前，步卒在后。织田信长与德川家康守在对岸坡上的一道马防栅后面，栅栏只在几处留着缺口；十八挺铁炮伏在栅前，按住不放，长枪排在后头。联军四十八人，对武田二十二人，其中骑马者六人。\n武田的骑兵曾是日本最好的骑兵。那一天，它的大将多半死在了栅栏前。',
   },
   scene: 'sengoku',
   weather: NAGASHINO_WEATHER,
@@ -1292,7 +1293,7 @@ const NAGASHINO_LEVEL = {
   // (The fence stands where it stood: the lines are not drawn further apart.)
   spread: 1,
   camera: { yaw: -0.5, pitch: 0.42, distance: 24, maxDistance: 32 },
-  roster: { en: 'Twenty-six Takeda (ten mounted samurai) · forty-two of Oda and Tokugawa behind the fence: sixteen teppō, sixteen spears, ten samurai', zh: '武田二十六人（骑马武士十人） · 织田、德川四十二人守在栅后：铁炮十六、长枪十六、武士十' },
+  roster: { en: 'Twenty-two Takeda (six mounted samurai) · forty-eight of Oda and Tokugawa behind the fence: eighteen teppō, eighteen spears, twelve samurai', zh: '武田二十二人（骑马武士六人） · 织田、德川四十八人守在栅后：铁炮十八、长枪十八、武士十二' },
   formation: {
     red: { front: NAGASHINO.front.takeda, spacing: 1.3, rowSpacing: 1.6, perRow: 8, loose: 0.3, wings: HORSE_FIRST },
     blue: { front: NAGASHINO.front.oda, spacing: 1.1, rowSpacing: 1.4, shootersFront: 2.5, perRow: 16, loose: 0.1, drill: HOLD_AND_VOLLEY },

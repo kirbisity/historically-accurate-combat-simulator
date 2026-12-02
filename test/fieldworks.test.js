@@ -337,7 +337,7 @@ test('a cannon ball through a horse\'s leg breaks it; through its body it drops 
 });
 
 test('the battles with works (Agincourt, Cerignola, Qi Jiguang, Nagashino): the works where the lines are, the sides within the muster cap, each army one the setup screen has', () => {
-  for (const [key, defenders] of [['agincourt', 35], ['cerignola', 35], ['qiJiguang', 24], ['nagashino', 42]]) {
+  for (const [key, defenders] of [['agincourt', 35], ['cerignola', 35], ['qiJiguang', 24], ['nagashino', 48]]) {
     const level = battleOf(key);
     const cast = level.cast(seededRandom(2));
     assert.ok(cast.red.length <= MUSTER.cap && cast.blue.length <= MUSTER.cap, key);
