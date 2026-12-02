@@ -452,6 +452,55 @@ export function soheiMonk(random = Math.random) {
   return builtLike(monk, PERIOD_BUILD.japanese.sohei, random);
 }
 
+// ---- The Edo period and the Meiji (scenarios.js ronin47, shiroyama) ----
+
+const EDO_NAMES = {
+  ako: [['Ōishi', 'Horibe', 'Yoshida', 'Hara', 'Onodera', 'Kataoka', 'Isogai', 'Tominomori', 'Hazama', 'Fuwa', 'Takebayashi', 'Ōtaka', 'Kanzaki', 'Okano', 'Muramatsu', 'Sugino'], ['Yasubei', 'Chūzaemon', 'Sōemon', 'Jūnai', 'Gengoemon', 'Jūrōzaemon', 'Sukeemon', 'Jūjirō', 'Kazuemon', 'Tadashichi', 'Gengo', 'Yogorō', 'Kin\'emon', 'Kihei', 'Jūheiji', 'Chikara']],
+  retainer: [['Kobayashi', 'Shimizu', 'Torii', 'Suga', 'Saitō', 'Shindō', 'Yamayoshi', 'Ōsuga', 'Kasahara', 'Makino', 'Niimi', 'Sakai'], ['Heihachirō', 'Ikkaku', 'Risuke', 'Heihachi', 'Kunai', 'Genjirō', 'Shinpachi', 'Jirōzaemon', 'Chōsaku', 'Yaichi', 'Sōzaemon', 'Denkichi']],
+  satsuma: [['Kirino', 'Beppu', 'Murata', 'Henmi', 'Ikegami', 'Shinohara', 'Nakashima', 'Ijichi', 'Kawaguchi', 'Nomura', 'Tokunaga', 'Saigō'], ['Toshiaki', 'Shinsuke', 'Shinpachi', 'Jūrōta', 'Shirō', 'Kunimoto', 'Takeo', 'Masaharu', 'Kichinosuke', 'Hachirō', 'Tamotsu', 'Kōtarō']],
+  conscript: [['Tanaka', 'Suzuki', 'Satō', 'Takahashi', 'Watanabe', 'Itō', 'Yamamoto', 'Nakamura', 'Kobayashi', 'Katō', 'Yoshida', 'Matsumoto'], ['Tarō', 'Jirō', 'Saburō', 'Heikichi', 'Kichitarō', 'Genzō', 'Tokuji', 'Matsuzō', 'Ushinosuke', 'Kamekichi', 'Torakichi', 'Sōkichi']],
+};
+
+// The raid's black coat over the kikkō (outfits.js ronin's design 3; OUTFIT_SETS.ronin `raid`).
+const AKO_RAID_DESIGN = 3;
+// A man of Kira's household woken in the night by the raid: frightened, unready (his own `courage`, gearTraits).
+const RETAINER_ROUSED = 0.15;
+
+/**
+ * A samurai of the Edo period or the last of them (PERIOD_BUILD.japanese, by `rank`), in the rōnin's kosode and hakama (the
+ * `ronin` kit: cloth, no armour), bareheaded: one of the Akō rōnin of 1703 (`ako`: the mail shirt they wore under their
+ * clothes for the raid: the kikkō manchira, outfits.js UNDER_ARMOUR.kikko), one of Kira's household roused from sleep (`retainer`: no armour), or
+ * one of Saigō's Satsuma men of 1877 (`satsuma`: the sword, their rifles' cartridges spent). The rōnin's run (`charging`)
+ * is the attackers' (ako, satsuma); a man woken in his own house stands where he is.
+ */
+export function edoSamurai(random = Math.random, style = 'katana', rank = 'ako') {
+  const base = varyCharacter(PRESETS.samurai, random, { sex: 'male' });
+  const names = EDO_NAMES[rank];
+  const name = `${pickOne(names[0], random)} ${pickOne(names[1], random)}`;
+  // (Drawn whatever the rank, so each rank's men are made from the same draws.)
+  const design = randomDesign('ronin', random);
+  // The Akō rōnin in the raid's black coat over the kikkō (OUTFIT_SETS.ronin `raid`), resolved to die: no fear of it at all
+  // (`courage` 1) and no pause before closing (`frenzy`: gearTraits), as men who had settled their affairs and meant to be
+  // dead by morning. Kira's household woken by them, frightened, in the dark (`courage` 0.15, `RETAINER_ROUSED`).
+  const outfit = rank === 'ako' ? { kind: 'ronin', design: AKO_RAID_DESIGN, courage: 1, frenzy: true } : { kind: 'ronin', design, ...(rank === 'retainer' ? { courage: RETAINER_ROUSED } : {}) };
+  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], ...(rank === 'retainer' ? {} : { charging: RONIN_CHARGING }) };
+  return builtLike(soldier, PERIOD_BUILD.japanese[rank], random);
+}
+
+/**
+ * A conscript of the Imperial Japanese Army, 1877 (the `imperialArmy` kit; PERIOD_BUILD.japanese.conscript): a farmer's or
+ * a townsman's son taken by the conscription law of 1873, in the army's dark blue with the kepi; the Snider-Enfield
+ * breech-loader with its bayonet (the flintlock's style, the kit's own make of the gun: weapons.js SNIDER).
+ */
+export function imperialSoldier(random = Math.random, style = 'flintlock') {
+  const base = varyCharacter(PRESETS.lineInfantry, random, { sex: 'male' });
+  const names = EDO_NAMES.conscript;
+  const name = `${pickOne(names[0], random)} ${pickOne(names[1], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'lightTan', 'tan'], random), hairColor: '#120d0a', eyeColor: 'brown', hairStyle: 'buzz', facialHair: pickOne(['none', 'none', 'mustache'], random), faceRegion: 'japanese' };
+  const soldier = { ...base, sex: 'male', name, style, outfit: { kind: 'imperialArmy', design: randomDesign('imperialArmy', random) }, accessories: [], look };
+  return builtLike(soldier, PERIOD_BUILD.japanese.conscript, random);
+}
+
 // What a sea raider has on, by people (shares, summing to 1): many nothing but
 // a robe or a loincloth; many a piece of armour taken in earlier raids; some of
 // the Japanese the whole of it (the big bands of the 1550s were well equipped
@@ -558,12 +607,51 @@ export function ottomanSoldier(random = Math.random, style = 'yatagan', rank = '
   return builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [] }, PERIOD_BUILD.ottoman[rank], random);
 }
 
-/** A steppe warrior of the 1400s: an archer in his deel, a man in leather lamellar (a heavier man in the same). */
-export function steppeWarrior(random = Math.random, style = 'steppeBow', rank = 'light') {
+/**
+ * A steppe warrior of the 1200s-1400s: an archer in his deel, a man in leather lamellar (a heavier man in the same); on his
+ * steppe horse (`mounted`: every one of them rode to war), as the Mongols at Mohi and Ain Jalut and Esen's Oirats at Tumu.
+ */
+export function steppeWarrior(random = Math.random, style = 'steppeBow', rank = 'light', { mounted = false } = {}) {
   const kind = { light: 'steppeLight', medium: 'steppeMedium', heavy: 'steppeMedium' }[rank];
   const base = varyCharacter(rank === 'heavy' ? PRESETS.maceShield : rank === 'medium' ? PRESETS.saberShield : PRESETS.steppeBow, random, { sex: 'male' });
   const name = pickOne(['Batu', 'Bayar', 'Ganbold', 'Temür', 'Toghon', 'Bolad', 'Arslan', 'Esen', 'Sübe', 'Khasar', 'Jochi', 'Mönke'], random);
-  return builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [] }, PERIOD_BUILD.steppe[rank], random);
+  const man = builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [] }, PERIOD_BUILD.steppe[rank], random);
+  return mounted ? Object.assign(man, { mounted: true }) : man;
+}
+
+/**
+ * A Mamluk of Qutuz's army at Ain Jalut, 1260 (peoples.js mamluk): a Kipchak bought as a boy and trained to the bow and
+ * the lance from the saddle, in mail with plates over it and the pointed helmet (the Ottoman sipahi's kit, ottomanHeavy,
+ * its mail-and-plate designs: the nearest the game has to the Mamluk's jawshan and kazaghand), the kılıç at his belt;
+ * a trooper of the royal Mamluks (`trooper`) or an emir (`emir`). On his horse (`mounted`), as they fought.
+ */
+export function mamluk(random = Math.random, style = 'steppeBow', rank = 'trooper', { mounted = false } = {}) {
+  const kind = 'ottomanHeavy';
+  const base = varyCharacter(PRESETS.sipahi, random, { sex: 'male' });
+  const name = `${pickOne(['Aybak', 'Aqtay', 'Qalawun', 'Sunqur', 'Baktut', 'Balaban', 'Aydamur', 'Sanjar', 'Kitbugha', 'Lajin', 'Baydara', 'Qutlugh'], random)} ${pickOne(['al-Salihi', 'al-Muizzi', 'al-Bunduqdari', 'al-Rumi', 'al-Ashqar', 'al-Halabi'], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'lightTan', 'light', 'medium'], random), hairColor: pickOne(['#120d0a', '#2a1a10', '#4a3020'], random), facialHair: pickOne(['beard', 'mustache', 'beard'], random) };
+  const man = builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: Math.floor(random() * 3) }, accessories: [], look }, PERIOD_BUILD.mamluk[rank], random);
+  return mounted ? Object.assign(man, { mounted: true }) : man;
+}
+
+// The Templar kit's secular knight (outfits.js templar): a plain red surcoat, no cross.
+const HUNGARIAN_KNIGHT_DESIGN = 3;
+const HUNGARIAN_NAMES = [['András', 'Miklós', 'Tamás', 'Péter', 'Pál', 'Lőrinc', 'Benedek', 'Demeter', 'Dénes', 'Mihály', 'István', 'János'], ['Csák', 'Aba', 'Gutkeled', 'Kán', 'Rátót', 'Hont-Pázmány', 'Héder', 'Pok', 'Tomaj', 'Ákos', 'Bár-Kalán', 'Győr']];
+
+/**
+ * A man of Béla IV's army at Mohi, 1241 (peoples.js hungarian): a noble of the kingdom's clans in the harness of his day
+ * (`knight`: the hauberk, surcoat and great helm of the Templar's kit, its secular design, on his unbarded horse when
+ * `mounted`; the knight's full plate is two centuries later) or a man of the foot in whatever armour he had (`foot`: the
+ * footman's kit) with the spear, the bow or the crossbow.
+ */
+export function hungarian(random = Math.random, style = 'spear', rank = 'foot', { mounted = false } = {}) {
+  const knightly = rank === 'knight';
+  const base = varyCharacter(knightly ? PRESETS.knight : PRESETS.contender, random, { sex: 'male' });
+  const kind = knightly ? 'templar' : 'footman';
+  const name = `${pickOne(HUNGARIAN_NAMES[0], random)} ${pickOne(knightly ? HUNGARIAN_NAMES[1] : ['Kovács', 'Szabó', 'Varga', 'Molnár', 'Takács', 'Halász', 'Juhász', 'Fazekas'], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['light', 'light', 'lightTan'], random), hairColor: pickOne(['#2a1a10', '#6b4a2a', '#120d0a', '#8a6a3a'], random), facialHair: pickOne(['beard', 'mustache', 'beard', 'stubble'], random) };
+  const man = builtLike({ ...base, sex: 'male', name, style, outfit: { kind, design: knightly ? HUNGARIAN_KNIGHT_DESIGN : randomDesign(kind, random) }, accessories: [], look }, PERIOD_BUILD.hungarian[rank], random);
+  return mounted ? Object.assign(man, { mounted: true }) : man;
 }
 
 /** This man at a period's build: its height and training, give or take, fed to its weight. */
@@ -923,3 +1011,77 @@ export function otumbaWarrior(random = Math.random, style = 'macuahuitl', rank =
   if (rank === 'elite') return mexicaWarrior(random, style, 'elite');
   return mexicaWarrior(random, style, 'warrior', { band: pickOne(MEXICA_BANDS, random) });
 }
+// ---- Hattin, 1187; the Combat of the Thirty, 1351; Malta, 1565 (scenarios.js hattin, thirty, malta) ----
+
+const FRANK_NAMES = [['Hugues', 'Renaud', 'Baudouin', 'Gautier', 'Raoul', 'Amaury', 'Guillaume', 'Eudes', 'Josselin', 'Thierry', 'Aimery', 'Onfroi'], ['de Ramla', "d'Ibelin", 'de Sidon', 'de Brie', 'de Tibériade', 'de Mailly', 'de Bethsan', 'de Blanchegarde', 'le Petit', 'de Lydda', 'du Toron', 'de Césarée']];
+
+/**
+ * A man of the kingdom of Jerusalem's army at Hattin, 1187: a brother knight of the Temple (`brother`, the white mantle) or
+ * a sergeant brother (`sergeant`, the black), in the Order's mail and great helm (OUTFITS templar), on the great horse when
+ * `mounted`; or a man of the foot (`foot`: the spear or the crossbow, in what armour he had: the footman's kit). Western
+ * Europeans of the knightly class and of the commons (peoples.js hospitaller: the same men's descendants).
+ */
+export function crusader(random = Math.random, style = 'templar', rank = 'brother', { mounted = false } = {}) {
+  const order = rank !== 'foot';
+  const base = varyCharacter(order ? PRESETS.templar : PRESETS.contender, random, { sex: 'male' });
+  const name = `${order ? 'Brother ' : ''}${pickOne(FRANK_NAMES[0], random)} ${pickOne(FRANK_NAMES[1], random)}`;
+  const outfit = order ? { kind: 'templar', design: rank === 'sergeant' ? 1 : 0 } : { kind: 'footman', design: randomDesign('footman', random) };
+  const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'lightTan', 'tan'], random), facialHair: pickOne(['beard', 'beard', 'mustache', 'stubble'], random) };
+  const built = builtLike({ ...base, sex: 'male', name, style, outfit, accessories: [], look }, PERIOD_BUILD.hospitaller[rank === 'brother' ? 'knight' : 'sergeant'], random);
+  return mounted ? { ...built, mounted: true } : built;
+}
+
+const AYYUBID_NAMES = [['Sunqur', 'Aybak', 'Qaymaz', 'Toghril', 'Qaraja', 'Altunbash', 'Yusuf', 'Isa', 'Mahmud', 'Ali', 'Husam', 'Jawali'], ['al-Kurdi', 'al-Turki', 'al-Asadi', 'al-Salahi', 'al-Nasiri', 'al-Hakkari', 'al-Halabi', 'al-Dimashqi']];
+
+/**
+ * A horseman of Saladin's army, 1187: a Turkman horse archer (`light`: the composite bow, the steppe rider's deel and
+ * build) or one of the sultan's and his emirs' mamluks and askaris (`askari`: mail with plates under the turban helmet,
+ * OUTFITS ottomanHeavy, the steppe's heavier man: Turkish slave-soldiers, bought from the steppe). Every one rode.
+ */
+export function ayyubidRider(random = Math.random, style = 'steppeBow', rank = 'light') {
+  const heavy = rank === 'askari';
+  const kind = heavy ? 'ottomanHeavy' : 'steppeLight';
+  const base = varyCharacter(heavy ? PRESETS.sipahi : PRESETS.steppeBow, random, { sex: 'male' });
+  const name = `${pickOne(AYYUBID_NAMES[0], random)} ${pickOne(AYYUBID_NAMES[1], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'tan', 'medium'], random), hairColor: '#120d0a', facialHair: pickOne(['beard', 'beard', 'mustache'], random) };
+  const soldier = { ...base, sex: 'male', name, style, outfit: { kind, design: randomDesign(kind, random) }, accessories: [], look };
+  return { ...builtLike(soldier, PERIOD_BUILD.steppe[heavy ? 'heavy' : 'light'], random), mounted: true };
+}
+
+/** Saladin at Hattin: the sultan himself (body.js PRESETS.saladin, a man of record), mounted, at the head of his army (`leads`). */
+export function saladinAtHattin() {
+  const { hero, ...sultan } = structuredClone(PRESETS.saladin);
+  return { ...sultan, leads: true, mounted: true };
+}
+
+// The Combat of the Thirty, 26 March 1351: the two sides' men as the chroniclers (Froissart; the Breton poem, La Bataille
+// des Trente) name them, a name drawn for each.
+const THIRTY_NAMES = {
+  breton: ['Alain de Tinténiac', 'Guy de Rochefort', 'Yves Charruel', 'Robin Raguenel', 'Huon de Saint-Yvon', 'Caro de Bodégat', 'Olivier Arrel', 'Geoffroy du Bois', 'Jean Rousselet', 'Guillaume de Montauban', 'Tristan de Pestivien', 'Alain de Keranrais', 'Olivier de Keranrais', 'Louis Goyon', 'Geoffroy de la Roche', 'Guyon de Pontblanc', 'Maurice du Parc', 'Jean de Sérent', 'Geoffroy de Beaucorps', 'Geoffroy Mellon', 'Olivier de Fontenay', 'Guillaume de la Lande', 'Simon Richard', 'Even Charruel'],
+  english: ['Robert Knolles', 'Hugh Calveley', 'Croquart', 'Thomas Belford', 'John Plesington', 'Richard de la Lande', 'Thomas Walton', 'Robert Gaillard', 'Hennequin de Guenchamp', 'Hucheton Clamaban', 'John Russell', "Gaultier l'Allemand", 'Repefort', 'Jannequin Betouchamp', 'Helichon le Musart', 'Thomelin Belifort', 'Isannay'],
+};
+
+/**
+ * A man-at-arms of the Combat of the Thirty, 1351: one of Beaumanoir's Bretons (`breton`, for Charles of Blois) or of
+ * Bemborough's company (`english`: English, a few Germans and Bretons of Montfort's party), on foot in harness (the
+ * knight's kit: the game's nearest to the mail and plates of 1351), with the sword, the hammer (for the axe and the mace)
+ * or the lance cut down for the foot; each at his people's build (peoples.js french knight, english manAtArms).
+ */
+export function thirtyMan(random = Math.random, style = 'longsword', side = 'breton') {
+  const knight = nobleKnight(random, style);
+  const name = pickOne(THIRTY_NAMES[side], random);
+  return builtLike({ ...knight, name }, side === 'breton' ? PERIOD_BUILD.french.knight : PERIOD_BUILD.english.manAtArms, random);
+}
+
+/**
+ * A man of the Maltese militia of 1565, on the walls beside the Order's men: the spear, in the foot soldier's kit (a mail
+ * shirt or a black brigandine: MALTESE_DESIGNS, not the Order's sergeants' designs, so the two are told apart).
+ */
+export function malteseMan(random = Math.random, style = 'spear') {
+  const base = varyCharacter(PRESETS.contender, random, { sex: 'male' });
+  const name = `${pickOne(['Ġużeppi', 'Mikiel', 'Pawlu', 'Toni', 'Ġwann', 'Luqa', 'Franġisku', 'Ċensu', 'Andrija', 'Nikola'], random)} ${pickOne(['Borg', 'Camilleri', 'Vella', 'Farrugia', 'Zammit', 'Galea', 'Grech', 'Mifsud', 'Caruana', 'Bonnici'], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'tan', 'tan'], random), hairColor: '#1a120c', eyeColor: 'brown', facialHair: pickOne(['beard', 'mustache', 'stubble'], random) };
+  const soldier = { ...base, sex: 'male', name, style, outfit: { kind: 'footman', design: pickOne(MALTESE_DESIGNS, random) }, accessories: [], look };
+  return builtLike(soldier, PERIOD_BUILD.french.foot, random);
+}
+export const MALTESE_DESIGNS = [2, 4];

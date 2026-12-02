@@ -18,9 +18,19 @@ export const BATTLE_BRANCHES = [
     battles: ['mobei'], emblems: ['han', 'xiongnu'],
   },
   {
-    key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1381 – 1525', zh: '1381年 – 1525年' },
-    blurb: { en: 'Peasants, longbowmen, the first arquebus volleys, the knights of Rhodes and a king taken at Pavia.', zh: '农民起义、长弓手、最早的火绳枪齐射、罗得岛的骑士，还有在帕维亚被俘的国王。' },
-    battles: ['rebellion', 'agincourt', 'cerignola', 'rhodes', 'pavia'], emblems: ['england', 'france'],
+    key: 'crusades', title: { en: 'The Crusades and the Order of St John', zh: '十字军与圣约翰骑士团' }, years: { en: '1187 – 1565', zh: '1187年 – 1565年' },
+    blurb: { en: 'Saladin\'s horse round the thirsting Franks at Hattin, and the knights of the Order holding the breach at Malta.', zh: '哈丁，萨拉丁的骑兵围住干渴的法兰克人；马耳他，骑士团守住城墙缺口。' },
+    battles: ['hattin', 'malta'], emblems: ['orders', 'ayyubids'],
+  },
+  {
+    key: 'mongols', title: { en: 'The Mongol wars', zh: '蒙古征战' }, years: { en: '1241 – 1449', zh: '1241年 – 1449年' },
+    blurb: { en: 'The Mongols ride over Hungary\'s knights, are stopped by the Mamluks in Palestine, and two centuries on Esen\'s Oirats take a Ming emperor.', zh: '蒙古人踏平匈牙利的骑士，在巴勒斯坦被马穆鲁克挡住；两百年后，也先的瓦剌又俘虏了一位明朝皇帝。' },
+    battles: ['mohi', 'ainJalut', 'tumu'], emblems: ['mongols', 'ming'], poster: 'map-field',
+  },
+  {
+    key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1351 – 1525', zh: '1351年 – 1525年' },
+    blurb: { en: 'Thirty knights a side, peasants, longbowmen, the first arquebus volleys, the knights of Rhodes and a king taken at Pavia.', zh: '三十对三十的骑士、农民起义、长弓手、最早的火绳枪齐射、罗得岛的骑士，还有在帕维亚被俘的国王。' },
+    battles: ['thirty', 'rebellion', 'agincourt', 'cerignola', 'rhodes', 'pavia'], emblems: ['england', 'france'],
   },
   {
     key: 'americas', title: { en: 'The conquest of the Americas', zh: '征服美洲' }, years: { en: '1520 – 1532', zh: '1520年 – 1532年' },
@@ -33,9 +43,9 @@ export const BATTLE_BRANCHES = [
     battles: ['wokou', 'qiJiguang'], emblems: ['ming', 'japanese'],
   },
   {
-    key: 'japan', title: { en: 'Japan\'s wars', zh: '日本的战争' }, years: { en: '1593 – 1600', zh: '1593年 – 1600年' },
-    blurb: { en: 'Hideyoshi\'s armies in Korea, then the battle that settled who would rule Japan.', zh: '秀吉的大军在朝鲜，然后是决定谁统治日本的那一战。' },
-    battles: ['pyongyang', 'sekigahara'], emblems: ['japanese', 'ming'],
+    key: 'japan', title: { en: 'Japan\'s wars', zh: '日本的战争' }, years: { en: '1575 – 1877', zh: '1575年 – 1877年' },
+    blurb: { en: 'The guns at Nagashino, Hideyoshi\'s armies in Korea, the battle that settled who would rule Japan, the rōnin\'s night raid, and the last samurai charge.', zh: '长篠的铁炮，秀吉的大军在朝鲜，决定谁统治日本的那一战，浪人的夜袭，还有武士最后的冲锋。' },
+    battles: ['nagashino', 'pyongyang', 'byeokjegwan', 'sekigahara', 'ronin47', 'shiroyama'], emblems: ['japanese', 'ming'],
   },
   {
     key: 'ming', title: { en: 'The fall of the Ming', zh: '明之亡' }, years: { en: '1619 – 1661', zh: '1619年 – 1661年' },

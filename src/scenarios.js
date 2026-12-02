@@ -12,6 +12,9 @@ import { pyongyangTownTerrain } from './places/pyongyang.js';
 import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, pinNamedSides, qingGeneral, qingMan } from './cast.js';
 import { frenchPike, landsknecht, otumbaWarrior } from './cast.js';
+import { hungarian, mamluk, steppeWarrior } from './cast.js';
+import { ayyubidRider, crusader, MALTESE_DESIGNS, malteseMan, saladinAtHattin, thirtyMan } from './cast.js';
+import { edoSamurai, imperialSoldier } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -1234,6 +1237,282 @@ const CERIGNOLA_LEVEL = {
   fighters: [],
 };
 
+// ---- Japan: Nagashino (1575), Byeokjegwan (1593), the Akō rōnin (1703), Shiroyama (1877) ----
+
+// Nagashino (Shitaragahara), 29 June 1575 (Tenshō 3, the 5th month, the 21st day). Takeda Katsuyori (~15,000) had laid siege
+// to Nagashino castle; Oda Nobunaga and Tokugawa Ieyasu (~38,000) came to relieve it and drew up on the low rise west of the
+// Rengo stream behind a horse fence (umayoke-saku) of posts and rails, open in places to sally through, with their teppō
+// behind it (a thousand picked gunners in the Shinchō kōki; three thousand in later tellings; the three ranks firing in turn
+// are a later story). Katsuyori's men came across the stream at the fence in attack after attack from dawn into the
+// afternoon, the horse among them, and were shot down at it; the Oda-Tokugawa came out through the fence after them. The
+// Takeda lost perhaps ten thousand, Yamagata Masakage, Baba Nobuharu and Naitō Masatoyo among them; the allies some six
+// thousand (the later chronicles' figures; Turnbull, Nagashino 1575, 2000). Here, about as outnumbered as the Takeda were (some
+// two and a half to one): forty-eight of the allies (eighteen teppō at the fence, spears and samurai behind) against
+// twenty-two Takeda, six of them mounted samurai (most of the Takeda samurai went at the fence on foot); the stream before the
+// fence. The fence, its gaps, the stream and the guns held until the Takeda are in range (HOLD_AND_VOLLEY) are the allies'
+// whole advantage besides their numbers: nothing else is the battle's own.
+const NAGASHINO = {
+  arena: { halfX: 34, halfZ: 12 },
+  oda: { ashigaru: { matchlock: 18, spear: 18 }, samurai: { katana: 4, naginata: 3, yari: 5 } },
+  takeda: { samurai: { katana: 3, naginata: 2, yari: 2 }, ashigaru: { spear: 7, matchlock: 2 } },
+  takedaHorse: { yari: 5, katana: 1 },
+  front: { oda: 9, takeda: 18 },
+  // The fence: `before` m in front of the allies' front rank, the whole width, `height` m (posts and two rails, to a man's
+  // chest), open for `gap` m every `every` m along it (the sally ports).
+  fence: { before: 1.6, height: 1.5, gap: 2, every: 7 },
+  // The Rengo stream: a few metres of shallow water over a soft bed across the field, on the Takeda's side of the fence.
+  stream: { x: [-1.5, 1.5], depth: 0.12, firm: 0.2, viscosity: 1, footing: 0.65, surface: 'water', edge: 0.5, water: 0.25 },
+};
+// Oda's colours (the black lacquer of the East: Tokugawa's men stood with him) and the Takeda's red.
+const NAGASHINO_ODA = SEKIGAHARA_EAST;
+const NAGASHINO_TAKEDA = { tint: { armor: '#a3241c', lace: '#1a1a1d' }, banner: '#b3161b' };
+// A rainy-season morning in Mikawa: the night's rain over, a low haze over the stream.
+const NAGASHINO_WEATHER = { fog: [14, 110], sky: 0.7, pale: 0.55, sun: 0.8 };
+
+/** Nagashino's works: the horse fence before the allies' line, and the stream before it. */
+function nagashinoWorks() {
+  const { arena, front, fence, stream } = NAGASHINO;
+  const x = front.oda - fence.before;
+  const reach = arena.halfZ + 1;
+  const gaps = [];
+  for (let at = fence.every / 2; at + fence.gap < 2 * reach; at += fence.every) gaps.push([at, at + fence.gap]);
+  return {
+    walls: [{ points: [[x, -reach], [x, reach]], height: fence.height, kind: 'palisade', gaps }],
+    soft: [{ ...stream, z: [-reach, reach] }],
+  };
+}
+
+const NAGASHINO_LEVEL = {
+  title: 'Nagashino',
+  place: 'Shitaragahara, Mikawa · 29 June 1575',
+  blurb: {
+    en: "Takeda Katsuyori's army comes across the Rengo stream at the allies' line: the mounted samurai first, in red lacquer, then the foot. Oda Nobunaga and Tokugawa Ieyasu wait behind a fence of posts and rails on the rise beyond it, open only here and there, eighteen teppō at the fence holding their fire and the spears behind. Forty-eight of the allies against twenty-two of the Takeda, six of them on horse.\nThe Takeda horse had been the finest in Japan. Most of its captains died at the fence that day.",
+    zh: '武田胜赖的军队渡过连吾川，扑向联军的阵线：红漆铠甲的骑马武士在前，步卒在后。织田信长与德川家康守在对岸坡上的一道马防栅后面，栅栏只在几处留着缺口；十八挺铁炮伏在栅前，按住不放，长枪排在后头。联军四十八人，对武田二十二人，其中骑马者六人。\n武田的骑兵曾是日本最好的骑兵。那一天，它的大将多半死在了栅栏前。',
+  },
+  scene: 'sengoku',
+  weather: NAGASHINO_WEATHER,
+  climate: 'nagashino',
+  arena: { ...NAGASHINO.arena, works: nagashinoWorks(), camps: false },
+  // (The fence stands where it stood: the lines are not drawn further apart.)
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 24, maxDistance: 32 },
+  roster: { en: 'Twenty-two Takeda (six mounted samurai) · forty-eight of Oda and Tokugawa behind the fence: eighteen teppō, eighteen spears, twelve samurai', zh: '武田二十二人（骑马武士六人） · 织田、德川四十八人守在栅后：铁炮十八、长枪十八、武士十二' },
+  formation: {
+    red: { front: NAGASHINO.front.takeda, spacing: 1.3, rowSpacing: 1.6, perRow: 8, loose: 0.3, wings: HORSE_FIRST },
+    blue: { front: NAGASHINO.front.oda, spacing: 1.1, rowSpacing: 1.4, shootersFront: 2.5, perRow: 16, loose: 0.1, drill: HOLD_AND_VOLLEY },
+  },
+  cast: (random) => {
+    const oda = shootersBehind(Object.entries(NAGASHINO.oda).flatMap(([rank, styles]) => company(styles, (style) => sengokuWarrior(random, NAGASHINO_ODA, style, rank))));
+    const takeda = shootersBehind(Object.entries(NAGASHINO.takeda).flatMap(([rank, styles]) => company(styles, (style) => sengokuWarrior(random, NAGASHINO_TAKEDA, style, rank))));
+    const horse = company(NAGASHINO.takedaHorse, (style) => samuraiHorseman(random, NAGASHINO_TAKEDA, style));
+    // Led by Nobunaga (forty-one that summer) and Katsuyori (twenty-nine), each among his samurai.
+    const nobunaga = oda.findIndex((man) => man.outfit.kind !== 'ashigaru');
+    oda[nobunaga] = { ...oda[nobunaga], name: 'Oda Nobunaga', age: 41, leads: true };
+    takeda[0] = { ...takeda[0], name: 'Takeda Katsuyori', age: 29, leads: true };
+    return { red: [...takeda, ...horse], blue: oda };
+  },
+  armies: { red: ['takeda'], blue: ['oda'] },
+  fighters: [],
+};
+
+// Byeokjegwan (碧蹄馆), 27 February 1593. After Pyongyang, Li Rusong rode on toward Hanseong ahead of his foot and his guns
+// with his Liaodong horse, a few thousand, and was caught in the valley below the post station by the Japanese army that
+// had come out of the city, some fifteen to twenty thousand under Kobayakawa Takakage, Tachibana Muneshige in its van: they
+// came at the horse from the front and down both hillsides, on a valley floor of thawing paddy. Yang Yuan's horse came up
+// and got Li out; the Ming fell back north and did not try Hanseong again (Swope, A Dragon's Head and a Serpent's Tail, 2009;
+// Turnbull, Samurai Invasion, 2002). Li reported 264 killed and 276 horses lost; the Joseon officials thought three to six
+// hundred a side; the Japanese claimed thousands. Here at one man to some 400: twelve of Li's horsemen in the paddy, five
+// still mounted and seven fighting on foot in their lamellar, fifty Japanese ahead of them on the road and closing from either hillside (the layout below), on the mud of the
+// story's paddy (story/battles/04-byeokjegwan.js BYEOKJEGWAN_1593.paddy: the same ground).
+const BYEOKJEGWAN = {
+  arena: { halfX: 24, halfZ: 14 },
+  // Li's horsemen in the paddy: most of them off their horses in the mud (the accounts: the Ming fought dismounted), a few
+  // still mounted.
+  ming: { mounted: { dao: 2, spear: 2, threeEyed: 1 }, foot: { dao: 3, spear: 2, threeEyed: 2 } },
+  // Tachibana's van on the road ahead; Kobayakawa's men on the two hillsides (`flank`: a body each side, `ahead` m before
+  // the van's front and `across` m out).
+  van: { samurai: { katana: 3, naginata: 1 }, ashigaru: { spear: 9, matchlock: 5 } },
+  flank: { samurai: { katana: 1, yari: 1 }, ashigaru: { spear: 6, matchlock: 5, archerYumi: 3 } },
+  front: { ming: 9, japanese: 9 },
+  ahead: 10,
+  across: 10.5,
+  paddy: { x: [-18, 18], z: [-6, 6], depth: 0.12, firm: 0.15, viscosity: 2, footing: 0.7, surface: 'mud', edge: 0.6, water: 0.02 },
+};
+// Kobayakawa's and Tachibana's men in the black of the Japanese army in Korea (as at Pyongyang).
+const BYEOKJEGWAN_COLOURS = SEKIGAHARA_WEST;
+const menIn = (ranks) => Object.values(ranks).reduce((sum, styles) => sum + total(styles), 0);
+const BYEOKJEGWAN_LAYOUT = [
+  ...block(menIn(BYEOKJEGWAN.van), { perRow: 8, spacing: 1.3, rowSpacing: 1.6 }),
+  ...[1, -1].flatMap((side) => block(menIn(BYEOKJEGWAN.flank), { back: -BYEOKJEGWAN.ahead, across: side * BYEOKJEGWAN.across, perRow: 8, spacing: 1.3, rowSpacing: 1.4 })),
+];
+
+/** The Japanese at Byeokjegwan in cast order (the van, then each hillside's body: BYEOKJEGWAN_LAYOUT's). */
+function byeokjegwanJapanese(random) {
+  const body = (ranks) => shootersBehind(Object.entries(ranks).flatMap(([rank, styles]) => company(styles, (style) => sengokuWarrior(random, BYEOKJEGWAN_COLOURS, style, rank))));
+  return [body(BYEOKJEGWAN.van), body(BYEOKJEGWAN.flank), body(BYEOKJEGWAN.flank)];
+}
+
+const BYEOKJEGWAN_LEVEL = {
+  title: 'Byeokjegwan',
+  place: 'Byeokjegwan, north of Hanseong · 27 February 1593',
+  blurb: {
+    en: "Li Rusong has ridden ahead of his army toward Hanseong with his Liaodong horse, and in the valley below the post station the Japanese are waiting for him: Tachibana Muneshige's men on the road ahead, Kobayakawa Takakage's coming down both hillsides. The valley floor is paddy, thawing to mud under the hooves. Twelve of the Ming horsemen, most of them off their horses in the mud, against fifty Japanese.\nYang Yuan's horse came up and got Li out. The Ming went back north, and the war turned to talk.",
+    zh: '李如松撇下大军，带着辽东骑兵直奔汉城，在碧蹄馆驿下的山谷里撞上了等着他的日军：立花宗茂的人堵在前头的大路上，小早川隆景的人从两边山坡压下来。谷底是水田，正在化冻，马蹄一踩就是泥。明军骑兵十二人，多半陷在泥里下了马，对日军五十人。\n杨元的骑兵赶到，把李如松救了出去。明军退回北边，这场仗从此转到了谈判桌上。',
+  },
+  scene: 'sarhu',
+  weather: { fog: [10, 90], sky: 0.65, pale: 0.6, sun: 0.75 },
+  climate: 'byeokjegwan',
+  arena: { ...BYEOKJEGWAN.arena, works: { soft: [BYEOKJEGWAN.paddy] } },
+  // (The hillsides' bodies stand where the ambush was laid.)
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 22, maxDistance: 30 },
+  roster: { en: "Twelve of Li Rusong's horsemen, five still mounted · fifty Japanese: eighteen in the van on the road, sixteen on each hillside", zh: '李如松的骑兵十二人，五人仍在马上 · 日军五十人：大路上前锋十八人，两侧山坡各十六人' },
+  formation: {
+    red: { front: BYEOKJEGWAN.front.ming, spacing: 2.6, rowSpacing: 3.2, perRow: 5, loose: 0.2 },
+    blue: { front: BYEOKJEGWAN.front.japanese, layout: BYEOKJEGWAN_LAYOUT, loose: 0.25 },
+  },
+  cast: (random) => {
+    const red = [...company(BYEOKJEGWAN.ming.mounted, (style) => mingHorseman(random, style)), ...company(BYEOKJEGWAN.ming.foot, (style) => ({ ...mingHorseman(random, style), mounted: false }))];
+    red[0] = { ...red[0], name: 'Li Rusong', age: 44, leads: true };
+    const [van, ...hills] = byeokjegwanJapanese(random);
+    van[0] = { ...van[0], name: 'Tachibana Muneshige' };
+    hills[0][0] = { ...hills[0][0], name: 'Kobayakawa Takakage', age: 60, leads: true };
+    return { red, blue: [...van, ...hills.flat()] };
+  },
+  armies: { red: ['ming'], blue: ['west'] },
+  fighters: [],
+};
+
+// The Akō rōnin, 30 January 1703 (Genroku 15, the 12th month, the 14th day), before dawn, in the snow. Asano Naganori had been
+// made to cut himself open for drawing his sword on Kira Yoshinaka in the shogun's castle; his house was put down and its
+// samurai turned rōnin. Two years on forty-seven of them, mail and iron-plated hoods under their black coats, spears, swords,
+// bows and mallets for the doors, broke into Kira's mansion at Honjo by the front gate (Ōishi Kuranosuke) and the back (his
+// son Chikara) at once. Kira's household, some sixty or more (the counts run past a hundred with the servants), were asleep;
+// many fought in their nightclothes with what they could find in the dark, some never came out of their rooms. The rōnin
+// lost no one; of Kira's men some sixteen were killed and twenty-odd wounded, and Kira was found in a charcoal shed and
+// beheaded (Ōishi's own account; the Bakufu's inquiry; Mitford, Tales of Old Japan, 1871). Here: twenty-four rōnin, fourteen
+// at the front gate and ten at the back, in the kikkō manchira under their coats and resolved to die (cast.js edoSamurai:
+// their own `courage` 1 and `frenzy`), against thirty of the household roused from sleep, frightened (their own `courage`),
+// unarmoured, a third with only the short sword, scattered where they woke (their places, loose) and not drawn up: nothing else.
+const RONIN47 = {
+  arena: { halfX: 18, halfZ: 10 },
+  front: { yari: 4, katana: 8, archerYumi: 2 },
+  back: { yari: 3, katana: 6, archerYumi: 1 },
+  // Half-dressed, some with only the short sword they slept beside (the wakizashi).
+  household: { katana: 14, wakizashi: 10, yari: 4, archerYumi: 2 },
+  // The front gate's men `fronts.ronin` m from the middle; the back gate's `through` m on from them, past the house.
+  fronts: { ronin: 16, household: 2 },
+  through: 30,
+  // The household where they slept: a loose scatter through the house, `apart` m between them.
+  apart: 3,
+};
+// Night in the snow (the older look's dark: render.js applyWeather): the lanterns the rōnin carried, the snow's pale light.
+const RONIN47_WEATHER = { fog: [6, 45], colour: 0x141a26, sky: 0.25, pale: 0.45, sun: 0.08, dim: 0.45 };
+
+const RONIN47_LEVEL = {
+  title: 'The Forty-seven Rōnin',
+  place: "Kira's mansion, Honjo, Edo · 30 January 1703",
+  blurb: {
+    en: "Two years after their lord was made to cut himself open, his rōnin come over the walls of Kira Yoshinaka's mansion before dawn, in the snow: Ōishi Kuranosuke's men by the front gate, his son Chikara's by the back. They wear mail and iron hoods under their black coats. Kira's household wakes in the dark to the noise, in its nightclothes, and comes out with what it can find. Twenty-four rōnin against thirty of the household.\nNot one rōnin died that night. The shogunate praised their loyalty, and ordered them all to cut themselves open.",
+    zh: '主公被迫切腹两年后，他的浪人们在雪夜黎明前翻进了吉良义央的宅邸：大石内藏助带人走正门，他的儿子主税带人走后门。他们黑色外衣下贴身穿着锁甲，头戴铁钵卷。吉良家的人在黑暗里被喊杀声惊醒，穿着睡衣，摸到什么就拿什么冲出来。浪人二十四人，对吉良家三十人。\n那一夜，没有一个浪人死去。幕府赞其忠义，随后命他们全数切腹。',
+  },
+  scene: 'sengoku',
+  weather: RONIN47_WEATHER,
+  climate: 'edo1703',
+  arena: { ...RONIN47.arena, camps: false },
+  // (The back gate's men stand beyond the house, where they came in.)
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.5, distance: 17, maxDistance: 22 },
+  roster: { en: "Twenty-four rōnin in hidden mail, fourteen at the front gate and ten at the back · thirty of Kira's household, roused from sleep", zh: '暗着锁甲的浪人二十四人，正门十四、后门十 · 从睡梦中惊起的吉良家臣三十人' },
+  formation: {
+    red: {
+      front: RONIN47.fronts.ronin,
+      layout: [...block(total(RONIN47.front), { perRow: 5, spacing: 1.2, rowSpacing: 1.4 }), ...block(total(RONIN47.back), { back: -RONIN47.through, perRow: 5, spacing: 1.2, rowSpacing: 1.4 })],
+      loose: 0.15,
+    },
+    blue: { front: RONIN47.fronts.household, layout: block(total(RONIN47.household), { perRow: 8, spacing: RONIN47.apart, rowSpacing: RONIN47.apart }), loose: 0.9 },
+  },
+  cast: (random) => {
+    const front = company(RONIN47.front, (style) => edoSamurai(random, style, 'ako'));
+    const back = company(RONIN47.back, (style) => edoSamurai(random, style, 'ako'));
+    front[0] = { ...front[0], name: 'Ōishi Kuranosuke', age: 44, leads: true };
+    back[0] = { ...back[0], name: 'Ōishi Chikara', age: 15 };
+    const household = company(RONIN47.household, (style) => edoSamurai(random, style, 'retainer'));
+    household[0] = { ...household[0], name: 'Kobayashi Heihachirō', leads: true };
+    return { red: [...front, ...back], blue: household };
+  },
+  armies: { red: ['ako'], blue: ['kira'] },
+  fighters: [],
+};
+
+// Shiroyama, 24 September 1877. The Satsuma Rebellion's end: Saigō Takamori and the last of his men, some three to five
+// hundred, had fought their way back into Kagoshima and held the hill of Shiroyama above it; Yamagata Aritomo closed it with
+// some thirty thousand of the Imperial Army behind ditches and bamboo fences. Before dawn the guns and the warships
+// bombarded the hill; then the infantry went up. Saigō's men, their cartridges long gone, came down at them with the sword.
+// Saigō was hit in the hip and died (by his own hand or a friend's, as the story is told); by seven in the morning every one
+// of them was dead (Ravina, The Last Samurai, 2004; Buck, The Satsuma Rebellion, 1973). Here: eighteen of Saigō's men, sword
+// and spear, against forty-eight conscripts with the Snider-Enfield (weapons.js SNIDER), three ranks deep, holding their fire.
+const SHIROYAMA = {
+  arena: { halfX: 24, halfZ: 12 },
+  satsuma: { katana: 15, yari: 3 },
+  imperial: { flintlock: 48 },
+  front: { satsuma: 14, imperial: 6 },
+};
+// The grey after the night's bombardment: smoke and the morning's mist on the hill.
+const SHIROYAMA_WEATHER = { fog: [12, 100], sky: 0.6, pale: 0.65, sun: 0.6 };
+
+const SHIROYAMA_LEVEL = {
+  title: 'Shiroyama',
+  place: 'Shiroyama, Kagoshima · 24 September 1877',
+  blurb: {
+    en: "The last of Saigō Takamori's rebels hold the hill above Kagoshima. The night's bombardment is over and the Imperial Army is coming up: conscripts, farmers' sons in dark blue with breech-loading rifles, three ranks deep. The samurai have no cartridges left. Saigō leads eighteen of them down the hill with the sword against forty-eight.\nThe men who had stood beside Saigō ten years before made the conscript army to end the samurai. By seven in the morning it had.",
+    zh: '西乡隆盛最后的叛军守在鹿儿岛城上的山上。一夜的炮击停了，政府军正爬上山来：征来的兵，农家子弟，深蓝军服，后膛步枪，列成三排。武士们的子弹早已打光。西乡率十八人持刀冲下山，迎着四十八人。\n十年前与西乡并肩的人，建起了这支征兵制的军队，为的是终结武士。到早上七点，它做到了。',
+  },
+  scene: 'sengoku',
+  weather: SHIROYAMA_WEATHER,
+  climate: 'kagoshima1877',
+  arena: { ...SHIROYAMA.arena, camps: false },
+  camera: { yaw: -0.5, pitch: 0.42, distance: 20, maxDistance: 28 },
+  roster: { en: "Eighteen of Saigō's samurai, sword and spear · forty-eight Imperial conscripts with the Snider rifle", zh: '西乡的武士十八人，持刀与枪 · 政府军征兵四十八人，持斯奈德步枪' },
+  formation: {
+    red: { front: SHIROYAMA.front.satsuma, spacing: 1.4, rowSpacing: 1.6, perRow: 9, loose: 0.35 },
+    blue: { front: SHIROYAMA.front.imperial, spacing: 0.9, rowSpacing: 1.0, perRow: 16, loose: 0.06, drill: HOLD_AND_VOLLEY },
+  },
+  cast: (random) => {
+    const red = company(SHIROYAMA.satsuma, (style) => edoSamurai(random, style, 'satsuma'));
+    red[0] = { ...red[0], name: 'Saigō Takamori', age: 49, leads: true };
+    const blue = company(SHIROYAMA.imperial, (style) => imperialSoldier(random, style));
+    const middle = Math.floor(blue.length / 2);
+    blue[middle] = { ...blue[middle], name: 'Yamagata Aritomo', age: 39, leads: true };
+    return { red, blue };
+  },
+  armies: { red: ['satsuma'], blue: ['imperial1877'] },
+  fighters: [],
+};
+
+// Their armies, for the setup screen (muster.js): Oda's and the Takeda's men (the Sengoku's ranks, in their colours), the
+// Akō rōnin and Kira's household, Saigō's men and the Imperial Army of 1877.
+Object.assign(ARMIES, {
+  oda: { label: 'Oda and Tokugawa', ...sengokuArmy(NAGASHINO_ODA) },
+  takeda: { label: 'The Takeda', ...sengokuArmy(NAGASHINO_TAKEDA) },
+  ako: {
+    label: 'The Akō rōnin',
+    ranks: { ronin: { label: 'Akō rōnin', kinds: ['ronin'], styles: ['katana', 'yari', 'archerYumi'], weights: { katana: 3, yari: 2, archerYumi: 0.5 }, make: (random, style) => edoSamurai(random, style, 'ako') } },
+  },
+  kira: {
+    label: "Kira's household",
+    ranks: { retainer: { label: 'Retainer', kinds: ['ronin'], styles: ['katana', 'wakizashi', 'yari', 'archerYumi'], weights: { katana: 4, wakizashi: 3, yari: 1, archerYumi: 0.3 }, make: (random, style) => edoSamurai(random, style, 'retainer') } },
+  },
+  satsuma: {
+    label: "Saigō's army",
+    ranks: { samurai: { label: 'Satsuma samurai', kinds: ['ronin'], styles: ['katana', 'yari'], weights: { katana: 5, yari: 1 }, make: (random, style) => edoSamurai(random, style, 'satsuma') } },
+  },
+  imperial1877: {
+    label: 'Imperial Army, 1877',
+    ranks: { conscript: { label: 'Conscript', kinds: ['imperialArmy'], styles: ['flintlock'], make: (random, style) => imperialSoldier(random, style) } },
+  },
+});
+
 // ---- The Opium War: Canton and Sanyuanli, May 1841 ----
 
 // Canton, 25 May 1841: Gough's force (some 2,400, the 49th, the 26th Cameronians, the 18th Royal Irish, the Madras Native
@@ -1354,6 +1633,225 @@ Object.assign(ARMIES, {
       greenStandard: { label: 'Green Standard', kinds: ['greenStandard'], designs: [0, 1, 2, 3], styles: ['matchlock', 'spear', 'dao'], make: (random, style) => qingMan(random, style, 'greenStandard') },
       villager: { label: 'Villager of Sanyuanli', kinds: ['cantonVillager'], styles: ['spear', 'pitchfork', 'dao', 'staff'], make: (random, style) => qingMan(random, style, 'villager') },
       brave: { label: 'Guangxi brave (1885)', kinds: ['greenStandard'], designs: [4], styles: ['dao', 'spear', 'matchlock'], make: (random, style) => qingMan(random, style, 'brave') },
+    },
+  },
+});
+
+// ---- The Mongol wars: Mohi (1241), Ain Jalut (1260) and Tumu (1449) ----
+// Battles of the steppe's horse against the armies that met it, on the open floors of the horse-archer battles (Mobei,
+// Carrhae: wide and long, `spread` 1, the gaps already a horse archer's range). Each is set up as it was, as far as the
+// game's numbers go: who came, in what kit, how many to how many, in what order, in what air; nothing in it is set to an
+// outcome.
+
+// Mohi, 11 April 1241. Batu and Subutai came over the Carpathians into Hungary; King Béla IV's army (perhaps 25-30,000)
+// lay in a camp ringed with its wagons on the plain by the Sajó. In the night the Mongols forced the bridge with
+// stone-throwers while Subutai crossed downstream; at dawn they ringed the camp and shot into it, then left a gap in the
+// ring, and the Hungarians who broke out through it were cut down for two days' ride (Rogerius, Carmen miserabile;
+// Thomas of Split, Historia Salonitana 36-37; Juvaini). Archbishop Ugrin, Archbishop Matthias and the Templars' master
+// fell; Béla escaped, his brother Koloman died of his wounds. Here: the camp's men come out against the ring, the foot
+// in its block holding its ground, the bows and crossbows in front, a few knights on horse on its flank, the knights in
+// the mail, surcoat and great helm of their day (cast.js hungarian: the Templar's kit, not the knight's plate of two
+// centuries on, which with its barded horse made the few knights near proof against the steppe's arrows), the foot in
+// the footman's kit; against them the Mongols, nearly all horse archers in the deel, the rest in leather lamellar with bow and lance.
+// The two sides about even, as the chroniclers' numbers make them.
+const MOHI = {
+  hungary: { knight: { lance: 6 }, foot: { spear: 16, bow: 8, crossbow: 6 } },
+  // (Some two in five of a Mongol army in lamellar, the rest light horse archers: Carpini, Ystoria Mongalorum 16; Smith,
+  // 'Mongol society and military in the Middle East', 1997.)
+  mongols: { light: { steppeBow: 18 }, medium: { kheshigBow: 6 }, heavy: { spear: 8 } },
+  arena: { halfX: 60, halfZ: 38 },
+  front: { hungary: 24, mongols: 22 },
+};
+
+// Ain Jalut, 3 September 1260. Hülegü had taken Baghdad (1258) and Aleppo and Damascus (1260), then gone east with most
+// of his army on the Great Khan Möngke's death, leaving Kitbuqa in Syria with perhaps 10-20,000 (Mongols, and Georgian
+// and Armenian allies). Sultan Qutuz brought the Mamluks of Egypt north, about as many or more, and met him by the Spring
+// of Goliath in the valley of Jezreel: Baybars's vanguard drew the Mongols on into the hills where the main army waited;
+// the Mongols broke the Mamluk left, Qutuz rallied it, and Kitbuqa was taken and beheaded (al-Maqrizi, Kitab al-suluk;
+// Rashid al-Din; Amitai-Preiss, Mongols and Mamluks, 1995). Qutuz's army was not all Mamluks: the royal and the emirs'
+// Mamluks its core, the rest Turkmen, Khwarazmian and Bedouin horse and the Syrian troops who had fled the Mongols. Here:
+// a core of Mamluks, Kipchaks bought as boys and trained for years to the bow and the lance in the saddle (peoples.js
+// mamluk), in mail and plate (cast.js mamluk), and more light horse archers of the Turkmen and Khwarazmians beside them
+// (the steppe's light rider: they were steppe Turks); against Kitbuqa's Mongols, two in five of them in lamellar, three
+// to two: horse against horse, archer against archer.
+const AIN_JALUT = {
+  mamluks: { trooper: { steppeBow: 8, spear: 4 }, emir: { maceShield: 2 } },
+  auxiliaries: { steppeBow: 14, spear: 6 },
+  mongols: { light: { steppeBow: 13 }, medium: { kheshigBow: 4 }, heavy: { spear: 6, maceShield: 1 } },
+  arena: { halfX: 60, halfZ: 38 },
+  front: { mamluks: 22, mongols: 22 },
+};
+
+// Tumu, 1 September 1449 (正統十四年八月十五). The Zhengtong Emperor, twenty-one, marched out of Beijing against Esen's
+// Oirats at his eunuch Wang Zhen's urging with an army the histories call half a million (some 200,000 at most), and
+// turned back at Datong; his rearguards were destroyed at Yaoerling. The army camped on the dry rise at Tumu, short of
+// Huailai's walls: wells dug two zhang deep found no water, the river to the south was held by the enemy, and the men
+// went two days without drinking. On the second day Esen offered a truce; the army broke camp for the river, out of
+// order, and the Oirat horse (some 20,000) came down on it from every side. Half the army was killed, Wang Zhen and
+// the ministers with it, and the emperor taken (Ming shilu, Yingzong; Ming shi 10, 170; Frederick Mote, 'The T'u-mu
+// incident of 1449', 1974). Here: fifty of the Ming as they come off the rise: garrison men with spear, sword and
+// crossbow, regulars of the capital's camps in brigandine with spear, shield and the three-eyed gun (the hand gun of
+// the Shenji ying, as near as the game has it), the emperor among his guard, a few horse; scattered and undrilled, no
+// discipline of their own, in the late summer's heat. Against them twenty-five Oirat riders, two to one, as near as
+// the game's numbers come to the day's (the Ming outnumbered Esen's horse many times over). Their thirst the game has
+// no way to give.
+const TUMU = {
+  ming: { elite: { guandao: 3 }, brigandine: { spear: 6, swordShield: 4, threeEyed: 4 }, garrison: { spear: 13, dao: 6, nu: 10 }, horse: { spear: 2, dao: 2 } },
+  oirats: { light: { steppeBow: 14 }, medium: { kheshigBow: 4 }, heavy: { spear: 6, maceShield: 1 } },
+  arena: { halfX: 60, halfZ: 38 },
+  front: { ming: 24, oirats: 22 },
+};
+
+/** A steppe army's riders (`ranks`: { light | medium | heavy: { style: count } }), every man mounted (cast.js steppeWarrior). */
+function steppeRiders(random, ranks) {
+  return Object.entries(ranks).flatMap(([rank, styles]) => company(styles, (style) => steppeWarrior(random, style, rank, { mounted: true })));
+}
+
+/** Béla's army at Mohi: the knights on horse, the foot (its shooters in front: shootersBehind); Batu's Mongols. */
+function mohiSides(random) {
+  const knights = company(MOHI.hungary.knight, (style) => hungarian(random, style, 'knight', { mounted: true }));
+  knights[0] = { ...knights[0], name: 'Béla IV', age: 34, leads: true };
+  knights[1] = { ...knights[1], name: 'Koloman of Galicia', age: 33 };
+  knights[2] = { ...knights[2], name: 'Ugrin Csák' };
+  const foot = shootersBehind(company(MOHI.hungary.foot, (style) => hungarian(random, style, 'foot')));
+  const mongols = steppeRiders(random, MOHI.mongols);
+  const heavy = mongols.length - total(MOHI.mongols.heavy);
+  mongols[heavy] = { ...mongols[heavy], name: 'Batu', age: 34, leads: true };
+  mongols[heavy + 1] = { ...mongols[heavy + 1], name: 'Subutai', age: 65 };
+  return { red: [...foot, ...knights], blue: mongols };
+}
+
+/** Qutuz's Mamluks and Kitbuqa's Mongols at Ain Jalut. */
+function ainJalutSides(random) {
+  const mamluks = Object.entries(AIN_JALUT.mamluks).flatMap(([rank, styles]) => company(styles, (style) => mamluk(random, style, rank, { mounted: true })));
+  const emirs = mamluks.length - total(AIN_JALUT.mamluks.emir);
+  mamluks[emirs] = { ...mamluks[emirs], name: 'Qutuz', leads: true };
+  mamluks[emirs + 1] = { ...mamluks[emirs + 1], name: 'Baybars', age: 37 };
+  const auxiliaries = company(AIN_JALUT.auxiliaries, (style) => steppeWarrior(random, style, 'light', { mounted: true }));
+  const mongols = steppeRiders(random, AIN_JALUT.mongols);
+  mongols[mongols.length - 1] = { ...mongols[mongols.length - 1], name: 'Kitbuqa', leads: true };
+  return { red: [...mamluks, ...auxiliaries], blue: mongols };
+}
+
+/** The Ming army coming off the rise at Tumu (in no order: the shooters among the rest), and Esen's Oirats. */
+function tumuSides(random) {
+  const { horse, ...foot } = TUMU.ming;
+  const ming = Object.entries(foot).flatMap(([rank, styles]) => company(styles, (style) => mingSoldier(random, style, rank, { people: 'ming' })));
+  ming[0] = { ...ming[0], name: 'Zhu Qizhen, the Zhengtong Emperor', age: 21, leads: true };
+  ming[1] = { ...ming[1], name: 'Wang Zhen', age: 49 };
+  ming[2] = { ...ming[2], name: 'Fan Zhong' };
+  const oirats = steppeRiders(random, TUMU.oirats);
+  oirats[oirats.length - 1] = { ...oirats[oirats.length - 1], name: 'Esen Taishi', age: 42, leads: true };
+  return { red: [...ming, ...company(horse, (style) => mingHorseman(random, style))], blue: oirats };
+}
+
+const MOHI_LEVEL = {
+  title: 'Mohi',
+  place: 'The Sajó by Muhi, Hungary · 11 April 1241',
+  blurb: {
+    en: "Batu and Subutai have come over the Carpathians. King Béla IV's army lies in a camp ringed with its wagons on the plain by the Sajó; in the night the Mongols forced the bridge with their stone-throwers, and Subutai has crossed the river downstream. At first light the camp is ringed with riders shooting into it. Six of Béla's knights in mail on their horses and thirty of his foot — spearmen, bowmen and crossbowmen — come out to meet thirty-two Mongols: horse archers in their deels, and men in leather lamellar with bow and lance.\nIn 1241 the Mongols left a gap in their ring, and cut the Hungarians down as they fled through it, for two days' ride.",
+    zh: '拔都和速不台翻过了喀尔巴阡山。匈牙利国王贝拉四世的大军驻在绍约河边的平原上，营外一圈车阵；夜里蒙古人用抛石机打下了桥，速不台又从下游渡了河。天一亮，营地四面都是放箭的骑兵。贝拉的骑士六人披锁甲骑马，步兵三十人——长枪手、弓手、弩手——出营迎战三十二名蒙古兵：穿蒙古袍的骑射手，还有披皮札甲、带弓提枪的。\n一二四一年，蒙古人在包围圈上留了一道口子，匈牙利人从那里逃，一路被追杀了两天。',
+  },
+  scene: 'field',
+  climate: 'mohi',
+  arena: MOHI.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Six Hungarian knights on horse and thirty foot: sixteen spears, eight bows, six crossbows · thirty-two Mongols on horse: eighteen horse archers, fourteen in lamellar', zh: '匈牙利骑士六人（骑马）、步兵三十人：长枪十六、弓八、弩六 · 蒙古骑兵三十二人：骑射手十八人、披札甲者十四人' },
+  // The camp's foot in a block, holding, its shooters in front; the knights on its flank; the Mongols a loose mass of riders.
+  formation: {
+    red: { front: MOHI.front.hungary, spacing: 1.1, rowSpacing: 1.4, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.15, drill: HOLD_GROUND, wings: { back: 0 } },
+    blue: { front: MOHI.front.mongols, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 10, loose: RIDERS_LOOSE.loose },
+  },
+  cast: (random) => mohiSides(random),
+  armies: { red: ['hungary1241'], blue: ['mongols'] },
+  fighters: [],
+};
+
+const AIN_JALUT_LEVEL = {
+  title: 'Ain Jalut',
+  place: 'The Spring of Goliath, the valley of Jezreel · 3 September 1260',
+  blurb: {
+    en: "Hülegü has taken Baghdad and Aleppo and gone home with most of his army, leaving Kitbuqa in Syria with the rest. Sultan Qutuz has brought the Mamluks of Egypt north to meet him by the Spring of Goliath. Fourteen Mamluks — Kipchaks bought as boys and raised to the bow and the lance in the saddle, in mail and plate — and twenty Turkmen and Khwarazmian horse archers ride against twenty-four of Kitbuqa's Mongols, horse archers and men in lamellar with bow and lance.\nIn 1260 Baybars drew the Mongols on into the hills where Qutuz waited. Kitbuqa was taken and beheaded, and the Mongols never came so far west again.",
+    zh: '旭烈兀拿下巴格达和阿勒颇之后，带着大部分兵马回了东方，只留怯的不花领着余部驻在叙利亚。苏丹忽都斯把埃及的马穆鲁克带到北边，在歌利亚泉边迎战。马穆鲁克十四人——都是小时候被买来的钦察人，在马背上练弓练枪长大，披锁甲、缀铁板——加上土库曼与花剌子模的骑射手二十人，迎战怯的不花的蒙古兵二十四人：骑射手，还有披札甲、带弓提枪的。\n一二六〇年，拜巴尔斯把蒙古人引进了忽都斯埋伏的山里。怯的不花被擒斩首，蒙古人此后再没往西打到这么远。',
+  },
+  scene: 'mobei',
+  climate: 'ainJalut',
+  arena: AIN_JALUT.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Fourteen Mamluks on horse (eight archers, four lances, two emirs) and twenty Turkmen and Khwarazmian horse · twenty-four Mongols on horse: thirteen horse archers, eleven in lamellar', zh: '马穆鲁克骑兵十四人（弓手八、长枪四、埃米尔二）、土库曼与花剌子模骑兵二十人 · 蒙古骑兵二十四人：骑射手十三人、披札甲者十一人' },
+  // Horse against horse: the Mamluks closer ordered than the Mongols' loose mass.
+  formation: {
+    red: { front: AIN_JALUT.front.mamluks, spacing: 3, rowSpacing: 4, perRow: 10, loose: 0.4 },
+    blue: { front: AIN_JALUT.front.mongols, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 8, loose: RIDERS_LOOSE.loose },
+  },
+  cast: (random) => ainJalutSides(random),
+  armies: { red: ['mamluks'], blue: ['mongols'] },
+  fighters: [],
+};
+
+const TUMU_LEVEL = {
+  title: 'Tumu Fortress',
+  place: 'Tumu, by Huailai · 1 September 1449',
+  blurb: {
+    en: "The Zhengtong Emperor marched out against the Oirats at his eunuch Wang Zhen's urging, and is marching home. The army has camped on the dry rise at Tumu, short of the walls of Huailai; the wells dug there found no water, and the river is held by the enemy. On the second morning Esen offers a truce, and the army breaks camp for the river. Fifty of the Ming — garrison spearmen, crossbowmen and swordsmen, regulars in brigandine with three-eyed guns, the emperor among his guard — straggle down off the rise, thirsty and out of order. Twenty-five Oirat riders come at them out of the hills.\nIn 1449 the army was destroyed and the emperor taken. Esen held him for a year.",
+    zh: '正统皇帝听了太监王振的话，御驾亲征瓦剌，这会儿正往回撤。大军扎在土木堡的高岗上，离怀来城只差一步；营里掘井两丈不见水，河又在敌人手里。第二天早上，也先遣使议和，大军拔营往河边去。明军五十人——卫所的长枪手、弩手、刀手，穿布面甲、拿三眼铳的京营兵，皇帝在亲兵当中——渴着嗓子，乱哄哄地走下高岗。瓦剌骑兵二十五人从山里冲了出来。\n一四四九年，这支大军全军覆没，皇帝被俘。也先把他扣了一年。',
+  },
+  scene: 'sarhu',
+  climate: 'tumu',
+  arena: TUMU.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Fifty Ming: the emperor and two of his guard, fourteen regulars in brigandine, twenty-nine garrison men, four horse · twenty-five Oirat riders, Esen Taishi among them', zh: '明军五十人：皇帝与亲兵二人、布面甲兵十四人、卫所兵二十九人、骑兵四人 · 瓦剌骑兵二十五人，也先太师在其中' },
+  // The Ming in no order to speak of (`loose`), their few horse on the flank; the Oirats a loose mass of riders.
+  formation: {
+    red: { front: TUMU.front.ming, spacing: 1.3, rowSpacing: 1.6, perRow: 12, loose: 0.5, wings: { back: 0 } },
+    blue: { front: TUMU.front.oirats, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose },
+  },
+  cast: (random) => tumuSides(random),
+  armies: { red: ['ming1449'], blue: ['oirats'] },
+  fighters: [],
+};
+
+// Their armies, for the setup screen (muster.js). The steppe's riders (the Mongols of 1241-60, Esen's Oirats of 1449: one
+// kit, two centuries apart) as two ranks, the deel and the lamellar, every man of them mounted.
+const steppeHorse = (label) => ({
+  label,
+  ranks: {
+    rider: { label: 'Horse archer', kinds: ['steppeLight'], mounted: true, styles: ['steppeBow', 'spear'], make: (random, style) => steppeWarrior(random, style, 'light', { mounted: true }) },
+    armoured: { label: 'Lamellar horseman', kinds: ['steppeMedium'], mounted: true, styles: ['spear', 'kheshigBow', 'maceShield', 'saberShield'], make: (random, style) => steppeWarrior(random, style, ['kheshigBow', 'saberShield'].includes(style) ? 'medium' : 'heavy', { mounted: true }) },
+  },
+});
+const ming1449Rank = (rank) => (random, style) => mingSoldier(random, style, rank, { people: 'ming' });
+Object.assign(ARMIES, {
+  mongols: steppeHorse('The Mongol army'),
+  oirats: steppeHorse("Esen's Oirats"),
+  hungary1241: {
+    label: "Béla's army",
+    ranks: {
+      knight: { label: 'Knight, mounted', kinds: ['templar'], designs: [3], mounted: true, styles: ['lance', 'longsword'], make: (random, style) => hungarian(random, style, 'knight', { mounted: true }) },
+      knightFoot: { label: 'Knight', kinds: ['templar'], designs: [3], styles: ['longsword', 'warhammer'], make: (random, style) => hungarian(random, style, 'knight') },
+      foot: { label: 'Foot soldier', kinds: ['footman'], styles: ['spear', 'bow', 'crossbow'], make: (random, style) => hungarian(random, style, 'foot') },
+    },
+  },
+  mamluks: {
+    label: 'The Mamluks',
+    ranks: {
+      trooper: { label: 'Mamluk', kinds: ['ottomanHeavy'], mounted: true, styles: ['steppeBow', 'spear', 'kilijShield'], make: (random, style) => mamluk(random, style, 'trooper', { mounted: true }) },
+      emir: { label: 'Emir', kinds: ['ottomanHeavy'], mounted: true, styles: ['maceShield'], make: (random, style) => mamluk(random, style, 'emir', { mounted: true }) },
+      // Qutuz's Turkmen, Khwarazmian and Bedouin horse: steppe Turks most of them, light horse archers (the steppe's light rider).
+      auxiliary: { label: 'Turkmen horse', kinds: ['steppeLight'], mounted: true, styles: ['steppeBow', 'spear'], make: (random, style) => steppeWarrior(random, style, 'light', { mounted: true }) },
+    },
+  },
+  // No matchlock: the guns of 1449 the hand guns of the capital's firearms camp (the three-eyed gun, as near as the game has).
+  ming1449: {
+    label: 'The Ming army, 1449',
+    ranks: {
+      garrison: { label: 'Garrison', kinds: ['mingGarrison'], styles: ['spear', 'dao', 'nu'], make: ming1449Rank('garrison') },
+      brigandine: { label: 'Brigandine', kinds: ['mingBrigandine'], styles: ['spear', 'swordShield', 'threeEyed'], make: ming1449Rank('brigandine') },
+      elite: { label: 'Guard', kinds: ['mingElite'], styles: ['guandao', 'swordShield'], make: ming1449Rank('elite') },
+      horse: { label: 'Horse', kinds: ['mingIronLamellar'], mounted: true, styles: ['spear', 'dao'], make: (random, style) => mingHorseman(random, style) },
     },
   },
 });
@@ -1570,6 +2068,209 @@ Object.assign(ARMIES, {
   },
 });
 
+// ---- Hattin, 4 July 1187 ----
+
+// Guy of Lusignan's army of the kingdom of Jerusalem (some 1,200 knights, a few thousand mounted sergeants and turcopoles,
+// ~15,000 foot) marched from the springs of Sepphoris on 3 July to relieve Tiberias, across the dry plateau of Lower
+// Galilee in the July heat, harried all day by Saladin's horse archers; it camped that night at Meskenah without water,
+// the Muslims firing the scrub upwind of it. On the 4th it went on for the springs of Hattin, under the arrows and the
+// smoke, and was hemmed on the twin hill of the Horns: the foot broke for the summit, the knights charged again and again
+// and were shot down or cut off; Raymond of Tripoli's charge got through and away, and at last the king's red tent fell.
+// Guy was taken with the True Cross; the Templars and Hospitallers taken were beheaded (Ibn al-Athir; Imad ad-Din; the
+// Itinerarium; the Old French Continuation of William of Tyre). Saladin had some 30,000 men, most of them horse, and
+// seventy camels of spare arrows behind his lines. Here: thirty Franks on the hill against thirty-six of his horse:
+// the Frankish foot come up the last of the morning's march in the heat without water (`marched`: physics.js marchBefore,
+// physics/heat.js in the Galilee July, WORLD.heat.climates.hattin), the knights on their wings; the horse archers loose
+// round them, their camels behind (`train`), the sultan's mamluks held back as his heavy horse.
+const HATTIN = {
+  arena: { halfX: 60, halfZ: 40 },
+  franks: { brother: { lance: 4, templar: 2 }, foot: { spear: 15, crossbow: 8 } },
+  ayyubids: { light: { steppeBow: 26 }, askari: { kilijShield: 5, maceShield: 4 } },
+  front: { franks: 14, ayyubids: 34 },
+  // The morning's march from Meskenah toward the springs of Hattin, some five kilometres of it at the pace of an army halting
+  // to beat off the horse at its rear (the Templars of the rearguard were held up all morning), ~0.6 m/s.
+  marched: { metres: 5000, pace: 0.6 },
+  // The knights on the Franks' flanks charge when the horse comes near or strikes them; the sultan keeps his mamluks back.
+  wings: { franks: { back: 0, by: 90 }, ayyubids: { styles: ['kilijShield', 'maceShield'], back: 2, by: 120 } },
+};
+
+const HATTIN_LEVEL = {
+  title: 'Hattin',
+  place: 'The Horns of Hattin, Galilee · 4 July 1187',
+  blurb: {
+    en: "The army of the kingdom of Jerusalem has marched a day and a night across the Galilee plateau in July with no water, and the scrub burns upwind of it. Its foot come up the last of the slope toward the springs of Hattin spent and parched, spears and crossbows round the knights of the Temple and their Grand Master. Saladin's horse ride round the hill and shoot: Turkman horse archers, camels of fresh arrows behind them, and his mamluks held back for the knights' charge.\nKing Guy was taken there with the True Cross. Jerusalem fell three months later.",
+    zh: '七月，耶路撒冷王国的大军在加利利高原上走了一天一夜，滴水未得；上风处的灌木正烧着。步兵拖着干渴疲惫的身子爬上最后一段坡，往哈丁泉走，长矛手和弩手护着圣殿骑士和他们的大团长。萨拉丁的骑兵绕着山头放箭：突厥骑射手身后有骆驼驮着新箭，他的马穆鲁克按兵不动，专等骑士冲锋。\n居伊国王在这里连同真十字架一起被俘。三个月后，耶路撒冷陷落。',
+  },
+  scene: 'carrhae',
+  climate: 'hattin',
+  arena: HATTIN.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Seven Templar knights on horse and twenty-three foot: fifteen spears, eight crossbows · Saladin, twenty-six horse archers and nine mamluks', zh: '圣殿骑士七骑、步兵二十三人：长矛十五、弩八 · 萨拉丁、骑射手二十六、马穆鲁克九骑' },
+  formation: {
+    red: { front: HATTIN.front.franks, spacing: 0.9, rowSpacing: 1.0, perRow: 8, loose: 0.1, drill: HOLD_GROUND, marched: HATTIN.marched, wings: HATTIN.wings.franks },
+    blue: { front: HATTIN.front.ayyubids, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose, train: { back: 3 }, wings: HATTIN.wings.ayyubids },
+  },
+  cast: (random) => {
+    const ridefort = { ...crusader(random, 'templar', 'brother', { mounted: true }), name: 'Gérard de Ridefort', leads: true };
+    const knights = company(HATTIN.franks.brother, (style) => crusader(random, style, 'brother', { mounted: true }));
+    const foot = company(HATTIN.franks.foot, (style) => crusader(random, style, 'foot'));
+    const riders = [...company(HATTIN.ayyubids.light, (style) => ayyubidRider(random, style, 'light')), ...company(HATTIN.ayyubids.askari, (style) => ayyubidRider(random, style, 'askari'))];
+    return { red: [...foot, ridefort, ...knights], blue: [saladinAtHattin(), ...riders] };
+  },
+  armies: { red: ['crusaders1187'], blue: ['ayyubids1187'] },
+  fighters: [],
+};
+
+// ---- The Combat of the Thirty, 26 March 1351 ----
+
+// In the war of the Breton succession, Jean de Beaumanoir, captain of Josselin for Charles of Blois, challenged Robert
+// Bemborough, captain of Ploërmel for the Montfort party and the English, over his men's plundering of the countryside: thirty
+// a side, by the oak of Mi-Voie halfway between the two castles, on a day agreed, before a crowd. Bemborough's thirty were
+// some twenty English, six Germans and four Bretons. They fought on foot in harness with swords, daggers, axes, maces and
+// lances cut down, for hours, with a pause to drink and bind wounds (Beaumanoir, asking for water, told to drink his blood);
+// Bemborough and about eight more of his were killed and the rest taken; the Bretons lost three or four, nearly all on both
+// sides wounded (Froissart; the poem La Bataille des Trente). Here: the two thirties, armoured men against armoured men, as even
+// as the day was meant to be: what kills a man in harness is the whole question.
+const THIRTY = {
+  arena: { halfX: 16, halfZ: 9 },
+  bretons: { longsword: 12, warhammer: 10, spear: 8 },
+  english: { longsword: 12, warhammer: 10, spear: 8 },
+  front: 5,
+};
+
+const THIRTY_LEVEL = {
+  title: 'The Combat of the Thirty',
+  place: 'The oak of Mi-Voie, between Josselin and Ploërmel, Brittany · 26 March 1351',
+  blurb: {
+    en: "Jean de Beaumanoir, captain of Josselin, has challenged Robert Bemborough, captain of Ploërmel, over his men's plundering of the country: thirty a side, at the oak halfway between their castles, on foot in harness, before a crowd that has come to watch. Bemborough's thirty are English, a few Germans and Bretons of the other party. Swords, hammers and axes, lances cut down for the foot. There are no archers and no horse: only armoured men, and how hard it is to kill one.\nThe day was remembered as the finest feat of arms of the age.",
+    zh: '若瑟兰城的守将让·德·博马努瓦，为对方部下劫掠乡里，向普洛埃梅勒的守将罗伯特·本伯勒下了战书：每边三十人，在两座城堡中间的那棵橡树下，徒步披甲，当着赶来观看的人群一决高下。本伯勒的三十人里有英格兰人，也有几个德意志人和另一派的布列塔尼人。刀剑、战锤、斧头，骑枪截短了步战用。没有弓手，没有马：只有披甲的人，和杀死一个披甲的人有多难。\n这一天被后人传为那个时代最壮丽的武功。',
+  },
+  scene: 'field',
+  climate: 'josselin',
+  arena: { ...THIRTY.arena, camps: false },
+  camera: { yaw: -0.5, pitch: 0.38, distance: 15, maxDistance: 20 },
+  roster: { en: 'Thirty Bretons under Beaumanoir · thirty of Bemborough\'s English, Germans and Bretons: men-at-arms on foot', zh: '博马努瓦麾下布列塔尼人三十 · 本伯勒麾下英格兰、德意志与布列塔尼人三十：徒步重甲兵' },
+  formation: {
+    red: { front: THIRTY.front, spacing: 1.0, rowSpacing: 1.2, perRow: 10, loose: 0.12 },
+    blue: { front: THIRTY.front, spacing: 1.0, rowSpacing: 1.2, perRow: 10, loose: 0.12 },
+  },
+  cast: (random) => {
+    const side = (people, captain) => {
+      const men = company(people === 'breton' ? THIRTY.bretons : THIRTY.english, (style) => thirtyMan(random, style, people));
+      men[0] = { ...men[0], name: captain, leads: true };
+      return men;
+    };
+    return { red: side('breton', 'Jean de Beaumanoir'), blue: side('english', 'Robert Bemborough') };
+  },
+  armies: { red: ['bretons1351'], blue: ['bemborough1351'] },
+  fighters: [],
+};
+
+// ---- The Great Siege of Malta, 1565 ----
+
+// Malta, 7 August 1565: Mustafa Pasha's general assault on Senglea and on the Post of Castile at Birgu, the breaches the
+// Ottoman batteries had opened in their walls. Jean de Valette's garrison (~500 knights of the Order, ~1,000 Spanish and
+// Italian soldiers, ~4,000 Maltese militia) held the breaches with pike, sword, arquebus and fire against the Janissaries and
+// the levied foot sent up the rubble ahead of them, for hours, until the assault was called off; by September the Ottomans
+// had lost perhaps 20-30,000 of their ~40,000 and sailed away, the garrison some 2,500-3,000 (Balbi di Correggio, who stood on
+// the walls of Senglea; Bosio). The mirror of Rhodes (SIEGE `rhodes`): the same Order against the same enemy, the same kind of
+// wave at a breach. What differs is the ground and the numbers at it: here the gap in the wall is all the Ottomans have to come
+// through, a few men abreast (`breach`: the curtain's stubs either side as stone walls, works), and the defenders stand
+// behind it half the wave's number (Rhodes' fifteen against fifty).
+const MALTA = {
+  arena: { halfX: 15, halfZ: 10 },
+  order: { knight: { longsword: 6, warhammer: 2 }, sergeant: { spear: 3, matchlock: 2 } },
+  spanish: { arquebusier: 4, rodelero: 3 },
+  maltese: { spear: 5 },
+  // The same wave as at Rhodes: fifty, most of them azaps, a core of Janissaries and heavy men.
+  ottomans: RHODES.ottomans,
+  front: { garrison: 3, ottomans: 8 },
+  // The breach: the curtain's line at `x` (m: the Ottoman side of the defenders' first rank, once drawn apart), broken for
+  // `gap` m in the middle; the stubs `height` m high, run out past the floor's sides.
+  breach: { x: -3.5, gap: 6, height: 4.5 },
+};
+
+/** Malta's works: the curtain wall either side of the breach. */
+function maltaWorks() {
+  const { x, gap, height } = MALTA.breach;
+  const out = MALTA.arena.halfZ + 1;
+  return { walls: [1, -1].map((sign) => ({ points: [[x, sign * (gap / 2)], [x, sign * out]], height, kind: 'stone' })) };
+}
+
+const MALTA_LEVEL = {
+  title: 'Siege of Malta',
+  place: 'The breach at Senglea, Malta · 7 August 1565',
+  blurb: {
+    en: "Forty-three years after Rhodes, the Order of St John and the Sultan's army meet again. Mustafa Pasha's guns have opened the walls of Senglea, and the general assault goes up the rubble: azaps first, then the Janissaries and the heavy men. Behind the gap stand knights of the Order in plate, their sergeants, Spanish soldiers with arquebus and buckler, and Maltese militia with spears. The wall either side of the breach is still standing; the gap is all the Ottomans have to come through.\nThe Ottomans lost perhaps two in three of their army that summer. Malta held.",
+    zh: '罗得岛之后四十三年，圣约翰骑士团与苏丹的大军再度交锋。穆斯塔法帕夏的炮轰开了森格莱阿的城墙，总攻顺着瓦砾往上涌：先是阿扎普，再是耶尼切里和重兵。缺口后面站着披板甲的骑士团骑士、他们的军士、拿火绳枪和圆盾的西班牙兵，还有执长矛的马耳他民兵。缺口两边的城墙还立着；奥斯曼人只能从这道缺口进来。\n那个夏天，奥斯曼大军折损了大约三分之二。马耳他守住了。',
+  },
+  scene: 'coastFort',
+  arena: { ...MALTA.arena, works: maltaWorks() },
+  camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
+  roster: { en: 'Twenty-five at the breach: thirteen of the Order, seven Spanish soldiers, five Maltese · a wave of fifty Ottomans', zh: '缺口守军二十五人：骑士团十三、西班牙兵七、马耳他民兵五 · 奥斯曼军一波五十人' },
+  formation: {
+    red: { front: MALTA.front.garrison, spacing: 1.0, rowSpacing: 1.2, perRow: 7, loose: 0.1, drill: HOLD_GROUND },
+    blue: { front: MALTA.front.ottomans, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 },
+  },
+  cast: (random) => {
+    const knights = company(MALTA.order.knight, (style) => hospitaller(random, style, 'knight'));
+    knights[0] = { ...knights[0], name: 'Jean de Valette', age: 70, leads: true };
+    const spanish = company(MALTA.spanish, (type) => europeanSoldier(random, type));
+    return {
+      red: shootersBehind([...knights, ...company(MALTA.order.sergeant, (style) => hospitaller(random, style, 'sergeant')), ...spanish, ...company(MALTA.maltese, (style) => malteseMan(random, style))]),
+      blue: shootersBehind([...company(MALTA.ottomans.heavy, (style) => ottomanSoldier(random, style, 'heavy')), ...company(MALTA.ottomans.janissary, (style) => ottomanSoldier(random, style, 'janissary')), ...company(MALTA.ottomans.azap, (style) => ottomanSoldier(random, style, 'azap'))]),
+    };
+  },
+  armies: { red: ['malta1565'], blue: ['ottomans'] },
+  fighters: [],
+};
+
+/** A man as he is, not leading (a level's general set up as one of his army's men). */
+const withoutLead = ({ leads, ...man }) => man;
+
+// Their armies, for the setup screen (muster.js).
+Object.assign(ARMIES, {
+  crusaders1187: {
+    label: 'The kingdom of Jerusalem, 1187',
+    ranks: {
+      brother: { label: 'Templar knight', kinds: ['templar'], designs: [0], mounted: true, styles: ['lance', 'templar'], make: (random, style) => crusader(random, style, 'brother', { mounted: true }) },
+      sergeant: { label: 'Sergeant brother', kinds: ['templar'], designs: [1], styles: ['templar', 'spear'], make: (random, style) => crusader(random, style, 'sergeant') },
+      foot: { label: 'Frankish foot', kinds: ['footman'], styles: ['spear', 'crossbow'], make: (random, style) => crusader(random, style, 'foot') },
+    },
+  },
+  ayyubids1187: {
+    label: "Saladin's army",
+    ranks: {
+      light: { label: 'Turkman horse archer', kinds: ['steppeLight'], mounted: true, styles: ['steppeBow'], make: (random, style) => ayyubidRider(random, style, 'light') },
+      askari: { label: 'Mamluk', kinds: ['ottomanHeavy'], mounted: true, styles: ['kilijShield', 'maceShield'], make: (random, style) => ayyubidRider(random, style, 'askari') },
+      // The sultan himself (a man of record: one of him, not varied), who leads where his battle names him (Hattin's cast).
+      sultan: { label: 'Saladin', kinds: ['saladin'], mounted: true, styles: ['saladin'], make: () => withoutLead(saladinAtHattin()) },
+    },
+  },
+  bretons1351: {
+    label: "Beaumanoir's Bretons",
+    ranks: {
+      manAtArms: { label: 'Breton man-at-arms', kinds: ['knight'], styles: ['longsword', 'warhammer', 'spear'], make: (random, style) => thirtyMan(random, style, 'breton') },
+    },
+  },
+  bemborough1351: {
+    label: "Bemborough's company",
+    ranks: {
+      manAtArms: { label: 'English man-at-arms', kinds: ['knight'], styles: ['longsword', 'warhammer', 'spear'], make: (random, style) => thirtyMan(random, style, 'english') },
+    },
+  },
+  malta1565: {
+    label: 'The garrison of Malta',
+    ranks: {
+      knight: { label: 'Knight of St John', kinds: ['knight'], styles: ['longsword', 'warhammer'], make: (random, style) => hospitaller(random, style, 'knight') },
+      sergeant: { label: 'Sergeant', kinds: ['footman'], designs: [0, 1], styles: ['spear', 'matchlock'], make: (random, style) => hospitaller(random, style, 'sergeant') },
+      spanish: { label: 'Spanish soldier', kinds: ['conquistadorQuilted'], styles: ['matchlock', 'espadaRodela'], make: (random, style) => europeanSoldier(random, style === 'matchlock' ? 'arquebusier' : 'rodelero') },
+      maltese: { label: 'Maltese militia', kinds: ['footman'], designs: MALTESE_DESIGNS, styles: ['spear'], make: (random, style) => malteseMan(random, style) },
+    },
+  },
+});
+
 export const SCENARIOS = {
   // A what-if, not a battle that was: a legion of the early Empire against
   // a Han army of crossbowmen, as Li Ling's five thousand (99 BC) stood
@@ -1724,6 +2425,8 @@ export const SCENARIOS = {
     armies: { red: ['lords'], blue: ['commons'] },
     fighters: [],
   },
+  hattin: HATTIN_LEVEL,
+  thirty: THIRTY_LEVEL,
   agincourt: AGINCOURT_LEVEL,
   cerignola: CERIGNOLA_LEVEL,
   pavia: PAVIA_LEVEL,
@@ -1756,6 +2459,7 @@ export const SCENARIOS = {
     armies: { red: ['east'], blue: ['west'] },
     fighters: [],
   },
+  nagashino: NAGASHINO_LEVEL,
   pyongyang: {
     title: 'Pyongyang',
     place: 'Pyongyang, Joseon · 8 February 1593',
@@ -1789,6 +2493,9 @@ export const SCENARIOS = {
     armies: { red: ['ming'], blue: ['west'] },
     fighters: [],
   },
+  byeokjegwan: BYEOKJEGWAN_LEVEL,
+  ronin47: RONIN47_LEVEL,
+  shiroyama: SHIROYAMA_LEVEL,
   sarhu: {
     title: 'Sarhu',
     place: 'Sarhu and Jiefan, by the Hun River, Liaodong · 14 April 1619',
@@ -1881,6 +2588,9 @@ export const SCENARIOS = {
     leave: { red: ['koxinga.ronin'] },
     fighters: [],
   },
+  mohi: MOHI_LEVEL,
+  ainJalut: AIN_JALUT_LEVEL,
+  tumu: TUMU_LEVEL,
   rhodes: {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',
@@ -1898,6 +2608,7 @@ export const SCENARIOS = {
     armies: { red: ['hospitallers'], blue: ['ottomans'] },
     fighters: [],
   },
+  malta: MALTA_LEVEL,
   wokou: {
     title: 'Wokou raid',
     place: 'A water town, Zhejiang · 1554',

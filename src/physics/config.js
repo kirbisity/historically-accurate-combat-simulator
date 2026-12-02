@@ -460,6 +460,26 @@ export const WORLD = {
       // Otumba, 7 July 1520: ~2,350 m up in the Valley of Mexico in the rains (Mexico City's July mean ~17 °C, its days ~23),
       // a midday fight on the open plain.
       otumba: { air: 21, humidity: 0.6 },
+      // The Mongol wars (scenarios.js MOHI, AIN_JALUT, TUMU): modern normals of the nearest station, the morning or the
+      // afternoon each was fought in. Mohi, by the Sajó at dawn, 11 April 1241: Miskolc's April mean ~11 °C, a dawn colder,
+      // ~8, damp by the river (~80%). Ain Jalut, the valley of Jezreel, 3 September 1260: Afula's September days ~33 °C, a
+      // morning's ~29, humidity ~55%. Tumu, by Huailai, 1 September 1449: Huailai's late-August days ~27 °C on the dry
+      // upland (~45%), the year's drought (no water in wells two zhang deep).
+      mohi: { air: 8, humidity: 0.8 },
+      ainJalut: { air: 29, humidity: 0.55 },
+      tumu: { air: 27, humidity: 0.45 },
+      // The Horns of Hattin, Lower Galilee, 4 July 1187: Tiberias below has July days of ~37 °C; on the plateau ~300 m up,
+      // ~34 °C by the late morning, and dry (~35%) under the east wind; the Muslims fired the scrub upwind of the Franks.
+      hattin: { air: 34, humidity: 0.35 },
+      // Mi-Voie, between Josselin and Ploërmel, Brittany, 26 March 1351: Rennes's March mean ~8 °C, its afternoons ~12; damp.
+      josselin: { air: 11, humidity: 0.75 },
+      // Japan's battles (scenarios.js), each the nearest station's normals (JMA 1991-2020) less ~1 °C for the Little Ice Age
+      // before the 1850s. Nagashino, Mikawa, 29 June 1575: the rainy season, Nagoya's late June ~24 °C, humidity ~80%.
+      nagashino: { air: 23, humidity: 0.8 },
+      // Edo, 30 January 1703, before dawn, snow lying: Tokyo's January nights ~1 °C, the coldest decades of the period colder.
+      edo1703: { air: -2, humidity: 0.7 },
+      // Kagoshima, 24 September 1877, at dawn: its September nights ~23 °C, humid.
+      kagoshima1877: { air: 23, humidity: 0.8 },
     },
   },
   // The share of that he still gets in the middle of a blow of his own: he does not stop breathing to swing (at 0, as it was,

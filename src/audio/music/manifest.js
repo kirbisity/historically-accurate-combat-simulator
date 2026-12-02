@@ -66,6 +66,11 @@ export const SCENE_MUSIC = {
   otumba: 'aztec',
   sekigahara: 'japan',
   pyongyang: 'korea',
+  // Japan's other battles (scenarios.js): Japan's cue; Byeokjegwan, in Korea, the Korea cue as Pyongyang's.
+  nagashino: 'japan',
+  byeokjegwan: 'korea',
+  ronin47: 'japan',
+  shiroyama: 'japan',
   // No Andean cue: the nearest in the game, the Americas' (the Mexica's).
   cajamarca: 'aztec',
   zeelandia: 'china',
@@ -74,6 +79,9 @@ export const SCENE_MUSIC = {
   wokou: 'shinobi',
   qiJiguang: 'china',
   rhodes: 'ottoman',
+  malta: 'ottoman',
+  hattin: 'ottoman',
+  thirty: 'medieval',
   port: 'modern',
   pride: 'modern',
   subway: 'vespers',
@@ -94,6 +102,11 @@ export const SCENE_MUSIC = {
   carrhae: 'mongol',
   // Sarhu: the Ming army's (the side the player leads).
   sarhu: 'china',
+  // The Mongol wars: the side the player leads, as Sarhu's. Béla's Hungary at Mohi, the Mamluks at Ain Jalut (the sultanates'
+  // cue), the Ming at Tumu.
+  mohi: 'medieval',
+  ainJalut: 'ottoman',
+  tumu: 'china',
 };
 
 // (Dunnottar's boss: the supplied choir track; the 'boss' cue for any boss given no track of its own.)

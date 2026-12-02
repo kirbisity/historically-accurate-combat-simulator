@@ -128,8 +128,8 @@ export const AI = {
   // untrained: he swings as drilled), all of it from `full` (an elite: OUTFITS' tiers). Never raised past the drill: the drill
   // weighs what this reckoning cannot (a cut's two or three times a thrust's joules, how surely it lands). On a knight the
   // rising cut at the breastplate goes; on a samurai, whose lamellar takes a cut as a blow, he cuts as drilled; on an
-  // unarmoured man every move gets through alike. The same sense on his own kit: a blow his harness turns he takes on it
-  // rather than spend breath meeting it (guardWorth). (It was `power` 3 against the best move, under a linear reckoning of
+  // unarmoured man every move gets through alike. (His own kit every man feels, read or not: a blow his harness turns he
+  // takes on it rather than spend breath meeting it, guardWorth, AI.guardIntent.) (It was `power` 3 against the best move, under a linear reckoning of
   // the armour: a samurai at a samurai thrust 80% of the time at the thigh, and one who read nothing beat him ×2.7.)
   armourSense: { from: 0.3, full: 0.7, power: 1, joules: { swing: 120, thrust: 50 } },
   // `gapAim`: the share of his thrusts at a man in rigid armour (cut proof from BLADES.gaps.rigidFrom, at that zone) a man
@@ -169,6 +169,23 @@ export const AI = {
   reactionSeconds: 0.15,
   reactionTrained: 0.08,
   reactionJitter: 0.04,
+  // Breaking off his own blow for one seen coming home first (ai.js breakOff): `chance` × his reading of blows (physics.js
+  // guardReading) ^ `power`, times what the blow would do through his kit (guardWorth); judged home `meet` of each blow's
+  // extension, misjudged by up to `error` s (a novice's to a master's). The masters' "strike first, but never into his
+  // blow": a sword saint does not trade cuts with a rōnin (he took his thrust square through his own, 2026-12-02).
+  breakOff: { chance: 0.9, power: 2, meet: 0.8, error: [0.12, 0.03] },
+  // Guarding on two axes (the user's design, 2026-12-02): how much he MEANS to guard is his kit's, how WELL his skill's.
+  // - Intent: a blow is met with the guard (WORLD.guardRead chance) as much as it would get through his kit (guardWorth), to
+  //   `power`, felt by every man in his own harness: a bare man wants his guard up, a man in plate puts his breath into his own
+  //   blows and takes theirs on the steel. A man who cannot read a blow still means to guard: `untrained` of a master's will
+  //   to (his reading ^ WORLD.guardRead power lifts it to all), and gets a guard that does not follow the blow (physics.js
+  //   blowRead: null) for it.
+  // - Quality: his reading (physics.js blowRead) puts the guard on the line; a master re-times a held guard to each blow
+  //   (parrykeen.js timedParryAt `held`: fresh again, the deflect's window, no staleness) where a novice holds it up `linger`
+  //   s ([novice, master], by his reading) after the last blow, going stale in his arms (WORLD.deflect holdFor, guardHold).
+  // - Rhythm: a blow turned on his blade is his opening: his next blow within `counter` s ([novice, master], by his reading)
+  //   (the parry-riposte; the kendō oji-waza).
+  guardIntent: { power: 1, untrained: 0.5, linger: [1.6, 0.35], counter: [0.35, 0.03] },
   // A weapon art (the player's: weaponarts.js) comes disguised: seen `readLate` s later than a plain blow, and met with the
   // guard (WORLD.guardRead's chance) `guardRead` times as often; its read once guarded is physics.js blowRead's.
   art: { readLate: 0.12, guardRead: 0.5 },
@@ -1736,6 +1753,8 @@ function chooseFocus(world, fighter) {
     surge(fighter, event);
     // (A bind he won: his man's blow met on his blade and turned off him; weighed for the half-sword, keepHalfSword.)
     if ((event.kind === 'parry' || event.kind === 'deflect') && event.fighter === fighter.id && !event.off) fighter.aiBind = { time: event.time, man: event.attacker, weighed: false };
+    // (A blow turned on his blade: his opening, his own blow the sooner the better he reads, AI.guardIntent counter.)
+    if ((event.kind === 'parry' || event.kind === 'deflect') && event.fighter === fighter.id && !fighter.player) fighter.cooldown = Math.min(fighter.cooldown, byReading(fighter, AI.guardIntent.counter));
     // (A clash of two strokes he had the strong of: a bind too, weighed with the time it leaves, keepHalfSword.)
     if (event.kind === 'clash' && event.struck) {
       const strong = clashStrength(event, fighter.id);
@@ -4599,7 +4618,15 @@ function decide(world, fighter, dt) {
   // His guard held up (keepGuard) is his answer: it goes to meet the blow as well as he reads it.
   // (Not against a blow that would beat through it: he lets it go and steps out of the way, below.)
   // (Nor against one his guard would mostly let through, physics.js guardOverrun: AI.guardFails.)
-  if (incoming && fighter.guardHeld && !undeflectable(striker, fighter) && guardOverrun(striker, fighter) < AI.guardFails) fighter.reacted = true;
+  if (incoming && !fighter.reacted && fighter.guardHeld && !undeflectable(striker, fighter) && guardOverrun(striker, fighter) < AI.guardFails) {
+    fighter.reacted = true;
+    // (Re-timed to this blow by a man who reads it, fresh again: parrykeen.js timedParryAt `held`, AI.guardIntent.)
+    const beatAt = (fighter.defence?.name === 'weaponBlock' || (!fighter.defence && blockFor(fighter) === 'weaponBlock')) && !fighter.punch ? timedParryAt(world, fighter, incoming, random, { held: true }) : null;
+    if (beatAt !== null) fighter.aiBeat = { at: beatAt, punch: incoming, striker };
+  }
+  // A blow seen coming: a trained man does not strike into it, and breaks off his own if it is coming home first (AI.breakOff).
+  const waits = incoming && seenFor >= fighter.reactAt && waitsOut(fighter, striker, incoming, random);
+  if (waits && fighter.punch) breakOff(fighter, incoming);
   if (incoming && !fighter.reacted && !fighter.punch && !(fighter.committed > 0) && seenFor >= fighter.reactAt) {
     fighter.reacted = true;
     // Reeling from a blow, he is slow to cover up.
@@ -4623,17 +4650,21 @@ function decide(world, fighter, dt) {
       // (And the more readily the better his blade parries, unless it is a shield he puts up: parrykeen.js parryWilling.)
       const willing = fighter.shield ? 1 : parryWilling(fighter);
       // (And as much as the blow would do to him: one his own kit turns he takes on it and keeps his breath, guardWorth.)
-      const guards = !longPoint(striker, incoming) && random() < WORLD.guardRead.chance.most * (guardReading(fighter) ?? 0) ** WORLD.guardRead.chance.power * (incoming.spec.art ? AI.art.guardRead : 1) * will * (incoming.spec.mode === 'thrust' ? WORLD.guardRead.thrust.chance : 1) * (1 - guardOverrun(striker, fighter)) * willing * guardWorth(fighter, striker, incoming);
+      const guards = !longPoint(striker, incoming) && random() < WORLD.guardRead.chance.most * guardWill(fighter) * (incoming.spec.art ? AI.art.guardRead : 1) * will * (incoming.spec.mode === 'thrust' ? WORLD.guardRead.thrust.chance : 1) * (1 - guardOverrun(striker, fighter)) * willing * guardWorth(fighter, striker, incoming);
       if (guards) name = blockFor(fighter);
+      // (His style's own block too, only as much as the blow is worth meeting: a man in plate lets it come onto the steel and
+      // keeps his breath and his hands for his own blow, AI.guardIntent.)
+      else if (HAND_BLOCKS.has(name) && random() >= guardWorth(fighter, striker, incoming)) name = null;
       // A blade coming is got away from, not blocked with an arm.
       else if (incoming.spec.path === 'blade' && wary && name !== 'sidestep' && !longPoint(striker, incoming) && random() < AI.blade.stepBackChance) name = 'stepBack';
       // A relentless man gives no ground to a blow: his guard meets it.
       if (relentless(fighter) && name === 'stepBack') name = blockFor(fighter);
-      perform(world, fighter, name, { side, from: striker.id, held: guards });
+      if (name) perform(world, fighter, name, { side, from: striker.id, held: guards });
       if (guards) {
         fighter.guardHeld = true;
         // An afraid man keeps his guard up the longer after the blows stop, a confident one drops it sooner to go in (plan.defend over his style's).
-        fighter.guardLinger = WORLD.guardRead.linger * plan.defend / Math.max(1e-6, basePlan.defend);
+        // (A novice holds it up long after, a master lets it down to re-time it to the next: AI.guardIntent linger.)
+        fighter.guardLinger = byReading(fighter, AI.guardIntent.linger) * plan.defend / Math.max(1e-6, basePlan.defend);
         fighter.guardUntil = world.time + fighter.guardLinger;
       }
       // A trained man may time the beat of his blade on the blow, a deflect if he judges it (parrykeen.js timedParryAt).
@@ -4654,7 +4685,7 @@ function decide(world, fighter, dt) {
     fighter.move *= 1 - 0.5 * dazed;
     if (fighter.cooldown < 0.05 && random() < dazed) fighter.cooldown = 0.3;
   }
-  if (fighter.punch || fighter.rush || !mayAttack) return;
+  if (fighter.punch || fighter.rush || !mayAttack || waits) return;
   // Never through a team-mate, and not while waiting a turn.
   if (spacing.blocked || waiting) {
     fighter.aiCombo = null;
@@ -4801,7 +4832,9 @@ const lungeReach = (spec) => (spec.step ?? 0) * Math.max(0, spec.extendUntil - s
 function timedBeat(world, fighter) {
   const timed = fighter.aiBeat;
   if (!timed) return;
-  if (fighter.state !== 'up' || !fighter.guardUp || fighter.defence?.name !== 'weaponBlock' || timed.striker.punch !== timed.punch) {
+  // (A held guard gone stale in his arms, its block let down, holdGuard: the beat raises it again, fresh.)
+  const raised = fighter.defence?.name === 'weaponBlock' || (fighter.guardHeld && !fighter.defence);
+  if (fighter.state !== 'up' || !fighter.guardUp || !raised || timed.striker.punch !== timed.punch) {
     fighter.aiBeat = null;
     return;
   }
@@ -4967,16 +5000,65 @@ export function bestHarmThrough(fighter, opponent) {
   return best;
 }
 
+// The blocks a man makes with his arms or his blade (not a shield's, carried on the arm whatever he wears).
+const HAND_BLOCKS = new Set(['guard', 'weaponBlock', 'parry']);
+
+/** His will to meet a blow with his guard, before his kit (AI.guardIntent): `untrained` of it reading nothing, all of it a master. */
+function guardWill(fighter) {
+  const read = (guardReading(fighter) ?? 0) ** WORLD.guardRead.chance.power;
+  return AI.guardIntent.untrained + (1 - AI.guardIntent.untrained) * read;
+}
+
+/** A [novice, master] pair at his reading of blows (physics.js guardReading; an untrained man the novice's). */
+function byReading(fighter, [novice, master]) {
+  return novice + (master - novice) * (guardReading(fighter) ?? 0);
+}
+
+/**
+ * Whether he waits out a blow seen coming at him rather than strike into it (AI.breakOff): decided once a blow, `chance` × his
+ * reading of blows ^ `power` × what it would do to him through his kit (guardWorth). A master reads the exchange and does not
+ * trade, an armoured man trades on his harness, an untrained man throws and hopes. Only while it is still going out: one
+ * coming back, missed, is his opening (AI.press).
+ */
+function waitsOut(fighter, striker, incoming, random) {
+  if ((incoming.age ?? incoming.t) >= incoming.spec.extendUntil || incoming.landed) return false;
+  if (fighter.waitsFor?.punch !== incoming) {
+    const spec = AI.breakOff;
+    const read = guardReading(fighter) ?? 0;
+    // (And how far off he reckons when it comes home: breakOff.)
+    const misjudged = (spec.error[0] + (spec.error[1] - spec.error[0]) * read) * (2 * random() - 1);
+    fighter.waitsFor = { punch: incoming, misjudged, waits: read > 0 && random() < spec.chance * read ** spec.power * guardWorth(fighter, striker, incoming) };
+  }
+  return fighter.waitsFor.waits;
+}
+
+/**
+ * Breaking off his blow (AI.breakOff): his own stroke going and the other's reckoned home before it (each `meet` of its
+ * extension from now, misjudged by up to `error` s by his reading), or his own coming back from its reach (a miss, a blow
+ * turned), he stops his and meets the other's (his blow gone, the answer to a blow runs: ai.js think). Not a blow he is
+ * committed to (a heavy one), nor a shot.
+ */
+function breakOff(fighter, incoming) {
+  const own = fighter.punch;
+  if (own.heavy || own.spec.path === 'aim' || own.spec.kind !== 'strike') return;
+  const home = (punch) => AI.breakOff.meet * punch.spec.extendUntil - (punch.age ?? punch.t);
+  // (His own past its reach and coming back: the way back is to his guard, and it goes there now.)
+  const back = (own.age ?? own.t) >= own.spec.extendUntil;
+  if (!back && home(incoming) + fighter.waitsFor.misjudged >= home(own)) return;
+  fighter.punch = null;
+  fighter.aiCombo = null;
+}
+
 /**
  * What putting his guard up against a blow is worth to him (1: all it ever was): as much as the blow would get through his
- * own kit where it is coming (harmThrough), to his armour sense's power. The guard held costs breath by the second
- * (WORLD.guardHeld); a man who reads armour takes on his harness the blows it turns, as men-at-arms did, and keeps his breath
- * for his own (a skilled knight who met every cut with his blade was spent first and wrestled down, 2026-12-01).
+ * own kit where it is coming (harmThrough), to AI.guardIntent's power, felt by every man in his own harness. The guard held
+ * costs breath by the second (WORLD.guardHeld); a man in armour takes on his harness the blows it turns, as men-at-arms did,
+ * and keeps his breath for his own (a skilled knight who met every cut with his blade was spent first and wrestled down,
+ * 2026-12-01); a bare man has nothing else between him and the edge.
  */
 function guardWorth(fighter, striker, incoming) {
-  const power = AI.armourSense.power * armourSense(fighter);
-  if (!(power > 0) || !fighter.body.gear?.protection) return 1;
-  return harmThrough(striker, fighter, incoming.spec, incoming.zone ?? 'body') ** power;
+  if (!fighter.body.gear?.protection) return 1;
+  return harmThrough(striker, fighter, incoming.spec, incoming.zone ?? 'body') ** AI.guardIntent.power;
 }
 
 /**

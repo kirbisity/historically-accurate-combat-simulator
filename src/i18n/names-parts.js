@@ -38,6 +38,16 @@ export const NAME_PARTS_EAST = {
   Miyamoto: '宫本', Sasaki: '佐佐木', Ito: '伊藤', Okada: '冈田', Kato: '加藤', Abe: '安倍', Ueda: '上田',
   Jubei: '十兵卫', Kojiro: '小次郎', Gonbei: '权兵卫', Sakon: '左近', Hanzo: '半藏', Tadashi: '正', Isamu: '勇', Genji: '源次',
   Tasuke: '太助', Yosaku: '与作', Hachibei: '八兵卫', Jinbei: '甚兵卫', Mohei: '茂兵卫', Sukeroku: '助六', Kyūbei: '久兵卫', Genta: '源太', Heiji: '平次', Magoroku: '孙六', Sakubei: '作兵卫',
+  // The Edo period and the Meiji (cast.js edoSamurai, imperialSoldier): the Akō rōnin, Kira's household, Saigō's Satsuma men,
+  // the Imperial Army's conscripts.
+  Ōishi: '大石', Horibe: '堀部', Yoshida: '吉田', Hara: '原', Onodera: '小野寺', Kataoka: '片冈', Isogai: '矶贝', Tominomori: '富森', Hazama: '间', Fuwa: '不破', Takebayashi: '武林', Ōtaka: '大高', Kanzaki: '神崎', Okano: '冈野', Muramatsu: '村松', Sugino: '杉野',
+  Yasubei: '安兵卫', Chūzaemon: '忠左卫门', Sōemon: '总右卫门', Jūnai: '十内', Gengoemon: '源五右卫门', Jūrōzaemon: '十郎左卫门', Sukeemon: '助右卫门', Jūjirō: '十次郎', Kazuemon: '数右卫门', Tadashichi: '唯七', Gengo: '源吾', Yogorō: '与五郎', "Kin'emon": '金右卫门', Kihei: '喜兵卫', Jūheiji: '十平次', Chikara: '主税',
+  Kobayashi: '小林', Shimizu: '清水', Torii: '鸟居', Suga: '须贺', Saitō: '斋藤', Shindō: '新藤', Yamayoshi: '山吉', Ōsuga: '大须贺', Kasahara: '笠原', Makino: '牧野', Niimi: '新见', Sakai: '酒井',
+  Heihachirō: '平八郎', Ikkaku: '一学', Risuke: '理助', Heihachi: '平八', Kunai: '宫内', Genjirō: '源次郎', Shinpachi: '新八', Jirōzaemon: '次郎左卫门', Chōsaku: '长作', Yaichi: '弥市', Sōzaemon: '惣左卫门', Denkichi: '传吉',
+  Kirino: '桐野', Beppu: '别府', Murata: '村田', Henmi: '边见', Ikegami: '池上', Shinohara: '篠原', Nakashima: '中岛', Ijichi: '伊地知', Kawaguchi: '川口', Nomura: '野村', Tokunaga: '德永', Saigō: '西乡',
+  Toshiaki: '利秋', Shinsuke: '晋介', Jūrōta: '十郎太', Shirō: '四郎', Kunimoto: '国干', Takeo: '武雄', Masaharu: '正治', Hachirō: '八郎', Tamotsu: '保', Kōtarō: '幸太郎', Kichinosuke: '吉之助',
+  Tanaka: '田中', Suzuki: '铃木', Satō: '佐藤', Takahashi: '高桥', Watanabe: '渡边', Itō: '伊藤', Yamamoto: '山本', Nakamura: '中村', Matsumoto: '松本',
+  Tarō: '太郎', Jirō: '次郎', Saburō: '三郎', Heikichi: '平吉', Kichitarō: '吉太郎', Genzō: '源藏', Tokuji: '德治', Matsuzō: '松藏', Ushinosuke: '丑之助', Kamekichi: '龟吉', Torakichi: '虎吉', Sōkichi: '宗吉',
   // The warrior monks' names (their titles are in NAME_TITLES).
   Jōmyō: '净妙', Raigō: '赖豪', Kakuban: '觉鑁', Ichirai: '一来', Shinsai: '真济', Ryōen: '良圆', Gyōnen: '凝然', Kenshin: '贤信', Dōkyō: '道镜', Shūen: '修圆',
   // Korean (a US infantryman's surname).
@@ -110,6 +120,39 @@ export const NAME_PARTS = {
   'von Uri': '冯·乌里', Zurbriggen: '楚尔布里根', Ammann: '阿曼', Kälin: '凯林', Stauffacher: '施陶法赫', Imhof: '因霍夫', Schwarzmurer: '施瓦茨穆雷尔', Winkelried: '温克尔里德',
   Jakob: '雅各布', Lienhard: '林哈德', Wolf: '沃尔夫', Michel: '米歇尔', Konrad: '康拉德', Sebastian: '塞巴斯蒂安', Ulrich: '乌尔里希',
   Schertlin: '舍特林', Frundsberg: '弗伦茨贝格', Weber: '韦伯', Kessler: '凯斯勒', Gruber: '格鲁伯', Bauer: '鲍尔', Vogt: '福格特', Raidt: '赖特',
+  // The particles of a French or English name, where the pair is not keyed whole: de, du, le, la as the transliteration writes
+  // them (德·里德福尔).
+  de: '德', du: '迪', le: '勒', la: '拉',
+  // The Franks of the kingdom of Jerusalem, 1187 (cast.js crusader) and their lordships.
+  Gérard: '热拉尔', Ridefort: '里德福尔', Hugues: '于格', Renaud: '雷诺', Baudouin: '博杜安', Gautier: '戈蒂耶', Amaury: '阿莫里', Eudes: '厄德',
+  Josselin: '若斯兰', Thierry: '蒂埃里', Aimery: '艾默里', Onfroi: '翁弗鲁瓦',
+  Ramla: '拉姆拉', "d'Ibelin": '迪伯林', Sidon: '西顿', Brie: '布里', Tibériade: '提比里亚', Mailly: '马伊', Bethsan: '贝特桑', Blanchegarde: '布朗什加德',
+  Petit: '珀蒂', Lydda: '吕大', Toron: '托龙', Césarée: '凯撒利亚',
+  // Saladin's horsemen (cast.js ayyubidRider): Turkish and Arabic names and their nisbas, as Chinese histories of the Crusades write them.
+  Sunqur: '松古尔', Aybak: '艾伯克', Qaymaz: '凯马兹', Toghril: '脱斡里勒', Qaraja: '卡拉贾', Altunbash: '阿勒屯巴什', Isa: '伊萨', Mahmud: '马哈茂德',
+  Husam: '胡萨姆', Jawali: '贾瓦利',
+  'al-Kurdi': '库尔迪', 'al-Turki': '图尔基', 'al-Asadi': '阿萨迪', 'al-Salahi': '萨拉希', 'al-Nasiri': '纳西里', 'al-Hakkari': '哈卡里', 'al-Halabi': '哈拉比', 'al-Dimashqi': '迪马什基',
+  // The Combat of the Thirty, 1351 (cast.js thirtyMan): Beaumanoir's Bretons and Bemborough's company.
+  Beaumanoir: '博马努瓦', Bemborough: '本伯勒', Alain: '阿兰', Tinténiac: '坦泰尼亚克', Rochefort: '罗什福尔', Yves: '伊夫', Charruel: '沙吕埃尔',
+  Robin: '罗班', Raguenel: '拉格内尔', Huon: '于翁', 'Saint-Yvon': '圣伊冯', Caro: '卡罗', Bodégat: '博德加', Olivier: '奥利维耶', Arrel: '阿雷尔',
+  Geoffroy: '若弗鲁瓦', Bois: '布瓦', Rousselet: '鲁斯莱', Montauban: '蒙托邦', Tristan: '特里斯坦', Pestivien: '佩斯蒂维安', Keranrais: '凯朗雷',
+  Goyon: '戈永', Roche: '罗什', Guyon: '吉永', Pontblanc: '蓬布朗', Maurice: '莫里斯', Parc: '帕克', Sérent: '塞朗',
+  Beaucorps: '博科尔', Mellon: '梅隆', Fontenay: '丰特奈', Lande: '朗德', Even: '埃旺',
+  Knolles: '诺尔斯', Calveley: '卡尔夫利', Croquart: '克罗卡尔', Belford: '贝尔福德', Plesington: '普莱辛顿', Walton: '沃尔顿', Gaillard: '加亚尔',
+  Hennequin: '埃内甘', Guenchamp: '冈尚', Hucheton: '于什东', Clamaban: '克拉马邦', Russell: '罗素', Gaultier: '戈蒂埃', "l'Allemand": '拉勒芒',
+  Repefort: '雷普福尔', Jannequin: '让内甘', Betouchamp: '贝图尚', Helichon: '埃利雄', Musart: '米萨尔', Thomelin: '托姆兰', Belifort: '贝利福尔',
+  Isannay: '伊萨奈',
+  // The garrison of Malta, 1565: Jean de Valette, and the Maltese militia (cast.js malteseMan).
+  Valette: '瓦莱特', 'Ġużeppi': '朱泽皮', Mikiel: '米基尔', Pawlu: '保卢', Toni: '托尼', 'Ġwann': '朱万', Luqa: '卢卡', 'Franġisku': '弗朗吉斯库', 'Ċensu': '琴苏',
+  Andrija: '安德里亚', Nikola: '尼古拉', Borg: '博尔格', Camilleri: '卡米莱里', Vella: '韦拉', Farrugia: '法鲁贾', Zammit: '扎米特', Galea: '加莱亚',
+  Grech: '格雷赫', Mifsud: '米夫苏德', Caruana: '卡鲁阿纳', Bonnici: '博尼奇',
+  // Béla IV's Hungarians (1241): given names, the noble kindreds (nemzetség), the foot's trade names.
+  András: '安德拉什', Miklós: '米克洛什', Tamás: '托马什', Péter: '彼得', Pál: '帕尔', Lőrinc: '勒林茨', Benedek: '贝内德克', Demeter: '代梅泰尔', Dénes: '代奈什', Mihály: '米哈伊', István: '伊什特万', János: '亚诺什',
+  Csák: '恰克', Aba: '奥鲍', Gutkeled: '古特凯莱德', Kán: '卡恩', Rátót: '拉托特', 'Hont-Pázmány': '洪特-帕兹马尼', Héder: '赫德尔', Pok: '波克', Tomaj: '托马伊', Ákos: '阿科什', 'Bár-Kalán': '巴尔-卡兰', Győr: '杰尔',
+  Kovács: '科瓦奇', Szabó: '萨博', Varga: '瓦尔加', Molnár: '莫尔纳', Takács: '陶卡奇', Halász: '霍拉斯', Juhász: '尤哈斯', Fazekas: '福泽卡什',
+  // The Mamluks of 1260: Kipchak names, and the nisba after them (the master or the place a Mamluk was known by).
+  Aqtay: '阿克台', Qalawun: '盖拉温', Baktut: '拜克图特', Balaban: '巴拉班', Aydamur: '艾达穆尔', Sanjar: '桑贾尔', Kitbugha: '基特布哈', Lajin: '拉金', Baydara: '拜达拉', Qutlugh: '古特鲁格',
+  'al-Salihi': '萨利希', 'al-Muizzi': '穆伊兹', 'al-Bunduqdari': '本杜克达里', 'al-Rumi': '鲁米', 'al-Ashqar': '阿什卡尔',
 };
 
 export const NAME_TITLES = {

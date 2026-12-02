@@ -192,6 +192,28 @@ export const FLINTLOCK = {
   ammo: 30,
 };
 
+// The Snider-Enfield (1866; the Imperial Japanese Army's rifle of 1877, bought from Britain): the Enfield's rifled .577 barrel
+// with a hinged breech and the Boxer cartridge, brass and paper, the powder, primer and bullet in one. Its bullet the
+// Enfield's hollow-based conical lead of 480 grains (~31 g) at ~380 m/s (~2.2 kJ, as the Brown Bess's ball; on the G1 curve,
+// its ballistic coefficient ~0.2: an estimate for a blunt .577 slug of that weight). Rifled and sighted: a service rifle of
+// the 1860s put its shots within some 4 minutes of angle at the butts (~0.0012 rad, Hythe's figures of merit), the soldier's
+// hold over open sights the most of what is left (`spread` 0.004, the matchlock's 0.0146). Loaded at the breech without
+// the ramrod, ~10 rounds a minute at the drill, half that aimed in a fight (`reloadSeconds` 6, the flintlock's 10); its
+// cartridge carries its own primer, so it seldom fails (`misfire` 0.01) and the rain hardly touches it. Sixty rounds in the
+// pouches. The flintlock's make for the kit that carries it (WEAPONS.flintlock `makes`: imperialArmy), bayonet and all.
+const SNIDER_BULLET = { kg: 0.031, velocity: 380, curve: 'g1', bc: 0.2, calibre: 0.0147 };
+export const SNIDER = {
+  ...FLINTLOCK,
+  projectile: SNIDER_BULLET,
+  energy: muzzleEnergy(SNIDER_BULLET),
+  spread: 0.004,
+  movingSpread: 0.03,
+  misfire: 0.01,
+  rainMisfire: 0.03,
+  reloadSeconds: 6,
+  ammo: 60,
+};
+
 // (The Japanese teppō is this gun as listed: well made in the Sakai and Kunitomo workshops, its ball through layered damp
 // felt at 80 paces (Song Yingchang's trial, 1593, as quoted secondhand: why the Ming put iron inside their cotton coats).
 // Two soaked blankets through at 80 paces, three or four at 50 (经略复国要编, as given by Great Ming Military, "Random
@@ -718,6 +740,8 @@ export const WEAPONS = {
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 10, zeta: 0.9 }, threat: 5.2, grip: 0.7, ranged: true, edgeUp: true,
     muzzle: [1.07, 0.02],
     shot: FLINTLOCK,
+    // As a kit carries it (physics.js madeSpec): the Imperial Japanese Army's Snider-Enfield breech-loader of 1877 (SNIDER).
+    makes: { imperialArmy: { label: 'Snider-Enfield rifle', shot: SNIDER } },
   },
   // The pilum in the hand (PILUM): held over the shoulder to throw; in the hand at close quarters, a light spear.
   pilum: {

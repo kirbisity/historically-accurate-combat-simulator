@@ -78,6 +78,9 @@ export const ARMY_THEMES = {
     every: { banner: THEME_COLOURS.sashimono, crest: { mark: 'hollyhock', color: THEME_COLOURS.lacquer }, standard: THEME_COLOURS.fanGold } },
   ii: { label: "Ii's red", field: THEME_COLOURS.redLacquer, accent: THEME_COLOURS.fanGold, sign: THEME_COLOURS.redLacquer, lacquer: THEME_COLOURS.redLacquer, only: { mounted: true }, kinds: JAPANESE_KINDS,
     every: { banner: THEME_COLOURS.redLacquer, crest: { mark: 'none' }, standard: THEME_COLOURS.fanGold } },
+  // Nagashino: the Takeda's red, every man of it (Yamagata Masakage's akazonae was the army's terror).
+  takeda: { label: 'Takeda red', field: THEME_COLOURS.redLacquer, accent: THEME_COLOURS.fanGold, sign: THEME_COLOURS.redLacquer, lacquer: THEME_COLOURS.redLacquer, kinds: JAPANESE_KINDS,
+    every: { banner: THEME_COLOURS.redLacquer, crest: { mark: 'none' } } },
   west: { label: 'The West', field: THEME_COLOURS.westBlue, accent: THEME_COLOURS.lacingBlue, sign: THEME_COLOURS.westBlue, lace: THEME_COLOURS.lacingBlue, kinds: JAPANESE_KINDS,
     every: { banner: THEME_COLOURS.westBlue, crest: { mark: 'disc', color: THEME_COLOURS.sashimono } } },
   // ---- The Eight Banners ----
@@ -195,6 +198,18 @@ export const ARMY_THEMES = {
   tlaxcala: { label: 'Tlaxcala red and white', field: '#b3161b', accent: THEME_COLOURS.mexicaWhite, sign: '#b3161b', kinds: {
     mexicaWarrior: { paint: { 'armor.cloth2': 'field' } },
   } },
+  // ---- The Mongol wars (Mohi, Ain Jalut) ----
+  // Béla's Hungary: the Árpáds' red and silver (the barry shield of the house), the knights' surcoats and the foot's coats red.
+  hungary: { label: 'Árpád red and silver', field: '#a3221e', accent: THEME_COLOURS.crossWhite, sign: '#a3221e', kinds: {
+    templar: { paint: { 'armor.cloth': 'field', 'armor.cloth2': 'deep' } },
+    knight: { paint: { top: 'field', bottom: 'deep' } },
+    footman: { paint: { 'armor.cloth': 'field' } },
+  }, every: { sash: THEME_COLOURS.crossWhite } },
+  // The Mamluk sultans' yellow (their banners and the royal Mamluks' coats, al-Qalqashandi), over the mail and plates.
+  mamluks: { label: 'Mamluk yellow', field: '#c9962a', accent: THEME_COLOURS.crossWhite, sign: '#c9962a', kinds: {
+    ottomanHeavy: { paint: { top: 'field', bottom: 'deep' } },
+    steppeLight: { paint: { top: 'field', 'armor.color': 'field', 'armor.cloth': 'field' } },
+  } },
   knightsRed: { label: 'Red and white', field: '#9e1b1b', accent: THEME_COLOURS.crossWhite, sign: THEME_COLOURS.crossWhite, kinds: {
     knight: { paint: { top: 'field', bottom: 'deep' } },
     footman: { paint: { 'armor.cloth': 'field' } },
@@ -206,17 +221,29 @@ export const BATTLE_THEMES = {
   pyongyang: { red: ['mingRed'], blue: ['konishi'] },
   sarhu: { red: ['mingRed'], blue: ['banners'] },
   sekigahara: { red: ['ii', 'east'], blue: ['west'] },
+  nagashino: { red: ['takeda'], blue: ['east'] },
+  byeokjegwan: { red: ['mingRed'], blue: ['konishi'] },
   cajamarca: { red: ['spaniards'], blue: ['inca'] },
   zeelandia: { red: ['dutch'], blue: ['mingRed'] },
   nanjing: { red: ['mingRed'], blue: ['banners'] },
   // The Siege of Rhodes (1522) is the same Order and the same enemy as Malta (1565): the same colours.
   rhodes: { red: ['hospitallers'], blue: ['ottomans'] },
+  malta: { red: ['hospitallers'], blue: ['ottomans'] },
+  // Hattin: the Templars in the Order's own white and black (no theme over them), Saladin's Turkman horse in felt browns.
+  hattin: { red: [], blue: ['steppe'] },
+  // The Thirty: Beaumanoir's Bretons for Blois and France, Bemborough's company for Montfort and England.
+  thirty: { red: ['french'], blue: ['english'] },
   agincourt: { red: ['french'], blue: ['english'] },
   pavia: { red: ['french'], blue: ['imperial'] },
   otumba: { red: ['spaniards', 'tlaxcala'], blue: ['mexica'] },
   carrhae: { red: ['romans'], blue: ['parthians'] },
   catalaunian: { red: ['lateRomans', 'visigoths'], blue: ['huns', 'germans'] },
   mobei: { red: ['han'], blue: ['xiongnu'] },
+  // The Mongol wars: the steppe in Mongol blue (its felt browns too like Béla's red, the Mamluks' yellow and the Ming red to
+  // tell apart: sameLook) against them.
+  mohi: { red: ['hungary'], blue: ['mongolBlue'] },
+  ainJalut: { red: ['mamluks'], blue: ['mongolBlue'] },
+  tumu: { red: ['mingRed'], blue: ['mongolBlue'] },
   // The Wokou raids: the Qi side's men keep their native dress (the elite infantry's own); only the raiders and the coast's
   // brigandine men are dressed.
   wokou: { red: ['raiders'], blue: ['mingRed'] },
@@ -235,7 +262,9 @@ export const ARMY_DEFAULT = {
   ming: 'mingRed', koxinga: 'mingRed', coast: 'mingRed', banners: 'banners', east: 'east', west: 'west', spanish: 'spaniards', inca: 'inca',
   dutch: 'dutch', hospitallers: 'hospitallers', ottomans: 'ottomans', legion: 'romans', crassus: 'romans', parthians: 'parthians',
   lateRome: 'lateRomans', visigoths: 'visigoths', huns: 'huns', germans: 'germans', han: 'han', xiongnu: 'xiongnu', raiders: 'raiders',
-  france1415: 'french', england: 'english', france1525: 'french', imperial1525: 'imperial', tlaxcala: 'tlaxcala', mexica: 'mexica',
+  france1415: 'french', england: 'english', oda: 'east', takeda: 'takeda',
+  mongols: 'steppe', oirats: 'steppe', hungary1241: 'hungary', mamluks: 'mamluks', ming1449: 'mingRed',
+  france1525: 'french', imperial1525: 'imperial', tlaxcala: 'tlaxcala', mexica: 'mexica',
 };
 
 /** A custom battle's factions (factions.js POLITIES `theme`): a main theme and an alternate. The rest keep their own colours. */

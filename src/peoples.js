@@ -120,6 +120,16 @@ export const PEOPLES = {
       // Sea raiders: short, thick men of the boats, heavy for their height (as mingSouth's).
       raider: { heightCm: -2, weightKg: 5, exercise: 0.12 },
       sohei: { heightCm: 3, weightKg: 7, exercise: 0.2, skill: 0.6 },
+      // The Edo period and the early Meiji (the shortest Japanese on record: Hiramoto's Edo series ~155-157 cm, the 1870s
+      // conscripts' ~157), so the people's own figure. Kira's household (1703: `retainer`), samurai of a great house in a
+      // century of peace, at the fencing hall now and then. The Akō rōnin (`ako`), who had trained for the night for a year
+      // and more, the swordsmen among them (Horibe Yasubei) the best of their day. Saigō's Satsuma men (1877: `satsuma`), the
+      // Jigen-ryū's one cut practised a thousand times a morning, hardened by seven months' campaigning, thin at the end from
+      // the siege's short rice. The conscripts of 1873's law (`conscript`), farmers' sons drilled a year or two to the line.
+      retainer: { exercise: -0.05, skill: 0.5 },
+      ako: { heightCm: 1, weightKg: 2, exercise: 0.22, skill: 0.7 },
+      satsuma: { heightCm: 1, weightKg: -2, exercise: 0.25, skill: 0.75 },
+      conscript: { weightKg: 1, exercise: 0.2, skill: 0.4 },
     },
   },
   // Castilian men of the early 1500s about 163-167 cm (Spanish skeletal series of the period, ~165), at a peasant's
@@ -184,6 +194,26 @@ export const PEOPLES = {
       light: {},
       medium: { heightCm: 1, weightKg: 4, exercise: -0.04 },
       heavy: { heightCm: 3, weightKg: 9, exercise: -0.08 },
+    },
+  },
+  // The Mamluks of Egypt, 1260: Kipchak Turks of the steppe bought as boys (the Mongols' own wars of the 1230s-40s filled the
+  // slave markets with them), raised in the Cairo barracks (tibaq) and trained there for years at the bow, the lance and the
+  // sword from the saddle (furusiyya); fed on the sultan's meat and bread. Steppe men of the steppe's stature (as `steppe`,
+  // lifted as above), less heavy for it than the herders and harder worked; their emirs a little bigger and better fed.
+  mamluk: {
+    heightCm: 169, weightKg: 74, exercise: 0.84,
+    ranks: {
+      trooper: {},
+      emir: { heightCm: 1, weightKg: 3, exercise: 0.02 },
+    },
+  },
+  // Hungarians of 1241: Árpád-age cemetery series give men about 166-168 cm (lifted as above); the nobles who rode with
+  // Béla fed and trained to arms from boyhood (as the French knights, below), the foot the commons and the castle folk.
+  hungarian: {
+    heightCm: 170, weightKg: 67, exercise: 0.62,
+    ranks: {
+      foot: {},
+      knight: { heightCm: 3, weightKg: 8, exercise: 0.14 },
     },
   },
   // Dutch soldiers of the 1660s, among Europe's taller men then (Dutch conscripts and skeletons of the 1600s about

@@ -67,7 +67,7 @@
    "lowBelow": 0.75,
    "tapWide": 0.35,
    "wrestleWithin": 1.2,
-   "wrestleBelow": 0.2,
+   "wrestleBelow": 0.25,
    "tapOver": 0.15,
    "gapSnap": 0.12,
    "pinFrom": 1.6,

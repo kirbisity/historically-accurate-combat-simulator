@@ -54,12 +54,13 @@ export function parryWilling(fighter) {
 
 /**
  * Whether he times the beat of his parry on the blow coming (PARRY_KEEN.timed), and if so when (world time); null for a plain
- * parry. Only a guard newly raised with a blade (not one he already holds up, nor a shield's).
+ * parry. Only a guard raised with a blade (not a shield's); one he already holds up only `held` (re-timed to the next blow:
+ * ai.js, AI.guardIntent), the beat making it fresh again.
  */
-export function timedParryAt(world, fighter, punch, random) {
+export function timedParryAt(world, fighter, punch, random, { held = false } = {}) {
   const spec = PARRY_KEEN.timed;
   const read = guardReading(fighter);
-  if (!read || fighter.guardUp || !fighter.weapon?.held || fighter.shield) return null;
+  if (!read || (fighter.guardUp && !held) || !fighter.weapon?.held || fighter.shield) return null;
   if (random() >= spec.chance * read ** spec.power) return null;
   const meetsIn = spec.meet * punch.spec.extendUntil - (punch.age ?? punch.t);
   const error = (spec.error[0] + (spec.error[1] - spec.error[0]) * read) * (2 * random() - 1);
