@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { armyCost, manCost } from '../src/armycost.js';
 import { customUnitsOf } from '../src/custombattle.js';
-import { applyUnitEdit, armOf, armourChoices, kitArmourOf, fedCalories, fedOf, manUnitKeyOf, womenOf } from '../src/unitedit.js';
+import { buildBody, normaliseInputs } from '../src/body.js';
+import { applyUnitEdit, armOf, armourChoices, kitArmourOf, fedCalories, fedOf, fedRange, manUnitKeyOf, womenOf } from '../src/unitedit.js';
 
 // A Ming side: twelve garrison spearmen and four of another unit beside them.
 const units = customUnitsOf('ming');
@@ -31,6 +32,27 @@ test('fed moves the cost the right way: a starved unit is cheaper, a well-fed on
   const man = applyUnitEdit(men, spear.id, { fed: 0 })[0];
   assert.ok(Math.abs(fedOf(man)) < 0.02, `a starved man reads starved (${fedOf(man)})`);
   assert.ok(fedCalories(men[0], 0) < fedCalories(men[0], 1));
+});
+
+test('fed runs past starved and well fed, from starving to fat, and body and cost follow the whole way', () => {
+  const [least, most] = fedRange();
+  assert.ok(least < 0 && most > 1, `${least}..${most}`);
+  const man = side()[0];
+  const heightM = normaliseInputs(structuredClone(man)).heightCm / 100;
+  let last = null;
+  for (const fed of [least, 0, 0.5, 1, most]) {
+    const one = applyUnitEdit([man], spear.id, { fed })[0];
+    const body = buildBody(one);
+    const cost = manCost(one).food;
+    if (last) assert.ok(body.massKg > last.weight && cost > last.cost, `fed ${fed}: ${body.massKg} kg, ${cost} oz`);
+    last = { weight: body.massKg, cost };
+    assert.ok(Math.abs(fedOf(one) - fed) < 0.02, `fed ${fed} reads back ${fedOf(one)}`);
+  }
+  const bmiOf = (fed) => buildBody(applyUnitEdit([man], spear.id, { fed })[0]).massKg / (heightM * heightM);
+  assert.ok(bmiOf(least) < 15 && bmiOf(most) > 30, `BMI ${bmiOf(least)}..${bmiOf(most)}`);
+  // (Past the ends, held at them.)
+  assert.equal(fedCalories(man, least - 1), fedCalories(man, least));
+  assert.equal(fedCalories(man, most + 1), fedCalories(man, most));
 });
 
 test('armour: the faction\'s kits come cheapest first, and the best costs the army more', () => {

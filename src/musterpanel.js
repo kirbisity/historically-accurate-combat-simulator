@@ -22,7 +22,7 @@ import { cardByKey } from './roster.js';
 import { ARMIES } from './scenarios.js';
 import { getLang, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
-import { applyUnitEdit, armOf, armourChoices, editFighter, kitArmourOf, fedOf, womenOf } from './unitedit.js';
+import { applyUnitEdit, armOf, armourChoices, editFighter, kitArmourOf, fedOf, fedRange, womenOf } from './unitedit.js';
 import { deleteSetup, loadSavedSetup, savedSetups, saveSetup, setupCode, setupFromCode } from './savedsetups.js';
 
 const panelEl = (tag, props = {}, ...children) => {
@@ -335,9 +335,11 @@ export function unitEditor({ sample, kits, name, sub, paint, womenNow = 0, singl
     womenWords.textContent = single ? t(women >= 0.5 ? 'muster.ed.woman' : 'muster.ed.man') : t('muster.ed.share', { n: Math.round(women * 100) });
     note.textContent = noteOf?.(draft) ?? '';
   };
+  // (The slider's ends put out to the step, past fedRange's; fedCalories holds a value there to the range.)
+  const [fedLeast, fedMost] = fedRange().map((end, at) => (at ? Math.ceil(end * 20) : Math.floor(end * 20)) / 20);
   const fed = panelSlider({
-    className: 'fed', min: 0, max: 1, step: 0.05, value: draft.fed ?? fedOf(sample), label: t('muster.ed.fed'),
-    words: [t('muster.ed.starved'), t('muster.ed.wellFed')],
+    className: 'fed', min: fedLeast, max: fedMost, step: 0.05, value: draft.fed ?? fedOf(sample), label: t('muster.ed.fed'),
+    words: [t('muster.ed.starving'), t('muster.ed.fat')],
     oninput: (value) => { draft.fed = value; show(); },
   });
   const sexLabel = t(single ? 'muster.ed.sex' : 'muster.ed.women');

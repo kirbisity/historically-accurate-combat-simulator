@@ -2896,3 +2896,23 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 .browse-armour { justify-self: start; min-height: 40px; }
 .outfit .browse-armour { grid-column: 1 / -1; }
 @media (max-width: 520px) { .roster-count { margin-left: 0; flex-basis: 100%; } .roster-filter { flex: 1 1 140px; } .roster-filter select { width: 100%; } }
+/* ---- The creator's bar (menu.js wizard): the step's count, his cost and Copy, on every step; the styles one faction at a time ---- */
+.wizard-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; flex: none; }
+.wizard-cost-copy { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wizard-cost { font: 500 14px var(--mono); color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wizard-copy { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+.wizard-copied { display: grid; gap: 6px; font-size: 13px; color: var(--muted); flex: none; }
+.wizard-copied textarea { width: 100%; font: 12px var(--mono); resize: none; }
+.wizard-panel > :not(.step-body) { flex-shrink: 0; }
+/* The step's controls are the one scroller at every size, so the bar (cost, Copy) above and Back/Next below always show. */
+.wizard-panel { display: flex; flex-direction: column; overflow: hidden; }
+.wizard-panel .step-body { flex-shrink: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+/* A phone on its side: the head of the panel made small, to leave the controls room. */
+@media (max-height: 480px) {
+  .wizard-panel { padding: 12px 22px; gap: 8px; }
+  .wizard-panel h1 { font-size: 20px; }
+  .wizard-panel .steps li { flex-basis: 32px; }
+  .wizard-panel .steps button { max-width: 32px; font-size: 11px; }
+  .wizard-copy { min-height: 32px; padding: 4px 10px; }
+  .wizard-nav button { min-height: 40px; padding: 8px 18px; }
+}

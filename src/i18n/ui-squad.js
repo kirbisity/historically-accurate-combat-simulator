@@ -160,6 +160,8 @@ export const UI_SQUAD = {
   'muster.ed.fed': { en: 'Fed', zh: '伙食' },
   'muster.ed.starved': { en: 'starved', zh: '挨饿' },
   'muster.ed.wellFed': { en: 'well fed', zh: '吃饱' },
+  'muster.ed.starving': { en: 'starving', zh: '饿殍' },
+  'muster.ed.fat': { en: 'fat', zh: '肥胖' },
   'muster.ed.kcal': { en: '{n} kcal a day', zh: '每天 {n} 千卡' },
   'muster.ed.armour': { en: 'Armour', zh: '甲胄' },
   'muster.ed.women': { en: 'Men to women', zh: '男女比例' },

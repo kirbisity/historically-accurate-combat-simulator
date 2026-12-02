@@ -22,6 +22,11 @@ export const UNIT_EDIT = {
   // levy, ribs showing), 25 well fed (a well-provisioned soldier at the top of a healthy weight, not a fat one).
   starvedBmi: 16.5,
   fedBmi: 25,
+  // The slider runs past those two marks, in the same steps (so 0 and 1 still mean what they did): down to BMI 14, a
+  // famine's dying (the Irish famine's and the siege's men, the edge below which the body eats its own organs; WHO grade
+  // III wasting is under 16), up to BMI 32, a lord's or a garrison's fat man, heavy on meat and ale (WHO obese class I).
+  leastBmi: 14,
+  mostBmi: 32,
   // Calories are given to the nearest ten, as the builder's are read.
   calorieStep: 10,
 };
@@ -37,22 +42,40 @@ export function manUnitKeyOf(inputs) {
   return isMounted(inputs) && !boltedOn(inputs) ? `${inputs.rosterKey}.horse` : inputs.rosterKey;
 }
 
-/** The daily calories that settle this man at the fed slider's `fed` (0 starved .. 1 well fed): his own body's, by his height, frame, age and work. */
+/** The fed slider's ends as `fed` values: [starving (below 0), fat (above 1)]. */
+export function fedRange() {
+  const span = UNIT_EDIT.fedBmi - UNIT_EDIT.starvedBmi;
+  return [(UNIT_EDIT.leastBmi - UNIT_EDIT.starvedBmi) / span, (UNIT_EDIT.mostBmi - UNIT_EDIT.starvedBmi) / span];
+}
+
+const clampFed = (fed) => {
+  const [least, most] = fedRange();
+  return Math.max(least, Math.min(most, fed));
+};
+
+/**
+ * The daily calories that settle this man at the fed slider's `fed` (0 starved, 1 well fed, fedRange's ends past them):
+ * his own body's, by his height, frame, age and work.
+ */
 export function fedCalories(inputs, fed) {
   const body = normaliseInputs(structuredClone(inputs));
   const height = body.heightCm / 100;
-  const share = Math.max(0, Math.min(1, fed));
-  const bmi = UNIT_EDIT.starvedBmi + share * (UNIT_EDIT.fedBmi - UNIT_EDIT.starvedBmi);
+  const bmi = UNIT_EDIT.starvedBmi + clampFed(fed) * (UNIT_EDIT.fedBmi - UNIT_EDIT.starvedBmi);
   const calories = caloriesForWeight(body, bmi * height * height, (FRAMES[body.frame] ?? FRAMES.medium).lean);
   return Math.round(calories / UNIT_EDIT.calorieStep) * UNIT_EDIT.calorieStep;
 }
 
-/** Where a man's calories put him on the fed slider (0..1; a man fed past either end is held at it). */
+/** Where a man's calories put him on the fed slider (fedRange; a man fed past either end is held at it). */
 export function fedOf(inputs) {
-  const starved = fedCalories(inputs, 0);
-  const fed = fedCalories(inputs, 1);
+  // (Found by halving, as fedCalories is not a straight line in the BMI it is set by.)
   const calories = normaliseInputs(structuredClone(inputs)).calories;
-  return Math.max(0, Math.min(1, (calories - starved) / Math.max(1, fed - starved)));
+  let [low, high] = fedRange();
+  for (let step = 0; step < 24; step += 1) {
+    const mid = (low + high) / 2;
+    if (fedCalories(inputs, mid) < calories) low = mid;
+    else high = mid;
+  }
+  return (low + high) / 2;
 }
 
 /** A man in another kit (`armour`: an armour set, { kind, key }): its first design and its own headgear; his colours come again from his side's theme. */
