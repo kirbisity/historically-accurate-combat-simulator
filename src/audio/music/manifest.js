@@ -75,9 +75,9 @@ export const SCENE_MUSIC = {
   cajamarca: 'aztec',
   zeelandia: 'china',
   nanjing: 'china',
-  // The Japanese pirates slipping into a Ming water town.
+  // The Japanese pirates slipping into a Ming water town, and Qi Jiguang's army meeting them: the same raiders' cue for both.
   wokou: 'shinobi',
-  qiJiguang: 'china',
+  qiJiguang: 'shinobi',
   rhodes: 'ottoman',
   malta: 'ottoman',
   hattin: 'ottoman',
