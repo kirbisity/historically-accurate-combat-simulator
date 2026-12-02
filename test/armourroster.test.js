@@ -95,7 +95,7 @@ test('the roster as a picker: tapping an entry hands it to onPick and closes the
     assert.ok(page.className.includes('roster-screen') && page.className.includes('picking'));
     const buttons = page.all((node) => String(node.className).startsWith('roster-entry'));
     assert.equal(buttons.length, entries.length);
-    assert.ok(buttons[0].className.includes(' on'), 'the worn set is marked');
+    assert.ok(buttons[0].className.includes(' chosen'), 'the worn set is marked');
     buttons[2].onclick();
     assert.equal(picked.id, entries[2].id);
     assert.ok(closed);

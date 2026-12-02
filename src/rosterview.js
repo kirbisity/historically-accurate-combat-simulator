@@ -68,7 +68,7 @@ export function openRoster({ title, lede = '', entries, filters = [], tile, deta
     const shown = filterEntries(entries, picked);
     count.textContent = t('roster.count', { n: shown.length });
     list.replaceChildren(...shown.map((entry) => {
-      const button = el('button', { type: 'button', className: `roster-entry${entry.id === chosen ? ' on' : ''}` }, tile(entry));
+      const button = el('button', { type: 'button', className: `roster-entry${entry.id === chosen ? ' chosen' : ''}` }, tile(entry));
       button.dataset.id = entry.id;
       button.onclick = () => {
         if (!onPick) return open(entry);

@@ -2877,7 +2877,7 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 
 /* ---- The roster pages (rosterview.js: armour now, weapons and units to come): over any screen, one scroll of its own; filters
    on top, the entries as compact cards in a grid, an entry's full card in the info pop-up. ---- */
-.screen.roster-screen { position: fixed; z-index: 35; align-content: start; overscroll-behavior: contain; background: rgba(var(--pit), 0.96); }
+.screen.roster-screen, body[data-game] .screen.roster-screen { position: fixed; z-index: 35; align-content: start; overscroll-behavior: contain; background: rgb(var(--pit)); }
 .roster-body { justify-items: stretch; gap: 10px; }
 .roster-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .roster-filter { display: grid; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0; }
@@ -2887,7 +2887,7 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 .roster-entry { display: block; width: 100%; min-width: 0; padding: 0; text-align: left; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .roster-entry .set-card { height: 100%; grid-template-columns: 64px minmax(0, 1fr); }
 .roster-entry .set-portrait { width: 64px; }
-.roster-entry.on .set-card { border-color: var(--gold); }
+.roster-entry.chosen .set-card { border-color: var(--gold); background: rgba(var(--gilt), 0.16); }
 .roster-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; font: 11px var(--mono); color: var(--muted); }
 .roster-meta span:first-child { color: var(--gold); }
 .roster-price { font-weight: 600; color: var(--fg); }
