@@ -381,8 +381,8 @@ export const MOVES = {
   // A charge runs until it meets the other body or runs out of steam.
   rush: { kind: 'rush', duration: 1.2, cost: 0.05 },
   clinch: { kind: 'clinch', duration: 3, cost: 0.02 },
-  // A shot at the legs (the double leg): a level change and a drive in at the hips, decided there (physics/grappling.js shootStep).
-  shoot: { kind: 'shoot', duration: 0.7, cost: 0.035 },
+  // A shot at the legs (the double leg; kind 'shoot'): a level change and a drive in at the hips, decided there (physics/grappling.js shootStep).
+  takedown: { kind: 'shoot', duration: 0.7, cost: 0.035 },
   // The collar tie: one hand (`hands`) clamped on the back of his neck,
   // pulling his head onto the free hand's punches; held longer.
   collarTie: { kind: 'clinch', hands: ['l'], duration: 7, cost: 0.016 },
@@ -655,7 +655,7 @@ export const STYLES = {
     cadence: { work: 1.8, move: 0.35, burst: 1, mobility: 0.15 },
     stance: { blade: 0.25, crouch: 0.03, width: 1.05, lean: 0.1, guardHeight: -0.04 },
     idle: { bounce: 0.2, sway: 1.1, rock: 0.5 },
-    attacks: { cross: 0.14, hook: 0.14, rHook: 0.22, uppercut: 0.08, collarTie: 0.5, shoot: 0.3, rush: 0.02 },
+    attacks: { cross: 0.14, hook: 0.14, rHook: 0.22, uppercut: 0.08, collarTie: 0.5, takedown: 0.3, rush: 0.02 },
     clinchStrikes: { rHook: 0.5, uppercut: 0.3, cross: 0.2 },
     combos: { 'rHook hook': 0.4, 'cross hook rHook': 0.3, 'hook rHook': 0.3 },
     comboChance: 0.4,
@@ -666,7 +666,7 @@ export const STYLES = {
     counter: 0.1,
     plans: { brawler: 3, pressure: 1.5, outboxer: 0.1, counter: 0.1 },
     pressure: 0.6,
-    // Grappling (physics/grappling.js grapplingOf): a cage wrestler's: the shot at the legs (`shoot`), the clinch, the sprawl, the top position.
+    // Grappling (physics/grappling.js grapplingOf): a cage wrestler's: the shot at the legs (`takedown`), the clinch, the sprawl, the top position.
     grappling: 0.85,
   },
   // Passive: will not fight back. Covers up and gets away from whoever is

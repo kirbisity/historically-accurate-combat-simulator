@@ -496,7 +496,7 @@ export const ATTACK_PAD = {
   thrust: [0, 0.05],
   angled: 0.55,
   rush: [0, -0.92],
-  // A shot at the legs (MOVES.shoot): low, beside the charge.
+  // A shot at the legs (MOVES.takedown): low, beside the charge.
   shoot: [-0.45, -0.92],
   // Places nearer than this are spread apart so that each keeps a patch of its own.
   apart: 0.32,
@@ -578,7 +578,7 @@ export const MOVE_NAMES = {
   clubR: ['Club', 'overhead'], clubL: ['Club', 'left overhead'], swipeR: ['Swipe'], swipeL: ['Swipe', 'left'],
   // (a robot dog's arm at his leg.)
   gripLeg: ['Grab', 'at the leg'],
-  rush: ['Charge'], shoot: ['Takedown', 'shot at the legs'], clinch: ['Clinch'], collarTie: ['Collar tie'], shieldBash: ['Shield bash'],
+  rush: ['Charge'], takedown: ['Takedown', 'shot at the legs'], clinch: ['Clinch'], collarTie: ['Collar tie'], shieldBash: ['Shield bash'],
   overhand: ['Overhand', 'downward blow'], forehand: ['Forehand', 'side cut'], legSwing: ['Leg strike'], poke: ['Poke', 'end thrust'],
   oberhau: ['Oberhau', 'cut from above'], zwerchhau: ['Zwerchhau', 'cross cut'], unterhau: ['Unterhau', 'rising cut'], lunge: ['Lunge', 'thrust'],
   shomen: ['Shōmen', 'overhead cut'], kesagiri: ['Kesagiri', 'diagonal cut'], gyakuKesa: ['Gyaku-kesa', 'reverse diagonal'],

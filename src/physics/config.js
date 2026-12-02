@@ -1243,7 +1243,7 @@ export const WORLD = {
   // out from under a novice's weight; a heavier man's strength still counts as its own.
   grappling: { untaught: 0.3, leverage: 1, least: 0.35, most: 2 },
   // The takedown (a shot at the legs: physics/grappling.js shootStep): a level change and a drive in at the hips from within
-  // `from` m (pelvis to pelvis), a rush of `duration` s (MOVES.shoot); meeting his hips within `contact` m, `drop` s or more
+  // `from` m (pelvis to pelvis), a rush of `duration` s (MOVES.takedown); meeting his hips within `contact` m, `drop` s or more
   // after it started (the level change and the step in take that long from however close), it is decided.
   // Sprawled (his legs thrown back, his weight on the shooter's head): his grappling × `sprawl`, as fresh as he is, only
   // `underStrike` as often with his own blow out (his weight on his front foot: the shot timed under the punch), less

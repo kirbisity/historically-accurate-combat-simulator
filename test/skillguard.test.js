@@ -43,7 +43,7 @@ function landedShare(skill, seeds = [1, 2, 3, 4]) {
 
 // (He holds his guard up as any bare man means to, AI.guardIntent untrained: the user's design, 2026-12-02. It was "he holds no guard".)
 test('an untrained man does not read the blow: his block stays where it is, though he holds it up', () => {
-  const untrained = landedShare(0.1, [1, 2]);
+  const untrained = landedShare(0.1, [1, 2, 3, 4]);
   assert.ok(untrained.blows > 5, `${untrained.blows} blows at him`);
   assert.equal(untrained.read, false, 'his block never went for a blow');
   assert.equal(untrained.held, true, 'he held his guard up all the same');

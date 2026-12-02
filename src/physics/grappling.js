@@ -394,7 +394,7 @@ export function drive(world, fighter, target, direction, share, reaction = 0.5) 
   if (reaction > 0) world.pendingImpulses.push({ fighter, shares: trunk, direction: vec.scale(flat, -1), impulse: net * h * reaction, braced: 10 });
 }
 
-/** Whether a shot at the legs (MOVES.shoot) can go in at him now: on his feet, not mounted, his hips within WORLD.takedown `from` m. */
+/** Whether a shot at the legs (MOVES.takedown) can go in at him now: on his feet, not mounted, his hips within WORLD.takedown `from` m. */
 export function shootable(fighter, target) {
   if (!target || target.state !== 'up' || target.mount || fighter.mount) return false;
   const a = point(fighter.x, P.pelvis);
