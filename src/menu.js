@@ -11,6 +11,8 @@ import { STYLE_KEYS, STYLES } from './moves.js';
 import { CLOTH_COLORS, FACTION_KEYS, FACTIONS, factionOf, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, helmChoicesByTier, helmSlotOf, armChoicesByTier, armSlotOf, armSlotOpen, setArmSlot, outfitOf, outfitSets, OUTFITS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { openArmourRoster } from './armourrosterview.js';
+import { openWeaponRoster } from './weaponrosterview.js';
+import { openUnitRoster } from './unitrosterview.js';
 import { openInfoPop, withInfo } from './infopop.js';
 import { originOf, REGION_ORIGINS, regionName, regionTone, setShade, settleOrigin, skinShadeOf, toneSpan } from './faceregions.js';
 import { photoFaceRegions } from './photoface.js';
@@ -25,6 +27,7 @@ import { POLITIES, politiesIn, polityKey, polityOfMan, FACTION_REGIONS, REGION_K
 import { factionEmblem, regionEmblem } from './emblems.js';
 import { CARDS, cardsOf, lineShown, ratingOf, starsOf, styleName } from './roster.js';
 import { WEAPONS } from './weapons.js';
+import { STYLE_NOTES } from './stylenotes.js';
 import { randomPair } from './randomfight.js';
 import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadout.js';
 import { boltedOn, breedOf, canRide, mountOf } from './horses.js';
@@ -51,28 +54,6 @@ import { readFaceStore, wearKeptFace } from './faceui/state.js';
 // Passive is the sandbox's: nobody makes a fighter who will not fight.
 const UNARMED = STYLE_KEYS.filter((key) => !STYLES[key].weapon && !STYLES[key].passive);
 const ARMED = STYLE_KEYS.filter((key) => STYLES[key].weapon);
-// What each style is (the info button of its card), in either language.
-const STYLE_NOTES = {
-  boxing: { en: 'Hands only: slips, rolls, combinations.', zh: '只用拳：闪、潜、组合拳。' }, kickboxing: { en: 'Punches and kicks from range.', zh: '拳脚并用，远距离开打。' }, street: { en: 'Wild and heavy, little defence.', zh: '又野又狠，基本不防守。' },
-  muayThai: { en: 'Kicks, knees, elbows, the clinch.', zh: '腿、膝、肘，外加箍颈缠抱。' }, sumo: { en: 'Pushes and drives men off their feet.', zh: '推、顶，把人撞得脚下离地。' }, mix: { en: 'Switches between the unarmed styles.', zh: '几门徒手功夫换着用。' },
-  unskilled: { en: 'An ordinary person in a fight.', zh: '普通人打架，就这样。' }, passive: { en: 'Will not fight back: covers up and runs.', zh: '不还手：抱头，逃跑。' }, clinchBrawl: { en: 'Grabs the neck, hammers with the free hand.', zh: '一手箍脖子，另一手往死里砸。' },
-  handgun: { en: 'Keeps his distance, aims and fires; hand to hand up close.', zh: '拉开距离，瞄准，开火；贴身了就肉搏。' }, baton: { en: 'A police baton: hard blunt blows.', zh: '警棍：钝器重击。' }, lance: { en: 'The war lance on foot, 3.3 m: holds his man at the point and drives it in with his weight behind it; slow, and tired by it.', zh: '步战持骑枪，三米三：枪尖顶住对手，再把全身分量压上去捅；慢，还累人。' }, longsword: { en: 'Hand-and-a-half sword: cuts and lunges.', zh: '手半剑：能劈能刺。' },
-  maximus: { en: 'A legion swordsman in the arena: gladius, no shield, a veteran\'s parries.', zh: '军团老兵下了斗兽场：一把罗马短剑，不拿盾，格挡全凭老经验。' }, commodus: { en: 'The emperor as Hercules: lion skin and club, heavy blows, little defence.', zh: '皇帝扮成赫拉克勒斯：披狮皮，抡棍棒，下手重，几乎不防。' }, whip: { en: 'A long whip: the tip cracks in from far off; a hard lash can drop a man to his knees. Nothing against armour.', zh: '长鞭：鞭梢老远就抽过来；狠狠一鞭能把人抽得跪下。碰上盔甲就没辙。' }, crossbow: { en: 'Shouldered and loosed: a heavy bolt, then a slow spanning; the sidearm when they close.', zh: '抵肩一发：一支重矢，上弦慢得很；近了换副武器。' }, nu: { en: 'The Chinese crossbow: a bolt, spanned quicker; the sword when they close.', zh: '中国弩：一支箭，上弦快些；近了拔剑。' }, jian: { en: 'The straight sword: thrust and flick.', zh: '直剑：刺，点，挑。' }, wuxia: { en: 'Unarmoured and very quick: runs of thrusts and cuts, slipping away.', zh: '不着甲，快得很：一连串刺劈，一闪就没影。' }, odachi: { en: 'A great field sword: wide two-handed cuts from far off.', zh: '野战大太刀：双手抡开，隔老远就是大劈大砍。' }, zweihander: { en: 'The Landsknecht\'s two-hand sword: wide cuts and long thrusts, the hand on the ricasso up close, the cross and hooks to catch a blade.', zh: '德意志雇佣兵的双手大剑：大开大合地劈，远远地刺；贴身了手握剑根，护手和格挡钩专门卡住来刃。' }, bat: { en: 'Wild two-handed swings.', zh: '双手乱抡。' }, riot: { en: 'Baton behind a clear riot shield; shoves with it.', zh: '透明防暴盾后面挥警棍；也拿盾顶人。' }, legionary: { en: 'Scutum and gladius: the boss punched in, the point past the edge.', zh: '大盾配短剑：盾心往前一撞，剑尖从盾边捅出去。' }, centurion: { en: 'The legionary\'s way, harder forward.', zh: '军团兵的打法，只是压得更狠。' }, guanYu: { en: 'The Green Dragon Crescent Blade: great sweeping cuts from far off, pressed forward.', zh: '青龙偃月刀：隔老远大开大合地扫，步步紧逼。' }, joan: { en: 'Arming sword in white plate, bareheaded; bears the standard when she leads.', zh: '白甲，不戴盔，手持骑士剑；领兵冲锋时擎着军旗。' }, thraex: { en: 'Sica and parmula: the curved blade hooks round a shield at the legs and flank.', zh: '弯刀配小方盾：弯刃绕过盾牌，专勾腿和侧肋。' }, murmillo: { en: 'Gladius behind the great scutum: patient, stabbing out from cover.', zh: '大盾后面藏一把短剑：沉得住气，从掩护后面往外捅。' }, secutor: { en: 'Scutum and gladius, the smooth helmet: always closing.', zh: '大盾短剑，一顶光溜溜的头盔：永远在往前逼。' }, retiarius: { en: 'Net and trident, no helmet: throws the net to bind, then the trident in both hands.', zh: '渔网三叉戟，不戴盔：先撒网缠人，再双手攥戟往里扎。' }, scissor: { en: 'Scale coat, gladius, and a steel-cased arm ending in a crescent blade.', zh: '鳞甲、短剑，一条钢套包住的手臂，末端是一片月牙刃。' },
-  katana: { en: 'Two hands, held upright: deep cuts.', zh: '双手立刀：一刀就是深口子。' }, ronin: { en: 'The katana fought to finish it: presses in, long runs of cuts, little rest.', zh: '打刀用到底：贴上去，一刀接一刀，几乎不喘气。' }, nito: { en: 'Two swords, katana and wakizashi: one meets his blade while the other cuts into the gap.', zh: '二刀流，打刀加胁差：一把架住对方的刀，另一把往空当里砍。' }, knife: { en: 'Close in, stab fast, bleed them.', zh: '贴身，快捅，放血。' }, hoplomachus: { en: 'Spear and round shield; a gladius in reserve.', zh: '长矛圆盾；腰里还备着一把短剑。' },
-  warhammer: { en: 'Long and heavy: crushes through armour.', zh: '又长又沉：隔着甲把人砸烂。' }, naginata: { en: 'Long curved blade: great cuts from far off.', zh: '长柄弯刃：隔老远大劈大砍。' }, spear: { en: 'Long reach: back off, thrust from the point.', zh: '够得远：往后撤，用枪尖扎。' }, yari: { en: 'A spear with a cross blade: thrusts deep, cuts and hooks with the side blades.', zh: '十文字枪：往深里扎，两边的横刃还能割能钩。' }, pilum: { en: 'The legionary’s javelin: thrown once from close in, then the gladius and scutum.', zh: '罗马军团的重标枪：近距离掷出一次，然后拔短剑持大盾。' }, flintlock: { en: 'Musket with a fixed bayonet: a heavy ball, a quicker reload than the matchlock.', zh: '上了刺刀的燧发枪：弹丸重，装填比火绳枪快。' }, halberd: { en: 'Axe, hook and spike on a long haft: chops, hooks a man down, thrusts.', zh: '长杆上斧刃、钩子、尖刺俱全：能劈、能钩人下马、能刺。' }, halberdEtched: { en: 'A lord’s halberd, etched and gilt: fights as the plain one.', zh: '贵人的长戟，蚀刻鎏金：用法和普通长戟一样。' }, dangpa: { en: 'An iron fork: catches the blow between its prongs, beats it down, then stabs.', zh: '铁叉：先用叉口架住来刀压下去，再往里捅。' }, pitchfork: { en: 'A farm fork: long reach, blunt tines, easily knocked away.', zh: '农家草叉：够得远，叉齿是钝的，一拨就开。' },
-  bow: { en: 'Keeps away and looses arrows; the sidearm up close.', zh: '躲远了放箭；近身换副武器。' }, bayaraLance: { en: 'The banners\' heavy spear, its long iron head: couched and driven home at the gallop, fought at the point on foot; the dao when it is lost.', zh: '八旗的重枪，铁头又长：纵马夹枪往里送，步战就用枪尖扎；枪丢了拔腰刀。' }, bayaraBow: { en: 'Three heavy arrows from the Manchu bow at close range, then the bow dropped and straight in with the saber.', zh: '满洲弓抵近射三支重箭，然后扔弓，拔刀直冲。' }, manchuBow: { en: 'The heavy Manchu bow: walks in close and looses a long, heavy, broad-headed arrow at the face and the gaps; the saber when they are on him.', zh: '满洲重弓：走到跟前，一支又长又沉的宽刃箭，专射脸和甲缝；人扑上来了就拔刀。' }, longbow: { en: 'The English war bow: a heavy arrow about ten times a minute, from any rank, over the heads in front; the falchion when they are on him.', zh: '英格兰长弓：一分钟十来支重箭，站在第几排都行，越过前排头顶往下落；人冲到眼前就拔弯刀。' }, pike: { en: 'A 5 m pike levelled at the chest: holds men off at its full length; helpless once inside it.', zh: '五米长矛，平端齐胸：凭一整根的长度把人挡在外头；让人钻进来，就没辙了。' }, matchlock: { en: 'One heavy shot, a long reload; the sidearm up close.', zh: '一发重弹，装填老半天；近身换副武器。' },
-  rapier: { en: 'A long slender sword: the point is everything.', zh: '细长的剑：全靠剑尖。' }, revolver: { en: 'An Adams revolver, side-on, one arm straight: five shots double action, then the long reload.', zh: '亚当斯左轮，侧身单臂直伸：双动五发，然后是漫长的装填。' },
-  espada: { en: 'A Spanish cut-and-thrust sword: thrust first.', zh: '西班牙劈刺剑：先刺。' }, espadaRodela: { en: 'Sword and steel buckler.', zh: '剑配钢圆盾。' }, macuahuitl: { en: 'An obsidian-edged club and a feathered shield: cuts flesh, chips on steel.', zh: '黑曜石刃木棍配羽毛盾：砍肉利落，碰上钢就崩口。' }, tepoztopilli: { en: 'An obsidian-edged spear: thrusts and cuts.', zh: '黑曜石刃长矛：能刺能割。' },
-  jeetKuneDo: { en: 'The straight lead and the stop hit, chain punches and lead-leg kicks; meets a man as he comes in.', zh: '前手直拳、截击，连环冲拳，前腿出腿；对手一进就截住他。' },
-  taichi: { en: 'Rooted and soft: deflects nearly everything, answers with palms and pushes.', zh: '扎根柔化：几乎什么都能化开，回手就是掌和推。' }, taekwondo: { en: 'Kicks from range, turning and spinning; little defence.', zh: '远距离出腿，转身旋踢；防守很少。' }, judo: { en: 'Grips the collar and throws over the shoulder: as far as his legs can lift the man.', zh: '抓领子，过肩摔：腿能把人抬多高，就摔多远。' },
-  staff: { en: 'A long staff, both ends striking: blunt and quick.', zh: '长棍，两头都能打：钝，但快。' }, kanabo: { en: 'An iron-studded club: huge slow swings, no thrust.', zh: '铁钉狼牙棒：抡得又大又慢，不能刺。' }, threeEyed: { en: 'Three barrels fired in turn, then a club.', zh: '三根铳管轮着放，打完当棍子使。' },
-  dao: { en: 'A one-handed curved sabre: quick cuts.', zh: '单手弯刀：快砍。' }, saber: { en: 'The steppe and Turkish sabre: long draw cuts.', zh: '草原和突厥的马刀：拖着刀刃长长一划。' }, saberShield: { en: 'Sabre and kalkan, the wicker round shield.', zh: '马刀配藤编圆盾。' }, kilij: { en: 'The kılıç: a longer, deeply curved sabre whose edge slides as it cuts, deadliest from the saddle.', zh: '基利吉弯刀：更长、弯得更深，砍下去刃口顺势一滑，马背上最要命。' }, kilijShield: { en: 'Kilij and kalkan: long drawing cuts from behind the round shield.', zh: '基利吉配圆盾：躲在盾后，拉出一道道长口子。' }, saladin: { en: 'The straight Ayyubid sword and a leather-faced round shield: long cuts from behind it, patient, quick to answer.', zh: '阿尤布王朝的直剑配皮面圆盾：躲在盾后长劈，沉得住气，回手也快。' }, yatagan: { en: 'The Janissary\'s forward-curved short sword.', zh: '耶尼切里的前弯短刀。' },
-  gorilla: { en: 'A silverback on its knuckles: struts and beats its chest, then charges; rears up to club and swipe, grabs, throws, pins and bites; little defence.', zh: '指关节着地的银背大猩猩：侧身示威、捶胸，然后冲撞；直立起来抡臂猛砸、横扫，抓住摔倒、压住撕咬；几乎不防。' }, chimp: { en: 'Charges in on all fours, grabs, beats with both arms and bites; drags and throws.', zh: '四肢着地冲上来，抓住就双臂乱捶加撕咬；还会拖人、摔人。' }, baboon: { en: 'Lunges and grabs low, slashes with canines longer than a leopard\'s, hangs on and bites again.', zh: '低身扑抓，獠牙比豹子还长，一口划开，咬住不放再咬。' }, macaque: { en: 'Small, fast and nervy: darts in on all fours, grabs a leg, bites and bites; runs when hurt.', zh: '小、快、神经质：四肢着地窜进来，抱腿就咬，咬了又咬；疼了就跑。' }, combatBot: { en: 'Forearm guns: the AR-15 arm from afar, the shotgun arm closer, never reloading; then a mace and a heavy blade.', zh: '前臂就是枪：远处用AR-15那条胳膊，近了换霰弹枪那条，从不换弹；再往后是钉锤和重刃。' },
-  rifle: { en: 'The AR-15: fast, accurate, devastating; thirty rounds, then a magazine change.', zh: 'AR-15：快、准、狠；三十发，然后换弹匣。' }, shotgun: { en: 'A pump shotgun: slow, a hard kick, nine pellets that devastate up close.', zh: '泵动霰弹枪：慢，后坐力大，九颗弹丸近距离一轰就烂。' },
-  langyaShield: { en: 'A wolf-tooth mace and an iron parry buckler: crushes armour.', zh: '狼牙棒配铁格挡盾：专砸盔甲。' }, jinLance: { en: 'The Jin heavy spear: couched at the gallop, fought at the point on foot; the wolf-tooth mace when it is lost.', zh: '金国重枪：纵马夹枪冲，步战用枪尖扎；枪丢了抽狼牙棒。' }, mingLance: { en: 'The Ming horseman\'s long cavalry spear: couched at the gallop, kept at the point after; the dao when it is lost.', zh: '明军骑兵长枪：纵马夹枪冲，冲过了接着用枪尖扎；枪丢了拔腰刀。' }, langya: { en: 'The wolf-tooth mace alone: crushes armour.', zh: '单手狼牙棒：专砸盔甲。' }, maceShield: { en: 'A flanged mace and kalkan: the answer to armour.', zh: '翼锤配圆盾：盔甲的克星。' }, champi: { en: 'The Inca star mace: a bronze star on a wooden haft, swung overhead and from the side.', zh: '印加星锤：木柄上一颗青铜星，过顶抡，侧面扫。' }, steppeBow: { en: 'A composite bow: a faster, harder arrow; the sabre up close.', zh: '复合弓：箭更快更狠；近身换马刀。' }, mingBow: { en: 'The Ming composite bow: a heavier arrow than the steppe bow\'s, a little slower; the sidearm up close.', zh: '明弓：箭比草原弓的沉，稍慢一点；近身换副武器。' }, archerYumi: { en: 'The long Japanese bow, shot from a distance; the sidearm up close.', zh: '和弓长弓，远远地射；近身换副武器。' }, kheshigBow: { en: 'Up to five quick arrows, then straight in with the flanged mace.', zh: '最多五支快箭，然后提着翼锤直冲上去。' }, cumanBow: { en: 'Up to five quick arrows from the composite bow, then the bow dropped and straight in with the sabre.', zh: '复合弓最多五支快箭，然后扔弓，拔马刀直冲。' }, swordShield: { en: 'A curved sabre and a small round shield.', zh: '弯刀配小圆盾。' }, guandao: { en: 'A heavy crescent blade on a long shaft: crushing cuts.', zh: '长杆上一片沉重的月牙刃：劈下去就是碾碎。' }, zhanmadao: { en: 'The iron men\'s long-hafted sabre: great cuts at men and at horses\' legs.', zh: '铁人的长柄斩马刀：大刀阔斧，砍人也砍马腿。' },
-  hanLance: { en: 'The Han horseman\'s long spear, held in both hands: driven home at the gallop, kept at the point after; the sword at his side when it is lost.', zh: '汉骑长矛，双手持握：纵马冲刺一矛送到底，冲过了接着用矛尖扎；矛丢了拔佩剑。' },
-  hanDaoShield: { en: 'The ring-pommel dao and a tall lacquered shield: the shield square before him, cuts over its rim.', zh: '环首刀配一面高大的漆盾：盾牌正挡在身前，刀从盾沿上砍下去。' },
-};
 const HAIR = { black: '#120d0a', 'dark brown': '#2a1a10', brown: '#6b4a2a', blond: '#c9a25e', red: '#8a3a1c', grey: '#8d8d8d' };
 // Every hair style, each sex's own first (hairmass.js: any style can be chosen for anyone).
 const HAIR_STYLES = { male: hairStylesFor('male'), female: hairStylesFor('female') };
@@ -174,8 +155,10 @@ export function installMenus(game) {
         el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('menu.home.battleTutorial'), onclick: () => { close(); game.battleTutorial(); } }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
-        // The rosters (rosterview.js): every armour set, its story, stats and price.
+        // The rosters (rosterview.js): every armour set, weapon and unit, its story, figures and price.
         el('button', { className: 'replay-intro', type: 'button', icon: 'shield', textContent: t('roster.armour.title'), onclick: () => openArmourRoster({ portrait: game.setPortrait }) }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'swords', textContent: t('roster.weapons.title'), onclick: () => openWeaponRoster() }),
+        el('button', { className: 'replay-intro', type: 'button', icon: 'figure', textContent: t('roster.units.title'), onclick: () => openUnitRoster({ portrait: game.portrait }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'cog', textContent: t('menu.home.settings'), onclick: settings })));
     show('home');
   }
@@ -1045,6 +1028,18 @@ export function installMenus(game) {
           settleOrigin(inputs.look, photoFaceRegions(sex));
         }, (sex) => (sex === 'male' ? t('wizard.man') : t('wizard.woman')))),
         slider({ label: t('wizard.age'), min: 18, max: 100, step: 1, get: () => inputs.age, set: (value) => { inputs.age = value; }, show: (value) => t('wizard.years', { n: value }) }),
+        // The unit roster as a picker (unitrosterview.js): a unit's build copied into him, as Deadliest Warrior's Copy starts
+        // the creator from a man (only those who fight in this kind of fight's styles).
+        el('button', { className: 'browse-armour', type: 'button', textContent: t('roster.units.browse'), onclick: () => openUnitRoster({
+          portrait: game.portrait, only: (entry) => styles.includes(entry.style),
+          onPick: (entry) => {
+            for (const key of Object.keys(inputs)) delete inputs[key];
+            Object.assign(inputs, normaliseInputs(structuredClone(entry.inputs)));
+            if (event === 'boxing') Object.assign(inputs, { outfit: { kind: 'boxing', design: 0 }, accessories: [] });
+            gearTouched = true;
+            draw();
+          },
+        }) }),
       );
     }
     function stepBody(content) {
@@ -1120,18 +1115,32 @@ export function installMenus(game) {
       const fields = [];
       // His main weapon from what his kit's men fought with (loadout.js KIT_FIRST): the style changes, the kit stays.
       const first = event === 'boxing' ? [] : firstOptions(inputs).filter((key) => styles.includes(key));
+      // The weapon roster as a picker (weaponrosterview.js): a weapon tapped there is taken up as if its choice were tapped here.
+      const browse = (only, chosen, onPick) => el('button', { className: 'browse-armour', type: 'button', textContent: t('roster.weapons.browse'),
+        onclick: () => openWeaponRoster({ only, chosen, onPick: (entry) => { onPick(entry.key); draw(); } }) });
+      // His main weapon: the kit's choices where it has them, else every style of this kind of fight; a weapon picked is
+      // fought with in the first of them that holds it.
+      const firstPool = first.length > 1 ? first : styles;
+      const firstStyle = (weapon) => (STYLES[inputs.style]?.weapon === weapon && firstPool.includes(inputs.style) ? inputs.style : firstPool.find((key) => STYLES[key].weapon === weapon));
+      const firstWeapons = [...new Set(firstPool.map((key) => STYLES[key].weapon).filter(Boolean))];
       if (first.length > 1) {
         fields.push(el('div', { className: 'field' }, el('b', { textContent: t('wizard.first') }), buttons(first, () => inputs.style, (key) => {
           inputs.style = key;
         }, (key) => tname(STYLES[key].label))));
       }
+      if (event !== 'boxing' && firstWeapons.length > 1) {
+        fields.push(el('div', { className: 'field browse-weapons' }, ...(first.length > 1 ? [] : [el('b', { textContent: t('wizard.first') })]),
+          browse(firstWeapons, STYLES[inputs.style]?.weapon ?? null, (weapon) => { inputs.style = firstStyle(weapon); })));
+      }
       const second = secondOptions(inputs);
+      const pickSecond = (kind) => {
+        gearTouched = true;
+        inputs.arms = { ...inputs.arms, second: kind };
+        delete inputs.sidearm;
+      };
       if (second.length) {
-        fields.push(el('div', { className: 'field' }, el('b', { textContent: t('wizard.second') }), buttons(['none', ...second], () => resolveArms(inputs).second ?? 'none', (kind) => {
-          gearTouched = true;
-          inputs.arms = { ...inputs.arms, second: kind };
-          delete inputs.sidearm;
-        }, weaponWord)));
+        fields.push(el('div', { className: 'field' }, el('b', { textContent: t('wizard.second') }), buttons(['none', ...second], () => resolveArms(inputs).second ?? 'none', pickSecond, weaponWord),
+          ...(second.length > 1 ? [browse(second, resolveArms(inputs).second ?? null, pickSecond)] : [])));
       }
       const riding = { ...inputs, mounted: true };
       const third = canRide(inputs) ? thirdOptions(riding) : [];

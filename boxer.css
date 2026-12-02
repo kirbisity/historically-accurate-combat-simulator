@@ -2895,6 +2895,18 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 .roster-empty { color: var(--muted); text-align: center; }
 .browse-armour { justify-self: start; min-height: 40px; }
 .outfit .browse-armour { grid-column: 1 / -1; }
+.look-field .browse-weapons { grid-column: 2; min-height: 34px; }
+.browse-weapons .browse-armour, .field .browse-armour { margin-top: 6px; }
+/* The weapon and unit rosters' cards (weaponrosterview.js, unitrosterview.js): the armour card's frame, a glyph or a portrait. */
+.weapon-glyph { display: grid; place-items: center; aspect-ratio: 1; color: var(--gold); }
+.weapon-glyph .glyph { width: 60%; height: 60%; }
+.roster-entry .weapon-card, .info-pop .weapon-card { grid-template-columns: 52px minmax(0, 1fr); }
+.roster-entry .weapon-glyph, .info-pop .weapon-glyph { width: 52px; }
+.weapon-harm { border-collapse: collapse; font: 11px var(--mono); width: max-content; max-width: 100%; }
+.weapon-harm th, .weapon-harm td { padding: 2px 8px 2px 0; text-align: left; font-weight: 400; color: var(--muted); }
+.weapon-harm td { color: var(--fg); }
+.unit-kit { display: grid; gap: 2px; font-size: 12px; }
+.unit-kit b { font: 600 11px var(--mono); color: var(--muted); letter-spacing: 0; }
 @media (max-width: 520px) { .roster-count { margin-left: 0; flex-basis: 100%; } .roster-filter { flex: 1 1 140px; } .roster-filter select { width: 100%; } }
 /* ---- The creator's bar (menu.js wizard): the step's count, his cost and Copy, on every step; the styles one faction at a time ---- */
 .wizard-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; flex: none; }

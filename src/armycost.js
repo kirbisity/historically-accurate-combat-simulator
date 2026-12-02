@@ -272,3 +272,14 @@ export function armourCost(raw) {
   const { kind } = outfitOf(inputs);
   return ((MACHINE_KITS[kind] ?? 0) + armourPrice(inputs, ERA_PRICES[eraOf(inputs)])) * buyingPower(inputs);
 }
+
+/**
+ * What a weapon cost (silver ounces, PPP): its kind's price (weaponKind; `'shield'` for a shield) in the price table of the
+ * man who carries it (his period: eraOf), at that period's buying power: the figure weaponsPrice adds to his kit. The weapon
+ * roster's price (weaponroster.js).
+ */
+export function weaponCost(key, raw) {
+  const inputs = normaliseInputs(raw);
+  const kind = key === 'shield' ? 'shield' : weaponKind(key);
+  return (ERA_PRICES[eraOf(inputs)].weapons[kind] ?? 0) * buyingPower(inputs);
+}

@@ -190,6 +190,7 @@ export const NAMES_BATTLES = {
   'Chinese raider': '从倭华盗',
   'Squad man': '鸳鸯阵兵',
   'Elite infantry': '戚家军精兵',
+  'Southern infantry': '南兵',
   'Guard': '亲兵',
   'Rifleman': '步枪兵',
   'Yakuza': '极道',

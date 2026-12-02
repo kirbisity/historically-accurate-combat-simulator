@@ -70,6 +70,8 @@ import { largeBattleOf, tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoicesByTier, helmSlotOf, armChoicesByTier, armSlotOf, armSlotOpen, setArmSlot, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { openArmourRoster } from './armourrosterview.js';
+import { openWeaponRoster } from './weaponrosterview.js';
+import { openUnitRoster } from './unitrosterview.js';
 import { sheetPortrait } from './portraits.js';
 import { withInfo } from './infopop.js';
 import { addIcon, dramaCamera, momentFor, momentPlaying, resetDrama, startMoment, timeScale, updateIcons } from './drama.js';
@@ -3443,6 +3445,23 @@ function buildCornerForm(corner) {
     if (first) applyPreset(first.key);
     else fillPresets(groupSelect.value);
   });
+  // The unit roster as a picker (unitrosterview.js): a unit's build copied into this fighter, as a character picked above is
+  // (the slot keeps its choice to ride, if the new man's kit rides).
+  const copyUnit = document.createElement('button');
+  copyUnit.type = 'button';
+  copyUnit.className = 'browse-armour browse-units';
+  copyUnit.dataset.i18n = 'roster.units.browse';
+  copyUnit.textContent = t('roster.units.browse');
+  copyUnit.addEventListener('click', () => openUnitRoster({
+    portrait,
+    onPick: (entry) => {
+      const chosen = normaliseInputs(structuredClone(entry.inputs));
+      if (corner !== 'hero' && current(corner).mounted) chosen.mounted = true;
+      setCurrent(corner, chosen);
+      fillCornerForm(corner);
+    },
+  }));
+  presetSelect.closest('label').after(copyUnit);
   // Save to My fighters: the fighter as built here, kept beside those made in Deadliest Warrior.
   const saveButton = Object.assign(document.createElement('button'), { type: 'button', className: 'save-fighter' });
   labelKeyed(saveButton, 'builder.saveFighter');
@@ -3512,6 +3531,29 @@ function buildCornerForm(corner) {
       pair.className = 'pick-pair';
       pair.append(kindSelect, select);
       row.append(pair);
+      // The weapon roster as a picker (weaponrosterview.js): a weapon tapped there is fought with in the style shown if it
+      // holds it, else the first that does, put on through the style choice as if picked in it.
+      const browse = document.createElement('button');
+      browse.type = 'button';
+      browse.className = 'browse-armour browse-weapons';
+      browse.dataset.i18n = 'roster.weapons.browse';
+      browse.textContent = t('roster.weapons.browse');
+      browse.addEventListener('click', (click) => {
+        click.preventDefault();
+        const held = STYLES[current(corner).style]?.weapon ?? null;
+        openWeaponRoster({
+          only: [...new Set(field.options.map((key) => STYLES[key].weapon).filter(Boolean))],
+          chosen: held,
+          onPick: (entry) => {
+            const style = held === entry.key ? current(corner).style : field.options.find((key) => STYLES[key].weapon === entry.key);
+            form.syncStyle(style);
+            select.value = style;
+            select.dispatchEvent(new Event('change'));
+            fillCornerForm(corner);
+          },
+        });
+      });
+      row.append(browse);
     }
     select.addEventListener('change', () => {
       if (field.onInputs) current(corner)[field.key] = select.value;
