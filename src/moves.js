@@ -381,6 +381,8 @@ export const MOVES = {
   // A charge runs until it meets the other body or runs out of steam.
   rush: { kind: 'rush', duration: 1.2, cost: 0.05 },
   clinch: { kind: 'clinch', duration: 3, cost: 0.02 },
+  // A shot at the legs (the double leg): a level change and a drive in at the hips, decided there (physics/grappling.js shootStep).
+  shoot: { kind: 'shoot', duration: 0.7, cost: 0.035 },
   // The collar tie: one hand (`hands`) clamped on the back of his neck,
   // pulling his head onto the free hand's punches; held longer.
   collarTie: { kind: 'clinch', hands: ['l'], duration: 7, cost: 0.016 },
@@ -513,6 +515,8 @@ export const STYLES = {
     // Which game plans this style leans to (multiplies each plan's weight).
     plans: { pressure: 1.8, brawler: 0.8, outboxer: 0.5, counter: 0.6 },
     pressure: 0.3, // share of the time spent working inside
+    // Grappling (physics/grappling.js grapplingOf): the clinch tied up to stop the punching, no more; no sprawl to speak of.
+    grappling: 0.15,
   },
   kickboxing: {
     art: 'artRoundhouse',
@@ -525,6 +529,8 @@ export const STYLES = {
     defendChance: 0.38,
     headMovement: 0.4,
     pressure: 0.05,
+    // Grappling (physics/grappling.js grapplingOf): a little of the clinch, no ground.
+    grappling: 0.25,
   },
   // No training to speak of: wide looping hooks and big rear hands, guard
   // dropping, charging in; defence is covering up or backing off.
@@ -544,6 +550,8 @@ export const STYLES = {
     counter: 0.1,
     plans: { brawler: 2.5, pressure: 1.2, outboxer: 0.3, counter: 0.2 },
     pressure: 0.25,
+    // Grappling (physics/grappling.js grapplingOf): a schoolyard scuffle.
+    grappling: 0.1,
   },
   muayThai: {
     art: 'artRoundhouse',
@@ -558,6 +566,8 @@ export const STYLES = {
     headMovement: 0.15,
     // Muay Thai walks forward into the clinch, knees and elbows.
     pressure: 0.35,
+    // Grappling (physics/grappling.js grapplingOf): the plum clinch, the knees and the sweeps from it; little of the ground.
+    grappling: 0.5,
   },
   // An ordinary person in a fight: square, hands low, swinging wild hooks
   // and crosses at random, one at a time, with poor technique (less of the
@@ -581,6 +591,8 @@ export const STYLES = {
     reactionSlow: 0.12,
     plans: { brawler: 2.5, pressure: 1, outboxer: 0.3, counter: 0.1 },
     pressure: 0.2,
+    // Grappling (physics/grappling.js grapplingOf): none.
+    grappling: 0,
   },
   // Sumo: low and wide, hands forward; thrusts, drives and charges to push
   // a man off his feet, and in the clinch (`clinchDrive`) walks him back.
@@ -605,6 +617,8 @@ export const STYLES = {
     // drive puts him down first).
     clinchDriveShare: 1.35,
     throws: { after: 0.12, rate: 3 },
+    // Grappling (physics/grappling.js grapplingOf): the belt, the push and the throw; a sumo is not taken off his feet lightly.
+    grappling: 0.85,
   },
   // Ringen: the wrestling a man in harness or out of it was taught (Ott the Jew, Liechtenauer's school, the fight books of the 1400s),
   // taken up when the weapon in his hands cannot hurt the man before him (ai.js goesToGrips) or let fall by the man played: hands
@@ -629,6 +643,8 @@ export const STYLES = {
     clinchDrive: true,
     clinchDriveShare: 1.1,
     throws: { after: 0.4, rate: 1.5 },
+    // Grappling (physics/grappling.js grapplingOf): the fight books' throws and holds.
+    grappling: 0.8,
   },
   // Clinch brawling (Frye–Takayama): square and forward, guard low; grabs
   // the back of the neck with one hand (`collarTie`) and hammers hooks and
@@ -639,7 +655,7 @@ export const STYLES = {
     cadence: { work: 1.8, move: 0.35, burst: 1, mobility: 0.15 },
     stance: { blade: 0.25, crouch: 0.03, width: 1.05, lean: 0.1, guardHeight: -0.04 },
     idle: { bounce: 0.2, sway: 1.1, rock: 0.5 },
-    attacks: { cross: 0.14, hook: 0.14, rHook: 0.22, uppercut: 0.08, collarTie: 0.5, rush: 0.02 },
+    attacks: { cross: 0.14, hook: 0.14, rHook: 0.22, uppercut: 0.08, collarTie: 0.5, shoot: 0.3, rush: 0.02 },
     clinchStrikes: { rHook: 0.5, uppercut: 0.3, cross: 0.2 },
     combos: { 'rHook hook': 0.4, 'cross hook rHook': 0.3, 'hook rHook': 0.3 },
     comboChance: 0.4,
@@ -650,6 +666,8 @@ export const STYLES = {
     counter: 0.1,
     plans: { brawler: 3, pressure: 1.5, outboxer: 0.1, counter: 0.1 },
     pressure: 0.6,
+    // Grappling (physics/grappling.js grapplingOf): a cage wrestler's: the shot at the legs (`shoot`), the clinch, the sprawl, the top position.
+    grappling: 0.85,
   },
   // Passive: will not fight back. Covers up and gets away from whoever is
   // coming at him. Chosen, he stays so; broken by fear (see the AI's
@@ -665,6 +683,8 @@ export const STYLES = {
     headMovement: 0.3,
     plans: { outboxer: 1 },
     pressure: 0,
+    // Grappling (physics/grappling.js grapplingOf): none.
+    grappling: 0,
   },
   // Mixed: switches every so often between the unarmed styles in `mix`, so
   // it boxes for a while, then kicks, then clinches and knees, then pushes.
@@ -680,6 +700,8 @@ export const STYLES = {
     defendChance: 0.6,
     headMovement: 0.5,
     pressure: 0.2,
+    // Grappling (physics/grappling.js grapplingOf): a little of each art it switches between.
+    grappling: 0.4,
   },
   // A silverback, fought as silverbacks fight each other (filmed fights between captive males; Schaller's and Fossey's field
   // accounts): on all fours, as its body goes (physics/quadruped.js: the stance, the walk and the gallop are its build's, not
@@ -1479,6 +1501,8 @@ export const STYLES = {
     plans: { pressure: 1.8, brawler: 0.8, outboxer: 0.4, counter: 0.6 },
     pressure: 0.5,
     shoulderThrow: { after: 0.35, rate: 2 },
+    // Grappling (physics/grappling.js grapplingOf): the Kodokan's: the grips, the throw, the hold-down.
+    grappling: 1,
   },
   // The staff: quick strikes from either end and thrusts from both, the
   // hands sliding; always moving.

@@ -9,7 +9,7 @@ import { AI, bestHarmThrough, chooseDefence } from './ai.js';
 import { blowSide, DEFENCES, MOVES, pointRoomOf, STYLES, moveRange, tapAttacks } from './moves.js';
 import { aimPoint, BLOCKS, inRiderArc, dropWeapon, protectionAt, holdGuard, hostile, inFight, legBroken, manNear, nearestAnyone, opponentFor, perform, point, reachOf, retryFromKnees, startCrawl, startJump, startPickup, swapSidearm, throwPunch, WORLD, startEvade, goToGrips } from './physics.js';
 import { dismount, dismountReady, horseToMount, mountHorse } from './physics/mounted.js';
-import { throwFromHold } from './physics/grappling.js';
+import { shootable, throwFromHold } from './physics/grappling.js';
 import { floorAt, pushOut } from './physics/terrain.js';
 import { vec, yawRotate } from './pose.js';
 import { BLADES, WEAPONS } from './weapons.js';
@@ -496,6 +496,8 @@ export const ATTACK_PAD = {
   thrust: [0, 0.05],
   angled: 0.55,
   rush: [0, -0.92],
+  // A shot at the legs (MOVES.shoot): low, beside the charge.
+  shoot: [-0.45, -0.92],
   // Places nearer than this are spread apart so that each keeps a patch of its own.
   apart: 0.32,
   // How high the tap is picks the zone of a move that has more than one: head above `headFrom`, legs below `legsBelow`.
@@ -508,6 +510,7 @@ const clampPad = (value) => Math.max(-0.95, Math.min(0.95, value));
 /** Where on the pad a move sits: [x, y], or null for one the pad does not throw (the clinch: the special button). */
 function padPlace(spec) {
   if (spec.kind === 'rush') return [...ATTACK_PAD.rush];
+  if (spec.kind === 'shoot') return [...ATTACK_PAD.shoot];
   if (spec.kind !== 'strike') return null;
   const side = spec.limb?.[0] === 'l' ? 1 : -1;
   if (spec.path === 'blade') {
@@ -575,7 +578,7 @@ export const MOVE_NAMES = {
   clubR: ['Club', 'overhead'], clubL: ['Club', 'left overhead'], swipeR: ['Swipe'], swipeL: ['Swipe', 'left'],
   // (a robot dog's arm at his leg.)
   gripLeg: ['Grab', 'at the leg'],
-  rush: ['Charge'], clinch: ['Clinch'], collarTie: ['Collar tie'], shieldBash: ['Shield bash'],
+  rush: ['Charge'], shoot: ['Takedown', 'shot at the legs'], clinch: ['Clinch'], collarTie: ['Collar tie'], shieldBash: ['Shield bash'],
   overhand: ['Overhand', 'downward blow'], forehand: ['Forehand', 'side cut'], legSwing: ['Leg strike'], poke: ['Poke', 'end thrust'],
   oberhau: ['Oberhau', 'cut from above'], zwerchhau: ['Zwerchhau', 'cross cut'], unterhau: ['Unterhau', 'rising cut'], lunge: ['Lunge', 'thrust'],
   shomen: ['Shōmen', 'overhead cut'], kesagiri: ['Kesagiri', 'diagonal cut'], gyakuKesa: ['Gyaku-kesa', 'reverse diagonal'],
@@ -715,6 +718,10 @@ export function chooseAttack(world, fighter, opponent, line, strength = 'quick',
     if (!spec || weight <= 0) continue;
     if (spec.kind === 'rush') {
       if (line === 'lunge' && !fighter.clinch && opponent) scored.push({ name, score: 1.2, reaches: true, spec });
+      continue;
+    }
+    if (spec.kind === 'shoot') {
+      if (line === 'low' && !fighter.clinch && opponent && shootable(fighter, opponent)) scored.push({ name, score: 1.3, reaches: true, spec });
       continue;
     }
     if (spec.kind === 'clinch') {

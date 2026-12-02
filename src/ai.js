@@ -25,6 +25,7 @@ import { startThrow, throwChoice } from './physics/throwable.js';
 import { BRUSH, brushScreens, heldOffAt } from './physics/brush.js';
 import { expectedGap, gapChance, gapsOf, gapUnder, markGap, rigidAt } from './physics/gaps.js';
 import { closestBetween, SPACING, toWorld } from './physics.js';
+import { grapplingOf, shootable } from './physics/grappling.js';
 import { hiltCrush, hiltMix } from './physics/arts.js';
 import { handling } from './handling.js';
 import { holdWing, reinFrom, ride, standToRider } from './riding.js';
@@ -166,9 +167,20 @@ export const AI = {
   pressureSpellsPerShare: 0.25,
   // Seeing a strike start and moving: ~0.2 s for an untrained man, ~0.1 s
   // for an elite boxer, who reads the shoulder before the glove moves.
+  // How quickly he reads it is trained perception first (his skill: the anticipation drilled into him), his fitness second (a
+  // fit man's eyes and nerves are no slower for the fight), and the wind gone out of him last (`tired` s more at no stamina):
+  // `read` = `base` + skill × `skill` + exercise × (1 − `skill`) (an ordinary skill of 0.5 and a fighter's fitness read as the
+  // fitness alone used to: ~0.8), and reactionTrained s off it (readingOf).
   reactionSeconds: 0.15,
   reactionTrained: 0.08,
   reactionJitter: 0.04,
+  reading: { base: 0.25, skill: 0.75, tired: 0.04 },
+  // A grappler and a blow (grappleUnder): he answers it going under it to his man `under` × his grappling (grapplingOf) of the
+  // time he answers at all, with his style's way in (a shot, the clinch); a shot is chosen `whileStriking` times as readily
+  // while his man has a blow out (the shot timed under the punch).
+  // A shot seen coming is met with a blow down into the head `counter` × his reading of the time (shotCounter), an upward blow
+  // (uppercut, knee, rising elbow) `upward` times as readily as his others.
+  grapple: { under: 0.45, whileStriking: 3, counter: 0.8, upward: 4 },
   // Breaking off his own blow for one seen coming home first (ai.js breakOff): `chance` × his reading of blows (physics.js
   // guardReading) ^ `power`, times what the blow would do through his kit (guardWorth); judged home `meet` of each blow's
   // extension, misjudged by up to `error` s (a novice's to a master's). The masters' "strike first, but never into his
@@ -1661,6 +1673,45 @@ function diveUnder(world, fighter, striker, incoming, side, random) {
   if (random() >= spec.chance * (0.4 + 0.6 * (fighter.body.inputs.exercise ?? 0.5))) return false;
   if (!diveRollOutlook(fighter, Math.hypot(fighter.rootVelocity[0], fighter.rootVelocity[1])).clean) return false;
   return startDiveRoll(world, fighter, { aside: side * spec.aside, reason: 'dives under the blow into a roll' });
+}
+
+/**
+ * A blow coming, a grappler with his hands free goes under it to his man (AI.grapple `under` × his grappling, grapplingOf): his head
+ * down off its line (a roll) and in on him with his style's way in, a shot at the legs or the grip of the clinch, as its weights
+ * say. True if he went.
+ */
+function grappleUnder(world, fighter, style, random) {
+  const ways = Object.entries(style.attacks ?? {}).filter(([name]) => MOVES[name]?.kind === 'shoot' || (MOVES[name]?.kind === 'clinch' && !MOVES[name].hands));
+  if (!ways.length || fighter.weapon?.held || fighter.clinch || random() >= AI.grapple.under * grapplingOf(fighter)) return false;
+  const way = pickWeighted(Object.fromEntries(ways), random);
+  if (!way || !throwPunch(world, fighter, way)) return false;
+  perform(world, fighter, 'roll', { side: random() < 0.5 ? 1 : -1 });
+  return true;
+}
+
+/**
+ * A shot coming in at his legs (physics/grappling.js shootStep), seen: `counter` × his reading (readingOf) of the time, the blow of
+ * his style that comes up into a lowered head (the uppercut, the knee: `upward` times the rest) thrown at it, whatever else he was
+ * about; the shot's own speed carries the head onto it. Once a shot.
+ */
+function shotCounter(world, fighter, opponent, style, random) {
+  opponent.rush.met = true;
+  if (fighter.punch || fighter.committed > 0 || fighter.weapon?.held || random() >= AI.grapple.counter * readingOf(fighter)) return;
+  const up = (spec) => spec.path === 'upper' || spec.path === 'knee' || spec.path === 'upElbow';
+  const blows = Object.fromEntries(Object.entries(style.attacks ?? {}).filter(([name]) => MOVES[name]?.kind === 'strike' && MOVES[name].zones?.includes('head') && !limbGone(fighter, MOVES[name].limb)).map(([name, weight]) => [name, weight * (up(MOVES[name]) ? AI.grapple.upward : 1)]));
+  const blow = pickWeighted(blows, random);
+  if (blow) throwPunch(world, fighter, blow, 'head');
+}
+
+/** How well he reads a fight, ~0.25 to 1.25: his skill mostly (trained perception and anticipation), his fitness the rest (AI.reading). */
+export function readingOf(fighter) {
+  const spec = AI.reading;
+  return spec.base + spec.skill * (fighter.body.skill ?? 0.5) + (1 - spec.skill) * (fighter.body.inputs.exercise ?? 0.5);
+}
+
+/** Seconds from a blow starting to his moving to it, before chance and daze: his reading's (readingOf), slower as he tires. */
+export function reactionTime(fighter) {
+  return AI.reactionSeconds - AI.reactionTrained * readingOf(fighter) + AI.reading.tired * (1 - Math.max(0, Math.min(1, fighter.stamina ?? 1)));
 }
 
 /** How heavy an incoming blow is, 0 (a jab) to 1 (a great club, or a strike loaded up; or one that beats through his blade). */
@@ -4592,6 +4643,8 @@ function decide(world, fighter, dt) {
   // Relentless: never a step back, and out from a wall at his back (AI.relentless).
   if (relentless(fighter)) pressOn(world, fighter, opponent);
 
+  // A shot at his legs, seen a reaction's time after it starts: a blow down into the head that comes in (shotCounter).
+  if (opponent.rush?.shoot === fighter.id && !opponent.rush.met && opponent.rush.t >= reactionTime(fighter)) shotCounter(world, fighter, opponent, style, random);
   // React to a strike once it can be seen coming: after a reaction time
   // that training shortens, and only if not busy throwing one.
   // In a crowd, the strike to answer is whichever is coming at me.
@@ -4602,8 +4655,7 @@ function decide(world, fighter, dt) {
   const incoming = striker?.punch;
   if (incoming && fighter.seenPunch !== incoming) {
     fighter.seenPunch = incoming;
-    const skill = fighter.body.inputs.exercise;
-    fighter.reactAt = AI.reactionSeconds - AI.reactionTrained * skill + (random() - 0.5) * 2 * AI.reactionJitter + (style.reactionSlow ?? 0) + WORLD.daze.reaction * dazedShare(fighter) + (incoming.spec.art ? AI.art.readLate : 0);
+    fighter.reactAt = reactionTime(fighter) + (random() - 0.5) * 2 * AI.reactionJitter + (style.reactionSlow ?? 0) + WORLD.daze.reaction * dazedShare(fighter) + (incoming.spec.art ? AI.art.readLate : 0);
     fighter.reacted = false;
   }
   // Seen from when it starts to move, loading included; not while committed.
@@ -4636,7 +4688,9 @@ function decide(world, fighter, dt) {
     const heavy = 1 + AI.evadeHeavy.defend * heaviness(striker, incoming, fighter);
     // An enemy's wolf-brush between his eyes and the striker: he sees the blow late (physics/brush.js BRUSH.screen).
     const screen = (world.brushBorne ??= world.fighters.some((man) => man.weapon?.spec.brush)) && brushScreens(world, fighter, striker) ? BRUSH.screen : 1;
-    if (random() < Math.min(0.97, style.defendChance * plan.defend * (0.6 + 0.6 * fighter.body.inputs.exercise) * reeling * heavy * screen)) {
+    if (random() < Math.min(0.97, style.defendChance * plan.defend * (0.6 + 0.6 * readingOf(fighter)) * reeling * heavy * screen)) {
+      // A grappler answers a blow by going under it to his man (AI.grapple): the level change, and in on him (grappleUnder).
+      if (grappleUnder(world, fighter, style, random)) return;
       let { name, side } = chooseDefence(fighter, striker, style, incoming, random);
       // Closing on a heavy blow too fast to stop: under it, rolling (AI.diveRoll).
       if (diveUnder(world, fighter, striker, incoming, side, random)) return;
@@ -4710,7 +4764,7 @@ function decide(world, fighter, dt) {
   fighter.aiComboStep = 0;
   // Pressing (AI.press): his man's blow missed and coming back, or a heavy one he is committed to: struck into, once for each.
   // (Seen a reaction's time after it turns back, as any blow is seen: AI.reactionSeconds, less for the trained.)
-  const seenBack = AI.reactionSeconds - AI.reactionTrained * fighter.body.inputs.exercise;
+  const seenBack = reactionTime(fighter);
   const whiff = opponent.punch && !opponent.punch.landed && opponent.punch.t > opponent.punch.spec.extendUntil + seenBack ? opponent.punch : null;
   // (And his man in the air over a body on the floor, physics/stepover.js: he can neither strike nor guard until he is down.)
   const opened = whiff ?? (opponent.committed > 0 ? opponent.punch : null) ?? (opponent.jump?.over !== undefined ? opponent.jump : null);
@@ -4746,6 +4800,12 @@ function decide(world, fighter, dt) {
         if (throwPunch(world, fighter, name)) fighter.cooldown = AI.restMin + random() * AI.restRange;
         return;
       }
+      continue;
+    }
+    if (spec.kind === 'shoot') {
+      // A shot at the legs from within its reach (physics/grappling.js shootable), the more readily the more his man throws
+      // (AI.grapple `whileStriking`: timed under a blow, a shot is not sprawled on).
+      if (shootable(fighter, opponent)) choices[name] = weight * (opponent.punch ? AI.grapple.whileStriking : 1);
       continue;
     }
     if (spec.kind === 'clinch') {

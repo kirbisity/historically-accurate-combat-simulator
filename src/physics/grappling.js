@@ -10,6 +10,23 @@ import { vec, yawRotate } from '../pose.js';
 import { WORLD } from './config.js';
 import { pointThrough } from '../weapons.js';
 
+/** His trained grappling (WORLD.grappling): his style's `grappling` (`untaught` where it says nothing) as his skill makes it. */
+export function grapplingOf(fighter) {
+  const taught = STYLES[fighter.style]?.grappling ?? WORLD.grappling.untaught;
+  return taught * (0.5 + (fighter.body.skill ?? 0.5));
+}
+
+/** How far one man's grappling passes another's (negative: falls short of it). */
+export function grappleOver(fighter, other) {
+  return grapplingOf(fighter) - grapplingOf(other);
+}
+
+/** The leverage of one man's hold on another for their grappling (WORLD.grappling): 1 when even. */
+export function grappleEdge(fighter, other) {
+  const spec = WORLD.grappling;
+  return Math.max(spec.least, Math.min(spec.most, 1 + spec.leverage * grappleOver(fighter, other)));
+}
+
 /**
  * The clinch: each hand is held to the back of the opponent's neck by a
  * constraint shared by inverse mass, so a heavier fighter's head is harder to
@@ -210,7 +227,9 @@ export function holdPin(world, fighter, h) {
   const spec = WORLD.pin;
   const places = pinPoints(target);
   const held = [P.neck, P.pelvis];
-  const pressEach = (spec.weightShare * fighter.body.massKg * WORLD.gravity * h) / 2;
+  // (His weight and his grip put where they pin him, or not, as his grappling passes the man's: grappleEdge.)
+  const edge = grappleEdge(fighter, target);
+  const pressEach = (edge * spec.weightShare * fighter.body.massKg * WORLD.gravity * h) / 2;
   for (const [index, side] of ['l', 'r'].entries()) {
     const hand = P[`${side}Hand`];
     const offset = vec.sub(point(fighter.x, hand), places[index]);
@@ -224,7 +243,7 @@ export function holdPin(world, fighter, h) {
       continue;
     }
     if (distance > 1e-6) {
-      const grip = Math.min(spec.gripStiffness * distance, spec.gripShare * fighter.body.strikeForce[hand]) * h;
+      const grip = Math.min(spec.gripStiffness * distance, edge * spec.gripShare * fighter.body.strikeForce[hand]) * h;
       const along = vec.scale(offset, 1 / distance);
       world.pendingImpulses.push({ fighter: target, shares: [[held[index], 1]], direction: along, impulse: grip, holding: true });
       world.pendingImpulses.push({ fighter, shares: [[hand, 1]], direction: vec.scale(along, -1), impulse: grip, holding: true });
@@ -316,7 +335,9 @@ export function shoulderThrowOf(fighter, target) {
   const strength = Math.max(0.3, fighter.motorScale ?? 1);
   const { arm, leg, weight } = riseForces(fighter, strength);
   const load = target.body.masses.reduce((sum, mass) => sum + mass, 0) * WORLD.gravity;
-  const spare = leg.l + leg.r - weight - spec.bear * load;
+  // (His balance broken first, the man carries some of his own weight over: `kuzushi`, by how far the thrower's grappling passes his.)
+  const bear = spec.bear * (1 - spec.kuzushi * Math.max(0, Math.min(1, grappleOver(fighter, target))));
+  const spare = leg.l + leg.r - weight - bear * load;
   if (spare <= 0) return { lifts: false, spare, energy: 0, speed: 0 };
   const energy = spare * spec.lift + (arm.l + arm.r) * spec.pullShare * spec.pull;
   return { lifts: true, spare, energy, speed: Math.sqrt((2 * energy) / (load / WORLD.gravity)) };
@@ -371,4 +392,64 @@ export function drive(world, fighter, target, direction, share, reaction = 0.5) 
   const trunk = TRUNK_PARTICLES.map((index) => [index, 1]);
   world.pendingImpulses.push({ fighter: target, shares: trunk, direction: flat, impulse: net * h, massShare: WORLD.balance.massShare });
   if (reaction > 0) world.pendingImpulses.push({ fighter, shares: trunk, direction: vec.scale(flat, -1), impulse: net * h * reaction, braced: 10 });
+}
+
+/** Whether a shot at the legs (MOVES.shoot) can go in at him now: on his feet, not mounted, his hips within WORLD.takedown `from` m. */
+export function shootable(fighter, target) {
+  if (!target || target.state !== 'up' || target.mount || fighter.mount) return false;
+  const a = point(fighter.x, P.pelvis);
+  const b = point(target.x, P.pelvis);
+  return Math.hypot(a[0] - b[0], a[2] - b[2]) <= WORLD.takedown.from;
+}
+
+/**
+ * A shot at the legs going in (fighter.rush.shoot: the man's id), each substep: once at his hips (WORLD.takedown `contact`) it is
+ * decided. He sprawls (his grappling, his wind, his own blow out or not, the shot's set-up: WORLD.takedown) and the shooter is left
+ * on his knees under him; or the legs are gathered in and he is driven over as the shooter's grappling and their weights say,
+ * thrown back off his feet with the shooter on top of him (holding him down if he is the last of his side: startPin). A shot that
+ * meets nothing runs out as a rush does.
+ */
+export function shootStep(world, fighter) {
+  const spec = WORLD.takedown;
+  const target = world.fighters[fighter.rush.shoot];
+  if (!target || target.state !== 'up' || target.mount) {
+    fighter.rush = null;
+    return;
+  }
+  const from = point(fighter.x, P.pelvis);
+  const at = point(target.x, P.pelvis);
+  const gap = Math.hypot(at[0] - from[0], at[2] - from[2]);
+  // (Not before the level change and the step in are made, `drop` s, however close he started.)
+  if (gap > spec.contact || fighter.rush.t < spec.drop) return;
+  fighter.rush = null;
+  const shooter = grapplingOf(fighter);
+  const busy = Boolean(target.punch && target.punch.t < (target.punch.spec.extendUntil ?? 0) + 0.1);
+  const fresh = Math.max(0, Math.min(1, target.stamina ?? 1));
+  const sprawl = Math.max(0, Math.min(0.95, spec.sprawl * grapplingOf(target) * fresh * (busy ? spec.underStrike : 1) - spec.setup * shooter));
+  if (world.random() < sprawl) {
+    fighter.stagger = Math.max(fighter.stagger ?? 0, spec.stuffed);
+    fighter.cooldown = Math.max(fighter.cooldown ?? 0, spec.stuffed);
+    world.events.push({ time: world.time, kind: 'sprawl', attacker: fighter.id, defender: target.id, effects: ['sprawls on the shot'] });
+    return;
+  }
+  const drive = Math.min(1, (shooter + spec.base) * Math.sqrt(fighter.body.massKg / target.body.massKg));
+  if (world.random() >= drive) {
+    fighter.stagger = Math.max(fighter.stagger ?? 0, spec.stuffed * 0.5);
+    fighter.cooldown = Math.max(fighter.cooldown ?? 0, spec.stuffed);
+    world.events.push({ time: world.time, kind: 'takedownFailed', attacker: fighter.id, defender: target.id, effects: ['stays on his feet'] });
+    return;
+  }
+  // His legs gathered in towards the shooter, his trunk driven back over them.
+  const away = vec.normalize([at[0] - from[0], 0, at[2] - from[2]]);
+  const legs = new Set([P.lKnee, P.rKnee, P.lFoot, P.rFoot]);
+  fall(world, target, 'taken down');
+  for (let index = 0; index < target.x.length / 3; index += 1) {
+    const shove = legs.has(index) ? -0.5 * spec.push : spec.push;
+    for (let k = 0; k < 3; k += 2) target.v[index * 3 + k] += away[k] * shove;
+  }
+  target.lastHitBy = fighter.id;
+  world.events.push({ time: world.time, kind: 'takedown', attacker: fighter.id, defender: target.id, effects: ['taken down'] });
+  if (world.ear) soundVoice(world, fighter, 'effort', 1);
+  const standing = world.fighters.filter((other) => other.corner === target.corner && other.state !== 'out').length;
+  if (standing === 1 && !world.rules?.noPins) startPin(world, fighter);
 }

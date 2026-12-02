@@ -1236,12 +1236,30 @@ export const WORLD = {
   // A throw from the hold: `seconds` of the thrower's leg force, the top
   // of the man pulled across and `down`, his hips pushed back (`hipShare`).
   throw: { seconds: 0.3, down: 0.6, hipShare: 0.6 },
+  // Trained grappling (physics/grappling.js grapplingOf): a style's `grappling` (0 none, 1 a judoka's or a wrestler's;
+  // `untaught` where it says nothing: the rough-and-tumble any fighting man knows) as his skill makes it (× 0.5 + skill).
+  // Between two men, `leverage` of the hold's force for each unit one's passes the other's, within [least, most]
+  // (grappleEdge): the pinner's weight put where it pins (the cross-face, the hips), the man under him bridging and shrimping
+  // out from under a novice's weight; a heavier man's strength still counts as its own.
+  grappling: { untaught: 0.3, leverage: 1, least: 0.35, most: 2 },
+  // The takedown (a shot at the legs: physics/grappling.js shootStep): a level change and a drive in at the hips from within
+  // `from` m (pelvis to pelvis), a rush of `duration` s (MOVES.shoot); meeting his hips within `contact` m, `drop` s or more
+  // after it started (the level change and the step in take that long from however close), it is decided.
+  // Sprawled (his legs thrown back, his weight on the shooter's head): his grappling × `sprawl`, as fresh as he is, only
+  // `underStrike` as often with his own blow out (his weight on his front foot: the shot timed under the punch), less
+  // `setup` × the shooter's grappling (a shot set up, a feint first); a stuffed shot leaves the shooter `stuffed` s on his
+  // knees under him, his next attempt as long off. Got in on the legs, he is driven over as the shooter's grappling (+ `base`)
+  // and their weights (√ of the masses' ratio) say, thrown back at `push` m/s off his feet with his legs gathered in, the
+  // shooter on top of him.
+  takedown: { from: 1.3, contact: 0.62, drop: 0.2, sprawl: 0.9, underStrike: 0.35, setup: 0.15, stuffed: 0.8, base: 0.1, push: 1.4 },
   // A shoulder throw (judo's seoi nage: physics/grappling.js shoulderThrowOf): the legs bear his own weight and `bear` of the man's
   // on his back, and what they push past that over `lift` m, with the arms' pull (`pullShare` of their push, over `pull` m), throws
   // him, at `angle` rad above level, turning over a lever of `spin` m; a stall leaves the thrower off balance `stallSeconds`. Two of
   // a weight (~75 kg, legs ~2× his weight): thrown at ~3.5 m/s off the shoulder; a man of 45 kg at ~5 m/s, a few metres; one of
-  // ~120 kg or more is not lifted at all.
-  shoulderThrow: { bear: 0.7, lift: 0.8, pullShare: 0.5, pull: 0.8, angle: 0.5, spin: 0.7, stallSeconds: 0.6 },
+  // ~120 kg or more is not lifted at all, unless his balance is broken first: `kuzushi` of the load comes off for each unit the
+  // thrower's grappling passes the man's (grappling.js grappleOver: a judoka pulls a boxer onto his toes; the man's own
+  // weight goes over with him), as Kanō's small men threw big ones.
+  shoulderThrow: { kuzushi: 0.6, bear: 0.7, lift: 0.8, pullShare: 0.5, pull: 0.8, angle: 0.5, spin: 0.7, stallSeconds: 0.6 },
   // Hitting the floor or another body. A part meeting the floor faster than
   // `minSpeed` (m/s) takes the speed beyond it: the head as a blow to the
   // head (`head` of it, the arms and shoulders breaking part of a fall), the
