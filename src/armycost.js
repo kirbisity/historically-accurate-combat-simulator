@@ -259,3 +259,13 @@ export function noBetterKit(inputs, than) {
 export function armyCost(cast) {
   return cast.reduce((sum, inputs) => sum + manCost(inputs).total, 0);
 }
+
+/**
+ * What a kit's armour cost (silver ounces, PPP): its armour by the kilo at its grade with any mail under it (armourPrice), at
+ * the buying power of its period; a machine's kit is the machine, priced whole. The armour roster's price (armourroster.js).
+ */
+export function armourCost(raw) {
+  const inputs = normaliseInputs(raw);
+  const { kind } = outfitOf(inputs);
+  return ((MACHINE_KITS[kind] ?? 0) + armourPrice(inputs, ERA_PRICES[eraOf(inputs)])) * buyingPower(inputs);
+}

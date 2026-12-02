@@ -69,6 +69,7 @@ import { installMenuBackdrop } from './menubackdrop.js';
 import { largeBattleOf, tableOn } from './tableduel.js';
 import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
+import { openArmourRoster } from './armourrosterview.js';
 import { sheetPortrait } from './portraits.js';
 import { withInfo } from './infopop.js';
 import { addIcon, dramaCamera, momentFor, momentPlaying, resetDrama, startMoment, timeScale, updateIcons } from './drama.js';
@@ -3541,7 +3542,21 @@ function buildCornerForm(corner) {
   // The set worn: its picture and name, its description and stats in a pop-up (filled by fillCornerForm).
   const card = document.createElement('div');
   card.className = 'set-slot';
-  outfit.append(card);
+  // The armour roster as a picker (armourrosterview.js): a set tapped there is put on through the set choice, as if picked in it.
+  const browse = document.createElement('button');
+  browse.type = 'button';
+  browse.className = 'browse-armour';
+  browse.dataset.i18n = 'roster.armour.browse';
+  browse.textContent = t('roster.armour.browse');
+  browse.addEventListener('click', () => {
+    const select = outfit.querySelector('[data-outfit="set"]');
+    openArmourRoster({
+      portrait: (kind, key) => portrait(`set:${kind}/${key}`, setModel(kind, key)),
+      chosen: select.value,
+      onPick: (entry) => { select.value = entry.id; select.dispatchEvent(new Event('change')); },
+    });
+  });
+  outfit.append(card, browse);
   form.querySelector('.copy').addEventListener('click', async () => {
     const code = btoa(unescape(encodeURIComponent(JSON.stringify(fighterFile(current(corner))))));
     const box = form.querySelector('.code');

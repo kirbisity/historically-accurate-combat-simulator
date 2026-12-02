@@ -2874,3 +2874,25 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
   .sb-you { margin-right: 4px; }
   .sb-enemy { margin-left: 4px; }
 }
+
+/* ---- The roster pages (rosterview.js: armour now, weapons and units to come): over any screen, one scroll of its own; filters
+   on top, the entries as compact cards in a grid, an entry's full card in the info pop-up. ---- */
+.screen.roster-screen { position: fixed; z-index: 35; align-content: start; overscroll-behavior: contain; background: rgba(var(--pit), 0.96); }
+.roster-body { justify-items: stretch; gap: 10px; }
+.roster-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.roster-filter { display: grid; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0; }
+.roster-filter select { max-width: 100%; min-height: 40px; }
+.roster-count { margin-left: auto; font: 12px var(--mono); color: var(--muted); align-self: center; }
+.roster-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; min-width: 0; }
+.roster-entry { display: block; width: 100%; min-width: 0; padding: 0; text-align: left; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.roster-entry .set-card { height: 100%; grid-template-columns: 64px minmax(0, 1fr); }
+.roster-entry .set-portrait { width: 64px; }
+.roster-entry.on .set-card { border-color: var(--gold); }
+.roster-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; font: 11px var(--mono); color: var(--muted); }
+.roster-meta span:first-child { color: var(--gold); }
+.roster-price { font-weight: 600; color: var(--fg); }
+.roster-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); line-height: 1.35; }
+.roster-empty { color: var(--muted); text-align: center; }
+.browse-armour { justify-self: start; min-height: 40px; }
+.outfit .browse-armour { grid-column: 1 / -1; }
+@media (max-width: 520px) { .roster-count { margin-left: 0; flex-basis: 100%; } .roster-filter { flex: 1 1 140px; } .roster-filter select { width: 100%; } }

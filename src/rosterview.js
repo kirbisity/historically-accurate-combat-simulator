@@ -1,0 +1,91 @@
+// The in-game roster page: a list of entries (armour sets, and later weapons and units), each a small card, with filters over
+// it and an entry's full details in a pop-up (infopop.js). Opened over whatever screen is up (the home screen's bottom links,
+// the builder), it is its own single scroll; Back or Escape closes it. In picker mode (`onPick`) a tap picks the entry and
+// closes the page; otherwise a tap opens its details.
+//
+// A roster is data handed in, so one page serves every roster:
+//   openRoster({
+//     title, lede,                            the page's heading and the line under it (already in the language in force)
+//     entries: [{ id, filters: { key: value } , ... }],   anything else on an entry is the roster's own
+//     filters: [{ key, label, options: [[value, label], ...] }],   a select per filter, 'all' first; entries match on entry.filters[key]
+//     tile(entry) -> Element,                 the entry's card in the list (a button is made round it)
+//     detail(entry) -> Element,               its full card, for the pop-up
+//     detailLabel(entry) -> string,           the pop-up's accessible name (optional)
+//     chosen,                                 the id now worn or held (marked; picker mode scrolls to it)
+//     onPick(entry),                          picker mode: called with the entry tapped, then the page closes
+//     onClose(),                              called when the page closes, however it is closed
+//   }) -> close
+
+import { t } from './i18n.js';
+import { openInfoPop, withInfo } from './infopop.js';
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((child) => child !== null && child !== undefined));
+  return node;
+};
+
+/** The entries that pass every filter (`picked`: { key: value }, 'all' passing everything). */
+export function filterEntries(entries, picked) {
+  return entries.filter((entry) => Object.entries(picked).every(([key, value]) => value === 'all' || entry.filters?.[key] === value));
+}
+
+let openPage = null;
+
+/** Open a roster page (see the head of this file); returns the function that closes it. */
+export function openRoster({ title, lede = '', entries, filters = [], tile, detail, detailLabel = null, chosen = null, onPick = null, onClose = null }) {
+  openPage?.();
+  const picked = Object.fromEntries(filters.map((filter) => [filter.key, 'all']));
+  const root = el('div', { className: `screen roster-screen${onPick ? ' picking' : ''}`, role: 'dialog', ariaModal: 'true', ariaLabel: title });
+  const close = () => {
+    if (openPage !== close) return;
+    openPage = null;
+    window.removeEventListener('keydown', onKey, true);
+    root.remove();
+    onClose?.();
+  };
+  // Escape closes the page, unless a pop-up over it takes the key first (infopop.js listens in the capture phase too, and later).
+  const onKey = (press) => {
+    if (press.key !== 'Escape' || document.querySelector('.info-pop')) return;
+    press.preventDefault();
+    press.stopImmediatePropagation();
+    close();
+  };
+  const head = el('header', { className: 'screen-head' },
+    el('button', { className: 'back', type: 'button', textContent: t('common.back'), onclick: close }),
+    el('div', { className: 'titles' }, el('h1', { textContent: title }), lede ? el('p', { className: 'lede', textContent: lede }) : null));
+  const count = el('span', { className: 'roster-count' });
+  const list = el('div', { className: 'roster-list' });
+  const bar = el('div', { className: 'roster-filters' }, ...filters.map((filter) => {
+    const select = el('select', { ariaLabel: filter.label },
+      el('option', { value: 'all', textContent: t('roster.all', { what: filter.label }) }),
+      ...filter.options.map(([value, label]) => el('option', { value, textContent: label })));
+    select.onchange = () => { picked[filter.key] = select.value; fill(); };
+    return el('label', { className: 'roster-filter' }, el('span', { textContent: filter.label }), select);
+  }), count);
+  const open = (entry) => openInfoPop(detail(entry), { label: detailLabel?.(entry) ?? t('cards.details') });
+  function fill() {
+    const shown = filterEntries(entries, picked);
+    count.textContent = t('roster.count', { n: shown.length });
+    list.replaceChildren(...shown.map((entry) => {
+      const button = el('button', { type: 'button', className: `roster-entry${entry.id === chosen ? ' on' : ''}` }, tile(entry));
+      button.dataset.id = entry.id;
+      button.onclick = () => {
+        if (!onPick) return open(entry);
+        onPick(entry);
+        close();
+      };
+      // Picking: the details behind the info button; browsing: the tap itself opens them.
+      return onPick ? withInfo(button, () => detail(entry), detailLabel?.(entry)) : button;
+    }));
+    if (!shown.length) list.append(el('p', { className: 'roster-empty', textContent: t('roster.none') }));
+  }
+  fill();
+  root.append(head, el('div', { className: 'screen-body roster-body' }, bar, list));
+  window.addEventListener('keydown', onKey, true);
+  document.body.append(root);
+  openPage = close;
+  if (chosen) list.querySelector(`[data-id="${CSS.escape(chosen)}"]`)?.scrollIntoView({ block: 'center' });
+  root.querySelector('.back').focus({ preventScroll: true });
+  return close;
+}

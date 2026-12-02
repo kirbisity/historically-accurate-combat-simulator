@@ -10,6 +10,7 @@ import { randomCharacter } from './cast.js';
 import { STYLE_KEYS, STYLES } from './moves.js';
 import { CLOTH_COLORS, FACTION_KEYS, FACTIONS, factionOf, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, helmChoices, helmSlotOf, outfitOf, outfitSets, OUTFITS, pickableSets, randomColors, setCard, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
+import { openArmourRoster } from './armourrosterview.js';
 import { openInfoPop, withInfo } from './infopop.js';
 import { originOf, REGION_ORIGINS, regionName, regionTone, setShade, settleOrigin, skinShadeOf, toneSpan } from './faceregions.js';
 import { photoFaceRegions } from './photoface.js';
@@ -172,6 +173,8 @@ export function installMenus(game) {
         el('button', { className: 'replay-intro', type: 'button', icon: 'target', textContent: t('menu.home.tutorial'), onclick: () => { close(); game.tutorial(); } }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'banner', textContent: t('menu.home.battleTutorial'), onclick: () => { close(); game.battleTutorial(); } }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'flask', textContent: t('menu.home.sandbox.title'), title: t('menu.home.sandbox.text'), onclick: () => { close(); game.sandbox(); } }),
+        // The rosters (rosterview.js): every armour set, its story, stats and price.
+        el('button', { className: 'replay-intro', type: 'button', icon: 'shield', textContent: t('roster.armour.title'), onclick: () => openArmourRoster({ portrait: game.setPortrait }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'cog', textContent: t('menu.home.settings'), onclick: settings })));
     show('home');
   }
@@ -1104,6 +1107,8 @@ export function installMenus(game) {
       wornTile.onclick = wornPick.openInfo;
       content.append(
         wornPick,
+        // The armour roster as a picker (armourrosterview.js): a set tapped there is put on as one tapped below.
+        el('button', { className: 'browse-armour', type: 'button', textContent: t('roster.armour.browse'), onclick: () => openArmourRoster({ portrait: game.setPortrait, chosen: `${worn.kind}/${worn.set}`, onPick: (entry) => pickSet(entry.kind, entry.key) }) }),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.helmet') }), helmPicker()),
         // How armour's protection is worked out (assets/armour.html, made by tools/armour-page.mjs), in the language in force.
         el('a', { className: 'armour-how', href: `assets/armour.html#${getLang() === 'zh' ? 'zh' : 'en'}`, target: '_blank', rel: 'noopener', textContent: t('wizard.armourHow') }),
