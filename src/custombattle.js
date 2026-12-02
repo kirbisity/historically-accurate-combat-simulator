@@ -16,7 +16,7 @@ import { cardsOf } from './roster.js';
 import { variedMan } from './cast.js';
 import { drawUp, intoZone, MUSTER, zoneOf } from './muster.js';
 import { armyCost } from './armycost.js';
-import { applyUnitEdit, manUnitKeyOf } from './unitedit.js';
+import { applyUnitEdit, fedRange, manUnitKeyOf } from './unitedit.js';
 import { OUTFITS } from './outfits.js';
 import { seededRandom } from './physics.js';
 import { armyPlaces, entryRanks, FACTION_ARMIES, randomArmy, rankMan, rankUnitId } from './randomarmy.js';
@@ -344,13 +344,13 @@ export function customCounts(side) {
 }
 
 const isPlainInputs = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && typeof value.style === 'string';
-const unitShare = (value) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : undefined);
+const unitShare = (value, [least, most] = [0, 1]) => (Number.isFinite(value) ? Math.max(least, Math.min(most, value)) : undefined);
 
-/** A side's unit edits kept to what the editor can set (unitedit.js): fed and women 0..1, armour a kit that exists. */
+/** A side's unit edits kept to what the editor can set (unitedit.js): fed in fedRange, women 0..1, armour a kit that exists. */
 function settledEdits(edits) {
   const kept = {};
   for (const [unit, edit] of Object.entries(edits && typeof edits === 'object' ? edits : {})) {
-    const fed = unitShare(edit?.fed);
+    const fed = unitShare(edit?.fed, fedRange());
     const women = unitShare(edit?.women);
     const armour = OUTFITS[edit?.armour?.kind] && typeof edit.armour.key === 'string' ? { kind: edit.armour.kind, key: edit.armour.key } : undefined;
     const one = { ...(fed !== undefined ? { fed } : {}), ...(armour ? { armour } : {}), ...(women !== undefined ? { women } : {}) };
