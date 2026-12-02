@@ -42,7 +42,10 @@ export const CHINA_FINISHES = {
   steel: { label: 'Raw steel', colour: '#c5c6c7', metalness: 0.85, roughness: 0.38 },
   dark: { label: 'Blackened steel', colour: '#3c3e42', accent: '#b4b9c0', metalness: 0.7, roughness: 0.42 },
   iron: { label: 'Plain iron', colour: '#6c6862', metalness: 0.6, roughness: 0.6 },
-  red: { label: 'Vermilion lacquer, 勇 in gold', colour: '#b51f1a', metalness: 0.08, roughness: 0.42, glyph: '#ecd28c' },
+  // (Red paint over steel, not a plastic lacquer: some of the steel's sheen through the paint and the bare steel showing
+  // where it has worn at the brim's edge, the foot and in chips (`wear`, chinahelmview.js); was metalness 0.08,
+  // roughness 0.42; the user's call, 2026-12-02.)
+  red: { label: 'Red painted steel, 勇 in gold', colour: '#ac221b', metalness: 0.42, roughness: 0.34, glyph: '#ecd28c', wear: { steel: '#9a9da1', metalness: 0.9, roughness: 0.32 } },
   hanIron: { label: 'Dark iron, red lacing', colour: '#8a837a', accent: '#a09a90', metalness: 0.5, roughness: 0.45, lace: '#a1282a' },
   // The banners' helmets (QING_HELMS): the rank and file's iron (or leather) bowl lacquered black, its band and
   // visor gilt (`accent`); the Bayara's polished steel under gilt openwork (`gilt` the tube's and the finial's).
@@ -92,8 +95,11 @@ export const MING_HELMS = {
   yongBell: {
     label: 'Vermilion 勇 helmet', zh: '朱红油贴金勇字直檐盔', period: 'Ming, 15th-16th c.', finish: 'red',
     note: 'A smooth bell lacquered vermilion, 勇 ("brave") in gold on the front, a straight wide brim, a short red tube with the red horsehair tuft, red chin cords; the arsenals\' 朱红油贴金勇字直檐铁盔, the Prince of Liang\'s helmet, the user\'s photo 4.',
-    profile: CHINA_BELL, ellipse: [1.17, 0.97], gap: 0.13,
-    brim: { reach: 0.6, fall: 0.05, lip: 0.03 },
+    // (Narrower, closer to the head as the pointed helmet sits: its own bell, drawn in from lower down, the foot a little
+    // tighter and the brim less wide; was CHINA_BELL, ellipse [1.17, 0.97], brim 0.6 out, 0.05 fall; the user's call, 2026-12-02.)
+    profile: [[0.16, 1], [0.4, 0.99], [0.7, 0.94], [1.0, 0.84], [1.25, 0.7], [1.46, 0.54], [1.62, 0.38], [1.75, 0.22], [1.83, 0.1]],
+    ellipse: [1.15, 0.93], gap: 0.13,
+    brim: { reach: 0.42, fall: 0.09, lip: 0.03 },
     plates: 0, glyph: '勇',
     finial: { kind: 'tube', r: 0.075, h: 0.4 },
     plume: 'redTuft', cords: true,

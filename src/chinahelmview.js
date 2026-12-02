@@ -386,16 +386,71 @@ function chinaDesignSheet(key, design, finishName, lace) {
   c.fillRect(0, height - height * BRIM_V * 0.2, width, height * BRIM_V * 0.2);
   h.fillStyle = '#808080';
   h.fillRect(0, brimTop, width, height - brimTop);
+  const orm = finish.wear ? chinaWear(c, finish, { width, height, brimTop, footY: yOf(foot), random }) : null;
   const map = new THREE.CanvasTexture(p.colour);
   map.encoding = THREE.sRGBEncoding;
   const normalMap = new THREE.CanvasTexture(chinaNormalCanvas(p.relief, 3));
-  for (const texture of [map, normalMap]) {
+  const ormMap = orm && new THREE.CanvasTexture(orm);
+  for (const texture of [map, normalMap, ormMap].filter(Boolean)) {
     texture.wrapS = THREE.RepeatWrapping;
     texture.anisotropy = 4;
   }
-  const sheet = { map, normalMap, glyphFont: design.glyph && finish.glyph ? chinaHasCjkFont(CHINA_GLYPH_FONT) : null, canvas: p.colour };
+  const sheet = { map, normalMap, ormMap, glyphFont: design.glyph && finish.glyph ? chinaHasCjkFont(CHINA_GLYPH_FONT) : null, canvas: p.colour };
   chinaSheets.set(id, sheet);
   return sheet;
+}
+
+/**
+ * Painted steel worn through (a finish's `wear`): the bare steel showing at the brim's edge, along the foot and in chips
+ * over the bowl, drawn on the colour sheet `c`; and a small roughness (green) and metalness (blue) sheet, the paint's and
+ * the bare steel's, a quarter the colour sheet's size.
+ */
+function chinaWear(c, finish, { width, height, brimTop, footY, random }) {
+  const { wear } = finish;
+  const orm = Object.assign(document.createElement('canvas'), { width: width / 4, height: height / 4 });
+  const o = orm.getContext('2d');
+  const ormOf = (rough, metal) => `rgb(0,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
+  o.fillStyle = ormOf(finish.roughness, finish.metalness);
+  o.fillRect(0, 0, orm.width, orm.height);
+  o.scale(0.25, 0.25);
+  const bare = ormOf(wear.roughness, wear.metalness);
+  // A worn patch: a few overlapping blobs round (x, y), `w` by `h` across, the paint's edge a little darker round it.
+  const patch = (x, y, w, h, alpha = 1) => {
+    for (const shift of [-width, 0, width]) {
+      for (let k = 0; k < 3; k += 1) {
+        const bx = x + shift + (random() - 0.5) * w * 0.6;
+        const by = y + (random() - 0.5) * h * 0.6;
+        const rx = w * (0.25 + random() * 0.3);
+        const ry = h * (0.25 + random() * 0.3);
+        c.globalAlpha = 0.35 * alpha;
+        c.fillStyle = '#4a0e0b';
+        c.beginPath();
+        c.ellipse(bx, by, rx * 1.25, ry * 1.25, 0, 0, CHINA_TURN);
+        c.fill();
+        c.globalAlpha = alpha;
+        c.fillStyle = wear.steel;
+        c.beginPath();
+        c.ellipse(bx, by, rx, ry, 0, 0, CHINA_TURN);
+        c.fill();
+        o.globalAlpha = alpha;
+        o.fillStyle = bare;
+        o.beginPath();
+        o.ellipse(bx, by, rx, ry, 0, 0, CHINA_TURN);
+        o.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    o.globalAlpha = 1;
+  };
+  // The brim's turned edge (the brim's strip runs from the foot at the sheet's bottom to the edge at its top), rubbed
+  // through in places along it.
+  const edge = (height - brimTop) * 0.18;
+  for (let x = 0; x < width; x += 9) if (random() < 0.7) patch(x, brimTop + edge * (0.3 + random() * 0.5), 8 + random() * 16, edge * (0.5 + random() * 0.6), 0.4 + random() * 0.5);
+  // The bowl's foot, over the brim: a broken line of wear.
+  for (let x = 0; x < width; x += 22) if (random() < 0.35) patch(x, footY - 2 - random() * 3, 6 + random() * 12, 2 + random() * 3, 0.35 + random() * 0.35);
+  // A few chips over the bowl, most low down where it is knocked.
+  for (let i = 0; i < 26; i += 1) patch(random() * width, footY * (1 - 0.8 * random() ** 2), 2 + random() * 4, 1.5 + random() * 3, 0.45 + random() * 0.4);
+  return orm;
 }
 
 /** A grid (chinahelms.js) as a mesh, scaled to the head radius `r`. */
@@ -414,6 +469,8 @@ function chinaFinish(steel, finish, sheet) {
   material.color = new THREE.Color(sheet ? 0xffffff : finish.colour);
   Object.assign(material, { vertexColors: false, metalness: finish.metalness, roughness: finish.roughness, side: THREE.DoubleSide });
   if (sheet) Object.assign(material, { map: sheet.map, normalMap: sheet.normalMap });
+  // The paint's and the bare steel's roughness and metalness from the sheet (chinaWear), at full scale.
+  if (sheet?.ormMap) Object.assign(material, { roughnessMap: sheet.ormMap, metalnessMap: sheet.ormMap, roughness: 1, metalness: 1 });
   // In a crowd (crowdview.js bakePieces): the finish's own colour, without its sheet.
   material.userData = { ...material.userData, crowdColor: new THREE.Color(finish.colour).getHex() };
   material.needsUpdate = true;
