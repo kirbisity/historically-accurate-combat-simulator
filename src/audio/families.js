@@ -2,7 +2,7 @@
 // each with its family's parameters (its level at 1 m among them), its distance and direction from the ear, its level there, and
 // whether the 10-20 m rule keeps it. (Where a recorded take fits an event, sfx/sampled.js plays it instead of, or beside, the family.) Pure (the parameters need no context): Node tests and the timing tool run it.
 
-import { earDirection, isMapWide, levelAtEar, limitPerTick, thinningKeeps } from './ear.js';
+import { circleDistance, earDirection, isMapWide, levelAtEar, levelHeard, limitPerTick, thinningKeeps } from './ear.js';
 import { clashParams, playClash } from './sfx/clash.js';
 import { clatterParams, fallParams, playClatter, playFall } from './sfx/fall.js';
 import { horseParams, playHorse } from './sfx/horse.js';
@@ -57,23 +57,33 @@ function voiceFamilyParams(event) {
 }
 
 /**
- * One tick's events as candidates for voices: { event, family, params, distance, azimuth, elevation, atEar, mapWide }, those the
- * circle and the 10-20 m rule keep, limited per kind. Thunder is heard at its own distance (the bolt is far over the sea; the event's
- * point is only where to pan it).
+ * One tick's events as candidates for voices: { event, family, params, distance, reach, azimuth, elevation, atEar, mapWide }, those the
+ * circle and the 10-20 m rule keep, limited per kind. `distance` and the direction are the listener's (what the sound is like: its
+ * level `atEar`, its dulling, its tail), `reach` the distance from the circle's centre (whether it is kept: the thinning judges the level
+ * there, as the circle always has, so watching from far back keeps the same sounds as from close in). Thunder is heard at its own
+ * distance (the bolt is far over the sea; the event's point is only where to pan it).
  */
 export function soundCandidates(events, listener) {
   const out = [];
+  // (An event with no point is at the circle's centre: the head, or the focus watched.)
+  const centre = listener.circle ?? listener;
   for (const event of mergeVoices(events)) {
     const family = SOUND_FAMILIES[event.type];
     if (!family || family.silent) continue;
     const mapWide = isMapWide(event);
-    const direction = earDirection(listener, event.x ?? listener.x, event.y ?? listener.y, event.z ?? listener.z, { distance: 0, azimuth: 0, elevation: 0 });
-    const distance = event.type === 'thunder' ? Math.max(direction.distance, event.distance ?? 2000) : direction.distance;
+    const x = event.x ?? centre.x;
+    const y = event.y ?? centre.y;
+    const z = event.z ?? centre.z;
+    const direction = earDirection(listener, x, y, z, { distance: 0, azimuth: 0, elevation: 0 });
+    const far = event.type === 'thunder' ? (event.distance ?? 2000) : 0;
+    const distance = Math.max(direction.distance, far);
+    const reach = Math.max(circleDistance(listener, x, y, z), far);
     const params = family.params(event);
     if (params.level === -Infinity) continue;
-    const atEar = levelAtEar(params.level + (family.boost ?? 0), distance, mapWide);
-    if (!thinningKeeps(atEar, distance, mapWide)) continue;
-    out.push({ event, family, params, distance, azimuth: direction.azimuth, elevation: direction.elevation, atEar, mapWide });
+    const level = params.level + (family.boost ?? 0);
+    if (!thinningKeeps(levelAtEar(level, reach, mapWide), reach, mapWide)) continue;
+    const atEar = levelHeard(listener, level, distance, reach, mapWide);
+    out.push({ event, family, params, distance, reach, azimuth: direction.azimuth, elevation: direction.elevation, atEar, mapWide });
   }
   return limitPerTick(out);
 }

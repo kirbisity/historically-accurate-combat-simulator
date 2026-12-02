@@ -13,12 +13,18 @@
 //     path (343 m/s × RT), the highs dying first.
 //   - A passage with near walls on both sides and nothing at its ends flutters: a slap between the walls (2 w / 343 s).
 //
-// So an open field is nearly dry, a room short, the Dunnottar drains long and wet, without a word of any of them written into the stage.
-// The result is eased over half a second (no jump at a doorway). The reverb itself is a convolver of generated decaying noise, three
-// lengths cached and cross-faded, with a feedback delay for the flutter.
+// So a room is short, the Dunnottar drains long and wet, without a word of any of them written into the stage. The result is eased over
+// half a second (no jump at a doorway). The reverb itself is a convolver of generated decaying noise, three lengths cached and
+// cross-faded, with a feedback delay for the flutter.
+//
+// The open air is not dry (the user's call, 2026-12-02): a sound far off comes with what the ground, the grass, the woods and the
+// slopes round about scatter back, a long low wash, and an echo off a tree line, so that it sounds faint, dull and dragged out. That is
+// the open-air tail (createOpenAirTail): one long dark convolver and one sparse echo, shared by every voice (a fixed cost, none a voice),
+// each voice sending it its share by its distance (ear.js tailShare). Where the room's own reverb already carries a voice (a room, a
+// drain), the tail takes only what is left over the room's send (openAirSend), so the two are never both at full.
 
 import { sweepReach } from '../physics/terrain.js';
-import { airCutoff } from './ear.js';
+import { OPEN_AIR_SOUND, airCutoff, tailShare } from './ear.js';
 
 /** The probe's numbers. */
 export const PROBE = {
@@ -173,17 +179,28 @@ export function reverbSend(room, distance) {
   return room.wet * Math.min(1, ratio);
 }
 
+/**
+ * How much of a sound at `distance` m goes to the open-air tail (0..1): its share by distance (ear.js tailShare), less what the room's
+ * reverb already takes (reverbSend). Together the two sends are the larger of the two: in a closed room its reverb, in the open the tail.
+ */
+export function openAirSend(room, distance) {
+  return Math.max(0, tailShare(distance) - reverbSend(room, distance));
+}
+
 // ---- The reverb itself -----------------------------------------------------------------------------------------------------------------
 
 /** The impulse lengths cached (s): a short room, a hall, a long drain. */
 export const REVERB_LENGTHS = [0.5, 1.6, 4.5];
 
-/** A decaying stereo noise impulse of `seconds` (to -60 dB), darker as it goes (the air on its path). */
-function reverbImpulse(ctx, seconds) {
+/**
+ * A decaying stereo noise impulse of `seconds` (to -60 dB), darker as it goes (the air on its path); `attack` (s): a swell in at the
+ * start (the scattered field arriving from all round), none for a room's; `channels` 1 for a mono one (half the convolving).
+ */
+function reverbImpulse(ctx, seconds, attack = 0, channels = 2) {
   const rate = ctx.sampleRate;
   const length = Math.floor(rate * seconds);
-  const buffer = ctx.createBuffer(2, length, rate);
-  for (let channel = 0; channel < 2; channel += 1) {
+  const buffer = ctx.createBuffer(channels, length, rate);
+  for (let channel = 0; channel < channels; channel += 1) {
     const data = buffer.getChannelData(channel);
     let y = 0;
     let energy = 0;
@@ -192,7 +209,7 @@ function reverbImpulse(ctx, seconds) {
       const cutoff = airCutoff(343 * t + 1);
       const k = 1 - Math.exp((-2 * Math.PI * cutoff) / rate);
       y += k * ((Math.random() * 2 - 1) - y);
-      data[index] = y * Math.exp((-6.9 * t) / seconds);
+      data[index] = y * Math.exp((-6.9 * t) / seconds) * (attack > 0 ? 1 - Math.exp(-t / attack) : 1);
       energy += data[index] * data[index];
     }
     // The same energy for each length: a longer tail is longer, not louder.
@@ -249,6 +266,42 @@ export function createReverb(ctx, input, output) {
       flutterOut.gain.setTargetAtTime(room.flutter.feedback > 0.01 ? 0.5 : 0, when, glide);
     },
   };
+}
+
+/**
+ * The open-air tail, from `input` (every voice's send by its distance: openAirSend) to `output`: one long convolver of OPEN_AIR_SOUND.seconds,
+ * swelling in and darker as it goes, through a low-pass at OPEN_AIR_SOUND.cutoff; and beside it one echo, a delay of OPEN_AIR_SOUND.echo fed back
+ * once or twice through a low-pass. Two nodes of cost for the whole mix, whatever the number of voices. `mono`: one channel of
+ * impulse, half the convolving (a phone: the wash comes from the middle, the voices themselves are still panned).
+ */
+export function createOpenAirTail(ctx, input, output, { mono = false } = {}) {
+  const convolver = ctx.createConvolver();
+  convolver.buffer = reverbImpulse(ctx, OPEN_AIR_SOUND.seconds, OPEN_AIR_SOUND.attack, mono ? 1 : 2);
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = OPEN_AIR_SOUND.cutoff;
+  const wash = ctx.createGain();
+  wash.gain.value = OPEN_AIR_SOUND.level;
+  input.connect(convolver);
+  convolver.connect(tone);
+  tone.connect(wash);
+  wash.connect(output);
+  const echo = ctx.createDelay(1);
+  echo.delayTime.value = OPEN_AIR_SOUND.echo;
+  const echoTone = ctx.createBiquadFilter();
+  echoTone.type = 'lowpass';
+  echoTone.frequency.value = OPEN_AIR_SOUND.echoCutoff;
+  const feedback = ctx.createGain();
+  feedback.gain.value = OPEN_AIR_SOUND.echoFeedback;
+  const echoOut = ctx.createGain();
+  echoOut.gain.value = OPEN_AIR_SOUND.echoLevel;
+  input.connect(echo);
+  echo.connect(echoTone);
+  echoTone.connect(feedback);
+  feedback.connect(echo);
+  echoTone.connect(echoOut);
+  echoOut.connect(output);
+  return { convolver, wash, echoOut };
 }
 
 /** The cross-fade of the cached lengths for an RT60 (in the logarithm of the time, between the two lengths round it): sums to 1. */

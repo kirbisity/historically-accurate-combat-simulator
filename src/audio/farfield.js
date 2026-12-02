@@ -1,12 +1,14 @@
 // The far field: beyond the ear's circle men are not heard one by one but counted. One pass over the fighters puts each man past 20 m
-// into one of 8 sectors of 45° round the ear (by the camera: sector 0 dead ahead on the screen, 2 to the right, 4 behind, 6 to the
-// left), adding his shouting's energy and, if he is fighting (a blow under way, a body in contact), his share of the clash of
-// weapons, each by the inverse square of his distance: many men far off add up as incoherent sources do, in energy. Each sector's two
+// from the circle's centre (the same circle the sound log keeps: no man is both a voice and in the din) into one of 8 sectors of 45°
+// round the listener (by the camera: sector 0 dead ahead on the screen, 2 to the right, 4 behind, 6 to the left), adding his
+// shouting's energy and, if he is fighting (a blow under way, a body in contact), his share of the clash of weapons, each by the
+// square of the ear's gain at his distance from the listener (ear.js heardGain: the inverse square, with the makeup when watching from
+// the camera, and never nearer than the circle's edge): many men far off add up as incoherent sources do, in energy. Each sector's two
 // levels drive a looped din panned to it (a bed of shouting, a bed of clashing), eased so that the roar swells and falls rather than
 // jumps. Cheap for hundreds: no allocation, a few multiplications a man.
 
 import { P } from '../body.js';
-import { EAR } from './ear.js';
+import { EAR, heardGain } from './ear.js';
 import { gainOfLevel, sfxBuffer, sfxRandom, writeGrains, lowpassInPlace } from './synth.js';
 import { loopRms } from './samples.js';
 
@@ -35,8 +37,9 @@ export const sectorAzimuth = (sector, count = FAR_FIELD.sectors) => {
 };
 
 /**
- * Count the fighters past `radius` (the ear's) into the sectors round `listener` (ear.js): one pass, written into `sectors`.
- * A man out of the fight or dormant (a stage's section asleep) is silent.
+ * Count the fighters past `radius` from the circle's centre (`listener.circle`, ear.js) into the sectors round `listener`: one pass,
+ * written into `sectors` (`nearest`: each sector's nearest man's distance from the listener). A man out of the fight or dormant (a
+ * stage's section asleep) is silent.
  */
 export function countSectors(fighters, listener, sectors, radius = EAR.radius) {
   const n = sectors.men.length;
@@ -57,23 +60,29 @@ export function countSectors(fighters, listener, sectors, radius = EAR.radius) {
   const fighting = 10 ** (FAR_FIELD.shoutFighting / 10);
   const clash = 10 ** (FAR_FIELD.clash / 10);
   const r2 = radius * radius;
+  const centre = listener.circle ?? listener;
+  const makeup = listener.makeup ?? 1;
   for (let index = 0; index < fighters.length; index += 1) {
     const fighter = fighters[index];
     if (fighter.dormant || fighter.state === 'out') continue;
+    const cx = fighter.x[pelvis] - centre.x;
+    const cz = fighter.x[pelvis + 2] - centre.z;
+    if (cx * cx + cz * cz <= r2) continue;
     const dx = fighter.x[pelvis] - listener.x;
+    const dy = fighter.x[pelvis + 1] - listener.y;
     const dz = fighter.x[pelvis + 2] - listener.z;
-    const d2 = dx * dx + dz * dz;
-    if (d2 <= r2) continue;
     const front = (dx * fx + dz * fz) / fl;
     const right = (dx * rx + dz * rz) / rl;
     const sector = sectorOf(Math.atan2(right, front), n);
     const engaged = fighter.punch || fighter.contacts?.size > 0;
     sectors.men[sector] += 1;
     if (engaged) sectors.fighting[sector] += 1;
-    const d = Math.sqrt(d2);
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d < sectors.nearest[sector]) sectors.nearest[sector] = d;
-    sectors.shout[sector] += (engaged ? fighting : idle) / d2;
-    if (engaged) sectors.clash[sector] += clash / d2;
+    const gain = heardGain(Math.max(radius, d), makeup, false);
+    const g2 = gain * gain;
+    sectors.shout[sector] += (engaged ? fighting : idle) * g2;
+    if (engaged) sectors.clash[sector] += clash * g2;
   }
   return sectors;
 }
