@@ -1,7 +1,8 @@
 // What a battle came to, side by side: for each side its men, how many were
-// killed (the knocked cold among them: on a battlefield a man left senseless
-// is finished where he lies), wounded, broke, crawled away, fled the field, came
-// back, and were still standing at the end. Read from the world as the
+// killed, wounded (the knocked cold and the disabled lying on the field among
+// them: down, but alive), taken (gave themselves up and were spared: ai.js
+// AI.yield), broke, crawled away, fled the field, came back, and were still
+// standing at the end. Read from the world as the
 // battle left it and from its events, so the end-of-battle summary on the
 // page and the level tool (tools/levels.js), which fights the same battles
 // headless over many seeds, count the same way and always agree.
@@ -38,7 +39,7 @@ export function stillStanding(fighter) {
   return inFight(fighter) && !fighter.panicked;
 }
 
-/** Down on the field and not off it: knocked cold, or past going on (killed, as far as a battle goes). */
+/** Down on the field and not off it: knocked cold, or past going on (dead, or out of the fight alive: wounded). */
 export const lyingDown = (fighter) => fighter.state === 'out' && !fighter.fled;
 
 /**
@@ -52,6 +53,9 @@ export function noteFinisher(finisher, event, fighters) {
   finisher.set(event.fighter, fighters[event.attacker] && event.attacker !== event.fighter ? event.attacker : null);
 }
 
+/** Taken: gave himself up, was spared, and is still on the field at the end (ai.js AI.yield, AI.quarter): a prisoner. */
+export const taken = (fighter) => Boolean(fighter.yielded && fighter.spared && !fighter.fled);
+
 /** Wounded: lived, and hurt past WOUNDED_AT, or a bone broken or a limb lost. */
 export function wounded(fighter) {
   return Math.max(hurtShare(fighter), legShare(fighter)) >= WOUNDED_AT || (fighter.broken?.size ?? 0) > 0 || (fighter.severed?.length ?? 0) > 0;
@@ -60,8 +64,9 @@ export function wounded(fighter) {
 /**
  * Each side's tally at the end of a battle: { red, blue }, each
  * - men: how many it had;
- * - killed: dead (DEATHS, or beheaded), or down on the field at the end (knocked cold, or past going on: counted with the dead);
- * - wounded: alive and wounded (wounded()), wherever he is: still up, down, or gone;
+ * - killed: dead (DEATHS, or beheaded);
+ * - wounded: alive and not taken, and down on the field at the end (knocked cold, disabled) or wounded (wounded()), wherever he is;
+ * - taken: alive, yielded and spared, still on the field (taken());
  * - down: on the ground at the end and still on the field (the dead too: the level tool's figure);
  * - broke: broke at some point (a 'panic' event);
  * - crawled: went down on his knees to crawl away as his side broke (the rout's crawl);
@@ -84,8 +89,9 @@ export function battleTally(world) {
     const down = lyingDown;
     tally[corner] = {
       men: men.length,
-      killed: count((fighter) => killed.has(fighter.id) || down(fighter)),
-      wounded: count((fighter) => !killed.has(fighter.id) && !down(fighter) && wounded(fighter)),
+      killed: count((fighter) => killed.has(fighter.id)),
+      wounded: count((fighter) => !killed.has(fighter.id) && !taken(fighter) && (down(fighter) || wounded(fighter))),
+      taken: count((fighter) => !killed.has(fighter.id) && taken(fighter)),
       down: count(down),
       broke: count((fighter) => broke.has(fighter.id)),
       crawled: count((fighter) => crawled.has(fighter.id)),
@@ -113,6 +119,7 @@ export const TALLY_ROWS = [
   ['men', 'Men'],
   ['killed', 'Killed'],
   ['wounded', 'Wounded'],
+  ['taken', 'Taken'],
   ['crawled', 'Crawled away'],
   ['fled', 'Fled the field'],
   ['rallied', 'Rallied'],
