@@ -22,6 +22,7 @@ const VARIANTS = {
   europeanSoldier: [['hidalgo'], ['pikeman']], pikeman: [['swiss'], ['landsknecht']], hospitaller: [['longsword', 'knight'], ['longsword', 'sergeant']],
   ottomanSoldier: [['yatagan', 'janissary'], ['matchlock', 'azap']], englishArcher: [[]],
   crusader: [['templar', 'brother'], ['spear', 'foot']], thirtyMan: [['longsword', 'breton'], ['longsword', 'english']],
+  edoSamurai: [['katana', 'ako'], ['katana', 'retainer'], ['katana', 'satsuma']],
 };
 const NOT_SOLDIERS = new Set(['CAST', 'GLADIATORS', 'weightOf', 'redress', 'varyCharacter', 'drilledSoldier', 'randomBoxer', 'randomGladiator', 'randomCharacter']);
 

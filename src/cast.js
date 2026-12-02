@@ -452,6 +452,55 @@ export function soheiMonk(random = Math.random) {
   return builtLike(monk, PERIOD_BUILD.japanese.sohei, random);
 }
 
+// ---- The Edo period and the Meiji (scenarios.js ronin47, shiroyama) ----
+
+const EDO_NAMES = {
+  ako: [['Ōishi', 'Horibe', 'Yoshida', 'Hara', 'Onodera', 'Kataoka', 'Isogai', 'Tominomori', 'Hazama', 'Fuwa', 'Takebayashi', 'Ōtaka', 'Kanzaki', 'Okano', 'Muramatsu', 'Sugino'], ['Yasubei', 'Chūzaemon', 'Sōemon', 'Jūnai', 'Gengoemon', 'Jūrōzaemon', 'Sukeemon', 'Jūjirō', 'Kazuemon', 'Tadashichi', 'Gengo', 'Yogorō', 'Kin\'emon', 'Kihei', 'Jūheiji', 'Chikara']],
+  retainer: [['Kobayashi', 'Shimizu', 'Torii', 'Suga', 'Saitō', 'Shindō', 'Yamayoshi', 'Ōsuga', 'Kasahara', 'Makino', 'Niimi', 'Sakai'], ['Heihachirō', 'Ikkaku', 'Risuke', 'Heihachi', 'Kunai', 'Genjirō', 'Shinpachi', 'Jirōzaemon', 'Chōsaku', 'Yaichi', 'Sōzaemon', 'Denkichi']],
+  satsuma: [['Kirino', 'Beppu', 'Murata', 'Henmi', 'Ikegami', 'Shinohara', 'Nakashima', 'Ijichi', 'Kawaguchi', 'Nomura', 'Tokunaga', 'Saigō'], ['Toshiaki', 'Shinsuke', 'Shinpachi', 'Jūrōta', 'Shirō', 'Kunimoto', 'Takeo', 'Masaharu', 'Kichinosuke', 'Hachirō', 'Tamotsu', 'Kōtarō']],
+  conscript: [['Tanaka', 'Suzuki', 'Satō', 'Takahashi', 'Watanabe', 'Itō', 'Yamamoto', 'Nakamura', 'Kobayashi', 'Katō', 'Yoshida', 'Matsumoto'], ['Tarō', 'Jirō', 'Saburō', 'Heikichi', 'Kichitarō', 'Genzō', 'Tokuji', 'Matsuzō', 'Ushinosuke', 'Kamekichi', 'Torakichi', 'Sōkichi']],
+};
+
+// The raid's black coat over the kikkō (outfits.js ronin's design 3; OUTFIT_SETS.ronin `raid`).
+const AKO_RAID_DESIGN = 3;
+// A man of Kira's household woken in the night by the raid: frightened, unready (his own `courage`, gearTraits).
+const RETAINER_ROUSED = 0.15;
+
+/**
+ * A samurai of the Edo period or the last of them (PERIOD_BUILD.japanese, by `rank`), in the rōnin's kosode and hakama (the
+ * `ronin` kit: cloth, no armour), bareheaded: one of the Akō rōnin of 1703 (`ako`: the mail shirt they wore under their
+ * clothes for the raid: the kikkō manchira, outfits.js UNDER_ARMOUR.kikko), one of Kira's household roused from sleep (`retainer`: no armour), or
+ * one of Saigō's Satsuma men of 1877 (`satsuma`: the sword, their rifles' cartridges spent). The rōnin's run (`charging`)
+ * is the attackers' (ako, satsuma); a man woken in his own house stands where he is.
+ */
+export function edoSamurai(random = Math.random, style = 'katana', rank = 'ako') {
+  const base = varyCharacter(PRESETS.samurai, random, { sex: 'male' });
+  const names = EDO_NAMES[rank];
+  const name = `${pickOne(names[0], random)} ${pickOne(names[1], random)}`;
+  // (Drawn whatever the rank, so each rank's men are made from the same draws.)
+  const design = randomDesign('ronin', random);
+  // The Akō rōnin in the raid's black coat over the kikkō (OUTFIT_SETS.ronin `raid`), resolved to die: no fear of it at all
+  // (`courage` 1) and no pause before closing (`frenzy`: gearTraits), as men who had settled their affairs and meant to be
+  // dead by morning. Kira's household woken by them, frightened, in the dark (`courage` 0.15, `RETAINER_ROUSED`).
+  const outfit = rank === 'ako' ? { kind: 'ronin', design: AKO_RAID_DESIGN, courage: 1, frenzy: true } : { kind: 'ronin', design, ...(rank === 'retainer' ? { courage: RETAINER_ROUSED } : {}) };
+  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], ...(rank === 'retainer' ? {} : { charging: RONIN_CHARGING }) };
+  return builtLike(soldier, PERIOD_BUILD.japanese[rank], random);
+}
+
+/**
+ * A conscript of the Imperial Japanese Army, 1877 (the `imperialArmy` kit; PERIOD_BUILD.japanese.conscript): a farmer's or
+ * a townsman's son taken by the conscription law of 1873, in the army's dark blue with the kepi; the Snider-Enfield
+ * breech-loader with its bayonet (the flintlock's style, the kit's own make of the gun: weapons.js SNIDER).
+ */
+export function imperialSoldier(random = Math.random, style = 'flintlock') {
+  const base = varyCharacter(PRESETS.lineInfantry, random, { sex: 'male' });
+  const names = EDO_NAMES.conscript;
+  const name = `${pickOne(names[0], random)} ${pickOne(names[1], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['lightTan', 'lightTan', 'tan'], random), hairColor: '#120d0a', eyeColor: 'brown', hairStyle: 'buzz', facialHair: pickOne(['none', 'none', 'mustache'], random), faceRegion: 'japanese' };
+  const soldier = { ...base, sex: 'male', name, style, outfit: { kind: 'imperialArmy', design: randomDesign('imperialArmy', random) }, accessories: [], look };
+  return builtLike(soldier, PERIOD_BUILD.japanese.conscript, random);
+}
+
 // What a sea raider has on, by people (shares, summing to 1): many nothing but
 // a robe or a loincloth; many a piece of armour taken in earlier raids; some of
 // the Japanese the whole of it (the big bands of the 1550s were well equipped

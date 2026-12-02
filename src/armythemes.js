@@ -78,6 +78,9 @@ export const ARMY_THEMES = {
     every: { banner: THEME_COLOURS.sashimono, crest: { mark: 'hollyhock', color: THEME_COLOURS.lacquer }, standard: THEME_COLOURS.fanGold } },
   ii: { label: "Ii's red", field: THEME_COLOURS.redLacquer, accent: THEME_COLOURS.fanGold, sign: THEME_COLOURS.redLacquer, lacquer: THEME_COLOURS.redLacquer, only: { mounted: true }, kinds: JAPANESE_KINDS,
     every: { banner: THEME_COLOURS.redLacquer, crest: { mark: 'none' }, standard: THEME_COLOURS.fanGold } },
+  // Nagashino: the Takeda's red, every man of it (Yamagata Masakage's akazonae was the army's terror).
+  takeda: { label: 'Takeda red', field: THEME_COLOURS.redLacquer, accent: THEME_COLOURS.fanGold, sign: THEME_COLOURS.redLacquer, lacquer: THEME_COLOURS.redLacquer, kinds: JAPANESE_KINDS,
+    every: { banner: THEME_COLOURS.redLacquer, crest: { mark: 'none' } } },
   west: { label: 'The West', field: THEME_COLOURS.westBlue, accent: THEME_COLOURS.lacingBlue, sign: THEME_COLOURS.westBlue, lace: THEME_COLOURS.lacingBlue, kinds: JAPANESE_KINDS,
     every: { banner: THEME_COLOURS.westBlue, crest: { mark: 'disc', color: THEME_COLOURS.sashimono } } },
   // ---- The Eight Banners ----
@@ -193,6 +196,8 @@ export const BATTLE_THEMES = {
   pyongyang: { red: ['mingRed'], blue: ['konishi'] },
   sarhu: { red: ['mingRed'], blue: ['banners'] },
   sekigahara: { red: ['ii', 'east'], blue: ['west'] },
+  nagashino: { red: ['takeda'], blue: ['east'] },
+  byeokjegwan: { red: ['mingRed'], blue: ['konishi'] },
   cajamarca: { red: ['spaniards'], blue: ['inca'] },
   zeelandia: { red: ['dutch'], blue: ['mingRed'] },
   nanjing: { red: ['mingRed'], blue: ['banners'] },
@@ -225,7 +230,7 @@ export const ARMY_DEFAULT = {
   ming: 'mingRed', koxinga: 'mingRed', coast: 'mingRed', banners: 'banners', east: 'east', west: 'west', spanish: 'spaniards', inca: 'inca',
   dutch: 'dutch', hospitallers: 'hospitallers', ottomans: 'ottomans', legion: 'romans', crassus: 'romans', parthians: 'parthians',
   lateRome: 'lateRomans', visigoths: 'visigoths', huns: 'huns', germans: 'germans', han: 'han', xiongnu: 'xiongnu', raiders: 'raiders',
-  france1415: 'french', england: 'english',
+  france1415: 'french', england: 'english', oda: 'east', takeda: 'takeda',
 };
 
 /** A custom battle's factions (factions.js POLITIES `theme`): a main theme and an alternate. The rest keep their own colours. */

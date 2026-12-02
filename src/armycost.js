@@ -147,6 +147,8 @@ export const ERA_PRICES = {
 const KIT_ERA = {
   hanSoldier: 'ancient', hanCavalry: 'ancient', xiongnu: 'ancient', hun: 'ancient', hunNoble: 'ancient',
   greenStandard: 'qing', cantonVillager: 'qing',
+  // The Imperial Japanese Army of 1877: a breech-loader and a wool uniform bought abroad, the industrial table's.
+  imperialArmy: 'industrial',
 };
 
 // Men paid far above what their training alone would earn: the centurion, at ~15 times the legionary's pay under Domitian

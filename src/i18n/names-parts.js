@@ -38,6 +38,16 @@ export const NAME_PARTS_EAST = {
   Miyamoto: '宫本', Sasaki: '佐佐木', Ito: '伊藤', Okada: '冈田', Kato: '加藤', Abe: '安倍', Ueda: '上田',
   Jubei: '十兵卫', Kojiro: '小次郎', Gonbei: '权兵卫', Sakon: '左近', Hanzo: '半藏', Tadashi: '正', Isamu: '勇', Genji: '源次',
   Tasuke: '太助', Yosaku: '与作', Hachibei: '八兵卫', Jinbei: '甚兵卫', Mohei: '茂兵卫', Sukeroku: '助六', Kyūbei: '久兵卫', Genta: '源太', Heiji: '平次', Magoroku: '孙六', Sakubei: '作兵卫',
+  // The Edo period and the Meiji (cast.js edoSamurai, imperialSoldier): the Akō rōnin, Kira's household, Saigō's Satsuma men,
+  // the Imperial Army's conscripts.
+  Ōishi: '大石', Horibe: '堀部', Yoshida: '吉田', Hara: '原', Onodera: '小野寺', Kataoka: '片冈', Isogai: '矶贝', Tominomori: '富森', Hazama: '间', Fuwa: '不破', Takebayashi: '武林', Ōtaka: '大高', Kanzaki: '神崎', Okano: '冈野', Muramatsu: '村松', Sugino: '杉野',
+  Yasubei: '安兵卫', Chūzaemon: '忠左卫门', Sōemon: '总右卫门', Jūnai: '十内', Gengoemon: '源五右卫门', Jūrōzaemon: '十郎左卫门', Sukeemon: '助右卫门', Jūjirō: '十次郎', Kazuemon: '数右卫门', Tadashichi: '唯七', Gengo: '源吾', Yogorō: '与五郎', "Kin'emon": '金右卫门', Kihei: '喜兵卫', Jūheiji: '十平次', Chikara: '主税',
+  Kobayashi: '小林', Shimizu: '清水', Torii: '鸟居', Suga: '须贺', Saitō: '斋藤', Shindō: '新藤', Yamayoshi: '山吉', Ōsuga: '大须贺', Kasahara: '笠原', Makino: '牧野', Niimi: '新见', Sakai: '酒井',
+  Heihachirō: '平八郎', Ikkaku: '一学', Risuke: '理助', Heihachi: '平八', Kunai: '宫内', Genjirō: '源次郎', Shinpachi: '新八', Jirōzaemon: '次郎左卫门', Chōsaku: '长作', Yaichi: '弥市', Sōzaemon: '惣左卫门', Denkichi: '传吉',
+  Kirino: '桐野', Beppu: '别府', Murata: '村田', Henmi: '边见', Ikegami: '池上', Shinohara: '篠原', Nakashima: '中岛', Ijichi: '伊地知', Kawaguchi: '川口', Nomura: '野村', Tokunaga: '德永', Saigō: '西乡',
+  Toshiaki: '利秋', Shinsuke: '晋介', Jūrōta: '十郎太', Shirō: '四郎', Kunimoto: '国干', Takeo: '武雄', Masaharu: '正治', Hachirō: '八郎', Tamotsu: '保', Kōtarō: '幸太郎', Kichinosuke: '吉之助',
+  Tanaka: '田中', Suzuki: '铃木', Satō: '佐藤', Takahashi: '高桥', Watanabe: '渡边', Itō: '伊藤', Yamamoto: '山本', Nakamura: '中村', Matsumoto: '松本',
+  Tarō: '太郎', Jirō: '次郎', Saburō: '三郎', Heikichi: '平吉', Kichitarō: '吉太郎', Genzō: '源藏', Tokuji: '德治', Matsuzō: '松藏', Ushinosuke: '丑之助', Kamekichi: '龟吉', Torakichi: '虎吉', Sōkichi: '宗吉',
   // The warrior monks' names (their titles are in NAME_TITLES).
   Jōmyō: '净妙', Raigō: '赖豪', Kakuban: '觉鑁', Ichirai: '一来', Shinsai: '真济', Ryōen: '良圆', Gyōnen: '凝然', Kenshin: '贤信', Dōkyō: '道镜', Shūen: '修圆',
   // Korean (a US infantryman's surname).

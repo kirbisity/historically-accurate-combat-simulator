@@ -2756,7 +2756,8 @@
     "arm": 3.5,
     "leg": 9.5
    },
-   "pennationCost": 14,
+   "pennationDeg": 20,
+   "pennationMaxDeg": 60,
    "hillCurvature": 1,
    "kickForcePerMuscleKg": 95,
    "neuralDriveBase": 0.55,
