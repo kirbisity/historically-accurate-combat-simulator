@@ -11,7 +11,7 @@ import { idleMotion, lifePhases } from './life.js';
 import { armHold, fitStance, freshShare, kickCeiling, stanceAbility } from './stancefit.js';
 import { blowSide, DEFENCES, MOVES, STYLES, strikeTargets } from './moves.js';
 import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions, helmetNameOf, outfitOf } from './outfits.js';
-import { ARMOUR_COVER, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
+import { ARMOUR_COVER, COVERED_STUFF, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
 import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
 import { SPACING, WORLD } from './physics/config.js';
@@ -1043,10 +1043,6 @@ function kitGuardAt(gear, capsuleKey, along = null) {
   return { ...gear.protection, deflects: gear.deflects, bites: undefined, ...own };
 }
 
-// A piece of another stuff than the kit's own, over a place the kit does not name: what that stuff stops (the mail sleeves
-// and skirt under a conquistador's breastplate are mail, not the breastplate). Mail: riveted mail on its padding, as the mail
-// shirt worn under a coat (outfits.js UNDER_ARMOUR.mail).
-const COVERED_STUFF = { mail: { blunt: 0.3, cut: 0.85, pierce: 0.65 } };
 
 /**
  * The armour at a place as the blows it has taken there left it (physics/armourwear.js armourWornAt): its proof against an edge
@@ -1073,7 +1069,7 @@ function armourCoverOf(gear) {
   if (gear.coverCache !== undefined) return gear.coverCache;
   const worn = gear.cover;
   let cover = null;
-  if ((worn?.armor || worn?.also) && coverageKnown(worn.armor, worn.also)) {
+  if ((worn?.armor || worn?.also || worn?.arms) && coverageKnown(worn.armor, worn.also, worn.arms)) {
     cover = {};
     for (const side of ['l', 'r']) {
       const each = coverageOf(worn.armor, { ...worn, side });

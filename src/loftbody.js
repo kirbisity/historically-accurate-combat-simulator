@@ -5865,7 +5865,20 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     };
     if (topShape?.inner) sleeveOf(TOPS[topShape.inner], 'shirt');
     sleeveOf(topShape, 'top');
-    if (lamellar) {
+    // The arm slot's piece (outfits.js armPieceOf: `armor.arms`, another kit's arm guard or none), drawn from its own table in
+    // place of the kit's sleeves of armour.
+    const armKit = armor?.arms ?? null;
+    const tableArms = (table) => {
+      for (const [from, to, inflate, paint] of armorPieces(table, 'upperArm', side)) {
+        const rings = upperArmRings(from, to, count(Math.max(3, Math.round(7 * (to - from)))));
+        if (paint?.board) boardOn(mesh, rings, side === 'l' ? 1 : -1, inflate, paint, DETAIL_MAPS.on && !lowDetail ? armourTileOf(tileKind, pieceMaterial(paint), 'upperArm') : null);
+        else tablePiece(rings, inflate, paint, null, null, 'upperArm');
+      }
+      for (const [from, to, inflate, paint] of armorPieces(table, 'forearm', side)) tablePiece(forearmRings(from, to <= 0 ? wrist + to : to, count(5)), inflate, paint, null, null, 'forearm');
+    };
+    if (armKit) {
+      tableArms(armKit);
+    } else if (lamellar) {
       // Sode: the great laced shoulder boards, hung beside the arm; kote: armoured cloth sleeves.
       boardOn(mesh, upperArmRings(-0.22, 0.72, count(4)), side === 'l' ? 1 : -1, 1.5, { rows: ['steel', 'lace'], board: { wide: 0.3, bow: 0.012 } }, kozane ? 'kozane' : null, armor.sode ?? 1);
       tablePiece(forearmRings(-0.04, wrist - 0.04, count(4)), 1.3, SPLINTED_SLEEVE, null, null, 'forearm');
@@ -5876,12 +5889,7 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
         armorPiece(forearmRings(-0.06, wrist - 0.02, count(6)), 1.32, (ring, angle, index) => (index % 2 ? 'lace' : 'steel'));
       }
     } else if (kit) {
-      for (const [from, to, inflate, paint] of armorPieces(kit, 'upperArm', side)) {
-        const rings = upperArmRings(from, to, count(Math.max(3, Math.round(7 * (to - from)))));
-        if (paint?.board) boardOn(mesh, rings, side === 'l' ? 1 : -1, inflate, paint, DETAIL_MAPS.on && !lowDetail ? armourTileOf(tileKind, pieceMaterial(paint), 'upperArm') : null);
-        else tablePiece(rings, inflate, paint, null, null, 'upperArm');
-      }
-      for (const [from, to, inflate, paint] of armorPieces(kit, 'forearm', side)) tablePiece(forearmRings(from, to <= 0 ? wrist + to : to, count(5)), inflate, paint, null, null, 'forearm');
+      tableArms(kit);
     } else if (armor && armor.kind !== 'carrier') {
       const big = armor.joust ? LOFT.joust.pauldron : { riot: 1.6, heavyRiot: 1.85, plate: 1.65 }[armor.kind];
       // A jousting harness: mail at the armpit under the pauldron, the pauldron in lames (not in a crowd).
