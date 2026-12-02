@@ -13,7 +13,7 @@
 
 import { ARMY_COST, manCost } from './armycost.js';
 import { formationsOf } from './muster.js';
-import { POLITIES, polityKey } from './factions.js';
+import { POLITIES, polityKey, polityOfMan } from './factions.js';
 import { factionEmblem } from './emblems.js';
 import { kitKindsOf } from './custombattle.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
@@ -115,10 +115,26 @@ function paintPortrait(ctx, pic, unit, sample, corner) {
   }).catch?.(() => {});
 }
 
-/** The strip's units for a side, in the order kept while it is set up: those on the field first, then the rest, each group as the faction lists them. */
+/**
+ * The group a unit is shown in: its faction (custombattle.js customUnitsOf; a set battle's army's, muster.js unitsOf), else
+ * a set battle's army of no faction's by itself (`army:key`), else its man's faction (factions.js polityOfMan); null if none.
+ */
+const stripFaction = (ctx, corner, unit) => unit.faction ?? (unit.army ? `army:${unit.army}` : polityOfMan(unitSample(ctx, corner, unit))) ?? null;
+
+/**
+ * The strip's units for a side, in the order kept while it is set up: faction by faction (a side of several: a custom
+ * battle's allies, a set battle's armies of more than one people), and in each those on the field first, then the rest,
+ * each group as the faction lists them.
+ */
 function stripUnits(ctx, corner, counts) {
   const units = ctx.units[corner];
-  if (!ctx.view.order[corner]) ctx.view.order[corner] = [...units.filter((unit) => counts[unit.id]), ...units.filter((unit) => !counts[unit.id])].map((unit) => unit.id);
+  if (!ctx.view.order[corner]) {
+    const factionOf = (unit) => stripFaction(ctx, corner, unit);
+    ctx.view.order[corner] = [...new Set(units.map(factionOf))].flatMap((faction) => {
+      const own = units.filter((unit) => factionOf(unit) === faction);
+      return [...own.filter((unit) => counts[unit.id]), ...own.filter((unit) => !counts[unit.id])];
+    }).map((unit) => unit.id);
+  }
   const placed = new Set(ctx.view.order[corner]);
   return [...ctx.view.order[corner].map((id) => units.find((unit) => unit.id === id)).filter(Boolean), ...units.filter((unit) => !placed.has(unit.id))];
 }
@@ -138,32 +154,52 @@ export function drawStrip(ctx) {
   const scrolled = strip.dataset.corner === corner ? strip.scrollLeft : 0;
   const scrolledDown = strip.dataset.corner === corner ? strip.scrollTop : 0;
   strip.dataset.corner = corner;
-  strip.replaceChildren(...stripUnits(ctx, corner, counts).map((unit) => {
-    const on = view.brush[corner] === unit.id;
-    const sample = unitSample(ctx, corner, unit);
-    const name = panelWords(unit.label);
-    const cost = ounces(manTotal(sample));
-    const count = counts[unit.id] ?? 0;
-    const arm = armOf(sample);
-    const pic = panelEl('span', { className: 'pic' },
-      count ? panelEl('span', { className: 'n', textContent: String(count) }) : null,
-      panelEl('span', { className: 'arm', title: t(`muster.arm.${arm}`) }, uiIcon(arm)),
-      unit.mounted ? panelEl('span', { className: 'horse', title: t('muster.horse') }, uiIcon('horse')) : null,
-      generalUnit === unit.id ? panelEl('span', { className: 'crown', title: t('muster.isGeneral') }, uiIcon('crown')) : null);
-    paintPortrait(ctx, pic, unit, sample, corner);
-    const card = panelEl('div', { className: `setup-card${on ? ' on' : ''}${count ? '' : ' none'}` },
-      panelEl('button', {
-        type: 'button', className: 'setup-card-pick', title: name, ariaPressed: String(on),
-        ariaLabel: t('muster.unitCard', { unit: name, n: count, cost }),
-        // (Tapped again, the unit is put down: with none picked, a tap on a man takes him out.)
-        onclick: () => { view.brush[corner] = on ? null : unit.id; ctx.refresh(); },
-      // (The card picked shows his name beside his picture: boxer.css widens it.)
-      }, pic, on ? panelEl('span', { className: 'nm', textContent: name }) : null, panelEl('span', { className: 'c', title: t('muster.ppp') }, panelEl('b', { textContent: cost }), panelEl('small', { textContent: t('muster.ozUnit') }))));
-    if (on && ctx.army) card.append(panelEl('button', { type: 'button', className: 'setup-card-edit', title: t('muster.editUnit', { unit: name }), ariaLabel: t('muster.editUnit', { unit: name }), onclick: () => openEditor(ctx, corner, unit) }, uiIcon('pencil')));
-    return card;
+  const shown = stripUnits(ctx, corner, counts);
+  // A side of more than one faction: each faction's units under its emblem and name.
+  const several = new Set(shown.map((unit) => stripFaction(ctx, corner, unit))).size > 1;
+  let lastFaction;
+  strip.replaceChildren(...shown.flatMap((unit) => {
+    const faction = stripFaction(ctx, corner, unit);
+    const head = several && faction !== lastFaction ? stripFactionHead(faction) : null;
+    lastFaction = faction;
+    return head ? [head, stripCard(ctx, corner, unit, counts, generalUnit)] : [stripCard(ctx, corner, unit, counts, generalUnit)];
   }));
   strip.scrollLeft = scrolled;
   strip.scrollTop = scrolledDown;
+}
+
+/** The head of a faction's units in the strip: its emblem and its name (an army of no faction's, its name without its year). */
+function stripFactionHead(group) {
+  const army = String(group ?? '').startsWith('army:') ? ARMIES[group.slice(5)] : null;
+  const name = army ? tname(String(army.label ?? '').replace(/, \d{3,4}$/, '')) : group ? tname(POLITIES[group]?.label ?? group) : '';
+  return panelEl('div', { className: 'setup-strip-faction', title: name, role: 'heading', ariaLevel: '3', ariaLabel: name }, POLITIES[group] ? factionEmblem(group) : null, panelEl('span', { textContent: name }));
+}
+
+/** A unit's card in the strip: its picture, its badges and what one man costs; picked, his name and the editor's button. */
+function stripCard(ctx, corner, unit, counts, generalUnit) {
+  const { view } = ctx;
+  const on = view.brush[corner] === unit.id;
+  const sample = unitSample(ctx, corner, unit);
+  const name = panelWords(unit.label);
+  const cost = ounces(manTotal(sample));
+  const count = counts[unit.id] ?? 0;
+  const arm = armOf(sample);
+  const pic = panelEl('span', { className: 'pic' },
+    count ? panelEl('span', { className: 'n', textContent: String(count) }) : null,
+    panelEl('span', { className: 'arm', title: t(`muster.arm.${arm}`) }, uiIcon(arm)),
+    unit.mounted ? panelEl('span', { className: 'horse', title: t('muster.horse') }, uiIcon('horse')) : null,
+    generalUnit === unit.id ? panelEl('span', { className: 'crown', title: t('muster.isGeneral') }, uiIcon('crown')) : null);
+  paintPortrait(ctx, pic, unit, sample, corner);
+  const card = panelEl('div', { className: `setup-card${on ? ' on' : ''}${count ? '' : ' none'}` },
+    panelEl('button', {
+      type: 'button', className: 'setup-card-pick', title: name, ariaPressed: String(on),
+      ariaLabel: t('muster.unitCard', { unit: name, n: count, cost }),
+      // (Tapped again, the unit is put down: with none picked, a tap on a man takes him out.)
+      onclick: () => { view.brush[corner] = on ? null : unit.id; ctx.refresh(); },
+    // (The card picked shows his name beside his picture: boxer.css widens it.)
+    }, pic, on ? panelEl('span', { className: 'nm', textContent: name }) : null, panelEl('span', { className: 'c', title: t('muster.ppp') }, panelEl('b', { textContent: cost }), panelEl('small', { textContent: t('muster.ozUnit') }))));
+  if (on && ctx.army) card.append(panelEl('button', { type: 'button', className: 'setup-card-edit', title: t('muster.editUnit', { unit: name }), ariaLabel: t('muster.editUnit', { unit: name }), onclick: () => openEditor(ctx, corner, unit) }, uiIcon('pencil')));
+  return card;
 }
 
 // ---- The tools -------------------------------------------------------------------------------
@@ -354,7 +390,7 @@ export function openEditor(ctx, corner, unit) {
   const sample = unitSample(ctx, corner, unit);
   const theirs = mine.men.filter((inputs) => keyOf(inputs) === unit.id);
   openSheet(ctx, 'setup-editor', ...unitEditor({
-    sample, kits: armourChoices(kitKindsOf(ctx.army.faction?.(corner)), sample), name: panelWords(unit.label),
+    sample, kits: armourChoices(kitKindsOf(unit.faction ?? ctx.army.factions?.(corner) ?? ctx.army.faction?.(corner)), sample), name: panelWords(unit.label),
     sub: t('muster.ed.onField', { arm: t(`muster.arm.${armOf(sample)}`), n: theirs.length }),
     paint: (pic) => paintPortrait(ctx, pic, unit, sample, corner),
     womenNow: womenOf(theirs), edit: mine.edits?.[unit.id],
@@ -377,8 +413,10 @@ function setupOf(ctx, corner) {
   const sign = corner === 'red' ? -1 : 1;
   const mine = ctx.sides[corner];
   const general = ctx.generalOf(corner);
+  const held = ctx.army.factions?.(corner) ?? [ctx.army.faction(corner)];
   return {
-    faction: ctx.army.faction(corner),
+    faction: held[0],
+    allies: held.slice(1),
     edits: structuredClone(mine.edits ?? {}),
     men: mine.men.map((inputs, index) => {
       const { leads, saved, ...own } = inputs;
@@ -410,7 +448,7 @@ export function openSetups(ctx) {
   const drawList = () => {
     const kept = Object.entries(savedSetups(storage)).filter(([, entry]) => !entry.fighter).sort((a, b) => (b[1].saved ?? 0) - (a[1].saved ?? 0));
     list.replaceChildren(...(kept.length ? kept.map(([key, entry]) => panelEl('div', { className: 'setup-kept' },
-      panelEl('div', { className: 'words' }, panelEl('b', {}, factionEmblem(entry.faction), key), panelEl('span', { textContent: t('muster.set.line', { n: entry.men ?? 0, faction: tname(POLITIES[polityKey(entry.faction)]?.label ?? '') }) })),
+      panelEl('div', { className: 'words' }, panelEl('b', {}, factionEmblem(entry.faction), key), panelEl('span', { textContent: t('muster.set.line', { n: entry.men ?? 0, faction: [entry.faction, ...(Array.isArray(entry.allies) ? entry.allies : [])].map((each) => tname(POLITIES[polityKey(each)]?.label ?? '')).filter(Boolean).join(getLang() === 'zh' ? '与' : ' & ') }) })),
       panelEl('button', { type: 'button', textContent: t('muster.set.load'), onclick: () => load(loadSavedSetup(key, storage)) }),
       panelEl('button', { type: 'button', className: 'icon', title: t('muster.set.delete', { name: key }), ariaLabel: t('muster.set.delete', { name: key }), onclick: () => { deleteSetup(key, storage); drawList(); } }, uiIcon('trash'))))
       : [panelEl('p', { className: 'note', textContent: t('muster.set.none') })]));

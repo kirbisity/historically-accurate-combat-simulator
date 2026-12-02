@@ -1,10 +1,12 @@
 // The custom battle's first screen (custombattle.js is the reckoning): the ground, and a faction for each side, picked in
-// one screen that fits without scrolling (on a phone each row of choices scrolls sideways). Then on to the setup screen
+// one screen that fits without scrolling (on a phone each row of choices scrolls sideways). A side may hold allies: with
+// its Ally button on, a faction tapped is added to the side (or, held already, taken off it); off, a faction tapped is the
+// side's alone. Then on to the setup screen
 // (musterview.js), where each side's fighters are counted in and placed, and the battle fought. Whatever is picked is
 // kept in the browser at once, so the last battle is there to change and fight again.
 
 import { addBattleThumb } from './battlethumbs.js';
-import { changeBattle, CUSTOM_BATTLE, customCounts, customSetup, customFactions, customLevel, customWeathersOf, matchEnemy, playerCorner, readCustomBattle, rollSide, settleBattle, writeCustomBattle } from './custombattle.js';
+import { changeBattle, CUSTOM_BATTLE, customCounts, customSetup, customFactions, customLevel, customWeathersOf, matchEnemy, playerCorner, readCustomBattle, rollSide, settleBattle, sideFactions, writeCustomBattle } from './custombattle.js';
 import { manUnitKeyOf } from './unitedit.js';
 import { POLITIES, politiesIn, FACTION_REGIONS, REGION_KEYS } from './factions.js';
 import { factionEmblem, regionEmblem } from './emblems.js';
@@ -28,6 +30,11 @@ function sideLine(battle, corner) {
     return `${count} ${String(unit.label).split(SEP).map(tname).join(SEP)}${unit.mounted ? t('unit.mounted') : ''}`;
   });
   return t('battle.sideLine', { n: battle.sides[corner].men.length, named: named.length ? ` · ${named.join(getLang() === 'zh' ? '、' : ', ')}` : '' });
+}
+
+/** A side's factions by name, joined as the language joins them ("Romans & Goths"). */
+function factionNames(keys) {
+  return keys.map((key) => tname(POLITIES[key]?.label ?? key)).join(getLang() === 'zh' ? '与' : ' & ');
 }
 
 /**
@@ -59,6 +66,21 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
 
   // The region each side's picker shows (factions.js): its faction's, until another is opened.
   const regionShown = { red: null, blue: null };
+  // Whether a side's Ally button is on: a faction tapped is then added to the side, or taken off it.
+  const adding = { red: false, blue: false };
+
+  /** A faction tapped on a side: its alone; or, adding allies, added (or, held already, taken off, so long as one is left). */
+  const pickFaction = (corner, key) => {
+    const held = sideFactions(battle, corner);
+    if (!adding[corner]) return changeBattle(battle, { factions: { [corner]: key } });
+    if (held.includes(key)) {
+      if (held.length === 1) return battle;
+      const left = held.filter((each) => each !== key);
+      return changeBattle(battle, { factions: { [corner]: left[0] }, allies: { [corner]: left.slice(1) } });
+    }
+    if (held.length > CUSTOM_BATTLE.allies) return battle;
+    return changeBattle(battle, { allies: { [corner]: [...held.slice(1), key] } });
+  };
 
   function picker() {
     root.replaceChildren();
@@ -88,19 +110,28 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
       const region = regionShown[corner] ?? POLITIES[battle.factions[corner]]?.region ?? REGION_KEYS[0];
       const inRegion = new Set(politiesIn(region));
       const regions = REGION_KEYS.filter((key) => factions.some((faction) => faction.region === key));
-      return customEl('section', { className: `custom-side ${corner}` },
-      customEl('h2', { className: 'custom-side-head' }, factionEmblem(battle.factions[corner]), t(corner === 'red' ? 'battle.redSide' : 'battle.blueSide')),
+      const held = sideFactions(battle, corner);
+      const full = held.length > CUSTOM_BATTLE.allies;
+      return customEl('section', { className: `custom-side ${corner}${adding[corner] ? ' adding' : ''}` },
+      customEl('div', { className: 'custom-side-top' },
+        customEl('h2', { className: 'custom-side-head' }, ...held.map((key) => factionEmblem(key)), customEl('span', { textContent: t(corner === 'red' ? 'battle.redSide' : 'battle.blueSide') })),
+        customEl('button', {
+          type: 'button', className: `custom-ally${adding[corner] ? ' on' : ''}`, ariaPressed: String(adding[corner]), title: t('battle.allyHint'),
+          textContent: t('battle.ally'),
+          onclick: () => { adding[corner] = !adding[corner]; picker(); },
+        })),
       customEl('div', { className: 'custom-weathers custom-regions', role: 'tablist', ariaLabel: t('battle.region') }, ...regions.map((key) => customEl('button', {
         type: 'button', role: 'tab', className: `custom-weather${key === region ? ' on' : ''}`, ariaSelected: String(key === region),
         onclick: () => { regionShown[corner] = key; picker(); },
         style: `--faction:${FACTION_REGIONS[key].colour}`,
       }, regionEmblem(key) ?? uiIcon(FACTION_REGIONS[key].glyph), customEl('span', { textContent: tname(FACTION_REGIONS[key].label) })))),
-      customEl('div', { className: 'custom-factions', role: 'radiogroup', ariaLabel: t('battle.faction', { side: t(`muster.${corner}`) }) }, ...factions.filter((faction) => inRegion.has(faction.key)).map((faction) => customEl('button', {
-        type: 'button', role: 'radio', className: `custom-faction${battle.factions[corner] === faction.key ? ' on' : ''}`, ariaChecked: String(battle.factions[corner] === faction.key),
-        onclick: () => { battle = changeBattle(battle, { factions: { [corner]: faction.key } }); keep(); picker(); },
+      customEl('div', { className: 'custom-factions', role: 'group', ariaLabel: t('battle.faction', { side: t(`muster.${corner}`) }) }, ...factions.filter((faction) => inRegion.has(faction.key)).map((faction) => customEl('button', {
+        type: 'button', className: `custom-faction${held.includes(faction.key) ? ' on' : ''}`, ariaPressed: String(held.includes(faction.key)),
+        disabled: adding[corner] && full && !held.includes(faction.key),
+        onclick: () => { battle = pickFaction(corner, faction.key); keep(); picker(); },
         style: `--faction:${POLITIES[faction.key].colour}`,
       }, factionEmblem(faction.key) ?? customEl('i', { ariaHidden: 'true' }, uiIcon(faction.glyph)), customEl('span', { textContent: tname(faction.label) })))),
-      customEl('p', { className: 'custom-line', textContent: sideLine(battle, corner) }));
+      customEl('p', { className: 'custom-line', ariaLive: 'polite', textContent: adding[corner] ? t('battle.allyHint') : `${held.length > 1 ? `${factionNames(held)} · ` : ''}${sideLine(battle, corner)}` }));
     };
     const foot = customEl('div', { className: 'custom-foot' },
       customEl('button', { type: 'button', className: 'custom-quick', textContent: t('battle.fightAsIs'), disabled: !battle.sides.red.men.length || !battle.sides.blue.men.length, onclick: () => onFight(customSetup(battle)) }),
@@ -162,6 +193,7 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
       budget: CUSTOM_BATTLE.budget,
       storage,
       faction: (corner) => battle.factions[corner],
+      factions: (corner) => sideFactions(battle, corner),
       /** A side rolled afresh at the tier (the player's own: the enemy matched to it again). */
       roll: (corner, options) => {
         battle = rollSide({ ...battle, ...options }, corner);
@@ -184,13 +216,15 @@ export function customBattleScreen(root, { onBack, onFight, storage = globalThis
        */
       load: (corner, setup) => {
         const sign = corner === 'red' ? -1 : 1;
-        const faction = customFactions().some((each) => each.key === setup.faction) ? setup.faction : battle.factions[corner];
+        const offered = new Set(customFactions().map((each) => each.key));
+        const faction = offered.has(setup.faction) ? setup.faction : battle.factions[corner];
+        const allies = offered.has(setup.faction) ? (setup.allies ?? []).filter((key) => offered.has(key)) : battle.allies?.[corner] ?? [];
         const men = setup.men.map((man) => ({ unit: man.unit, at: [sign * man.at[0], sign * man.at[1]], ...(man.leads ? { leads: true } : {}), inputs: { ...man.inputs, saved: true } }));
         const general = men.findIndex((man) => man.leads);
         // (Onto the player's side when he plays on it or plays nobody: its general is the man played.)
         const ownSide = battle.lead ? battle.lead.corner === corner : corner === playerCorner(battle);
         const lead = ownSide ? (general >= 0 ? { corner, index: general } : null) : battle.lead;
-        battle = settleBattle({ ...battle, lead, factions: { ...battle.factions, [corner]: faction }, sides: { ...battle.sides, [corner]: { men, formation: 'hand', edits: setup.edits } } });
+        battle = settleBattle({ ...battle, lead, factions: { ...battle.factions, [corner]: faction }, allies: { ...battle.allies, [corner]: allies }, sides: { ...battle.sides, [corner]: { men, formation: 'hand', edits: setup.edits } } });
         if (corner === playerCorner(battle)) battle = matchEnemy(battle);
         keep();
         placing({ corner });

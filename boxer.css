@@ -2555,6 +2555,23 @@ h4.ls-group .emblem { --emblem-size: 18px; }
 .emblem.log-emblem.ringed { box-shadow: 0 0 0 1.5px var(--ring); }
 .custom-side-head { display: flex; align-items: center; gap: 8px; }
 .custom-side-head .emblem { --emblem-size: 24px; }
+/* A side's allies (custombattleview.js): their emblems beside its own in the head, the Ally button at its right; on, a faction tapped joins the side or leaves it. */
+.custom-side-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.custom-side-top .custom-side-head { min-width: 0; }
+.custom-side-head .emblem + .emblem { margin-left: -4px; }
+.custom-ally { flex: none; min-height: 32px; padding: 3px 10px; font-size: 12.5px; white-space: nowrap; }
+.custom-ally.on { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); background: rgba(var(--gilt), 0.14); color: var(--fg); }
+.custom-side.adding .custom-line { color: var(--gold); }
+/* The setup screen's strip, a side of several factions: each faction's units after its emblem (a row of cards, wrapped, after its name too). */
+.setup-strip-faction { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-left: 6px; border-left: 1px solid var(--line); }
+.setup-strip-faction:first-child { padding-left: 0; border-left: 0; }
+.setup-strip-faction .emblem { --emblem-size: 24px; }
+.setup-strip-faction span { display: none; }
+@media (min-aspect-ratio: 1/1) {
+  .setup-strip-faction { flex-basis: 100%; flex-direction: row; justify-content: flex-start; gap: 6px; min-width: 0; padding: 4px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .setup-strip-faction:first-child { padding-top: 0; border-top: 0; }
+  .setup-strip-faction span { display: inline; min-width: 0; font: 600 12px var(--body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 .card .gen .emblem, .player-status .gen .emblem { --emblem-size: 15px; margin-right: 4px; }
 .card .gen .emblem.ringed, .player-status .gen .emblem.ringed { box-shadow: 0 0 0 1.5px var(--ring); }
 

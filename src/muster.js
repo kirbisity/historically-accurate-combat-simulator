@@ -18,6 +18,7 @@ import { isMounted } from './horses.js';
 import { STYLES } from './moves.js';
 import { SPACING, spacedRoom, WORLD } from './physics.js';
 import { WINGS, placeWings } from './formation.js';
+import { polityOfArmy } from './factions.js';
 import { ARMIES } from './scenarios.js';
 
 export const MUSTER = {
@@ -59,7 +60,8 @@ const musterRides = isMounted;
 
 /**
  * A side's units: each kind of man its armies have, one to a rank and style
- * (`id` "army.rank.style"), with a `label`, whether he rides or shoots, and
+ * (`id` "army.rank.style"), with a `label`, its army's faction (`faction`, factions.js polityOfArmy: null for an army of
+ * no faction's), whether he rides or shoots, and
  * `make(random)`: one of them. A level that brings its own (`level.units`: a custom battle's, custombattle.js) has those.
  */
 export function unitsOf(level, corner) {
@@ -73,6 +75,7 @@ export function unitsOf(level, corner) {
         units.push({
           id: `${armyKey}.${rankKey}.${style}`,
           army: armyKey,
+          faction: polityOfArmy(armyKey, rankKey),
           rank: rankKey,
           style,
           label: rank.styles.length > 1 ? `${rank.label} · ${STYLES[style]?.label ?? style}` : rank.label,

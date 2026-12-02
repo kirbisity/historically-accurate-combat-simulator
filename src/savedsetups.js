@@ -4,7 +4,8 @@
 //
 // A setup holds every man's full inputs as edited (body, kit, weapon, calories, sex, name), not a roster key or a rank to
 // make him again from, so it plays the same after the game's units change. A setup is plain data:
-//   { faction, men: [{ unit, inputs, at, leads? }], edits }
+//   { faction, allies, men: [{ unit, inputs, at, leads? }], edits }
+// `faction` the side's own, `allies` the other factions it holds ([key], none in a code made before sides held several),
 // `unit` his unit's id (custombattle.js customUnitsOf), `at` his place as his side sees it ([back, across], m: the floor's
 // [x, z] turned so the side faces the same way whichever end it stands at), `leads` the side's general, `edits` each unit's
 // unit editor settings (unitedit.js), so men added later are made the same.
@@ -117,7 +118,8 @@ export function setupCode(side) {
     if (lacks.length) own['-'] = lacks;
     return [index, +roundPlace(man.at[0]).toFixed(2), +roundPlace(man.at[1]).toFixed(2), Object.keys(own).length ? own : 0, man.leads ? 1 : 0];
   });
-  const data = { v: 1, f: side.faction ?? null, e: isPlain(side.edits) ? side.edits : {}, u: units, m: men };
+  const allies = Array.isArray(side.allies) ? side.allies.filter((key) => typeof key === 'string') : [];
+  const data = { v: 1, f: side.faction ?? null, ...(allies.length ? { a: allies } : {}), e: isPlain(side.edits) ? side.edits : {}, u: units, m: men };
   return `${SAVED_SETUPS.mark}${packBytes(new TextEncoder().encode(JSON.stringify(data)))}`;
 }
 
@@ -142,7 +144,8 @@ export function setupFromCode(code) {
       men.push({ unit, inputs, at: [man[1], man[2]], ...(man[4] ? { leads: true } : {}) });
     }
     // (A code made before the factions were split by region names an old faction: the one it stands for now, factions.js FACTION_ALIASES.)
-    return { faction: typeof data.f === 'string' ? polityKey(data.f) ?? data.f : null, men, edits: isPlain(data.e) ? data.e : {} };
+    const allies = Array.isArray(data.a) ? data.a.filter((key) => typeof key === 'string').map((key) => polityKey(key) ?? key) : [];
+    return { faction: typeof data.f === 'string' ? polityKey(data.f) ?? data.f : null, allies, men, edits: isPlain(data.e) ? data.e : {} };
   } catch {
     // (A code cut short or mistyped: not a setup.)
     return null;
@@ -176,7 +179,7 @@ export function fighterFromCode(code) {
   };
 }
 
-/** The setups kept in this browser: { [name]: { code, faction, men, saved } } ({} where the store cannot be read). */
+/** The setups kept in this browser: { [name]: { code, faction, allies?, men, saved } } ({} where the store cannot be read). */
 export function savedSetups(storage = globalThis.localStorage) {
   try {
     const kept = JSON.parse(storage?.getItem(SAVED_SETUPS.storageKey) ?? '{}');
@@ -192,7 +195,7 @@ export function saveSetup(name, side, storage = globalThis.localStorage) {
   if (!key) return false;
   try {
     const kept = savedSetups(storage);
-    kept[key] = { code: setupCode(side), faction: side.faction ?? null, men: side.men.length, saved: Date.now() };
+    kept[key] = { code: setupCode(side), faction: side.faction ?? null, ...(side.allies?.length ? { allies: [...side.allies] } : {}), men: side.men.length, saved: Date.now() };
     storage.setItem(SAVED_SETUPS.storageKey, JSON.stringify(kept));
     return true;
   } catch {

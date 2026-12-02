@@ -397,19 +397,24 @@ export const armyTakes = (entry, army, rank) => entry === army || entry === `${a
 const armyPolity = new Map();
 for (const polity of POLITY_KEYS) for (const entry of polityArmies(polity)) if (!armyPolity.has(entry)) armyPolity.set(entry, polity);
 
+/** The faction an army's rank is of (scenarios.js ARMIES keys: the first whose periods draw on it), or null for an army no faction's. */
+export const polityOfArmy = (army, rank) => armyPolity.get(`${army}.${rank}`) ?? armyPolity.get(army) ?? null;
+
 /**
- * The faction a man is of: his card's (his roster key, `rosterKey`), else his rank's army's (`rankUnit` "army.rank.style"),
- * else the faction his kit's people stand for now (outfits.js factionOf, through FACTION_ALIASES).
+ * The faction a man is of: the one he was raised for (`polity`: a custom battle's unit of that faction, custombattle.js
+ * customUnitsOf, where a side holds several), else his card's (his roster key, `rosterKey`), else his rank's army's
+ * (`rankUnit` "army.rank.style"), else the faction his kit's people stand for now (outfits.js factionOf, through FACTION_ALIASES).
  */
 export function polityOfMan(inputs) {
   if (!inputs) return null;
+  if (POLITIES[inputs.polity]) return inputs.polity;
   if (inputs.rosterKey) {
     const polity = polityOfCard(inputs.rosterKey);
     if (polity) return polity;
   }
   if (inputs.rankUnit) {
     const [army, rank] = String(inputs.rankUnit).split('.');
-    const polity = armyPolity.get(`${army}.${rank}`) ?? armyPolity.get(army);
+    const polity = polityOfArmy(army, rank);
     if (polity) return polity;
   }
   return polityKey(factionOf(inputs));

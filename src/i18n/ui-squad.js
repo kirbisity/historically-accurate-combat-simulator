@@ -197,13 +197,15 @@ export const UI_SQUAD = {
   'muster.set.close': { en: 'Close', zh: '关闭' },
 
   // ---- The custom battle's first screen (custombattleview.js).
-  'battle.customLede': { en: 'Pick the ground and a faction a side; then count in the fighters and place them.', zh: '先选战场，两边各挑一个阵营；再点兵、布阵。' },
+  'battle.customLede': { en: 'Pick the ground and a faction a side (+ Ally for more); then count in the fighters and place them.', zh: '先选战场，两边各挑一个阵营（“+ 盟军”可再加）；再点兵、布阵。' },
   'battle.ground': { en: 'The ground', zh: '战场' },
   'battle.weather': { en: 'Weather', zh: '天气' },
   'battle.redSide': { en: 'Red side', zh: '红方' },
   'battle.blueSide': { en: 'Blue side', zh: '蓝方' },
   'battle.faction': { en: '{side} faction', zh: '{side}阵营' },
   'battle.region': { en: 'Region', zh: '地区' },
+  'battle.ally': { en: '+ Ally', zh: '+ 盟军' },
+  'battle.allyHint': { en: 'Tap factions to add them to this side, or take them off', zh: '点选阵营，加入此方或从此方移除' },
   'battle.fightAsIs': { en: '▶ Fight as it is', zh: '▶ 直接开打' },
   'battle.placing': { en: 'Fighters & placing →', zh: '点兵布阵 →' },
   'battle.backGround': { en: '← Ground & sides', zh: '← 战场与阵营' },

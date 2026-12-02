@@ -338,10 +338,16 @@ function valueAt(object, path) {
 
 // ---- Dressing a man ----
 
-/** The theme of these (in order) that dresses this man: the first naming his kit (and its `only`, if it says one), else null. */
+/**
+ * The theme of these (in order) that dresses this man: the first naming his kit (and its `only`, if it says one), else null.
+ * A man raised for a faction (`polity`: a custom battle's side of several, custombattle.js) wears only his own faction's
+ * theme (FACTION_THEMES), never an ally's: none where his faction has none.
+ */
 function themeFor(inputs, themeKeys) {
   const kind = inputs.outfit?.kind;
+  const own = POLITIES[inputs.polity] ? FACTION_THEMES[inputs.polity] ?? {} : null;
   for (const key of themeKeys ?? []) {
+    if (own && key !== own.main && key !== own.alt) continue;
     const theme = ARMY_THEMES[key];
     if (!theme?.kinds?.[kind]) continue;
     if (theme.only?.mounted && !inputs.mounted) continue;
@@ -428,12 +434,14 @@ export function battleThemes(key, armies = null) {
   return red && blue && sameLook(red, blue) ? null : sides;
 }
 
-/** A custom battle's sides' themes from their factions: each its main; the blue its alternate where the two mains look alike. */
+/**
+ * A custom battle's sides' themes from their factions (each corner a faction, or a side's several: its main and its allies):
+ * each faction its main; a blue faction its alternate where its main looks like any of red's.
+ */
 export function factionThemes(factions) {
-  const main = (faction) => FACTION_THEMES[polityKey(faction)]?.main;
-  const red = main(factions.red);
-  let blue = main(factions.blue);
-  const blueAlt = FACTION_THEMES[polityKey(factions.blue)]?.alt;
-  if (red && blue && sameLook(red, blue) && blueAlt) blue = blueAlt;
-  return { red: red ? [red] : [], blue: blue ? [blue] : [] };
+  const listOf = (value) => (Array.isArray(value) ? value : [value]);
+  const themesOf = (value) => listOf(value).map((faction) => FACTION_THEMES[polityKey(faction)]).filter((theme) => theme?.main);
+  const red = themesOf(factions.red).map((theme) => theme.main);
+  const blue = themesOf(factions.blue).map((theme) => (theme.alt && red.some((key) => sameLook(key, theme.main)) ? theme.alt : theme.main));
+  return { red: [...new Set(red)], blue: [...new Set(blue)] };
 }

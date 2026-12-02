@@ -1554,7 +1554,8 @@ let bannerRedraw = null;
 /** A side's name: its armies' (ARMIES labels, without a muster's year: "The French"), else Red or Blue team. */
 function sideName(corner) {
   const own = levelNow()?.sideNames?.[corner];
-  if (own) return tname(own);
+  // (A side of several factions, a custom battle's allies: each named, joined as the language joins them.)
+  if (own) return String(own).split(SEP).map(tname).join(getLang() === 'zh' ? '与' : ' & ');
   const armies = (state.scenario && SCENARIOS[state.scenario]?.armies?.[corner]) || [];
   const name = armies.map((key) => tname(ARMIES[key]?.label?.replace(/, \d{3,4}$/, ''))).filter(Boolean).join(getLang() === 'zh' ? '与' : ' & ');
   return name || t(corner === 'red' ? 'fight.redTeam' : 'fight.blueTeam');
@@ -5815,7 +5816,7 @@ const boxer = window.boxer = {
     return kept;
   },
   // A custom battle made and entered from code, watched (or played as `side`), the same each time for the same `seed` (tools/mobilebench.mjs,
-  // shots): `men` a side of each of `factions` on `map` (custombattle.js CUSTOM_BATTLE.maps), each a random army rolled from the seed at `tier`,
+  // shots): `men` a side of each of `factions` on `map` (custombattle.js CUSTOM_BATTLE.maps; a corner's faction, or [its own, ...allies]), each a random army rolled from the seed at `tier`,
   // its `horse` men farthest out on the flanks changed for its first mounted units (a random army has few riders or none).
   // Returns how many stand on each side, how many ride and how many shoot.
   customBattle: ({ map = CUSTOM_BATTLE.first.map, factions = CUSTOM_BATTLE.first.factions, men = 50, horse = 0, tier = CUSTOM_BATTLE.first.tier, seed = 1, side = 'watch' } = {}) => {
@@ -5828,7 +5829,8 @@ const boxer = window.boxer = {
       if (riders.length) flanks.slice(0, horse).forEach((at, nth) => { made.men[at] = { ...made.men[at], unit: riders[nth % Math.min(3, riders.length)].id }; });
       return [corner, made];
     }));
-    const battle = settleBattle({ map, factions, sides, lead: null, tier });
+    const held = (corner) => [factions[corner]].flat();
+    const battle = settleBattle({ map, factions: { red: held('red')[0], blue: held('blue')[0] }, allies: { red: held('red').slice(1), blue: held('blue').slice(1) }, sides, lead: null, tier });
     // (The bout's own seed: newBoutSteps takes the next one.)
     state.seed = seed - 1;
     state.sideAsked = false;
