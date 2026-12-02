@@ -476,3 +476,33 @@ export const HELM_NAMES = {
   galea: 'Galea', ridgeHelm: 'Ridge helmet', montefortino: 'Montefortino',
   riotHelmet: 'Riot helmet', opsHelmet: 'Combat helmet', proximityHood: 'Proximity hood',
 };
+
+// The arm slot (outfits.js armChoices): a kit's arm guards worn with another kit, named by the piece, by the armour kind they are
+// drawn from (armourkinds.js ARMOR_KINDS). An arm guard not named here takes its set's name.
+export const ARM_NAMES = {
+  brigandine: 'Brigandine soldier’s vambraces',
+  toseiDo: 'Tōsei sode and kote',
+  mingBrigandine: 'Ming brigandine sleeves',
+  mingLamellar: 'Ming lamellar shoulder guards',
+  mingScaleCoat: 'Ming scale-coat sleeves',
+  mingEliteInfantry: 'Ming elite infantry arm guards',
+  ironManScale: 'Iron man scale sleeves',
+  mingElite: 'Ming elite brigandine sleeves',
+  mingScale: 'Ming elite scale sleeves',
+  ironPagoda: 'Iron Pagoda shoulder and arm plates',
+  guanYu: 'Gilt scale shoulder guards',
+  hanLamellar: 'Han lamellar shoulder guards',
+  mongolIron: 'Iron lamellar shoulder guards',
+  doMaruSode: 'Dō-maru sode',
+  bannerCoat: 'Banner armour sleeves',
+  bayaraCoat: 'Bayara armour sleeves',
+  mongolLamellar: 'Leather lamellar shoulder guards',
+  kheshig: 'Kheshig arm guards',
+  murmillo: 'Murmillo manica',
+  secutor: 'Secutor manica',
+  retiarius: 'Retiarius manica and galerus',
+  thraex: 'Thraex manica',
+  scissor: 'Scissor’s steel manica',
+  cataphract: 'Cataphract laminated arm defences',
+  segmentata: 'Segmentata shoulder plates',
+};

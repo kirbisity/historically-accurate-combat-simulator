@@ -15,7 +15,7 @@
 // be added and picked between again.
 // Colours may be hex or 'corner' (red or blue by side).
 
-import { HELM_NAMES, OUTFIT_BLURBS, OUTFIT_SETS } from './outfitsets.js';
+import { ARM_NAMES, HELM_NAMES, OUTFIT_BLURBS, OUTFIT_SETS } from './outfitsets.js';
 import { cutOfEdgeProof, edgeProofOf, pierceOfPuncture, punctureOf } from './weapons.js';
 import { KIT_ARMS, resolveArms } from './loadout.js';
 import { ARMOR_KINDS } from './armourkinds.js';
@@ -3748,6 +3748,12 @@ function helmKey(head) {
 
 // The lightest piece the helmet slot offers (kg): a helmet, not a cap or a cloth turban.
 const HELM_SLOT_MIN_KG = 0.8;
+/** A helm's tier (ARMOUR_TIERS) by its guard, a figure it leaves unnamed (a head region of `deflects` only) its kit's whole. */
+function helmTier(piece) {
+  const whole = { ...NO_PROTECTION, ...piece.spec.protection };
+  const figure = (kind) => (Number.isFinite(piece.guard[kind]) ? piece.guard[kind] : whole[kind]);
+  return armourTier({ blunt: figure('blunt'), cut: figure('cut'), pierce: figure('pierce'), deflects: piece.guard.deflects });
+}
 let helmChoiceList = null;
 /**
  * The helms the helmet slot offers, one of each (sets that share a helm give it once), under the factions:
@@ -3765,7 +3771,7 @@ export function helmChoices() {
     const key = helmKey(piece.head);
     if (seen.has(key)) continue;
     seen.add(key);
-    helmChoiceList.push({ kind: each.kind, design: piece.design, key, name: HELM_NAMES[key] ?? each.name, faction: each.faction, kg: piece.helmet.mass });
+    helmChoiceList.push({ kind: each.kind, design: piece.design, key, name: HELM_NAMES[key] ?? each.name, faction: each.faction, kg: piece.helmet.mass, tier: helmTier(piece) });
   }
   return helmChoiceList;
 }
@@ -3995,9 +4001,11 @@ export function armChoices() {
     const key = armKey(each.kind, design);
     // (Two kits with the same arm guard, drawn and guarding alike, offer it once: the Han foot and horse.)
     const same = `${OUTFITS[each.kind].designs[design].armor?.kind}|${JSON.stringify(piece.regions)}|${piece.extraMass.toFixed(4)}`;
-    if (seen.has(same)) continue;
+    // (And one choice a key: the same kit's sets that differ only in their helm draw the same arms.)
+    if (seen.has(same) || seen.has(key)) continue;
     seen.add(same);
-    armChoiceList.push({ kind: each.kind, design, key, name: each.name, faction: each.faction, kg: piece.extraMass * HELM_SLOT_BODY_KG, tier: piece.tier });
+    seen.add(key);
+    armChoiceList.push({ kind: each.kind, design, key, name: ARM_NAMES[OUTFITS[each.kind].designs[design].armor?.kind] ?? each.name, faction: each.faction, kg: piece.extraMass * HELM_SLOT_BODY_KG, tier: piece.tier });
   }
   return armChoiceList;
 }
@@ -4005,6 +4013,11 @@ export function armChoices() {
 /** An arm piece's key: the armour kind it is drawn from, and its kit where two kits draw the same arms with other figures. */
 function armKey(kind, design) {
   return `${OUTFITS[kind].designs[design]?.armor?.kind}:${kind}`;
+}
+
+/** The helms by tier, lightest first (ARMOUR_TIERS): [[tier, choices], ...], tiers with none left out. */
+export function helmChoicesByTier() {
+  return ARMOUR_TIERS.map((tier) => [tier, helmChoices().filter((choice) => choice.tier === tier)]).filter(([, list]) => list.length);
 }
 
 /** The arm guards by tier, lightest first (ARMOUR_TIERS): [[tier, choices], ...], tiers with none left out. */
