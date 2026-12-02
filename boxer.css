@@ -2916,3 +2916,9 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
   .wizard-copy { min-height: 32px; padding: 4px 10px; }
   .wizard-nav button { min-height: 40px; padding: 8px 18px; }
 }
+/* The creator's gear step: the finishes, colours and headgear folded under one line (menu.js stepGear). */
+.gear-more { display: grid; gap: 10px; min-width: 0; }
+.gear-more > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--muted); font-size: 14px; }
+.gear-more > summary:hover { color: var(--gold); }
+.gear-more[open] > summary { color: var(--fg); }
+.step-body .browse-armour { justify-self: stretch; width: 100%; }

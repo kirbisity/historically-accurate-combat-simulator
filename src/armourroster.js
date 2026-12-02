@@ -6,7 +6,7 @@
 import { PRESETS } from './body.js';
 import { armourCost, eraOf } from './armycost.js';
 import { ARMOR_KINDS } from './armourkinds.js';
-import { armourTier, firstDesignOf, OUTFITS, pickableSets, setCard, setSpec } from './outfits.js';
+import { armourTier, armPieceOf, firstDesignOf, OUTFITS, pickableSets, setCard, setSpec } from './outfits.js';
 
 // The tiers are the builder's armour picker's (outfits.js ARMOUR_TIERS, armourTier): a set's is its trunk's, by the share of a
 // cut its trunk stops, whether that turns blows, and mail where the trunk's outermost piece is woven rings.
@@ -25,7 +25,9 @@ export function setTier(kind, key, card = setCard(kind, key)) {
   const spec = setSpec(kind, key);
   const protection = spec.protection ?? {};
   const deflects = Boolean(protection.regions?.torso?.deflects ?? protection.deflects ?? spec.deflects);
-  return armourTier({ ...card.torso, deflects }, { stuff: armourMailTrunk(kind, firstDesignOf(kind, key)) ? 'mail' : null });
+  const trunk = armourTier({ ...card.torso, deflects }, { stuff: armourMailTrunk(kind, firstDesignOf(kind, key)) ? 'mail' : null });
+  // (A bare trunk under armoured arms, a gladiator's manica and greaves: the arms' tier.)
+  return trunk === 'none' ? armPieceOf(kind, firstDesignOf(kind, key)).tier : trunk;
 }
 
 /** The fighter a set is priced on: the builder's default man in its first design. */

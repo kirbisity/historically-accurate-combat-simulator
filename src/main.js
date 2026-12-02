@@ -67,7 +67,7 @@ import { openShaderPrime, primeLinksDone, primeShaderSteps, SHADER_PRIME } from 
 import { createLoadScreen } from './loadscreen.js';
 import { installMenuBackdrop } from './menubackdrop.js';
 import { largeBattleOf, tableOn } from './tableduel.js';
-import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoices, helmSlotOf, armChoicesByTier, armSlotOf, armSlotOpen, setArmSlot, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
+import { CLOTH_COLORS, defaultHeadgear, FACTION_KEYS, FACTIONS, finishOptions, firstDesignOf, HEADGEAR, headgearOptions, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, helmChoicesByTier, helmSlotOf, armChoicesByTier, armSlotOf, armSlotOpen, setArmSlot, pickableSets, PICKABLE_OUTFIT_KEYS, randomColors, setHelmSlot, withFinish, wornCard } from './outfits.js';
 import { setCardElement } from './setcard.js';
 import { openArmourRoster } from './armourrosterview.js';
 import { sheetPortrait } from './portraits.js';
@@ -3260,16 +3260,14 @@ const colorName = (hex) => (hex ? Object.keys(PICKER_COLORS).find((name) => PICK
 const outfitField = (inputs) => (inputs.outfit ??= { kind: 'boxing', design: 0 });
 // Every outfit's sets by `kind/set`, named (a set no builder offers, Level Mode's own, is shown when worn).
 const SET_NAMES = Object.fromEntries(OUTFIT_KEYS.flatMap((kind) => outfitSets(kind).map((set) => [`${kind}/${set.key}`, set.name])));
-/** The helmet slot's options: the set's own, none, and every helm offered, under the faction it comes from. */
+/** The helmet slot's options: the set's own, none, and every helm offered, by tier (outfits.js helmChoicesByTier), lightest first. */
 function fillHelmOptions(select) {
-  const helms = helmChoices();
-  select.replaceChildren(keyedOption('builder.helmOwn', 'own'), keyedOption('builder.noHelmet', 'none'), ...FACTION_KEYS.map((faction) => {
-    const group = helms.filter((helm) => helm.faction === faction);
-    if (!group.length) return null;
-    const optgroup = nameOption(FACTIONS[faction].label, '', { group: true });
+  select.replaceChildren(keyedOption('builder.helmOwn', 'own'), keyedOption('builder.noHelmet', 'none'), ...helmChoicesByTier().map(([tier, group]) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = t(`builder.tier.${tier}`);
     optgroup.append(...group.map((helm) => nameOption(helm.name, helm.key, { suffix: ` (${helm.kg.toFixed(1)} kg)` })));
     return optgroup;
-  }).filter(Boolean));
+  }));
 }
 /** The arm slot's options: the set's own, none, and every arm guard offered, by tier (outfits.js armChoicesByTier), lightest first. */
 function fillArmOptions(select) {
@@ -3314,7 +3312,7 @@ const OUTFIT_FIELDS = [
     },
   },
   {
-    // The helmet slot: the set's own helm, none, or another kit's (outfits.js helmChoices), under the factions (fillHelmOptions).
+    // The helmet slot: the set's own helm, none, or another kit's (outfits.js helmChoicesByTier), by tier (fillHelmOptions).
     key: 'helm', label: 'Helmet', options: [], names: null,
     get: (inputs) => helmSlotOf(inputs), set: (inputs, value) => setHelmSlot(inputs, value),
   },
