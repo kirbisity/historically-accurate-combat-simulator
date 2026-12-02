@@ -41,7 +41,8 @@ import { hairStyleKey, hairStylesFor } from './hairmass.js';
 import { faceCustomScreen } from './faceui/view.js';
 import { unitEditor } from './musterpanel.js';
 import { portraitPrint } from './portraits.js';
-import { deleteSetup, fighterFromCode, savedFighters, saveFighter } from './savedsetups.js';
+import { deleteSetup, fighterCode, fighterFromCode, savedFighters, saveFighter } from './savedsetups.js';
+import { manCost } from './armycost.js';
 import { armOf, armourChoices, boutFighter, draftCode, editFighter, soundInputs } from './unitedit.js';
 import { readFaceStore, wearKeptFace } from './faceui/state.js';
 
@@ -809,13 +810,20 @@ export function installMenus(game) {
     let gearTouched = false;
     const styles = event === 'boxing' ? UNARMED : event === 'gladiator' ? ARMED : STYLE_KEYS.filter((key) => !STYLES[key].passive);
     // (Each title a getter: read as the step is drawn, in the language in force.)
+    // (Each step about a phone's screen of controls: eating apart from training, the weapons apart from the armour, the
+    // hair apart from the face, and the styles one faction at a time.)
     const steps = [
       { key: 'who', get title() { return t('wizard.who'); }, render: stepWho },
       { key: 'body', get title() { return t('wizard.body'); }, render: stepBody },
-      { key: 'training', get title() { return t('wizard.training'); }, render: stepTraining },
+      { key: 'eating', get title() { return t('wizard.training'); }, render: stepEating },
+      { key: 'training', get title() { return t('wizard.trainingStep'); }, render: stepTraining },
       { key: 'style', get title() { return t('wizard.style'); }, render: stepStyle },
-      ...(event === 'boxing' ? [] : [{ key: 'gear', get title() { return t('wizard.gear'); }, render: stepGear }]),
+      ...(event === 'boxing' ? [] : [
+        { key: 'arms', get title() { return t('wizard.arms'); }, render: stepArms },
+        { key: 'gear', get title() { return t('wizard.gear'); }, render: stepGear },
+      ]),
       { key: 'look', get title() { return t('wizard.look'); }, render: stepLook },
+      { key: 'hair', get title() { return t('wizard.hairStep'); }, render: stepHair },
       { key: 'ready', get title() { return t('wizard.ready'); }, render: stepReady },
     ];
     // (`finish`: the last button's words, or a function giving them in the language in force.)
@@ -852,7 +860,8 @@ export function installMenus(game) {
         }
       } });
       panel.replaceChildren(
-        el('p', { className: 'step-count', textContent: t('wizard.step', { at: index + 1, of: steps.length }) }),
+        el('div', { className: 'wizard-bar' }, el('p', { className: 'step-count', textContent: t('wizard.step', { at: index + 1, of: steps.length }) }), costBar()),
+        copyNote,
         el('h1', { textContent: step.title }),
         dots, content,
         el('div', { className: 'wizard-nav' }, back, next),
@@ -860,6 +869,42 @@ export function installMenus(game) {
       next.focus({ preventScroll: true });
       preview();
     }
+
+    // On every step, beside the step's count: what he costs (armycost.js, the silver Battle Mode's setup shows for a man,
+    // as he now stands) and Copy (his fighter code, savedsetups.js, as Deadliest Warrior's Copy code gives it). Where the
+    // clipboard will not take it, the code is shown selected under the bar for the system's own copy.
+    const costWords = el('b', { className: 'wizard-cost', title: t('muster.ppp') });
+    const copyNote = el('div', { className: 'wizard-copied', hidden: true, ariaLive: 'polite' });
+    const refreshCost = () => {
+      try {
+        costWords.textContent = t('wizard.cost', { n: Math.round(manCost(normaliseInputs(structuredClone(inputs))).total).toLocaleString() });
+      } catch {
+        costWords.textContent = '';
+      }
+    };
+    const copyBuild = () => {
+      const made = normaliseInputs(structuredClone(inputs));
+      const code = fighterCode({ inputs: made, title: made.name, faction: polityOfMan(made), mounted: false });
+      const said = el('span', { textContent: t('muster.set.copied') });
+      copyNote.replaceChildren(said);
+      copyNote.hidden = false;
+      const byHand = () => {
+        const box = el('textarea', { readOnly: true, rows: 2, className: 'setup-code', value: code, ariaLabel: t('muster.set.code') });
+        said.textContent = t('wizard.copyBy');
+        copyNote.append(box);
+        box.select();
+      };
+      const written = globalThis.navigator?.clipboard?.writeText?.(code);
+      if (written) written.then(() => {}, byHand);
+      else byHand();
+    };
+    const costBar = () => {
+      copyNote.hidden = true;
+      copyNote.replaceChildren();
+      refreshCost();
+      return el('span', { className: 'wizard-cost-copy' }, costWords,
+        el('button', { type: 'button', className: 'wizard-copy', icon: 'copy', textContent: t('wizard.copy'), title: t('wizard.copyTitle'), onclick: copyBuild }));
+    };
 
     // Controls, each one plain and big.
     const buttons = (options, current, onPick, describe = (option) => optionWords(option)) => el('div', { className: 'chips', role: 'radiogroup' }, ...options.map((option) => {
@@ -879,6 +924,7 @@ export function installMenus(game) {
         set(scale ? scale.toValue(Number(input.value)) : Number(input.value));
         value.textContent = shown(get());
         refreshStats();
+        refreshCost();
         preview();
       };
       return el('label', { className: track ? 'slider tone' : 'slider' }, el('span', { className: 'slider-head' }, el('b', { textContent: label }), value), input);
@@ -1016,22 +1062,33 @@ export function installMenus(game) {
         toPosition: (kcal) => Math.round((positions * Math.log(Math.max(from, Math.min(to, kcal)) / from)) / ratio),
       };
     }
-    function stepTraining(content) {
+    // What they eat (and what it makes of them); then how hard they train, against the strength it buys at that diet.
+    function stepEating(content) {
       const [low, high] = game.calorieRange(inputs);
       content.append(
         el('p', { className: 'hint', textContent: t('wizard.fatHint') }),
-        slider({ label: t('wizard.training.label'), min: 0, max: 1, step: 0.01, get: () => inputs.exercise, set: (value) => { inputs.exercise = value; }, show: (value) => t('wizard.hours', { n: Math.round(game.hours(value)) }) }),
         slider({ label: t('wizard.eating'), get: () => inputs.calories, set: (value) => { inputs.calories = value; }, scale: eatingScale(low, high), show: (value) => t('wizard.kcal', { n: Math.round(value).toLocaleString(getLang() === 'zh' ? 'zh-CN' : 'en') }) }),
         stats(),
+      );
+    }
+    function stepTraining(content) {
+      content.append(
+        slider({ label: t('wizard.training.label'), min: 0, max: 1, step: 0.01, get: () => inputs.exercise, set: (value) => { inputs.exercise = value; }, show: (value) => t('wizard.hours', { n: Math.round(game.hours(value)) }) }),
         trainingCurve(),
       );
     }
+    // The styles one faction at a time (a list of the factions above them), the faction of the style worn first.
+    let styleFaction = null;
     function stepStyle(content) {
       const groups = FACTION_KEYS.map((faction) => [faction, styles.filter((key) => STYLE_FACTION(key) === faction)]).filter(([, keys]) => keys.length);
-      content.append(...groups.map(([faction, keys]) => el('div', { className: 'style-group' },
-        // (A people that is a faction still shows its emblem: emblems.js; a coarser one, its line icon.)
-        POLITIES[faction] ? el('b', { className: 'style-faction' }, factionEmblem(faction), tname(FACTIONS[faction].label)) : el('b', { className: 'style-faction', icon: FACTIONS[faction].glyph, textContent: tname(FACTIONS[faction].label) }),
-        el('div', { className: 'cards compact' }, ...keys.map(styleCard)))));
+      if (!groups.some(([faction]) => faction === styleFaction)) styleFaction = (groups.find(([faction]) => faction === STYLE_FACTION(inputs.style)) ?? groups[0])[0];
+      const select = el('select', { ariaLabel: t('builder.faction') }, ...groups.map(([faction, keys]) => el('option', { value: faction, textContent: `${tname(FACTIONS[faction].label)} (${keys.length})` })));
+      select.value = styleFaction;
+      select.onchange = () => { styleFaction = select.value; draw(); };
+      // (A people that is a faction shows its emblem by the list: emblems.js.)
+      const keys = groups.find(([key]) => key === styleFaction)[1];
+      content.append(el('label', { className: 'field' }, el('b', { className: 'style-faction' }, ...(POLITIES[styleFaction] ? [factionEmblem(styleFaction)] : []), t('builder.faction')), select),
+        el('div', { className: 'cards compact' }, ...keys.map(styleCard)));
     }
     function styleCard(key) {
       {
@@ -1081,6 +1138,11 @@ export function installMenus(game) {
       }
       return fields;
     }
+    // The weapons (armsFields), a step of their own before the armour.
+    function stepArms(content) {
+      const fields = armsFields();
+      content.append(...(fields.length ? fields : [el('p', { className: 'hint', textContent: t('wizard.armsNone') })]));
+    }
     // Outfit sets (outfitsets.js) under their factions, each a small tile (its picture and name), its description and stats in
     // a pop-up; the one worn above them (a tap: its card), with its finishes (colours, crests: the same stats).
     function stepGear(content) {
@@ -1107,7 +1169,6 @@ export function installMenus(game) {
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.helmet') }), helmPicker()),
         // How armour's protection is worked out (assets/armour.html, made by tools/armour-page.mjs), in the language in force.
         el('a', { className: 'armour-how', href: `assets/armour.html#${getLang() === 'zh' ? 'zh' : 'en'}`, target: '_blank', rel: 'noopener', textContent: t('wizard.armourHow') }),
-        ...armsFields(),
         ...(designs.length < 2 ? [] : [el('div', { className: 'field' }, el('b', { textContent: t('wizard.finish') }), buttons(designs.map(([, at]) => String(at)), () => String(outfit.design ?? 0), (at) => { gearTouched = true; inputs.outfit = { ...outfit, design: Number(at) }; }, (at) => tname(OUTFITS[outfit.kind].designs[at].label)))]),
         // The metal's steel and its decoration, where the kit offers them (outfits.js finishOptions).
         ...Object.entries(finishOptions(worn.kind)).filter(([, choices]) => choices).map(([field, choices]) => el('div', { className: 'field' }, el('b', { textContent: field === 'steel' ? t('wizard.steel') : t('wizard.decoration') }),
@@ -1201,10 +1262,23 @@ export function installMenus(game) {
           look.faceCustom ? el('button', { type: 'button', className: 'chip', textContent: t('face.customOff'), onclick: () => { delete look.faceCustom; draw(); } }) : null)),
         origin ? el('div', { className: 'field' }, el('b', { textContent: t('wizard.origin') }), originPicker(origin)) : null,
         skinSlider(origin),
-        el('div', { className: 'field' }, el('b', { textContent: t('wizard.hair') }), buttons(HAIR_STYLES[inputs.sex] ?? HAIR_STYLES.male, () => hairStyleKey(look.hairStyle), (style) => { Object.assign(look, { hairStyle: style, hairDealt: false }); }, (style) => t(`builder.hair.${style}`))),
+        el('div', { className: 'field' }, el('b', { textContent: t('wizard.eyes') }), buttons(['brown', 'hazel', 'blue', 'green', 'grey', 'amber'], () => look.eyeColor, (eye) => { look.eyeColor = eye; })),
+      ].filter(Boolean));
+    }
+    // The hair styles in one native list (as the origin's), so the step fits a phone; each pick shown on him at once.
+    function hairPicker() {
+      const look = inputs.look;
+      const select = el('select', { ariaLabel: t('wizard.hair') }, ...(HAIR_STYLES[inputs.sex] ?? HAIR_STYLES.male).map((style) => el('option', { value: style, textContent: t(`builder.hair.${style}`) })));
+      select.value = hairStyleKey(look.hairStyle);
+      select.onchange = () => { Object.assign(look, { hairStyle: select.value, hairDealt: false }); draw(); };
+      return select;
+    }
+    function stepHair(content) {
+      const look = inputs.look;
+      content.append(...[
+        el('label', { className: 'field' }, el('b', { textContent: t('wizard.hair') }), hairPicker()),
         el('div', { className: 'field' }, el('b', { textContent: t('wizard.hairColour') }), swatches(HAIR, () => look.hairColor, (hex) => { look.hairColor = hex; })),
         inputs.sex === 'male' ? el('div', { className: 'field' }, el('b', { textContent: t('wizard.facialHair') }), buttons(['none', 'stubble', 'mustache', 'beard'], () => look.facialHair, (hair) => { look.facialHair = hair; })) : null,
-        el('div', { className: 'field' }, el('b', { textContent: t('wizard.eyes') }), buttons(['brown', 'hazel', 'blue', 'green', 'grey', 'amber'], () => look.eyeColor, (eye) => { look.eyeColor = eye; })),
       ].filter(Boolean));
     }
     function stepReady(content) {
