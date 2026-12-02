@@ -14,8 +14,8 @@
     "THROWABLES",
     "NET"
    ],
-   "bytes": 73767,
-   "sha256": "33f33f8f44ef45c8",
+   "bytes": 74544,
+   "sha256": "0bb35a6f23a68a39",
    "nonFinite": 7,
    "omitted": 0,
    "omittedExamples": []
@@ -38,8 +38,8 @@
     "FACTIONS",
     "HEADGEAR"
    ],
-   "bytes": 253348,
-   "sha256": "8e25e2e060ca54df",
+   "bytes": 255071,
+   "sha256": "d9f2eda56119ac30",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -67,8 +67,8 @@
     "PARTICLES",
     "SEGMENTS"
    ],
-   "bytes": 56205,
-   "sha256": "18a7ed5a5526e97c",
+   "bytes": 56230,
+   "sha256": "c47b7231e5069ea9",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -78,8 +78,8 @@
    "tables": [
     "WORLD"
    ],
-   "bytes": 30087,
-   "sha256": "d7a77ccd8f5c1c2d",
+   "bytes": 30600,
+   "sha256": "952da0a42dd9ffa0",
    "nonFinite": 1,
    "omitted": 0,
    "omittedExamples": []
@@ -89,8 +89,8 @@
    "tables": [
     "AI"
    ],
-   "bytes": 9809,
-   "sha256": "dbc6e621b7647752",
+   "bytes": 10299,
+   "sha256": "0e85207358c7aa14",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -102,8 +102,8 @@
     "BARDING",
     "HORSE_LOAD"
    ],
-   "bytes": 6109,
-   "sha256": "2f16af38c4b68cc5",
+   "bytes": 6438,
+   "sha256": "76764e7d9c46204f",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -124,8 +124,8 @@
    "tables": [
     "RIDING"
    ],
-   "bytes": 1662,
-   "sha256": "374a8739a0c4a51f",
+   "bytes": 1741,
+   "sha256": "2eae589e9cc0a9b3",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -182,8 +182,8 @@
    "tables": [
     "CONTROL"
    ],
-   "bytes": 1789,
-   "sha256": "f37c381ce40a7581",
+   "bytes": 1790,
+   "sha256": "80641348d2db24db",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -205,8 +205,8 @@
     "CAST",
     "PERIOD_BUILD"
    ],
-   "bytes": 7067,
-   "sha256": "b736287f2ccc2d66",
+   "bytes": 7466,
+   "sha256": "a8a3d5dd6e380eaf",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -265,10 +265,10 @@
    "tables": [
     "SCENARIOS"
    ],
-   "bytes": 57353,
-   "sha256": "2f9d5fc335b61b96",
+   "bytes": 70441,
+   "sha256": "cc669b91b72e9521",
    "nonFinite": 0,
-   "omitted": 27,
+   "omitted": 31,
    "omittedExamples": [
     "SCENARIOS.legion.cast (function)",
     "SCENARIOS.legion.wings.cast (function)",
@@ -292,8 +292,8 @@
     "DETAIL_TIERS",
     "TIER_FLAGS"
    ],
-   "bytes": 8014,
-   "sha256": "ea71e2ae4a3d7cd6",
+   "bytes": 8037,
+   "sha256": "d9cdef94b151d087",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []

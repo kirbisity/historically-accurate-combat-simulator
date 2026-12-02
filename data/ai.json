@@ -56,7 +56,11 @@
    "armourSense": {
     "from": 0.3,
     "full": 0.7,
-    "power": 3
+    "power": 1,
+    "joules": {
+     "swing": 120,
+     "thrust": 50
+    }
    },
    "gapAim": 0.5,
    "restMin": 0.9,
@@ -79,6 +83,27 @@
    "reactionSeconds": 0.15,
    "reactionTrained": 0.08,
    "reactionJitter": 0.04,
+   "breakOff": {
+    "chance": 0.9,
+    "power": 2,
+    "meet": 0.8,
+    "error": [
+     0.12,
+     0.03
+    ]
+   },
+   "guardIntent": {
+    "power": 1,
+    "untrained": 0.5,
+    "linger": [
+     1.6,
+     0.35
+    ],
+    "counter": [
+     0.35,
+     0.03
+    ]
+   },
    "art": {
     "readLate": 0.12,
     "guardRead": 0.5
@@ -109,7 +134,7 @@
    },
    "grips": {
     "within": 1,
-    "through": 0.2,
+    "through": 0.25,
     "spent": 0.25,
     "footing": 0.85,
     "rate": 0.5
@@ -343,6 +368,16 @@
    "dismount": {
     "at": 0.7,
     "bleeding": 0.5
+   },
+   "brace": {
+    "speed": 2.5,
+    "charge": 5,
+    "within": 30,
+    "width": 3,
+    "seconds": 3.5,
+    "depth": 2.2,
+    "hold": 1.5,
+    "every": 0.2
    },
    "recoil": {
     "within": 4,
