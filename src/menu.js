@@ -445,7 +445,7 @@ export function installMenus(game) {
     const body = screen('levels-screen', pick(branch.title), pick(branch.blurb), () => { keepBranch(null); levels(); });
     const card = (key) => {
       const level = SCENARIOS[key];
-      const play = choice({ glyph: { rebellion: 'wheat', pride: 'glove', port: 'ship', agincourt: 'bow', cerignola: 'flame', canton: 'flame', sanyuanli: 'rain', sekigahara: 'torii', pyongyang: 'pagoda', cajamarca: 'sun', zeelandia: 'anchor', nanjing: 'pagoda', wokou: 'pennon', qiJiguang: 'shield', rhodes: 'moon' }[key] ?? 'banner', kicker: tname(pick(level.place)).split(' · ').pop(), title: tname(level.title), text: pick(level.blurb), onClick: () => { close(); game.level(key); }, quiet: true });
+      const play = choice({ glyph: { rebellion: 'wheat', pride: 'glove', port: 'ship', agincourt: 'bow', cerignola: 'flame', canton: 'flame', sanyuanli: 'rain', sekigahara: 'torii', pyongyang: 'pagoda', cajamarca: 'sun', zeelandia: 'anchor', nanjing: 'pagoda', wokou: 'pennon', qiJiguang: 'shield', rhodes: 'moon', hattin: 'sun', thirty: 'swords', malta: 'castle' }[key] ?? 'banner', kicker: tname(pick(level.place)).split(' · ').pop(), title: tname(level.title), text: pick(level.blurb), onClick: () => { close(); game.level(key); }, quiet: true });
       addBattleThumb(play, key);
       const told = withStory(play, { title: tname(level.title), kicker: tname(pick(level.place)), lines: [pick(level.blurb), pick(level.roster)] });
       // (The card's kicker is the date alone, to fit one line; the info button has the place too.) A battle of armies (a `cast`) can be set up; a duel cannot.

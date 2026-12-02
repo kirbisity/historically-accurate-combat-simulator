@@ -454,6 +454,11 @@ export const WORLD = {
       nanjing1659: { air: 25, humidity: 0.78 },
       // Ulsan, the siege of 29 January - 19 February 1598: Ulsan's January mean 2.4 °C (nights -1.8), humidity ~49%.
       ulsan: { air: 1, humidity: 0.5 },
+      // The Horns of Hattin, Lower Galilee, 4 July 1187: Tiberias below has July days of ~37 °C; on the plateau ~300 m up,
+      // ~34 °C by the late morning, and dry (~35%) under the east wind; the Muslims fired the scrub upwind of the Franks.
+      hattin: { air: 34, humidity: 0.35 },
+      // Mi-Voie, between Josselin and Ploërmel, Brittany, 26 March 1351: Rennes's March mean ~8 °C, its afternoons ~12; damp.
+      josselin: { air: 11, humidity: 0.75 },
     },
   },
   // The share of that he still gets in the middle of a blow of his own: he does not stop breathing to swing (at 0, as it was,

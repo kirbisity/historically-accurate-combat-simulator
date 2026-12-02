@@ -198,6 +198,11 @@ export const BATTLE_THEMES = {
   nanjing: { red: ['mingRed'], blue: ['banners'] },
   // The Siege of Rhodes (1522) is the same Order and the same enemy as Malta (1565): the same colours.
   rhodes: { red: ['hospitallers'], blue: ['ottomans'] },
+  malta: { red: ['hospitallers'], blue: ['ottomans'] },
+  // Hattin: the Templars in the Order's own white and black (no theme over them), Saladin's Turkman horse in felt browns.
+  hattin: { red: [], blue: ['steppe'] },
+  // The Thirty: Beaumanoir's Bretons for Blois and France, Bemborough's company for Montfort and England.
+  thirty: { red: ['french'], blue: ['english'] },
   agincourt: { red: ['french'], blue: ['english'] },
   carrhae: { red: ['romans'], blue: ['parthians'] },
   catalaunian: { red: ['lateRomans', 'visigoths'], blue: ['huns', 'germans'] },

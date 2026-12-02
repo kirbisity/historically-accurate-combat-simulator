@@ -110,6 +110,32 @@ export const NAME_PARTS = {
   'von Uri': '冯·乌里', Zurbriggen: '楚尔布里根', Ammann: '阿曼', Kälin: '凯林', Stauffacher: '施陶法赫', Imhof: '因霍夫', Schwarzmurer: '施瓦茨穆雷尔', Winkelried: '温克尔里德',
   Jakob: '雅各布', Lienhard: '林哈德', Wolf: '沃尔夫', Michel: '米歇尔', Konrad: '康拉德', Sebastian: '塞巴斯蒂安', Ulrich: '乌尔里希',
   Schertlin: '舍特林', Frundsberg: '弗伦茨贝格', Weber: '韦伯', Kessler: '凯斯勒', Gruber: '格鲁伯', Bauer: '鲍尔', Vogt: '福格特', Raidt: '赖特',
+  // The particles of a French or English name, where the pair is not keyed whole: de, du, le, la as the transliteration writes
+  // them (德·里德福尔).
+  de: '德', du: '迪', le: '勒', la: '拉',
+  // The Franks of the kingdom of Jerusalem, 1187 (cast.js crusader) and their lordships.
+  Gérard: '热拉尔', Ridefort: '里德福尔', Hugues: '于格', Renaud: '雷诺', Baudouin: '博杜安', Gautier: '戈蒂耶', Amaury: '阿莫里', Eudes: '厄德',
+  Josselin: '若斯兰', Thierry: '蒂埃里', Aimery: '艾默里', Onfroi: '翁弗鲁瓦',
+  Ramla: '拉姆拉', "d'Ibelin": '迪伯林', Sidon: '西顿', Brie: '布里', Tibériade: '提比里亚', Mailly: '马伊', Bethsan: '贝特桑', Blanchegarde: '布朗什加德',
+  Petit: '珀蒂', Lydda: '吕大', Toron: '托龙', Césarée: '凯撒利亚',
+  // Saladin's horsemen (cast.js ayyubidRider): Turkish and Arabic names and their nisbas, as Chinese histories of the Crusades write them.
+  Sunqur: '松古尔', Aybak: '艾伯克', Qaymaz: '凯马兹', Toghril: '脱斡里勒', Qaraja: '卡拉贾', Altunbash: '阿勒屯巴什', Isa: '伊萨', Mahmud: '马哈茂德',
+  Husam: '胡萨姆', Jawali: '贾瓦利',
+  'al-Kurdi': '库尔迪', 'al-Turki': '图尔基', 'al-Asadi': '阿萨迪', 'al-Salahi': '萨拉希', 'al-Nasiri': '纳西里', 'al-Hakkari': '哈卡里', 'al-Halabi': '哈拉比', 'al-Dimashqi': '迪马什基',
+  // The Combat of the Thirty, 1351 (cast.js thirtyMan): Beaumanoir's Bretons and Bemborough's company.
+  Beaumanoir: '博马努瓦', Bemborough: '本伯勒', Alain: '阿兰', Tinténiac: '坦泰尼亚克', Rochefort: '罗什福尔', Yves: '伊夫', Charruel: '沙吕埃尔',
+  Robin: '罗班', Raguenel: '拉格内尔', Huon: '于翁', 'Saint-Yvon': '圣伊冯', Caro: '卡罗', Bodégat: '博德加', Olivier: '奥利维耶', Arrel: '阿雷尔',
+  Geoffroy: '若弗鲁瓦', Bois: '布瓦', Rousselet: '鲁斯莱', Montauban: '蒙托邦', Tristan: '特里斯坦', Pestivien: '佩斯蒂维安', Keranrais: '凯朗雷',
+  Goyon: '戈永', Roche: '罗什', Guyon: '吉永', Pontblanc: '蓬布朗', Maurice: '莫里斯', Parc: '帕克', Sérent: '塞朗',
+  Beaucorps: '博科尔', Mellon: '梅隆', Fontenay: '丰特奈', Lande: '朗德', Even: '埃旺',
+  Knolles: '诺尔斯', Calveley: '卡尔夫利', Croquart: '克罗卡尔', Belford: '贝尔福德', Plesington: '普莱辛顿', Walton: '沃尔顿', Gaillard: '加亚尔',
+  Hennequin: '埃内甘', Guenchamp: '冈尚', Hucheton: '于什东', Clamaban: '克拉马邦', Russell: '罗素', Gaultier: '戈蒂埃', "l'Allemand": '拉勒芒',
+  Repefort: '雷普福尔', Jannequin: '让内甘', Betouchamp: '贝图尚', Helichon: '埃利雄', Musart: '米萨尔', Thomelin: '托姆兰', Belifort: '贝利福尔',
+  Isannay: '伊萨奈',
+  // The garrison of Malta, 1565: Jean de Valette, and the Maltese militia (cast.js malteseMan).
+  Valette: '瓦莱特', 'Ġużeppi': '朱泽皮', Mikiel: '米基尔', Pawlu: '保卢', Toni: '托尼', 'Ġwann': '朱万', Luqa: '卢卡', 'Franġisku': '弗朗吉斯库', 'Ċensu': '琴苏',
+  Andrija: '安德里亚', Nikola: '尼古拉', Borg: '博尔格', Camilleri: '卡米莱里', Vella: '韦拉', Farrugia: '法鲁贾', Zammit: '扎米特', Galea: '加莱亚',
+  Grech: '格雷赫', Mifsud: '米夫苏德', Caruana: '卡鲁阿纳', Bonnici: '博尼奇',
 };
 
 export const NAME_TITLES = {

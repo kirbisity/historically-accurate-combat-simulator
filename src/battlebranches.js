@@ -18,9 +18,14 @@ export const BATTLE_BRANCHES = [
     battles: ['mobei'], emblems: ['han', 'xiongnu'],
   },
   {
-    key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1381 – 1522', zh: '1381年 – 1522年' },
-    blurb: { en: 'Peasants, longbowmen, the first arquebus volleys and the knights of Rhodes.', zh: '农民起义、长弓手、最早的火绳枪齐射，还有罗得岛的骑士。' },
-    battles: ['rebellion', 'agincourt', 'cerignola', 'rhodes'], emblems: ['england', 'france'],
+    key: 'crusades', title: { en: 'The Crusades and the Order of St John', zh: '十字军与圣约翰骑士团' }, years: { en: '1187 – 1565', zh: '1187年 – 1565年' },
+    blurb: { en: 'Saladin\'s horse round the thirsting Franks at Hattin, and the knights of the Order holding the breach at Malta.', zh: '哈丁，萨拉丁的骑兵围住干渴的法兰克人；马耳他，骑士团守住城墙缺口。' },
+    battles: ['hattin', 'malta'], emblems: ['orders', 'ayyubids'],
+  },
+  {
+    key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1351 – 1522', zh: '1351年 – 1522年' },
+    blurb: { en: 'Thirty knights a side, peasants, longbowmen, the first arquebus volleys and the knights of Rhodes.', zh: '三十对三十的骑士、农民起义、长弓手、最早的火绳枪齐射，还有罗得岛的骑士。' },
+    battles: ['thirty', 'rebellion', 'agincourt', 'cerignola', 'rhodes'], emblems: ['england', 'france'],
   },
   {
     key: 'americas', title: { en: 'The conquest of the Americas', zh: '征服美洲' }, years: { en: '1532', zh: '1532年' },

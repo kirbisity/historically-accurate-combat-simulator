@@ -11,6 +11,7 @@ import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
 import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, pinNamedSides, qingGeneral, qingMan } from './cast.js';
+import { ayyubidRider, crusader, MALTESE_DESIGNS, malteseMan, saladinAtHattin, thirtyMan } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -1392,6 +1393,209 @@ Object.assign(ARMIES, {
   },
 });
 
+// ---- Hattin, 4 July 1187 ----
+
+// Guy of Lusignan's army of the kingdom of Jerusalem (some 1,200 knights, a few thousand mounted sergeants and turcopoles,
+// ~15,000 foot) marched from the springs of Sepphoris on 3 July to relieve Tiberias, across the dry plateau of Lower
+// Galilee in the July heat, harried all day by Saladin's horse archers; it camped that night at Meskenah without water,
+// the Muslims firing the scrub upwind of it. On the 4th it went on for the springs of Hattin, under the arrows and the
+// smoke, and was hemmed on the twin hill of the Horns: the foot broke for the summit, the knights charged again and again
+// and were shot down or cut off; Raymond of Tripoli's charge got through and away, and at last the king's red tent fell.
+// Guy was taken with the True Cross; the Templars and Hospitallers taken were beheaded (Ibn al-Athir; Imad ad-Din; the
+// Itinerarium; the Old French Continuation of William of Tyre). Saladin had some 30,000 men, most of them horse, and
+// seventy camels of spare arrows behind his lines. Here: thirty Franks on the hill against thirty-six of his horse:
+// the Frankish foot come up the last of the morning's march in the heat without water (`marched`: physics.js marchBefore,
+// physics/heat.js in the Galilee July, WORLD.heat.climates.hattin), the knights on their wings; the horse archers loose
+// round them, their camels behind (`train`), the sultan's mamluks held back as his heavy horse.
+const HATTIN = {
+  arena: { halfX: 60, halfZ: 40 },
+  franks: { brother: { lance: 4, templar: 2 }, foot: { spear: 15, crossbow: 8 } },
+  ayyubids: { light: { steppeBow: 26 }, askari: { kilijShield: 5, maceShield: 4 } },
+  front: { franks: 14, ayyubids: 34 },
+  // The morning's march from Meskenah toward the springs of Hattin, some five kilometres of it at the pace of an army halting
+  // to beat off the horse at its rear (the Templars of the rearguard were held up all morning), ~0.6 m/s.
+  marched: { metres: 5000, pace: 0.6 },
+  // The knights on the Franks' flanks charge when the horse comes near or strikes them; the sultan keeps his mamluks back.
+  wings: { franks: { back: 0, by: 90 }, ayyubids: { styles: ['kilijShield', 'maceShield'], back: 2, by: 120 } },
+};
+
+const HATTIN_LEVEL = {
+  title: 'Hattin',
+  place: 'The Horns of Hattin, Galilee · 4 July 1187',
+  blurb: {
+    en: "The army of the kingdom of Jerusalem has marched a day and a night across the Galilee plateau in July with no water, and the scrub burns upwind of it. Its foot come up the last of the slope toward the springs of Hattin spent and parched, spears and crossbows round the knights of the Temple and their Grand Master. Saladin's horse ride round the hill and shoot: Turkman horse archers, camels of fresh arrows behind them, and his mamluks held back for the knights' charge.\nKing Guy was taken there with the True Cross. Jerusalem fell three months later.",
+    zh: '七月，耶路撒冷王国的大军在加利利高原上走了一天一夜，滴水未得；上风处的灌木正烧着。步兵拖着干渴疲惫的身子爬上最后一段坡，往哈丁泉走，长矛手和弩手护着圣殿骑士和他们的大团长。萨拉丁的骑兵绕着山头放箭：突厥骑射手身后有骆驼驮着新箭，他的马穆鲁克按兵不动，专等骑士冲锋。\n居伊国王在这里连同真十字架一起被俘。三个月后，耶路撒冷陷落。',
+  },
+  scene: 'carrhae',
+  climate: 'hattin',
+  arena: HATTIN.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
+  roster: { en: 'Seven Templar knights on horse and twenty-three foot: fifteen spears, eight crossbows · Saladin, twenty-six horse archers and nine mamluks', zh: '圣殿骑士七骑、步兵二十三人：长矛十五、弩八 · 萨拉丁、骑射手二十六、马穆鲁克九骑' },
+  formation: {
+    red: { front: HATTIN.front.franks, spacing: 0.9, rowSpacing: 1.0, perRow: 8, loose: 0.1, drill: HOLD_GROUND, marched: HATTIN.marched, wings: HATTIN.wings.franks },
+    blue: { front: HATTIN.front.ayyubids, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose, train: { back: 3 }, wings: HATTIN.wings.ayyubids },
+  },
+  cast: (random) => {
+    const ridefort = { ...crusader(random, 'templar', 'brother', { mounted: true }), name: 'Gérard de Ridefort', leads: true };
+    const knights = company(HATTIN.franks.brother, (style) => crusader(random, style, 'brother', { mounted: true }));
+    const foot = company(HATTIN.franks.foot, (style) => crusader(random, style, 'foot'));
+    const riders = [...company(HATTIN.ayyubids.light, (style) => ayyubidRider(random, style, 'light')), ...company(HATTIN.ayyubids.askari, (style) => ayyubidRider(random, style, 'askari'))];
+    return { red: [...foot, ridefort, ...knights], blue: [saladinAtHattin(), ...riders] };
+  },
+  armies: { red: ['crusaders1187'], blue: ['ayyubids1187'] },
+  fighters: [],
+};
+
+// ---- The Combat of the Thirty, 26 March 1351 ----
+
+// In the war of the Breton succession, Jean de Beaumanoir, captain of Josselin for Charles of Blois, challenged Robert
+// Bemborough, captain of Ploërmel for the Montfort party and the English, over his men's plundering of the countryside: thirty
+// a side, by the oak of Mi-Voie halfway between the two castles, on a day agreed, before a crowd. Bemborough's thirty were
+// some twenty English, six Germans and four Bretons. They fought on foot in harness with swords, daggers, axes, maces and
+// lances cut down, for hours, with a pause to drink and bind wounds (Beaumanoir, asking for water, told to drink his blood);
+// Bemborough and about eight more of his were killed and the rest taken; the Bretons lost three or four, nearly all on both
+// sides wounded (Froissart; the poem La Bataille des Trente). Here: the two thirties, armoured men against armoured men, as even
+// as the day was meant to be: what kills a man in harness is the whole question.
+const THIRTY = {
+  arena: { halfX: 16, halfZ: 9 },
+  bretons: { longsword: 12, warhammer: 10, spear: 8 },
+  english: { longsword: 12, warhammer: 10, spear: 8 },
+  front: 5,
+};
+
+const THIRTY_LEVEL = {
+  title: 'The Combat of the Thirty',
+  place: 'The oak of Mi-Voie, between Josselin and Ploërmel, Brittany · 26 March 1351',
+  blurb: {
+    en: "Jean de Beaumanoir, captain of Josselin, has challenged Robert Bemborough, captain of Ploërmel, over his men's plundering of the country: thirty a side, at the oak halfway between their castles, on foot in harness, before a crowd that has come to watch. Bemborough's thirty are English, a few Germans and Bretons of the other party. Swords, hammers and axes, lances cut down for the foot. There are no archers and no horse: only armoured men, and how hard it is to kill one.\nThe day was remembered as the finest feat of arms of the age.",
+    zh: '若瑟兰城的守将让·德·博马努瓦，为对方部下劫掠乡里，向普洛埃梅勒的守将罗伯特·本伯勒下了战书：每边三十人，在两座城堡中间的那棵橡树下，徒步披甲，当着赶来观看的人群一决高下。本伯勒的三十人里有英格兰人，也有几个德意志人和另一派的布列塔尼人。刀剑、战锤、斧头，骑枪截短了步战用。没有弓手，没有马：只有披甲的人，和杀死一个披甲的人有多难。\n这一天被后人传为那个时代最壮丽的武功。',
+  },
+  scene: 'field',
+  climate: 'josselin',
+  arena: { ...THIRTY.arena, camps: false },
+  camera: { yaw: -0.5, pitch: 0.38, distance: 15, maxDistance: 20 },
+  roster: { en: 'Thirty Bretons under Beaumanoir · thirty of Bemborough\'s English, Germans and Bretons: men-at-arms on foot', zh: '博马努瓦麾下布列塔尼人三十 · 本伯勒麾下英格兰、德意志与布列塔尼人三十：徒步重甲兵' },
+  formation: {
+    red: { front: THIRTY.front, spacing: 1.0, rowSpacing: 1.2, perRow: 10, loose: 0.12 },
+    blue: { front: THIRTY.front, spacing: 1.0, rowSpacing: 1.2, perRow: 10, loose: 0.12 },
+  },
+  cast: (random) => {
+    const side = (people, captain) => {
+      const men = company(people === 'breton' ? THIRTY.bretons : THIRTY.english, (style) => thirtyMan(random, style, people));
+      men[0] = { ...men[0], name: captain, leads: true };
+      return men;
+    };
+    return { red: side('breton', 'Jean de Beaumanoir'), blue: side('english', 'Robert Bemborough') };
+  },
+  armies: { red: ['bretons1351'], blue: ['bemborough1351'] },
+  fighters: [],
+};
+
+// ---- The Great Siege of Malta, 1565 ----
+
+// Malta, 7 August 1565: Mustafa Pasha's general assault on Senglea and on the Post of Castile at Birgu, the breaches the
+// Ottoman batteries had opened in their walls. Jean de Valette's garrison (~500 knights of the Order, ~1,000 Spanish and
+// Italian soldiers, ~4,000 Maltese militia) held the breaches with pike, sword, arquebus and fire against the Janissaries and
+// the levied foot sent up the rubble ahead of them, for hours, until the assault was called off; by September the Ottomans
+// had lost perhaps 20-30,000 of their ~40,000 and sailed away, the garrison some 2,500-3,000 (Balbi di Correggio, who stood on
+// the walls of Senglea; Bosio). The mirror of Rhodes (SIEGE `rhodes`): the same Order against the same enemy, the same kind of
+// wave at a breach. What differs is the ground and the numbers at it: here the gap in the wall is all the Ottomans have to come
+// through, a few men abreast (`breach`: the curtain's stubs either side as stone walls, works), and the defenders stand
+// behind it half the wave's number (Rhodes' fifteen against fifty).
+const MALTA = {
+  arena: { halfX: 15, halfZ: 10 },
+  order: { knight: { longsword: 6, warhammer: 2 }, sergeant: { spear: 3, matchlock: 2 } },
+  spanish: { arquebusier: 4, rodelero: 3 },
+  maltese: { spear: 5 },
+  // The same wave as at Rhodes: fifty, most of them azaps, a core of Janissaries and heavy men.
+  ottomans: RHODES.ottomans,
+  front: { garrison: 3, ottomans: 8 },
+  // The breach: the curtain's line at `x` (m: the Ottoman side of the defenders' first rank, once drawn apart), broken for
+  // `gap` m in the middle; the stubs `height` m high, run out past the floor's sides.
+  breach: { x: -3.5, gap: 6, height: 4.5 },
+};
+
+/** Malta's works: the curtain wall either side of the breach. */
+function maltaWorks() {
+  const { x, gap, height } = MALTA.breach;
+  const out = MALTA.arena.halfZ + 1;
+  return { walls: [1, -1].map((sign) => ({ points: [[x, sign * (gap / 2)], [x, sign * out]], height, kind: 'stone' })) };
+}
+
+const MALTA_LEVEL = {
+  title: 'Siege of Malta',
+  place: 'The breach at Senglea, Malta · 7 August 1565',
+  blurb: {
+    en: "Forty-three years after Rhodes, the Order of St John and the Sultan's army meet again. Mustafa Pasha's guns have opened the walls of Senglea, and the general assault goes up the rubble: azaps first, then the Janissaries and the heavy men. Behind the gap stand knights of the Order in plate, their sergeants, Spanish soldiers with arquebus and buckler, and Maltese militia with spears. The wall either side of the breach is still standing; the gap is all the Ottomans have to come through.\nThe Ottomans lost perhaps two in three of their army that summer. Malta held.",
+    zh: '罗得岛之后四十三年，圣约翰骑士团与苏丹的大军再度交锋。穆斯塔法帕夏的炮轰开了森格莱阿的城墙，总攻顺着瓦砾往上涌：先是阿扎普，再是耶尼切里和重兵。缺口后面站着披板甲的骑士团骑士、他们的军士、拿火绳枪和圆盾的西班牙兵，还有执长矛的马耳他民兵。缺口两边的城墙还立着；奥斯曼人只能从这道缺口进来。\n那个夏天，奥斯曼大军折损了大约三分之二。马耳他守住了。',
+  },
+  scene: 'coastFort',
+  arena: { ...MALTA.arena, works: maltaWorks() },
+  camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
+  roster: { en: 'Twenty-five at the breach: thirteen of the Order, seven Spanish soldiers, five Maltese · a wave of fifty Ottomans', zh: '缺口守军二十五人：骑士团十三、西班牙兵七、马耳他民兵五 · 奥斯曼军一波五十人' },
+  formation: {
+    red: { front: MALTA.front.garrison, spacing: 1.0, rowSpacing: 1.2, perRow: 7, loose: 0.1, drill: HOLD_GROUND },
+    blue: { front: MALTA.front.ottomans, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 },
+  },
+  cast: (random) => {
+    const knights = company(MALTA.order.knight, (style) => hospitaller(random, style, 'knight'));
+    knights[0] = { ...knights[0], name: 'Jean de Valette', age: 70, leads: true };
+    const spanish = company(MALTA.spanish, (type) => europeanSoldier(random, type));
+    return {
+      red: shootersBehind([...knights, ...company(MALTA.order.sergeant, (style) => hospitaller(random, style, 'sergeant')), ...spanish, ...company(MALTA.maltese, (style) => malteseMan(random, style))]),
+      blue: shootersBehind([...company(MALTA.ottomans.heavy, (style) => ottomanSoldier(random, style, 'heavy')), ...company(MALTA.ottomans.janissary, (style) => ottomanSoldier(random, style, 'janissary')), ...company(MALTA.ottomans.azap, (style) => ottomanSoldier(random, style, 'azap'))]),
+    };
+  },
+  armies: { red: ['malta1565'], blue: ['ottomans'] },
+  fighters: [],
+};
+
+/** A man as he is, not leading (a level's general set up as one of his army's men). */
+const withoutLead = ({ leads, ...man }) => man;
+
+// Their armies, for the setup screen (muster.js).
+Object.assign(ARMIES, {
+  crusaders1187: {
+    label: 'The kingdom of Jerusalem, 1187',
+    ranks: {
+      brother: { label: 'Templar knight', kinds: ['templar'], designs: [0], mounted: true, styles: ['lance', 'templar'], make: (random, style) => crusader(random, style, 'brother', { mounted: true }) },
+      sergeant: { label: 'Sergeant brother', kinds: ['templar'], designs: [1], styles: ['templar', 'spear'], make: (random, style) => crusader(random, style, 'sergeant') },
+      foot: { label: 'Frankish foot', kinds: ['footman'], styles: ['spear', 'crossbow'], make: (random, style) => crusader(random, style, 'foot') },
+    },
+  },
+  ayyubids1187: {
+    label: "Saladin's army",
+    ranks: {
+      light: { label: 'Turkman horse archer', kinds: ['steppeLight'], mounted: true, styles: ['steppeBow'], make: (random, style) => ayyubidRider(random, style, 'light') },
+      askari: { label: 'Mamluk', kinds: ['ottomanHeavy'], mounted: true, styles: ['kilijShield', 'maceShield'], make: (random, style) => ayyubidRider(random, style, 'askari') },
+      // The sultan himself (a man of record: one of him, not varied), who leads where his battle names him (Hattin's cast).
+      sultan: { label: 'Saladin', kinds: ['saladin'], mounted: true, styles: ['saladin'], make: () => withoutLead(saladinAtHattin()) },
+    },
+  },
+  bretons1351: {
+    label: "Beaumanoir's Bretons",
+    ranks: {
+      manAtArms: { label: 'Breton man-at-arms', kinds: ['knight'], styles: ['longsword', 'warhammer', 'spear'], make: (random, style) => thirtyMan(random, style, 'breton') },
+    },
+  },
+  bemborough1351: {
+    label: "Bemborough's company",
+    ranks: {
+      manAtArms: { label: 'English man-at-arms', kinds: ['knight'], styles: ['longsword', 'warhammer', 'spear'], make: (random, style) => thirtyMan(random, style, 'english') },
+    },
+  },
+  malta1565: {
+    label: 'The garrison of Malta',
+    ranks: {
+      knight: { label: 'Knight of St John', kinds: ['knight'], styles: ['longsword', 'warhammer'], make: (random, style) => hospitaller(random, style, 'knight') },
+      sergeant: { label: 'Sergeant', kinds: ['footman'], designs: [0, 1], styles: ['spear', 'matchlock'], make: (random, style) => hospitaller(random, style, 'sergeant') },
+      spanish: { label: 'Spanish soldier', kinds: ['conquistadorQuilted'], styles: ['matchlock', 'espadaRodela'], make: (random, style) => europeanSoldier(random, style === 'matchlock' ? 'arquebusier' : 'rodelero') },
+      maltese: { label: 'Maltese militia', kinds: ['footman'], designs: MALTESE_DESIGNS, styles: ['spear'], make: (random, style) => malteseMan(random, style) },
+    },
+  },
+});
+
 export const SCENARIOS = {
   // A what-if, not a battle that was: a legion of the early Empire against
   // a Han army of crossbowmen, as Li Ling's five thousand (99 BC) stood
@@ -1546,6 +1750,8 @@ export const SCENARIOS = {
     armies: { red: ['lords'], blue: ['commons'] },
     fighters: [],
   },
+  hattin: HATTIN_LEVEL,
+  thirty: THIRTY_LEVEL,
   agincourt: AGINCOURT_LEVEL,
   cerignola: CERIGNOLA_LEVEL,
   canton: CANTON_LEVEL,
@@ -1718,6 +1924,7 @@ export const SCENARIOS = {
     armies: { red: ['hospitallers'], blue: ['ottomans'] },
     fighters: [],
   },
+  malta: MALTA_LEVEL,
   wokou: {
     title: 'Wokou raid',
     place: 'A water town, Zhejiang · 1554',
