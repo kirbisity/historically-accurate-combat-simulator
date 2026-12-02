@@ -38,8 +38,8 @@
     "FACTIONS",
     "HEADGEAR"
    ],
-   "bytes": 255071,
-   "sha256": "d9f2eda56119ac30",
+   "bytes": 255734,
+   "sha256": "db345b4898730219",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -78,8 +78,8 @@
    "tables": [
     "WORLD"
    ],
-   "bytes": 30732,
-   "sha256": "100e2f5e32b61713",
+   "bytes": 30923,
+   "sha256": "460f6f7571e91f9d",
    "nonFinite": 1,
    "omitted": 0,
    "omittedExamples": []
@@ -205,8 +205,8 @@
     "CAST",
     "PERIOD_BUILD"
    ],
-   "bytes": 7466,
-   "sha256": "a8a3d5dd6e380eaf",
+   "bytes": 7858,
+   "sha256": "bc95bf047d42122b",
    "nonFinite": 0,
    "omitted": 0,
    "omittedExamples": []
@@ -265,10 +265,10 @@
    "tables": [
     "SCENARIOS"
    ],
-   "bytes": 76509,
-   "sha256": "c06f4de2e813ebae",
+   "bytes": 82385,
+   "sha256": "2630452fcea7cae5",
    "nonFinite": 0,
-   "omitted": 34,
+   "omitted": 37,
    "omittedExamples": [
     "SCENARIOS.legion.cast (function)",
     "SCENARIOS.legion.wings.cast (function)",

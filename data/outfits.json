@@ -1891,6 +1891,37 @@
         "length": 1.32
        }
       ]
+     },
+     {
+      "label": "Secular knight (red surcoat)",
+      "top": {
+       "kind": "longsleeve",
+       "color": "#4a4238"
+      },
+      "bottom": {
+       "kind": "tights",
+       "color": "#3a342c"
+      },
+      "head": {
+       "kind": "greatHelm",
+       "color": "#b8bec6",
+       "breaths": true,
+       "crossCut": true,
+       "coif": "#4e5157"
+      },
+      "feet": {
+       "kind": "turnshoe",
+       "color": "#4a2e1a"
+      },
+      "armor": {
+       "kind": "templar",
+       "color": "#8d9097",
+       "mail": "#8d9097",
+       "cloth": "#a3221e",
+       "cloth2": "#6a1612",
+       "heraldry": null,
+       "leather": "#5a3a22"
+      }
      }
     ]
    },

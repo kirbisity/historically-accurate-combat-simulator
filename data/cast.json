@@ -375,6 +375,30 @@
      "exercise": 0.62
     }
    },
+   "mamluk": {
+    "trooper": {
+     "heightCm": 169,
+     "weightKg": 74,
+     "exercise": 0.84
+    },
+    "emir": {
+     "heightCm": 170,
+     "weightKg": 77,
+     "exercise": 0.86
+    }
+   },
+   "hungarian": {
+    "foot": {
+     "heightCm": 170,
+     "weightKg": 67,
+     "exercise": 0.62
+    },
+    "knight": {
+     "heightCm": 173,
+     "weightKg": 75,
+     "exercise": 0.76
+    }
+   },
    "dutch": {
     "soldier": {
      "heightCm": 170,

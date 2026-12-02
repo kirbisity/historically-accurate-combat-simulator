@@ -419,6 +419,18 @@
       "air": 1,
       "humidity": 0.5
      },
+     "mohi": {
+      "air": 8,
+      "humidity": 0.8
+     },
+     "ainJalut": {
+      "air": 29,
+      "humidity": 0.55
+     },
+     "tumu": {
+      "air": 27,
+      "humidity": 0.45
+     },
      "hattin": {
       "air": 34,
       "humidity": 0.35
