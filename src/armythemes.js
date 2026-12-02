@@ -182,6 +182,19 @@ export const ARMY_THEMES = {
   jaguarEagle: { label: 'Jaguar and eagle', field: THEME_COLOURS.jaguar, accent: THEME_COLOURS.eagle, sign: THEME_COLOURS.jaguar, kinds: {
     mexicaWarrior: { paint: { 'armor.color': { mix: [THEME_COLOURS.jaguar, THEME_COLOURS.eagle] }, 'armor.cloth': 'armor.color' } },
   } },
+  // ---- Pavia and Otumba ----
+  // The Emperor's men at Pavia: the red ragged saltire of Burgundy (the cross of St Andrew) on white, the field sign of the
+  // Habsburg armies; each company's own clothes under it.
+  imperial: { label: 'The red saltire', field: '#e8e2d0', accent: '#b3161b', sign: '#b3161b', kinds: {
+    footman: { paint: {} },
+    landsknecht: { paint: {} },
+    conquistadorQuilted: { paint: { top: THEME_COLOURS.darkWool, 'armor.color': THEME_COLOURS.buff, 'armor.cloth': THEME_COLOURS.buff, 'armor.cloth2': '#957450' } },
+    conquistadorPlate: { paint: { top: { mix: [THEME_COLOURS.darkWool, THEME_COLOURS.buff] }, 'armor.cloth': 'top', 'armor.cloth2': 'top' } },
+  }, every: { badge: { field: '#e8e2d0', mark: 'saltire', color: '#b3161b' } } },
+  // Tlaxcala's red and white (its heron device on white, its lords' red): the cotton's edge red over the red band (cast.js otumbaWarrior).
+  tlaxcala: { label: 'Tlaxcala red and white', field: '#b3161b', accent: THEME_COLOURS.mexicaWhite, sign: '#b3161b', kinds: {
+    mexicaWarrior: { paint: { 'armor.cloth2': 'field' } },
+  } },
   knightsRed: { label: 'Red and white', field: '#9e1b1b', accent: THEME_COLOURS.crossWhite, sign: THEME_COLOURS.crossWhite, kinds: {
     knight: { paint: { top: 'field', bottom: 'deep' } },
     footman: { paint: { 'armor.cloth': 'field' } },
@@ -199,6 +212,8 @@ export const BATTLE_THEMES = {
   // The Siege of Rhodes (1522) is the same Order and the same enemy as Malta (1565): the same colours.
   rhodes: { red: ['hospitallers'], blue: ['ottomans'] },
   agincourt: { red: ['french'], blue: ['english'] },
+  pavia: { red: ['french'], blue: ['imperial'] },
+  otumba: { red: ['spaniards', 'tlaxcala'], blue: ['mexica'] },
   carrhae: { red: ['romans'], blue: ['parthians'] },
   catalaunian: { red: ['lateRomans', 'visigoths'], blue: ['huns', 'germans'] },
   mobei: { red: ['han'], blue: ['xiongnu'] },
@@ -220,7 +235,7 @@ export const ARMY_DEFAULT = {
   ming: 'mingRed', koxinga: 'mingRed', coast: 'mingRed', banners: 'banners', east: 'east', west: 'west', spanish: 'spaniards', inca: 'inca',
   dutch: 'dutch', hospitallers: 'hospitallers', ottomans: 'ottomans', legion: 'romans', crassus: 'romans', parthians: 'parthians',
   lateRome: 'lateRomans', visigoths: 'visigoths', huns: 'huns', germans: 'germans', han: 'han', xiongnu: 'xiongnu', raiders: 'raiders',
-  france1415: 'french', england: 'english',
+  france1415: 'french', england: 'english', france1525: 'french', imperial1525: 'imperial', tlaxcala: 'tlaxcala', mexica: 'mexica',
 };
 
 /** A custom battle's factions (factions.js POLITIES `theme`): a main theme and an alternate. The rest keep their own colours. */

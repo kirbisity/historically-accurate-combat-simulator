@@ -880,3 +880,46 @@ export function qingGeneral(random = Math.random, style = 'dao') {
   const officer = bannerman(random, style, 'banner', { design: 0 });
   return { ...officer, name: pickOne(['Asitan', 'Duolong', 'Fulehe', 'Haiying', 'Kesingge', 'Nayanbao'], random), leads: true, charging: 2.5 };
 }
+
+// ---- Pavia, 1525, and Otumba, 1520 (scenarios.js pavia, otumba) ----
+
+/**
+ * A Landsknecht of Frundsberg's companies at Pavia (1525): a pikeman (`pike`: pikeman, in what armour he has) or a
+ * Doppelsöldner with the two-hand sword (`zweihander`) in his breastplate and slashed clothes (outfits.js landsknecht), the
+ * roster's Doppelsöldner's build; both of the Landsknechts' people (peoples.js landsknecht).
+ */
+export function landsknecht(random = Math.random, style = 'pike') {
+  if (style !== 'zweihander') return pikeman(random, 'landsknecht', style);
+  const base = varyCharacter(PRESETS.doppelsoeldner, random, { sex: 'male' });
+  const name = `${pickOne(['Hans', 'Jakob', 'Lienhard', 'Wolf', 'Michel', 'Konrad', 'Sebastian', 'Ulrich', 'Jörg', 'Kaspar'], random)} ${pickOne(['Schertlin', 'Weber', 'Kessler', 'Gruber', 'Bauer', 'Vogt', 'Raidt', 'Fuchs', 'Hirschauer'], random)}`;
+  const look = { ...base.look, skinTone: pickOne(['light', 'lightTan'], random), hairColor: pickOne(['#5a3220', '#2a1a10', '#6b4a2a', '#c9a25e'], random), facialHair: pickOne(['beard', 'beard', 'mustache'], random) };
+  const soldier = { ...base, sex: 'male', name, style, outfit: { kind: 'landsknecht', design: randomDesign('landsknecht', random) }, accessories: [], look };
+  return builtLike(soldier, PERIOD_BUILD.landsknecht.pike, random);
+}
+
+// The French king's pikes at Pavia: the Swiss in any foot soldier's kit but the black brigandine, which is the Black Band's
+// (the Bande Nere, Landsknechts in French pay, named for their black: outfits.js footman designs, 4 the black).
+const BLACK_BAND_DESIGN = 4;
+const SWISS_DESIGNS = [0, 1, 2, 3];
+
+/** A pikeman of Francis I's army at Pavia (1525): Swiss (`swiss`) or a Landsknecht of the Black Band (`blackBand`). */
+export function frenchPike(random = Math.random, style = 'pike', rank = 'swiss') {
+  const black = rank === 'blackBand';
+  const man = pikeman(random, black ? 'landsknecht' : 'swiss', style);
+  return { ...man, outfit: { ...man.outfit, design: black ? BLACK_BAND_DESIGN : pickOne(SWISS_DESIGNS, random) } };
+}
+
+// The Mexica's bands at Otumba: every colour but Tlaxcala's red (outfits.js mexicaWarrior designs: 1 the red band).
+const MEXICA_BANDS = [0, 2, 3, 4];
+const TLAXCALA_BAND = 1;
+
+/**
+ * A man of the Mexica army at Otumba (1520): a warrior in the ichcahuipilli (`warrior`), his band any colour but
+ * Tlaxcala's, or one of the jaguar and eagle orders (`elite`); or (`tlaxcalan`) one of Cortés's Tlaxcalan allies, the
+ * Mexica's own kit and arms under Tlaxcala's red (mexicaWarrior `people`, `band`).
+ */
+export function otumbaWarrior(random = Math.random, style = 'macuahuitl', rank = 'warrior') {
+  if (rank === 'tlaxcalan') return mexicaWarrior(random, style, 'warrior', { people: 'Tlaxcala', band: TLAXCALA_BAND });
+  if (rank === 'elite') return mexicaWarrior(random, style, 'elite');
+  return mexicaWarrior(random, style, 'warrior', { band: pickOne(MEXICA_BANDS, random) });
+}

@@ -30,7 +30,7 @@ function physical(inputs) {
 // The look's fields a theme may paint: cloth, lacing, tassels, a cap's felt, a cloth coat's colour (its `armor.color` is its cloth),
 // a lacquered helmet's own (through the kit's tint, drawn by wardrobe.js). Never the mail, the gilt, a plate's or a helmet's steel.
 const PAINTABLE = new Set(['armor.cloth', 'armor.cloth2', 'armor.lace', 'armor.cord', 'head.tassel', 'head.coif', 'head.trim', 'top.color', 'bottom.color']);
-const CLOTH_COATS = new Set(['escaupil', 'dolama', 'uncu', 'uncuChecks', 'deel', 'mongolDeel']);
+const CLOTH_COATS = new Set(['escaupil', 'ichcahuipilli', 'dolama', 'uncu', 'uncuChecks', 'deel', 'mongolDeel']);
 const FELT_CAPS = new Set(['bork']);
 
 function colourPaths(look, path = '', out = {}) {

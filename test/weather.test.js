@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { SCENARIOS, WEATHER_MIST } from '../src/scenarios.js';
 import { JIANGNAN_PLAN } from '../src/props/jiangnan.js';
 
-test('the misty levels are the two wokou levels, the rebellion, Sekigahara, Sarhu (an April dusk by the Hun River), Agincourt (grey after rain), Cerignola (a dusk haze) and Pier 9 (sea fog); Pyongyang, in its own town, is not fogged', () => {
+test('the misty levels are the two wokou levels, the rebellion, Sekigahara, Sarhu (an April dusk by the Hun River), Agincourt (grey after rain), Canton and Sanyuanli, Pavia (the morning fog in the park) and Pier 9 (sea fog); Pyongyang, in its own town, is not fogged', () => {
   const misty = Object.entries(SCENARIOS).filter(([, scenario]) => scenario.weather?.fog).map(([id]) => id).sort();
-  assert.deepEqual(misty, ['agincourt', 'cerignola', 'port', 'qiJiguang', 'rebellion', 'sarhu', 'sekigahara', 'wokou']);
+  assert.deepEqual(misty, ['agincourt', 'canton', 'pavia', 'port', 'qiJiguang', 'rebellion', 'sanyuanli', 'sarhu', 'sekigahara', 'wokou']);
   // Pier 9's fog is a night fog: dim and warm (the sodium light in it), and the lamps glow.
   const sea = SCENARIOS.port.weather;
   const [r, g, b] = [(sea.colour >> 16) & 255, (sea.colour >> 8) & 255, sea.colour & 255];

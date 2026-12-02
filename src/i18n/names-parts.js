@@ -122,6 +122,6 @@ export const NAME_TITLES = {
   // The warrior monks' titles.
   Hōshi: '法师', Ajari: '阿阇梨', Bō: '坊', Hōin: '法印', Risshi: '律师',
   // Where a Mexica warrior and a starved Japanese peasant come from (in brackets after the name).
-  'of Tlatelolco': '（特拉特洛尔科）', 'of Tenochtitlan': '（特诺奇蒂特兰）', 'of Texcoco': '（特斯科科）', 'of Tlacopan': '（特拉科潘）', 'of Coyoacan': '（科约阿坎）',
+  'of Tlatelolco': '（特拉特洛尔科）', 'of Tlaxcala': '（特拉斯卡拉）', 'of Tenochtitlan': '（特诺奇蒂特兰）', 'of Texcoco': '（特斯科科）', 'of Tlacopan': '（特拉科潘）', 'of Coyoacan': '（科约阿坎）',
   'of Ōmi': '（近江）', 'of Kaga': '（加贺）', 'of Yamashiro': '（山城）', 'of Mino': '（美浓）', 'of Owari': '（尾张）', 'of Settsu': '（摄津）', 'of Kawachi': '（河内）', 'of Iga': '（伊贺）',
 };

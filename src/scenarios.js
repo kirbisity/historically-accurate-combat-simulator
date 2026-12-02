@@ -11,6 +11,7 @@ import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
 import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, pinNamedSides, qingGeneral, qingMan } from './cast.js';
+import { frenchPike, landsknecht, otumbaWarrior } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -1392,6 +1393,183 @@ Object.assign(ARMIES, {
   },
 });
 
+// ---- Pavia, 1525 ----
+
+// Pavia, 24 February 1525. Francis I had besieged Pavia since October, his camp in the walled hunting park of Mirabello
+// north of the town. In the night Lannoy and Pescara's Imperial army (~23,000: some 12,000 Landsknechts under
+// Frundsberg, ~5,000 Spaniards, ~4,000 horse) broke through the park wall, and at first light, in fog, came on through the
+// woods. Francis (~26,000: the gendarmes, ~6,000 Swiss, the Black Band's ~5,000 Landsknechts) led his gendarmes in a
+// charge that broke the Imperial horse, masking his own guns; then halted among the trees, his horse blown, they were shot
+// down by Pescara's arquebusiers firing in loose order from the woods and hedges, the Landsknechts coming on with them;
+// the Swiss stalled, the Black Band was destroyed by Frundsberg's men, and the king was unhorsed and taken. French losses
+// ~10,000 and more (most of the nobility of France dead or captured), the Imperial ~1,000-1,500 (Konstam, Pavia 1525,
+// 1996; Oman, Art of War in the Sixteenth Century, 1937). Here the French that fought (Alençon's rearguard, perhaps a third of the
+// army with much of its horse, drew off without engaging, and many of the Swiss left the field early; and of a gendarme's
+// lance only the man-at-arms rode in full plate on a barded horse): the king and five gendarmes, fourteen Swiss and ten of
+// the Black Band against Lannoy and four horse, twenty Landsknechts (four of them
+// Doppelsöldner with the two-hand sword) and fourteen Spanish arquebusiers in open order on both flanks.
+const PAVIA = {
+  arena: { halfX: 30, halfZ: 14 },
+  french: { gendarme: { lance: 5 }, swiss: { pike: 14 }, blackBand: { pike: 10 } },
+  imperial: { doppelsoeldner: { zweihander: 4 }, pike: { pike: 16 }, arquebusier: 14, horse: { lance: 4 } },
+  front: { french: 18, imperial: 6 },
+  // The Landsknechts' block (five abreast, close: a pike's file a metre) in the middle; the arquebusiers in loose order on
+  // both its flanks (`shot`: `perRow` abreast and `spacing` m apart, the first `out` m out from the block's edge, `back` m
+  // before or behind its front), as they went into the hedges and the trees.
+  block: { perRow: 5, spacing: 1.0, rowSpacing: 1.0 },
+  shot: { perRow: 4, spacing: 1.8, rowSpacing: 1.9, out: 3.5, back: -1.5 },
+  // The park's hedges and the edges of its copses, where Pescara's men stood and shot (the gendarmes could not ride into
+  // them): a line before each flank's arquebusiers, `x` m from the middle, from `inner` m out to past the floor's side; the
+  // ground between them, before the Landsknechts, open. Shot goes through (a wood's edge: physics/fieldworks.js walls).
+  hedges: { x: 2.6, inner: 5.6, outer: 16, height: 2.2 },
+};
+// The fog of that morning in the park.
+const PAVIA_WEATHER = { fog: [10, 90], sky: 0.72, pale: 0.72, sun: 0.55 };
+
+/** The Imperial line at Pavia (a formation `layout`, in cast order): the Landsknechts' block, then the arquebusiers half to each flank. */
+function paviaLayout() {
+  const { imperial, block: pikes, shot } = PAVIA;
+  const foot = total(imperial.doppelsoeldner) + total(imperial.pike);
+  const width = (pikes.perRow - 1) * pikes.spacing;
+  const flank = (count, sign) => block(count, { back: shot.back, across: sign * (width / 2 + shot.out + ((shot.perRow - 1) * shot.spacing) / 2), perRow: shot.perRow, spacing: shot.spacing, rowSpacing: shot.rowSpacing });
+  const half = Math.ceil(imperial.arquebusier / 2);
+  return [...block(foot, pikes), ...flank(half, 1), ...flank(imperial.arquebusier - half, -1)];
+}
+
+/** Pavia's works: the hedges and copses on the Imperial flanks (PAVIA.hedges). */
+function paviaWorks() {
+  const { x, inner, outer, height } = PAVIA.hedges;
+  return { walls: [1, -1].map((sign) => ({ points: [[x, sign * inner], [x + 0.6, sign * (inner + outer) / 2], [x, sign * outer]], height, kind: 'wood' })) };
+}
+
+const PAVIA_LEVEL = {
+  title: 'Pavia',
+  place: 'The park of Mirabello, Pavia · 24 February 1525',
+  blurb: {
+    en: "The Emperor's army has broken through the wall of the king's hunting park in the night, and comes on through the trees in the morning fog. Francis I leads his gendarmes in plate on barded horses at it, and the Imperial horse goes down before them; behind him come fourteen Swiss pikes and ten Landsknechts of the Black Band. Before them Frundsberg's Landsknechts stand in a block, four Doppelsöldner with the two-hand sword in its front rank, and on both its flanks fourteen of Pescara's Spanish arquebusiers wait in open order among the hedges. The king's charge has carried him in front of his own guns.\nBy noon the flower of the French nobility lay dead in the park, and the king was a prisoner. 'All is lost save honour.'",
+    zh: '皇帝的军队连夜在国王狩猎园的围墙上打开缺口，趁着晨雾穿林而来。弗朗索瓦一世亲率披板甲、骑披甲马的重骑冲上去，帝国骑兵在他们面前纷纷落马；他身后跟着十四名瑞士长枪兵和十名黑团雇佣兵。对面是弗伦茨贝格的雇佣步兵，结成一个方阵，前排四名双饷大剑兵；方阵两侧，佩斯卡拉的十四名西班牙火绳枪手散开在树篱之间等着。国王这一冲，把自己挡在了自家炮口前面。\n到中午，法兰西贵族的精华横尸园中，国王成了俘虏。“一切尽失，唯余荣誉。”',
+  },
+  scene: 'field',
+  weather: PAVIA_WEATHER,
+  climate: 'pavia',
+  arena: { ...PAVIA.arena, works: paviaWorks() },
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 26, maxDistance: 36 },
+  roster: { en: 'Francis I and five gendarmes, fourteen Swiss pikes and ten of the Black Band · Lannoy and four horse, sixteen Landsknecht pikes, four Doppelsöldner and fourteen Spanish arquebusiers', zh: '弗朗索瓦一世及重骑五人、瑞士长枪十四人、黑团十人 · 拉努瓦及骑兵四人、德意志雇佣长枪十六人、双饷大剑兵四人、西班牙火绳枪手十四人' },
+  formation: {
+    // The king's horse goes first (HORSE_FIRST), the pikes after it in their columns.
+    red: { front: PAVIA.front.french, spacing: 0.95, rowSpacing: 1.0, perRow: 7, loose: 0.15, wings: HORSE_FIRST },
+    // The Imperials stand and shoot as the gendarmes come on (the arquebusiers holding their fire till they can hit).
+    blue: { front: PAVIA.front.imperial, layout: paviaLayout(), loose: 0.2, drill: HOLD_AND_VOLLEY, wings: { back: 4 } },
+  },
+  cast: (random) => {
+    const gendarmes = company(PAVIA.french.gendarme, (style) => frenchKnight(random, style, { mounted: true }));
+    // Francis I, thirty, 'a head taller than the rest' (his armour in the Musée de l'Armée is cut for a man near 1.9 m).
+    gendarmes.unshift({ ...frenchKnight(random, 'lance', { mounted: true }), name: 'Francis I', age: 30, heightCm: 190, leads: true });
+    const horse = company(PAVIA.imperial.horse, (style) => conquistadorHorseman(random, style));
+    horse.unshift({ ...conquistadorHorseman(random, 'lance'), name: 'Charles de Lannoy', age: 38, leads: true });
+    const landsknechts = [...company(PAVIA.imperial.doppelsoeldner, (style) => landsknecht(random, style)), ...company(PAVIA.imperial.pike, (style) => landsknecht(random, style))];
+    landsknechts[7] = { ...landsknechts[7], name: 'Georg von Frundsberg', age: 51 };
+    return {
+      red: [...company(PAVIA.french.swiss, (style) => frenchPike(random, style, 'swiss')), ...company(PAVIA.french.blackBand, (style) => frenchPike(random, style, 'blackBand')), ...gendarmes],
+      blue: [...landsknechts, ...company({ arquebusier: PAVIA.imperial.arquebusier }, (type) => europeanSoldier(random, type)), ...horse],
+    };
+  },
+  armies: { red: ['france1525'], blue: ['imperial1525'] },
+  fighters: [],
+};
+
+// ---- Otumba, 1520 ----
+
+// Otumba, 7 July 1520. A week after the Noche Triste, when Cortés's army lost half its men, its guns, nearly all its powder
+// and most of its horses getting out of Tenochtitlan, the survivors (some 400-500 Spaniards, most wounded, twenty-odd horse,
+// and perhaps a thousand or two Tlaxcalans) going round the lakes toward Tlaxcala met the Mexica's army drawn up across the
+// plain of Otumba: tens of thousands (the chroniclers' 40,000 and more), under the cihuacoatl, Matlatzincatzin, borne high
+// with the army's standard on his back. Surrounded and worn down by hours of it, Cortés with a few horsemen (Sandoval, Olid,
+// Alvarado, Juan de Salamanca) rode through the press at the standard; Salamanca speared the cihuacoatl and took it, and
+// the Mexica army broke (Cortés, Second Letter; Bernal Díaz, Historia verdadera, ch. 128; Hassig, Mexico and the Spanish
+// Conquest, 2006). Here thirty against fifty (the real odds were twenty and more to one): Cortés and four horse, nine
+// sword-and-buckler men, three hidalgos with the sword, the two arquebuses that had powder left, and eleven Tlaxcalans,
+// against the cihuacoatl among nine jaguar and eagle warriors, thirty-two warriors with club and spear and eight bows. How
+// the battle goes is the generals' morale's alone (ai.js generalFear): no rule of its own.
+const OTUMBA = {
+  arena: { halfX: 30, halfZ: 15 },
+  spanish: { horse: { lance: 4 }, rodelero: 9, hidalgo: 3, arquebusier: 2 },
+  tlaxcalans: { macuahuitl: 7, tepoztopilli: 4 },
+  mexica: { warrior: { bow: 8, macuahuitl: 18, tepoztopilli: 14 }, elite: { macuahuitl: 5, tepoztopilli: 4 } },
+  front: { spanish: 6, mexica: 8 },
+};
+
+const OTUMBA_LEVEL = {
+  title: 'Otumba',
+  place: 'The plain of Otumba, Valley of Mexico · 7 July 1520',
+  blurb: {
+    en: "A week after the Noche Triste Cortés's survivors, wounded, their guns lost and their powder nearly gone, come round the lakes toward Tlaxcala and find the Mexica's army drawn up across the plain of Otumba to finish them. Nineteen Spaniards, five of them on what horses are left, and eleven Tlaxcalan allies stand together; fifty Mexica come on, warriors in quilted cotton with obsidian-edged clubs, spears and bows, jaguar and eagle warriors among them, and behind them the cihuacoatl, Matlatzincatzin, the army's standard of gold and feathers on his back.\nCortés saw the standard, and rode at it.",
+    zh: '“悲痛之夜”过去一周，科尔特斯的残部身上带伤，火炮丢光，火药也所剩无几，绕湖往特拉斯卡拉退，却在奥通巴平原上撞见墨西加大军列阵拦路，要把他们赶尽杀绝。十九名西班牙人，其中五人骑着仅剩的马，同十一名特拉斯卡拉盟军挤在一处；五十名墨西加人压上来：身披棉甲的战士，拿黑曜石刃的木棍、长矛和弓，当中夹着美洲豹与雄鹰武士；后面是副王马特拉钦卡钦，背上插着全军那面金羽大旗。\n科尔特斯看见那面旗，便策马朝它冲去。',
+  },
+  scene: 'plain',
+  climate: 'otumba',
+  arena: OTUMBA.arena,
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.45, distance: 26, maxDistance: 36 },
+  roster: { en: 'Cortés and four horse, nine sword-and-buckler men, three hidalgos, two arquebusiers and eleven Tlaxcalans · the cihuacoatl, nine jaguar and eagle warriors, thirty-two warriors and eight bows', zh: '科尔特斯及骑兵四人、圆盾剑士九人、贵族剑士三人、火绳枪手两人、特拉斯卡拉人十一人 · 副王一人、美洲豹与雄鹰武士九人、战士三十二人、弓手八人' },
+  formation: {
+    // The Spaniards and their allies close together, the horse on the flanks; the Mexica a wide, loose mass, their bows in front.
+    red: { front: OTUMBA.front.spanish, spacing: 1.0, rowSpacing: 1.2, perRow: 9, loose: 0.1, wings: {} },
+    blue: { front: OTUMBA.front.mexica, spacing: 1.2, rowSpacing: 1.5, shootersFront: SHOOTERS_FRONT_GAP, perRow: 14, loose: 0.5 },
+  },
+  cast: (random) => {
+    const horse = company(OTUMBA.spanish.horse, (style) => conquistadorHorseman(random, style));
+    ['Gonzalo de Sandoval', 'Cristóbal de Olid', 'Pedro de Alvarado', 'Juan de Salamanca'].forEach((name, index) => { horse[index] = { ...horse[index], name }; });
+    horse.unshift({ ...conquistadorHorseman(random, 'lance'), name: 'Hernán Cortés', age: 35, leads: true });
+    const spaniards = company({ rodelero: OTUMBA.spanish.rodelero, hidalgo: OTUMBA.spanish.hidalgo, arquebusier: OTUMBA.spanish.arquebusier }, (type) => europeanSoldier(random, type));
+    const warriors = Object.entries(OTUMBA.mexica).flatMap(([rank, styles]) => company(styles, (style) => otumbaWarrior(random, style, rank)));
+    // The cihuacoatl in his eagle's suit, behind the press among the orders (the last of the cast: the rearmost rank).
+    const cihuacoatl = { ...otumbaWarrior(random, 'macuahuitl', 'elite'), name: 'Matlatzincatzin', age: 45, leads: true };
+    cihuacoatl.outfit = { ...cihuacoatl.outfit, design: 1 };
+    return {
+      red: [...spaniards, ...company(OTUMBA.tlaxcalans, (style) => otumbaWarrior(random, style, 'tlaxcalan')), ...horse],
+      blue: [...warriors, cihuacoatl],
+    };
+  },
+  armies: { red: ['spanish', 'tlaxcala'], blue: ['mexica'] },
+  fighters: [],
+};
+
+// Their armies, for the setup screen (muster.js).
+Object.assign(ARMIES, {
+  france1525: {
+    label: 'The French, 1525',
+    ranks: {
+      gendarme: { label: 'Gendarme', kinds: ['knight'], mounted: true, styles: ['lance', 'longsword'], make: (random, style) => frenchKnight(random, style, { mounted: true }) },
+      swiss: { label: 'Swiss pike', kinds: ['footman'], designs: [0, 1, 2, 3], styles: ['pike'], make: (random, style) => frenchPike(random, style, 'swiss') },
+      blackBand: { label: 'Black Band Landsknecht', kinds: ['footman'], designs: [4], styles: ['pike'], make: (random, style) => frenchPike(random, style, 'blackBand') },
+    },
+  },
+  imperial1525: {
+    label: "The Emperor's army, 1525",
+    ranks: {
+      pike: { label: 'Landsknecht', kinds: ['footman'], styles: ['pike'], make: (random, style) => landsknecht(random, style) },
+      doppelsoeldner: { label: 'Doppelsöldner', kinds: ['landsknecht'], styles: ['zweihander'], make: (random, style) => landsknecht(random, style) },
+      arquebusier: { label: 'Spanish arquebusier', kinds: ['conquistadorQuilted'], styles: ['matchlock'], make: (random) => europeanSoldier(random, 'arquebusier') },
+      horse: { label: 'Spanish horse', kinds: ['conquistadorPlate'], mounted: true, styles: ['lance', 'espada'], make: (random, style) => conquistadorHorseman(random, style) },
+    },
+  },
+  // Cortés's allies: the Mexica's own kit and arms under Tlaxcala's red.
+  tlaxcala: {
+    label: 'Tlaxcalan allies',
+    ranks: { warrior: { label: 'Tlaxcalan warrior', kinds: ['mexicaWarrior'], designs: [1], styles: ['macuahuitl', 'tepoztopilli', 'bow'], make: (random, style) => otumbaWarrior(random, style, 'tlaxcalan') } },
+  },
+  // No horse and no powder (the Americas had neither).
+  mexica: {
+    label: 'The Mexica',
+    ranks: {
+      warrior: { label: 'Mexica warrior', kinds: ['mexicaWarrior'], styles: ['macuahuitl', 'tepoztopilli', 'bow'], make: (random, style) => otumbaWarrior(random, style, 'warrior') },
+      elite: { label: 'Jaguar or eagle warrior', kinds: ['mexicaElite'], styles: ['macuahuitl', 'tepoztopilli'], make: (random, style) => otumbaWarrior(random, style, 'elite') },
+    },
+  },
+});
+
 export const SCENARIOS = {
   // A what-if, not a battle that was: a legion of the early Empire against
   // a Han army of crossbowmen, as Li Ling's five thousand (99 BC) stood
@@ -1548,6 +1726,8 @@ export const SCENARIOS = {
   },
   agincourt: AGINCOURT_LEVEL,
   cerignola: CERIGNOLA_LEVEL,
+  pavia: PAVIA_LEVEL,
+  otumba: OTUMBA_LEVEL,
   canton: CANTON_LEVEL,
   sanyuanli: SANYUANLI_LEVEL,
   sekigahara: {

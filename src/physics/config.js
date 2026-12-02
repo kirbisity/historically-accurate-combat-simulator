@@ -454,6 +454,12 @@ export const WORLD = {
       nanjing1659: { air: 25, humidity: 0.78 },
       // Ulsan, the siege of 29 January - 19 February 1598: Ulsan's January mean 2.4 °C (nights -1.8), humidity ~49%.
       ulsan: { air: 1, humidity: 0.5 },
+      // Pavia, 24 February 1525, at first light: the Po valley's February (Pavia's mean ~4 °C, its dawns about freezing) less
+      // ~1 °C for the cold 1520s; the river fog that hid the Imperials' advance, the air near saturated.
+      pavia: { air: 2, humidity: 0.92 },
+      // Otumba, 7 July 1520: ~2,350 m up in the Valley of Mexico in the rains (Mexico City's July mean ~17 °C, its days ~23),
+      // a midday fight on the open plain.
+      otumba: { air: 21, humidity: 0.6 },
     },
   },
   // The share of that he still gets in the middle of a blow of his own: he does not stop breathing to swing (at 0, as it was,

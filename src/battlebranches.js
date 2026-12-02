@@ -18,14 +18,14 @@ export const BATTLE_BRANCHES = [
     battles: ['mobei'], emblems: ['han', 'xiongnu'],
   },
   {
-    key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1381 – 1522', zh: '1381年 – 1522年' },
-    blurb: { en: 'Peasants, longbowmen, the first arquebus volleys and the knights of Rhodes.', zh: '农民起义、长弓手、最早的火绳枪齐射，还有罗得岛的骑士。' },
-    battles: ['rebellion', 'agincourt', 'cerignola', 'rhodes'], emblems: ['england', 'france'],
+    key: 'europe', title: { en: 'Late medieval Europe', zh: '中世纪晚期的欧洲' }, years: { en: '1381 – 1525', zh: '1381年 – 1525年' },
+    blurb: { en: 'Peasants, longbowmen, the first arquebus volleys, the knights of Rhodes and a king taken at Pavia.', zh: '农民起义、长弓手、最早的火绳枪齐射、罗得岛的骑士，还有在帕维亚被俘的国王。' },
+    battles: ['rebellion', 'agincourt', 'cerignola', 'rhodes', 'pavia'], emblems: ['england', 'france'],
   },
   {
-    key: 'americas', title: { en: 'The conquest of the Americas', zh: '征服美洲' }, years: { en: '1532', zh: '1532年' },
-    blurb: { en: 'Pizarro\'s few against the Inca\'s thousands in a town square.', zh: '皮萨罗的一小队人，在广场上对印加的千军。' },
-    battles: ['cajamarca'], emblems: ['spain', 'inca'],
+    key: 'americas', title: { en: 'The conquest of the Americas', zh: '征服美洲' }, years: { en: '1520 – 1532', zh: '1520年 – 1532年' },
+    blurb: { en: 'Cortés\'s survivors against the Mexica army at Otumba; Pizarro\'s few against the Inca\'s thousands in a town square.', zh: '科尔特斯的残部在奥通巴迎战墨西加大军；皮萨罗的一小队人，在广场上对印加的千军。' },
+    battles: ['otumba', 'cajamarca'], emblems: ['spain', 'inca'],
   },
   {
     key: 'wokou', title: { en: 'The wokou wars', zh: '抗倭' }, years: { en: '1554 – 1561', zh: '1554年 – 1561年' },

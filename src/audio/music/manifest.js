@@ -61,6 +61,9 @@ export const SCENE_MUSIC = {
   // The battles of the stake and the ditch: the cue of their people.
   agincourt: 'medieval',
   cerignola: 'medieval',
+  pavia: 'medieval',
+  // Otumba: the Mexica's own.
+  otumba: 'aztec',
   sekigahara: 'japan',
   pyongyang: 'korea',
   // No Andean cue: the nearest in the game, the Americas' (the Mexica's).
