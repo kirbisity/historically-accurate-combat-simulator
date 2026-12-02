@@ -154,11 +154,14 @@ export function heatStrain(fighter) {
   return Math.max(0, Math.min(1, ((fighter.heat?.core ?? spec.core) - spec.strainFrom) / (spec.limit - spec.strainFrom)));
 }
 
-/** His recovery's share for his heat and his breathing in his kit, and for his nausea (physics/afflictions.js: retching costs breath). */
+/**
+ * His recovery's share for his heat and his breathing in his kit, for his nausea (physics/afflictions.js: retching costs
+ * breath), and for his side's coming in worn (WORLD.worn: thirst, the march, no sleep).
+ */
 export function heatRecovery(fighter) {
   const spec = WORLD.heat;
   const breath = fighter.heat?.kit?.breath ?? 1;
-  return breath * (1 - (1 - spec.recoveryAtLimit) * heatStrain(fighter)) * nauseaRecovery(fighter);
+  return breath * (1 - (1 - spec.recoveryAtLimit) * heatStrain(fighter)) * nauseaRecovery(fighter) * (1 - WORLD.worn.recovery * (fighter.worn ?? 0));
 }
 
 /** His muscles' drive for his heat: 1 to `weakFrom`, falling to `strengthAtLimit` at the limit; and for the cold in his hands (physics/afflictions.js). */

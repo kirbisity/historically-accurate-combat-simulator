@@ -19,14 +19,16 @@ function chargeAt(kind, files, ranks) {
     const off = Math.min(...world.fighters.slice(1).filter((man) => man.state === 'up').map((man) => Math.abs(man.x[P.pelvis * 3] - rider.mount.at[0])));
     if (off <= 12 && off >= 4) slowest = Math.min(slowest, rider.mount.speed);
   }
-  return { slowest, paces: world.fighters[0].mount?.paces ?? { canter: 5.5, gallop: 10.8 } };
+  // (An arrow gone into the horse checks it too, WORLD.mount.struck: not the hedge.)
+  const wounded = world.events.some((event) => event.kind === 'horseHit' && (event.weapon === 'arrow' || event.weapon === 'ball') && !event.effects.includes('glances off the barding'));
+  return { slowest, wounded, paces: world.fighters[0].mount?.paces ?? { canter: 5.5, gallop: 10.8 } };
 }
 
-test('a horse checks only at a closed hedge of spears; bows, swords and spears in loose order it rides at full', () => {
+test('a horse checks only at a closed hedge of spears (or an arrow gone into it); bows, swords and spears in loose order it rides at full', () => {
   const closed = chargeAt('spear', 1, 1);
   assert.ok(closed.slowest <= closed.paces.canter + 0.3, `closed spears: down to ${closed.slowest.toFixed(1)} m/s`);
   for (const [kind, files, ranks] of [['spear', 2.2, 2.4], ['bow', 1.2, 1.2], ['swordShield', 1, 1]]) {
-    const { slowest, paces } = chargeAt(kind, files, ranks);
-    assert.ok(slowest >= 0.85 * paces.gallop, `${kind} ${files} m apart: down to ${slowest.toFixed(1)} m/s`);
+    const { slowest, paces, wounded } = chargeAt(kind, files, ranks);
+    assert.ok(slowest >= 0.85 * paces.gallop || (wounded && slowest >= paces.canter - 0.5), `${kind} ${files} m apart: down to ${slowest.toFixed(1)} m/s`);
   }
 });

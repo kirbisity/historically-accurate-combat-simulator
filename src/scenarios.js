@@ -1204,7 +1204,9 @@ const AGINCOURT_LEVEL = {
     // The vanguard packed close, shoulder to shoulder and rank on rank (so tight, the chroniclers say, they could hardly raise their arms).
     // (The ~250 m of the field they had crossed before the floor's last 36: physics.js marchBefore, at a laden walk through the plough.)
     red: { front: AGINCOURT.front.french, spacing: 0.85, rowSpacing: 1.0, perRow: 12, loose: 0.15, wings: HORSE_FIRST, marched: AGINCOURT.marched },
-    blue: { front: AGINCOURT.front.english, layout: agincourtLayout(), loose: 0.08, drill: HOLD_GROUND },
+    // Quarter (ai.js AI.quarter): the English took prisoners for ransom, then, with the French third line still on the field
+    // and the baggage attacked, Henry had most of them killed; an army that spared fewer than most.
+    blue: { front: AGINCOURT.front.english, layout: agincourtLayout(), loose: 0.08, drill: HOLD_GROUND, quarter: 0.3 },
   },
   cast: (random) => ({
     red: [...company(AGINCOURT.french.foot, (style) => frenchKnight(random, style)), ...company(AGINCOURT.french.retinue, (style) => frenchFoot(random, style)), ...company({ crossbow: AGINCOURT.french.crossbow }, (style) => frenchFoot(random, style)), ...company(AGINCOURT.french.horse, (style) => frenchKnight(random, style, { mounted: true }))],
@@ -1405,6 +1407,8 @@ const RONIN47 = {
   through: 30,
   // The household where they slept: a loose scatter through the house, `apart` m between them.
   apart: 3,
+  // Woken in the dark by the noise (WORLD.surprise): each man comes to it in his own time, within this many seconds.
+  surprised: 20,
 };
 // Night in the snow (the older look's dark: render.js applyWeather): the lanterns the rōnin carried, the snow's pale light.
 const RONIN47_WEATHER = { fog: [6, 45], colour: 0x141a26, sky: 0.25, pale: 0.45, sun: 0.08, dim: 0.45 };
@@ -1430,7 +1434,7 @@ const RONIN47_LEVEL = {
       layout: [...block(total(RONIN47.front), { perRow: 5, spacing: 1.2, rowSpacing: 1.4 }), ...block(total(RONIN47.back), { back: -RONIN47.through, perRow: 5, spacing: 1.2, rowSpacing: 1.4 })],
       loose: 0.15,
     },
-    blue: { front: RONIN47.fronts.household, layout: block(total(RONIN47.household), { perRow: 8, spacing: RONIN47.apart, rowSpacing: RONIN47.apart }), loose: 0.9 },
+    blue: { front: RONIN47.fronts.household, layout: block(total(RONIN47.household), { perRow: 8, spacing: RONIN47.apart, rowSpacing: RONIN47.apart }), loose: 0.9, surprised: RONIN47.surprised },
   },
   cast: (random) => {
     const front = company(RONIN47.front, (style) => edoSamurai(random, style, 'ako'));
@@ -1655,6 +1659,9 @@ Object.assign(ARMIES, {
 // the footman's kit; against them the Mongols, nearly all horse archers in the deel, the rest in leather lamellar with bow and lance.
 // The two sides about even, as the chroniclers' numbers make them.
 const MOHI = {
+  // The camp taken unawares at dawn (WORLD.surprise): the bridge's guard had been forced in the night and the king told
+  // late; the knights armed and came out by companies, Koloman's and Ugrin's first, the rest slow (Rogerius; Thomas of Split).
+  surprised: 15,
   hungary: { knight: { lance: 6 }, foot: { spear: 16, bow: 8, crossbow: 6 } },
   // (Some two in five of a Mongol army in lamellar, the rest light horse archers: Carpini, Ystoria Mongalorum 16; Smith,
   // 'Mongol society and military in the Middle East', 1997.)
@@ -1693,9 +1700,10 @@ const AIN_JALUT = {
 // crossbow, regulars of the capital's camps in brigandine with spear, shield and the three-eyed gun (the hand gun of
 // the Shenji ying, as near as the game has it), the emperor among his guard, a few horse; scattered and undrilled, no
 // discipline of their own, in the late summer's heat. Against them twenty-five Oirat riders, two to one, as near as
-// the game's numbers come to the day's (the Ming outnumbered Esen's horse many times over). Their thirst the game has
-// no way to give.
+// the game's numbers come to the day's (the Ming outnumbered Esen's horse many times over). Their thirst: two days without
+// water (`worn`, WORLD.worn).
 const TUMU = {
+  worn: 0.6,
   ming: { elite: { guandao: 3 }, brigandine: { spear: 6, swordShield: 4, threeEyed: 4 }, garrison: { spear: 13, dao: 6, nu: 10 }, horse: { spear: 2, dao: 2 } },
   oirats: { light: { steppeBow: 14 }, medium: { kheshigBow: 4 }, heavy: { spear: 6, maceShield: 1 } },
   arena: { halfX: 60, halfZ: 38 },
@@ -1760,7 +1768,7 @@ const MOHI_LEVEL = {
   roster: { en: 'Six Hungarian knights on horse and thirty foot: sixteen spears, eight bows, six crossbows · thirty-two Mongols on horse: eighteen horse archers, fourteen in lamellar', zh: '匈牙利骑士六人（骑马）、步兵三十人：长枪十六、弓八、弩六 · 蒙古骑兵三十二人：骑射手十八人、披札甲者十四人' },
   // The camp's foot in a block, holding, its shooters in front; the knights on its flank; the Mongols a loose mass of riders.
   formation: {
-    red: { front: MOHI.front.hungary, spacing: 1.1, rowSpacing: 1.4, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.15, drill: HOLD_GROUND, wings: { back: 0 } },
+    red: { front: MOHI.front.hungary, spacing: 1.1, rowSpacing: 1.4, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.15, drill: HOLD_GROUND, surprised: MOHI.surprised, wings: { back: 0 } },
     blue: { front: MOHI.front.mongols, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 10, loose: RIDERS_LOOSE.loose },
   },
   cast: (random) => mohiSides(random),
@@ -1806,7 +1814,7 @@ const TUMU_LEVEL = {
   roster: { en: 'Fifty Ming: the emperor and two of his guard, fourteen regulars in brigandine, twenty-nine garrison men, four horse · twenty-five Oirat riders, Esen Taishi among them', zh: '明军五十人：皇帝与亲兵二人、布面甲兵十四人、卫所兵二十九人、骑兵四人 · 瓦剌骑兵二十五人，也先太师在其中' },
   // The Ming in no order to speak of (`loose`), their few horse on the flank; the Oirats a loose mass of riders.
   formation: {
-    red: { front: TUMU.front.ming, spacing: 1.3, rowSpacing: 1.6, perRow: 12, loose: 0.5, wings: { back: 0 } },
+    red: { front: TUMU.front.ming, spacing: 1.3, rowSpacing: 1.6, perRow: 12, loose: 0.5, worn: TUMU.worn, wings: { back: 0 } },
     blue: { front: TUMU.front.oirats, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose },
   },
   cast: (random) => tumuSides(random),
@@ -2090,6 +2098,10 @@ const HATTIN = {
   // The morning's march from Meskenah toward the springs of Hattin, some five kilometres of it at the pace of an army halting
   // to beat off the horse at its rear (the Templars of the rearguard were held up all morning), ~0.6 m/s.
   marched: { metres: 5000, pace: 0.6 },
+  // And come in worn (WORLD.worn): a day's march on the 3rd and the night at Meskenah without water, ringed, kept awake by
+  // the shooting and the drums, the scrub fired upwind at dawn; the foot "so tormented by thirst" they would not fight
+  // (the Old French Continuation; Imad ad-Din).
+  worn: 0.7,
   // The knights on the Franks' flanks charge when the horse comes near or strikes them; the sultan keeps his mamluks back.
   wings: { franks: { back: 0, by: 90 }, ayyubids: { styles: ['kilijShield', 'maceShield'], back: 2, by: 120 } },
 };
@@ -2108,7 +2120,7 @@ const HATTIN_LEVEL = {
   camera: { yaw: -0.5, pitch: 0.42, distance: 40, maxDistance: 60 },
   roster: { en: 'Seven Templar knights on horse and twenty-three foot: fifteen spears, eight crossbows · Saladin, twenty-six horse archers and nine mamluks', zh: '圣殿骑士七骑、步兵二十三人：长矛十五、弩八 · 萨拉丁、骑射手二十六、马穆鲁克九骑' },
   formation: {
-    red: { front: HATTIN.front.franks, spacing: 0.9, rowSpacing: 1.0, perRow: 8, loose: 0.1, drill: HOLD_GROUND, marched: HATTIN.marched, wings: HATTIN.wings.franks },
+    red: { front: HATTIN.front.franks, spacing: 0.9, rowSpacing: 1.0, perRow: 8, loose: 0.1, drill: HOLD_GROUND, marched: HATTIN.marched, worn: HATTIN.worn, wings: HATTIN.wings.franks },
     blue: { front: HATTIN.front.ayyubids, spacing: RIDERS_LOOSE.spacing, rowSpacing: RIDERS_LOOSE.rowSpacing, perRow: 9, loose: RIDERS_LOOSE.loose, train: { back: 3 }, wings: HATTIN.wings.ayyubids },
   },
   cast: (random) => {

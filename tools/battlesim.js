@@ -3,15 +3,16 @@
 // final verdict, battleend.js: a defeat that stood; the defeats called before it and cleared or reversed are counted too).
 // Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds] [--kit=ironMan] [--foot] [--detail] [--horses] (`--horses`: each side's horses down, why, and what struck them; `--foot`: the
 // battle's line alone, without its wings of horse). Without `seconds`, each battle runs as the game runs it: to its verdict
-// (at the latest its time limit, battleend.js battleTimeLimit, counted from first contact) and the chase after it.
+// (at the latest its time limit, battleend.js battleTimeLimit, counted from first contact) and the chase after it, until it
+// ends of itself (battleend.js chaseOver: nobody of the winners still after a man of the beaten). Each side's killed, wounded
+// and taken (battletally.js: the same count as the game's summary); `dead` is the killed.
 import { thinkAll } from '../src/ai.js';
 import { advance, createWorld, seededRandom } from '../src/physics.js';
-import { judgeBattle } from '../src/battleend.js';
+import { chaseOver, judgeBattle } from '../src/battleend.js';
+import { battleTally } from '../src/battletally.js';
 import { battleOf, SCENARIOS } from '../src/scenarios.js';
 
 const DEATHS = new Set(['killed', 'bledOut', 'died', 'drowned']);
-// Seconds fought on after the battle is decided (the chase: a broken side's men cut down as they go).
-const CHASE = 30;
 
 /** One battle at a seed: { seed, seconds, winner, sides: { corner: { men, dead, kit: { men, dead } } } }. */
 export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit = null, foot = false } = {}) {
@@ -21,7 +22,7 @@ export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit
   const world = createWorld(fighters, { seed, arena: scenario.arena, rules: scenario.rules, formation: scenario.formation, place: scenario.scene, climate: scenario.climate });
   let time = 0;
   let decided = null;
-  while (time < seconds && !(decided !== null && time > decided + CHASE)) {
+  while (time < seconds && !(decided !== null && chaseOver(world))) {
     advance(world, step, (current, dt) => thinkAll(current, dt));
     time += step;
     // (judgeBattle returns only the final verdict: a pending defeat, world.verdictPending, is not decided.)
@@ -29,12 +30,14 @@ export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit
   }
   const { set = 0, cleared = 0, reversed = 0 } = world.verdictLog ?? {};
   const deaths = new Set(world.events.filter((event) => DEATHS.has(event.kind) || (event.kind === 'severed' && event.joint === 'neck')).map((event) => event.fighter));
-  const dead = (fighter) => deaths.has(fighter.id) || (fighter.state === 'out' && !fighter.fled);
+  const dead = (fighter) => deaths.has(fighter.id);
+  const tally = battleTally(world);
   const sides = {};
   for (const corner of ['red', 'blue']) {
     const men = world.fighters.filter((fighter) => fighter.corner === corner);
     const kitMen = kit ? men.filter((fighter) => fighter.body.inputs.outfit?.kind === kit) : [];
-    sides[corner] = { men: men.length, dead: men.filter(dead).length, kit: { men: kitMen.length, dead: kitMen.filter(dead).length } };
+    const { wounded, taken, fled } = tally[corner];
+    sides[corner] = { men: men.length, dead: men.filter(dead).length, wounded, taken, fled, kit: { men: kitMen.length, dead: kitMen.filter(dead).length } };
   }
   // Who killed whom (the last man to hurt him before he fell: a blow, an arrow, a ball, a horse's crash), when (before the
   // battle was decided, or in the chase after), and by what.
@@ -120,9 +123,10 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   for (let seed = 1; seed <= Number(seeds); seed += 1) {
     const result = fightBattle(key, { seed, seconds: Number(seconds), kit: flags.kit ?? null, foot: Boolean(flags.foot) });
     results.push(result);
-    const line = ['red', 'blue'].map((corner) => `${corner} ${result.sides[corner].dead}/${result.sides[corner].men}${flags.kit && result.sides[corner].kit.men ? ` (${flags.kit} ${result.sides[corner].kit.dead}/${result.sides[corner].kit.men})` : ''}`).join(' · ');
+    const line = ['red', 'blue'].map((corner) => `${corner} ${result.sides[corner].dead}/${result.sides[corner].men} (wounded ${result.sides[corner].wounded}, taken ${result.sides[corner].taken})${flags.kit && result.sides[corner].kit.men ? ` (${flags.kit} ${result.sides[corner].kit.dead}/${result.sides[corner].kit.men})` : ''}`).join(' · ');
     const defeats = result.provisional.set ? ` · defeats ${result.provisional.set} (cleared ${result.provisional.cleared}, reversed ${result.provisional.reversed})` : '';
-    console.log(`seed ${seed}: ${result.winner ?? 'none'} won at ${result.decided ?? '-'} s · ${line}${defeats}`);
+    const chase = result.decided === null ? '' : ` · chase ${(result.seconds - result.decided).toFixed(0)} s`;
+    console.log(`seed ${seed}: ${result.winner ?? 'none'} won at ${result.decided ?? '-'} s${chase} · ${line}${defeats}`);
   }
   if (flags.detail) {
     const total = {};
@@ -151,6 +155,7 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const red = sum('red', 'dead');
   const blue = sum('blue', 'dead');
   console.log(`${key}: red won ${results.filter((result) => result.winner === 'red').length}, blue won ${results.filter((result) => result.winner === 'blue').length} of ${results.length}; dead red ${red}, blue ${blue}; blue dead per red dead ${(blue / Math.max(1, red)).toFixed(2)}`);
+  console.log(`  wounded red ${sum('red', 'wounded')}, blue ${sum('blue', 'wounded')}; taken red ${sum('red', 'taken')}, blue ${sum('blue', 'taken')}; fled red ${sum('red', 'fled')}, blue ${sum('blue', 'fled')}`);
   const bones = (side) => ['crashes', 'rib', 'face', 'limb'].map((field) => results.reduce((total, result) => total + result.crashes[side][field], 0));
   const told = (side) => { const [crashes, rib, face, limb] = bones(side); return `${crashes} crashes, ribs ${rib}, faces ${face}, limbs ${limb}`; };
   console.log(`  crash bones: on foes ${told('foe')}; on friends ${told('friend')}`);

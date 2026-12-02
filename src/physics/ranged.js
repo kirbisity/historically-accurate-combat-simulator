@@ -17,7 +17,7 @@ import { bardingAt } from '../horses.js';
 import { bringDown, gaitAt, harmHorse, startleHorses, turretLaid, turretRecoil } from './mounted.js';
 import { flamePulse } from './flame.js';
 import { missileOf, screenOnPath } from './cover.js';
-import { feelPasses, missOf, NEAR_MISS, nearMissable, underFireSpread } from './suppression.js';
+import { feelHit, feelPasses, missOf, NEAR_MISS, nearMissable, underFireSpread } from './suppression.js';
 import { atRange, BALLISTICS, dragRate, flatFall, flightStep, holdover, judgedShare, traceFlight } from './ballistics.js';
 
 /**
@@ -346,6 +346,9 @@ export function missileInHorse(world, shooter, hit, dir, joules, { arrow = true,
   const pierce = arrow ? joules * pointThrough(joules, barding.pierce, world.random()) : joules * ARROW.horseShare * (1 - (barding.bullet ?? 0) * bulletProof(barding.bulletRating, joules));
   if (shooter) shooter.stats.landed += 1;
   harmHorse(world, horse, hit.capsule, { blunt: 0, cut: 0, pierce }, event, shooter);
+  // Gone in, it falters (WORLD.mount.struck): checked to a canter a moment, as at the gunfire (physics/mounted.js stepHorse).
+  const struck = WORLD.mount.struck;
+  if (pierce > 0 && horse.state === 'up' && !horse.spec?.machine) horse.startledUntil = Math.max(horse.startledUntil ?? -Infinity, world.time + struck.seconds * Math.sqrt(Math.min(1, pierce / struck.joules)));
   // A heavy ball in a leg shatters the bone as it does a man's (bulletHit: the ball's own `limbBreak`; no barding a horse
   // carries stops it): the horse goes down on the broken leg.
   if (!arrow && hit.capsule.part === 'legs' && !horse.lame && horse.state === 'up' && world.random() < limbBreak) {
@@ -801,10 +804,15 @@ export function arrowHit(world, shooter, hit, dir, energy = 1, bounce = ARROW.bo
   if (hit.target === 'shield') {
     event.bounced = true;
     event.effects.push('in the shield');
+    // (The shield jarred on his arm, and the thud of it: physics/suppression.js feelHit.)
+    feelHit(world, victim, { joules: energy * ARROW.joules, momentum, spared: true, guard: 'l', event });
     return;
   }
   const gear = victim.body.gear;
   const key = hit.capsule.key;
+  // What it does to him wherever it ends, wounding or not (physics/suppression.js feelHit): his flinch from its energy, his
+  // guard knocked out of line if it took him on a guarding arm. `spared`: turned off a hard face, not stopped on him.
+  const felt = (spared) => feelHit(world, victim, { joules: energy * ARROW.joules, momentum, spared, guard: BLOCKING.has(key) ? key[0] : null, event });
   // The knock: the reference war arrow's, by this one's momentum (its mass × its speed as it strikes) against that one's.
   world.pendingImpulses.push({ fighter: victim, shares: [[hit.capsule.a, 0.5], [hit.capsule.b, 0.5]], direction: dir, impulse: ARROW.impulse * (momentum / ARROW_MOMENTUM) });
   // The struck surface's outward normal: off the part's axis at the point.
@@ -819,6 +827,7 @@ export function arrowHit(world, shooter, hit, dir, energy = 1, bounce = ARROW.bo
     if (share < WORLD.helmet.glancedBelow) {
       event.bounced = true;
       event.effects.push(key === 'head' ? 'glances off the helmet' : 'glances off the breastplate');
+      felt(true);
       return;
     }
     energy *= share;
@@ -846,11 +855,13 @@ export function arrowHit(world, shooter, hit, dir, energy = 1, bounce = ARROW.bo
   if (plate && world.random() < bounce) {
     event.bounced = true;
     event.effects.push('glances off the armour');
+    felt(true);
     return;
   }
   const through = energy * pointThrough(energy * ARROW.joules, meets.pierce, world.random());
   if (!(through > 0)) {
     event.effects.push(`${region}: stopped by the armour`);
+    felt(false);
     return;
   }
   const own = victim.body.segments[key];
@@ -872,6 +883,7 @@ export function arrowHit(world, shooter, hit, dir, energy = 1, bounce = ARROW.bo
   shooter.stats.landed += 1;
   if (victim.weapon?.held && key.startsWith(victim.weapon.main) && BLOCKING.has(key) && world.random() < 0.3) dropWeapon(world, victim, 'disarmed', dir);
   if (victim.gunshot >= 1 && victim.state !== 'out') knockOut(world, victim, event, region === 'head' ? 'an arrow through the head' : 'shot down by arrows', 'killed');
+  felt(false);
 }
 
 /** A stage's damp powder (a stage may set `world.stage.damp`), else the world's. */
@@ -1255,8 +1267,10 @@ function gunRound(world, fighter, weapon, shot, projectile, muzzle, flight, aime
     const share = Math.min(1, kept(manHit.s));
     const event = { time: world.time, kind: 'shot', attacker: fighter.id, defender: manHit.fighter.id, weapon: weapon.kind, aimedAt, from: muzzle, to: manHit.point, target: manHit.target, point: manHit.point, normal: vec.scale(flight, -1), harm: 0, effects: [], energy: energy * share };
     world.events.push(event);
-    if (manHit.target === 'shield') event.effects.push('stopped by the shield');
-    else bulletHit(world, fighter, manHit, flight, event, shot ? spentShot(shot, share, share / woundAt) : null, share / woundAt);
+    if (manHit.target === 'shield') {
+      event.effects.push('stopped by the shield');
+      feelHit(world, manHit.fighter, { joules: energy * share, momentum: (shot?.impulse ?? GUN.impulse) * Math.sqrt(share), spared: true, guard: 'l', event });
+    } else bulletHit(world, fighter, manHit, flight, event, shot ? spentShot(shot, share, share / woundAt) : null, share / woundAt);
     return;
   }
   felt();
@@ -1285,6 +1299,9 @@ export function bulletHit(world, shooter, hit, dir, event, shot = null, share = 
   const key = hit.capsule.key;
   const region = hit.throat ? 'head' : bulletRegion(key);
   const kind = outfitOf(victim.body.inputs).kind;
+  // What it does to him wounding or not (physics/suppression.js feelHit): his flinch from its energy (a pistol round's, GUN's,
+  // by `share`), his guard knocked out of line if it took him on a guarding arm.
+  const felt = () => feelHit(world, victim, { joules: shot ? shot.energy : GUN.energy * share, momentum: shot?.impulse ?? GUN.impulse * Math.sqrt(Math.min(1, share)), guard: BLOCKING.has(key) ? key[0] : null, event });
   // Armour stops its share of a pistol round; of a heavier ball, only as much
   // as it is proof against. The throat is covered only by full armour's gorget, as the body.
   const covered = hit.throat ? (gapsOf(victim.body.gear).closed?.includes('neck') ? victim.body.gear.protection.bullet?.torso ?? 0 : 0) : victim.body.gear.protection.bullet?.[region] ?? 0;
@@ -1301,6 +1318,7 @@ export function bulletHit(world, shooter, hit, dir, event, shot = null, share = 
     world.pendingImpulses.push({ fighter: victim, shares: [[hit.capsule.a, 0.5], [hit.capsule.b, 0.5]], direction: dir, impulse: shot.impulse ?? GUN.impulse });
     if (region === 'head') victim.stun = Math.max(victim.stun ?? 0, GUN.plateKnock.stun * shot.energy / GUN.energy);
     stagger(world, victim, WORLD.stagger.startAt + GUN.plateKnock.stagger * shot.energy / GUN.energy, event, true);
+    felt();
     return;
   }
   const own = victim.body.segments[key];
@@ -1337,6 +1355,7 @@ export function bulletHit(world, shooter, hit, dir, event, shot = null, share = 
     return;
   }
   if (region !== 'limb') stagger(world, victim, WORLD.stagger.startAt + harm * 1.6, event, true);
+  felt();
 }
 
 // The joint a shattered limb bone gives way at.

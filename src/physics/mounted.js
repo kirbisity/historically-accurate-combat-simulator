@@ -2153,7 +2153,8 @@ const HORSE_UNSWERVED = { turn: 0, speed: Infinity };
  * A gun gone off at `at` (a world point; `loud` × a hand gun's report: a cannon's louder): the horses near it (within
  * WORLD.mount.gunfire `near` × `loud` m, not the shooter's own, which is used to his fire) start at the flash and the bang,
  * and are checked to a canter for up to `seconds` s, the nearer the longer (stepHorse). The other thing a horse balks at
- * besides a hedge of points (hedgeBalk): not blows, arrows, noise or its rider hit, only the firing. Deterministic: no draw.
+ * besides a hedge of points (hedgeBalk) and a missile gone into it (WORLD.mount.struck, physics/ranged.js missileInHorse): not
+ * blows, noise or its rider hit, only the firing. Deterministic: no draw.
  */
 export function startleHorses(world, at, loud = 1, shooter = null) {
   const spec = WORLD.mount.gunfire;

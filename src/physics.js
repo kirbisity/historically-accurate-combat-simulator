@@ -19,7 +19,7 @@ import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt }
 import { armourSpotAt, armourWornAt, wearArmour, wearWork } from './physics/armourwear.js';
 import { limbTwist, shoulderBehindLimit, shoulderRangeOf, swivelIntoRange, trunkAxes, turnAbout, twistExcess } from './joints.js';
 import { aimTargets, CYLINDER_LOAD, drawBow, emptied, fire, flyArrows, loadStop, LONG_GUN, MAGAZINE_CHANGE, raisedAim, reload, reloadKind, sightsOn, SUPPORT_GRIP, TUBE_LOAD } from './physics/ranged.js';
-import { clinchGrip, countPin, drive, holdClinch, holdPin, neckLow, pinnedBy, pinPoints, startPin } from './physics/grappling.js';
+import { clinchGrip, countPin, drive, grappleEdge, grapplingOf, holdClinch, holdPin, neckLow, pinnedBy, pinPoints, shootable, shootStep, startPin } from './physics/grappling.js';
 import { flyNets } from './physics/net.js';
 import { carriedThrowable, flyThrown, stepThrow, throwPose } from './physics/throwable.js';
 import { createArtillery, stepArtillery } from './physics/artillery.js';
@@ -237,6 +237,8 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     crossing: undefined, crossed: undefined, crossingOwed: undefined,
     // Level mode (levelmode/level.js): hands at a wound while a bandage goes on ({ t, seconds }).
     tending: undefined,
+    // His side come in worn (WORLD.worn, 0..1), or taken by surprise (WORLD.surprise: unaware till this time, ai.js).
+    worn: undefined, unawareUntil: undefined,
     // The player's stamina overdraft (physics/overdraft.js): player (the man played), faintDue (a cost would pass the floor), fainted (down in a faint), blackout (the screen's black, 0..1), faintGrace (s after waking).
     player: undefined, overdraw: undefined, underFireAt: undefined, faintDue: undefined, fainted: undefined, blackout: undefined, faintGrace: undefined,
     // A near miss (physics/suppression.js): his suppression (`suppressed`, as of `suppressedAt`) and the flinch it gave him (`flinch` s left of `flinchFor`).
@@ -2436,6 +2438,9 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   if (!rules.noStandards) formUp(world, (corner) => (standards[corner] ? fighters[standards[corner].leader] : null), formation);
   // A side's discipline (`formation[corner].discipline`, 0..1): a fact about that army, set by the level (ai.js AI.morale).
   world.discipline = Object.fromEntries(['red', 'blue'].map((corner) => [corner, formation[corner]?.discipline ?? 0]));
+  // A side's quarter (`formation[corner].quarter`, 0..1): how often its men spare an enemy who yields or lies helpless once
+  // the fight has gone out of him (ai.js AI.quarter); unset, ai.js's default (most men spared). A fact about that army.
+  world.quarter = Object.fromEntries(['red', 'blue'].map((corner) => [corner, formation[corner]?.quarter]));
   // A side lying in ambush (`formation[corner].ambush`: { signal } s; Cajamarca's Spaniards in the halls' doorways): its
   // men hidden (`hidden`: unseen by the other side, waiting) until the signal or until one of them strikes (ai.js springAmbush).
   for (const corner of ['red', 'blue']) {
@@ -2454,6 +2459,21 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   for (const fighter of fighters) {
     const march = formation[fighter.corner]?.marched;
     if (march && !fighter.mount) marchBefore(world, fighter, march);
+  }
+  // A side come in worn (WORLD.worn: `formation[corner].worn`, thirst, the march, no sleep): his bar short at the start, his
+  // recovery (physics/heat.js heatRecovery) and his reading of blows (ai.js) slowed. A side taken by surprise
+  // (`formation[corner].surprised` s, WORLD.surprise): each man unaware till his own moment within it (by his place in the
+  // side's order, the golden ratio's spread: no draw), or till struck or come close to (ai.js thinkAll).
+  const order = { red: 0, blue: 0 };
+  for (const fighter of fighters) {
+    const side = formation[fighter.corner];
+    const nth = order[fighter.corner] ?? 0;
+    if (fighter.corner in order) order[fighter.corner] += 1;
+    if (side?.worn > 0) {
+      fighter.worn = Math.min(1, side.worn);
+      fighter.stamina *= 1 - WORLD.worn.stamina * fighter.worn;
+    }
+    if (side?.surprised > 0) fighter.unawareUntil = side.surprised * ((nth * 0.6180339887) % 1);
   }
   // The guns standing on the field, each with its crew (`artillery`: physics/artillery.js), and a wall's scaling ladders as
   // things that stand, are pushed off and are raised (physics/ladders.js), from the arena's works.
@@ -2887,7 +2907,7 @@ export function inRiderArc(fighter, at, hand = fighter.weapon?.held ? fighter.we
 
 export function throwPunch(world, fighter, type, zone = null, { heavy = false, at = null, riposte = false, coil = 0, gap = false, man = null } = {}) {
   const spec = MOVES[type];
-  if (spec?.kind === 'rush' || spec?.kind === 'clinch') return perform(world, fighter, type);
+  if (spec?.kind === 'rush' || spec?.kind === 'clinch' || spec?.kind === 'shoot') return perform(world, fighter, type);
   // Set for horse: only a short jab (physics/setpoint.js).
   if (fighter.brace && braceForbids(fighter, spec)) return false;
   // Thrown at a place (`at`, the player's aim): at whoever stands there, or at the empty air. At a place on a man named (`man`:
@@ -3220,13 +3240,19 @@ export function perform(world, fighter, name, { side = world.random() < 0.5 ? 1 
     fighter.rush = { t: 0, duration: spec.duration, hit: false };
     // (Heard: a charge goes in with the whole of him, and he shouts it.)
     if (world.ear) soundVoice(world, fighter, 'effort', 1);
+  } else if (spec.kind === 'shoot') {
+    // A shot at his legs: the level change and the drive in at his hips, decided when it gets there (grappling.js shootStep).
+    if (!shootable(fighter, target)) return false;
+    fighter.rush = { t: 0, duration: spec.duration, hit: false, shoot: target.id };
+    world.events.push({ time: world.time, kind: 'shoot', attacker: fighter.id, defender: target.id, effects: [] });
   } else if (spec.kind === 'clinch') {
     // (A small animal reaches for what of him it can: grappling.js clinchGrip; from its shoulder, not its neck.)
     const held = clinchGrip(fighter, target).index;
     const distance = vec.length(vec.sub(point(target.x, held), point(fighter.x, held === P.neck ? P.neck : P.lShoulder)));
     if (distance > fighter.body.reach * WORLD.clinch.range) return false;
     // Who holds on longer is a contest of grip and arm strength.
-    const grip = (who) => who.body.strikeForce[P.lHand] + who.body.strikeForce[P.rHand];
+    // (And of knowing how to hold: the grips fought for and the posture kept, grappling.js grapplingOf.)
+    const grip = (who) => (who.body.strikeForce[P.lHand] + who.body.strikeForce[P.rHand]) * (0.5 + grapplingOf(who));
     const share = grip(fighter) / (grip(fighter) + grip(target));
     fighter.clinch = { target: target.id, t: 0, duration: spec.duration * (0.5 + share), hands: spec.hands ?? ['l', 'r'] };
     world.events.push({ time: world.time, kind: 'clinch', attacker: fighter.id, defender: target.id, effects: [] });
@@ -5086,6 +5112,7 @@ function stepWorld(world, dt) {
       if (fighter.offWeapon?.held) updateWeapon(fighter, own, fighter.offWeapon);
     }
     for (let at = 0; at < bodies.length; at += 1) if (bodies[at].clinch) holdClinch(world, bodies[at]);
+    for (let at = 0; at < bodies.length; at += 1) if (bodies[at].rush?.shoot !== undefined) shootStep(world, bodies[at]);
     for (let at = 0; at < bodies.length; at += 1) if (bodies[at].pin) holdPin(world, bodies[at], h);
     collideFighters(world, h, time, substep);
     if (world.horses.length) {
@@ -6420,7 +6447,8 @@ function updateTimers(world, fighter, dt) {
       // Held, he stands only if his legs drive up harder than the weight
       // the men on him bear down with; then no hold from the floor keeps him.
       const holders = pinnedBy(world, fighter);
-      const bearing = holders.reduce((sum, holder) => sum + WORLD.pin.weightShare * holder.body.massKg * WORLD.gravity, 0);
+      // (Their weight as well or as badly put on him as their grappling passes his: grappling.js grappleEdge.)
+      const bearing = holders.reduce((sum, holder) => sum + grappleEdge(holder, fighter) * WORLD.pin.weightShare * holder.body.massKg * WORLD.gravity, 0);
       if (holders.length && fighter.body.motorForce[P.pelvis] * fighter.motorScale < bearing) result = 'beaten';
       else for (const holder of holders) holder.pin = null;
     }
@@ -9608,7 +9636,10 @@ function pushBack(world, attacker, defender, capsule, closest, contactPoint, nor
   const bodyDeltaV = transferred / body.massKg / poise;
   // (Through a guard, what of it the guard let through: bluntConsequences `through`; into a trunk as padded as his: bluntPart.)
   const reaches = (blocked ? event.through ?? 0 : 1) * bluntPart(body, 'trunk').pad;
-  if (defender.state === 'up' && bodyDeltaV * harm * reaches > WORLD.knockout.bodyDeltaV * BODY.toughness) {
+  // (What of it only stops his own coming on into it, walking onto a foot put out, is braking, not a knock: as a charge's,
+  // crashBodies. He is stopped, not thrown.)
+  const thrown = Math.max(0, bodyDeltaV - Math.max(0, vec.dot(wholeVelocity(defender), normal)));
+  if (defender.state === 'up' && thrown * harm * reaches > WORLD.knockout.bodyDeltaV * BODY.toughness) {
     knockOut(world, defender, event, `knocked out (the blow moved his whole body ${bodyDeltaV.toFixed(1)} m/s)`);
   }
   world.pendingImpulses.push({ fighter: defender, shares: struck, direction: vec.scale(normal, -1), impulse: transferred, massShare: WORLD.balance.strikeMassShare * poise });
@@ -11453,9 +11484,18 @@ function throwDownOpen(world, fighter, event) {
 }
 
 function reel(world, fighter, energy, event) {
+  reelBy(world, fighter, Math.min(1, energy / WORLD.deflect.reelJoules), event);
+}
+
+/**
+ * His arm jarred out of line (the deflect's reel, WORLD.deflect `reel`): `share` 0..1 of the way from its fewest seconds to
+ * its most; his stroke and his rush gone, his guard down with it as a stagger's (staggerShare) for those seconds. A blade met
+ * (reel) or a missile in his shield or guarding arm (physics/suppression.js feelHit).
+ */
+export function reelBy(world, fighter, share, event) {
   const spec = WORLD.deflect;
   if (fighter.state !== 'up') return;
-  const seconds = spec.reel[0] + (spec.reel[1] - spec.reel[0]) * Math.min(1, energy / spec.reelJoules);
+  const seconds = spec.reel[0] + (spec.reel[1] - spec.reel[0]) * share;
   fighter.punch = null;
   fighter.rush = null;
   if (seconds > (fighter.stagger ?? 0)) {
