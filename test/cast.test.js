@@ -153,3 +153,35 @@ test('Sekigahara: the East in black lacquer under white sashimono (Ii\'s horse i
   assert.equal(cerignola.red.filter((man) => man.mounted && man.style === 'lance' && man.outfit.kind === 'knight').length, 8, 'gendarmes with the lance');
   assert.equal(cerignola.red.filter((man) => man.style === 'pike').length, 22, 'the Swiss');
 });
+
+test("a battle's named men are not varied: its generals and the men it names stand at their unit's height, weight and skill", async () => {
+  const { battleOf, SCENARIOS } = await import('../src/scenarios.js');
+  // (Each battle's generals, `leads`; the men it names besides, Theoderic or Crassus's son, share their names with men of the
+  // name pools, so are looked for by the rule's own mark below.)
+  const named = (cast) => Object.values(cast).flat().filter((man) => man.leads);
+  let seen = 0;
+  for (const key of Object.keys(SCENARIOS)) {
+    if (!SCENARIOS[key].cast) continue;
+    const [one, two] = [1, 2].map((seed) => named(battleOf(key).cast(seededRandom(seed))));
+    for (const man of one) {
+      seen += 1;
+      assert.equal(man.aptitude, undefined, `${key}: ${man.name} has his own skill`);
+      const other = two.find((each) => each.name === man.name);
+      if (!other || !man.leads) continue;
+      assert.equal(other.heightCm, man.heightCm, `${key}: ${man.name}'s height varies with the seed`);
+      assert.ok(Math.abs(weightOf(other) - weightOf(man)) < 1.5, `${key}: ${man.name}'s weight varies with the seed`);
+    }
+  }
+  assert.ok(seen >= 12, `${seen} named men`);
+  // A man the battle names without his leading is pinned too; one only drawn with his name is not.
+  const { pinNamed, UNIT_MEAN } = await import('../src/cast.js');
+  const drawn = englishArcher(seededRandom(4), 'longbow');
+  assert.ok(drawn[UNIT_MEAN] && drawn.aptitude !== undefined);
+  assert.equal(pinNamed(drawn), drawn);
+  const renamed = pinNamed({ ...drawn, name: 'Thomas Erpingham' });
+  assert.equal(renamed.aptitude, undefined);
+  assert.equal(renamed.heightCm, PERIOD_BUILD.english.archer.heightCm);
+  assert.ok(Math.abs(weightOf(renamed) - PERIOD_BUILD.english.archer.weightKg) < 0.5);
+  // What the battle gave him of its own (a height of record) is his.
+  assert.equal(pinNamed({ ...drawn, name: 'Thomas Erpingham', heightCm: 181 }).heightCm, 181);
+});

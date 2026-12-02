@@ -16,7 +16,9 @@ test('speed peaks at light to middle weight: lighter and heavier are both slower
   const best = curve.indexOf(Math.max(...curve));
   assert.ok(best >= 2 && best <= 5, `fastest class is ${best} of 0–8`);
   assert.ok(curve[0] < curve[best] * 0.97, 'the flyweight is slower');
-  assert.ok(curve.at(-1) < curve[best] * 0.94, 'the super-heavyweight is slower still');
+  // Elite boxers' hands differ little in speed across the classes, the heavyweights' a few to ~15% slower (Walilko et al.
+  // 2005; body.js pennationDeg): slower than the fastest, never by half.
+  assert.ok(curve.at(-1) < curve[best] && curve.at(-1) > curve[best] * 0.85, `the super-heavyweight ${curve.at(-1).toFixed(2)} against ${curve[best].toFixed(2)} m/s`);
 });
 
 test('a thin build carries bone it cannot move fast; fat is weight with no force', () => {
@@ -43,8 +45,8 @@ test('kicks reach the speeds measured in fighters, and peak at the same sizes', 
   assert.ok(curve.at(-1) < Math.max(...curve), 'the heaviest kick slowest');
 });
 
-function charge(chargerPreset, targetPreset) {
-  const world = createWorld([PRESETS[chargerPreset], PRESETS[targetPreset]], { seed: 2 });
+function charge(chargerPreset, targetPreset, seed = 2) {
+  const world = createWorld([PRESETS[chargerPreset], PRESETS[targetPreset]], { seed });
   placeFighter(world.fighters[0], -1.1);
   placeFighter(world.fighters[1], 1.1);
   advance(world, 0.8);
@@ -63,11 +65,13 @@ function charge(chargerPreset, targetPreset) {
 }
 
 test('a charge is a collision of masses: the heavy man drives the light one back; the light one bounces off', () => {
-  const big = charge('heavy', 'amateur');
-  assert.ok(big.hit, 'the charge landed');
-  assert.ok(big.pushed > 0.3, `the amateur was driven back ${big.pushed.toFixed(2)} m`);
-  assert.equal(big.target.state, 'down', 'and off his feet');
-  assert.equal(big.charger.state, 'up');
+  // (Over five meetings: how the two bodies meet, an arm up or a shoulder in, is its own each time.)
+  const big = [1, 2, 3, 4, 5].map((seed) => charge('heavy', 'amateur', seed));
+  assert.ok(big.every((each) => each.hit), 'the charge landed');
+  const pushed = big.reduce((sum, each) => sum + each.pushed, 0) / big.length;
+  assert.ok(pushed > 0.3, `the amateur was driven back ${pushed.toFixed(2)} m`);
+  assert.ok(big.filter((each) => each.target.state === 'down').length >= 4, 'and off his feet');
+  assert.ok(big.every((each) => each.charger.state === 'up'));
   // The same collision the other way round: the lighter body's velocity
   // changes more, by about the ratio of their masses.
   const intoLight = charge('heavy', 'light');

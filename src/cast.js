@@ -58,6 +58,35 @@ export function unitVariation(random, spread = 1) {
 }
 
 /**
+ * A unit's man as his unit is, before his own variation: its height and weight, the name he was drawn with, and what the
+ * variation made of him (`varied`). On a symbol, so it rides through a battle's naming of him (`{ ...man, name, leads }`)
+ * and is left out of every copy, file and save made of him.
+ */
+export const UNIT_MEAN = Symbol('unitMean');
+const withMean = (man, mean) => Object.assign(man, { [UNIT_MEAN]: { ...mean, name: man.name, varied: { heightCm: man.heightCm, calories: man.calories, aptitude: man.aptitude } } });
+
+/**
+ * A named man is not varied: one who leads his side (`leads`) or whom his battle names (a name other than the one he was
+ * drawn with: Li Rusong, Crassus's son, Pizarro's men from the roll of Cajamarca) stands at his unit's own height, weight
+ * and skill (a man of record, Atahualpa, at his record's, as his builder already made him). What his battle set of its own
+ * (his age, a height or weight of record) is kept; only what the variation drew is put back.
+ */
+export function pinNamed(man) {
+  const mean = man?.[UNIT_MEAN];
+  if (!mean || !(man.leads || man.name !== mean.name)) return man;
+  const { aptitude, ...his } = man;
+  const heightCm = man.heightCm === mean.varied.heightCm ? mean.heightCm : man.heightCm;
+  const kept = aptitude === mean.varied.aptitude ? {} : { aptitude };
+  if (man.calories !== mean.varied.calories) return { ...his, heightCm, ...kept };
+  return { ...atWeight({ ...his, heightCm }, mean.weightKg), ...kept };
+}
+
+/** A battle's sides with its named men pinned (pinNamed). */
+export function pinNamedSides(sides) {
+  return Object.fromEntries(Object.entries(sides).map(([corner, men]) => [corner, Array.isArray(men) ? men.map(pinNamed) : men]));
+}
+
+/**
  * A unit's man made his own (unitVariation) from a finished man (a roster card's unit in a custom battle: every man the
  * card's otherwise): his height and weight scaled, his skill's share (`aptitude`, body.js) his own.
  */
@@ -133,7 +162,8 @@ export function drilledSoldier(preset, random = Math.random, { name = null } = {
     exercise: Math.min(1, Math.max(0.05, base.exercise + jitter(random) * CAST.exercise)),
     aptitude: vary.skill,
   };
-  return atWeight(soldier, bmiOf(base) * (base.heightCm / 100) ** 2 * vary.weight);
+  const unitKg = bmiOf(base) * (base.heightCm / 100) ** 2;
+  return withMean(atWeight(soldier, unitKg * vary.weight), { heightCm: Math.round(Math.min(200, Math.max(150, base.heightCm))), weightKg: unitKg });
 }
 
 /** His BMI as his inputs settle him (physiology.js settleComposition: the same body buildBody makes, cached). */
@@ -548,7 +578,7 @@ function builtLike(inputs, kind, random) {
   const age = build.ages ? ageFrom(build.ages, random) : inputs.age;
   // A build that gives a `skill` trains its men past their kit's (Qi Jiguang's): drawn from nothing, so the rest are cast as before.
   const skill = build.skill ?? inputs.skill;
-  return atWeight({ ...inputs, heightCm, exercise, age, aptitude: vary.skill, ...(skill === undefined ? {} : { skill }) }, weightKg);
+  return withMean(atWeight({ ...inputs, heightCm, exercise, age, aptitude: vary.skill, ...(skill === undefined ? {} : { skill }) }, weightKg), { heightCm: build.heightCm, weightKg: build.weightKg });
 }
 
 /** One of [share, value] pairs, by its share. */
