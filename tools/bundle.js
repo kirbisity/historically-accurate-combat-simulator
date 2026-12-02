@@ -70,7 +70,8 @@ for (const target of scoped) {
 }
 // `--plan`: the page's modules as JSON (in, stubbed, left out), nothing built.
 if (args.includes('--plan')) {
-  console.log(JSON.stringify({ modules, stubbed: modules.filter(stubbed), excluded: MODULES.filter((name) => !modules.includes(name)) }));
+  // (Exit once the plan is written out: a pipe takes it 8 KB at a time, and an exit straight after the write cut it there.)
+  await new Promise((written) => process.stdout.write(`${JSON.stringify({ modules, stubbed: modules.filter(stubbed), excluded: MODULES.filter((name) => !modules.includes(name)) })}\n`, written));
   process.exit(0);
 }
 // What a lite page leaves out, by module: its data (the module's one exported const) cut down to what is kept.

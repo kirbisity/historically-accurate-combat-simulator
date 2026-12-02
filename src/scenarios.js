@@ -1317,15 +1317,17 @@ const NAGASHINO_LEVEL = {
 // came at the horse from the front and down both hillsides, on a valley floor of thawing paddy. Yang Yuan's horse came up
 // and got Li out; the Ming fell back north and did not try Hanseong again (Swope, A Dragon's Head and a Serpent's Tail, 2009;
 // Turnbull, Samurai Invasion, 2002). Li reported 264 killed and 276 horses lost; the Joseon officials thought three to six
-// hundred a side; the Japanese claimed thousands. Here at one man to some 350: fourteen of Li's horsemen in the paddy,
-// forty-eight Japanese ahead of them on the road and closing from either hillside (the layout below), on the mud of the
+// hundred a side; the Japanese claimed thousands. Here at one man to some 400: twelve of Li's horsemen in the paddy, five
+// still mounted and seven fighting on foot in their lamellar, fifty Japanese ahead of them on the road and closing from either hillside (the layout below), on the mud of the
 // story's paddy (story/battles/04-byeokjegwan.js BYEOKJEGWAN_1593.paddy: the same ground).
 const BYEOKJEGWAN = {
   arena: { halfX: 24, halfZ: 14 },
-  ming: { dao: 6, spear: 5, threeEyed: 3 },
+  // Li's horsemen in the paddy: most of them off their horses in the mud (the accounts: the Ming fought dismounted), a few
+  // still mounted.
+  ming: { mounted: { dao: 2, spear: 2, threeEyed: 1 }, foot: { dao: 3, spear: 2, threeEyed: 2 } },
   // Tachibana's van on the road ahead; Kobayakawa's men on the two hillsides (`flank`: a body each side, `ahead` m before
   // the van's front and `across` m out).
-  van: { samurai: { katana: 3, naginata: 1 }, ashigaru: { spear: 8, matchlock: 4 } },
+  van: { samurai: { katana: 3, naginata: 1 }, ashigaru: { spear: 9, matchlock: 5 } },
   flank: { samurai: { katana: 1, yari: 1 }, ashigaru: { spear: 6, matchlock: 5, archerYumi: 3 } },
   front: { ming: 9, japanese: 9 },
   ahead: 10,
@@ -1350,8 +1352,8 @@ const BYEOKJEGWAN_LEVEL = {
   title: 'Byeokjegwan',
   place: 'Byeokjegwan, north of Hanseong · 27 February 1593',
   blurb: {
-    en: "Li Rusong has ridden ahead of his army toward Hanseong with his Liaodong horse, and in the valley below the post station the Japanese are waiting for him: Tachibana Muneshige's men on the road ahead, Kobayakawa Takakage's coming down both hillsides. The valley floor is paddy, thawing to mud under the hooves. Fourteen of the Ming horse against forty-eight Japanese.\nYang Yuan's horse came up and got Li out. The Ming went back north, and the war turned to talk.",
-    zh: '李如松撇下大军，带着辽东骑兵直奔汉城，在碧蹄馆驿下的山谷里撞上了等着他的日军：立花宗茂的人堵在前头的大路上，小早川隆景的人从两边山坡压下来。谷底是水田，正在化冻，马蹄一踩就是泥。明军骑兵十四人，对日军四十八人。\n杨元的骑兵赶到，把李如松救了出去。明军退回北边，这场仗从此转到了谈判桌上。',
+    en: "Li Rusong has ridden ahead of his army toward Hanseong with his Liaodong horse, and in the valley below the post station the Japanese are waiting for him: Tachibana Muneshige's men on the road ahead, Kobayakawa Takakage's coming down both hillsides. The valley floor is paddy, thawing to mud under the hooves. Twelve of the Ming horsemen, most of them off their horses in the mud, against fifty Japanese.\nYang Yuan's horse came up and got Li out. The Ming went back north, and the war turned to talk.",
+    zh: '李如松撇下大军，带着辽东骑兵直奔汉城，在碧蹄馆驿下的山谷里撞上了等着他的日军：立花宗茂的人堵在前头的大路上，小早川隆景的人从两边山坡压下来。谷底是水田，正在化冻，马蹄一踩就是泥。明军骑兵十二人，多半陷在泥里下了马，对日军五十人。\n杨元的骑兵赶到，把李如松救了出去。明军退回北边，这场仗从此转到了谈判桌上。',
   },
   scene: 'sarhu',
   weather: { fog: [10, 90], sky: 0.65, pale: 0.6, sun: 0.75 },
@@ -1360,13 +1362,13 @@ const BYEOKJEGWAN_LEVEL = {
   // (The hillsides' bodies stand where the ambush was laid.)
   spread: 1,
   camera: { yaw: -0.5, pitch: 0.42, distance: 22, maxDistance: 30 },
-  roster: { en: "Fourteen of Li Rusong's horse · forty-eight Japanese: sixteen in the van on the road, sixteen on each hillside", zh: '李如松的骑兵十四人 · 日军四十八人：大路上前锋十六人，两侧山坡各十六人' },
+  roster: { en: "Twelve of Li Rusong's horsemen, five still mounted · fifty Japanese: eighteen in the van on the road, sixteen on each hillside", zh: '李如松的骑兵十二人，五人仍在马上 · 日军五十人：大路上前锋十八人，两侧山坡各十六人' },
   formation: {
     red: { front: BYEOKJEGWAN.front.ming, spacing: 2.6, rowSpacing: 3.2, perRow: 5, loose: 0.2 },
     blue: { front: BYEOKJEGWAN.front.japanese, layout: BYEOKJEGWAN_LAYOUT, loose: 0.25 },
   },
   cast: (random) => {
-    const red = company(BYEOKJEGWAN.ming, (style) => mingHorseman(random, style));
+    const red = [...company(BYEOKJEGWAN.ming.mounted, (style) => mingHorseman(random, style)), ...company(BYEOKJEGWAN.ming.foot, (style) => ({ ...mingHorseman(random, style), mounted: false }))];
     red[0] = { ...red[0], name: 'Li Rusong', age: 44, leads: true };
     const [van, ...hills] = byeokjegwanJapanese(random);
     van[0] = { ...van[0], name: 'Tachibana Muneshige' };
@@ -1385,13 +1387,15 @@ const BYEOKJEGWAN_LEVEL = {
 // many fought in their nightclothes with what they could find in the dark, some never came out of their rooms. The rōnin
 // lost no one; of Kira's men some sixteen were killed and twenty-odd wounded, and Kira was found in a charcoal shed and
 // beheaded (Ōishi's own account; the Bakufu's inquiry; Mitford, Tales of Old Japan, 1871). Here: twenty-four rōnin, fourteen
-// at the front gate and ten at the back, in their mail (cast.js edoSamurai), against thirty of the household roused from
-// sleep, unarmoured, scattered where they woke (their places, loose) and not drawn up: nothing else.
+// at the front gate and ten at the back, in the kikkō manchira under their coats and resolved to die (cast.js edoSamurai:
+// their own `courage` 1 and `frenzy`), against thirty of the household roused from sleep, frightened (their own `courage`),
+// unarmoured, a third with only the short sword, scattered where they woke (their places, loose) and not drawn up: nothing else.
 const RONIN47 = {
   arena: { halfX: 18, halfZ: 10 },
   front: { yari: 4, katana: 8, archerYumi: 2 },
   back: { yari: 3, katana: 6, archerYumi: 1 },
-  household: { katana: 22, yari: 6, archerYumi: 2 },
+  // Half-dressed, some with only the short sword they slept beside (the wakizashi).
+  household: { katana: 14, wakizashi: 10, yari: 4, archerYumi: 2 },
   // The front gate's men `fronts.ronin` m from the middle; the back gate's `through` m on from them, past the house.
   fronts: { ronin: 16, household: 2 },
   through: 30,
@@ -1493,7 +1497,7 @@ Object.assign(ARMIES, {
   },
   kira: {
     label: "Kira's household",
-    ranks: { retainer: { label: 'Retainer', kinds: ['ronin'], styles: ['katana', 'yari', 'archerYumi'], weights: { katana: 4, yari: 1, archerYumi: 0.3 }, make: (random, style) => edoSamurai(random, style, 'retainer') } },
+    ranks: { retainer: { label: 'Retainer', kinds: ['ronin'], styles: ['katana', 'wakizashi', 'yari', 'archerYumi'], weights: { katana: 4, wakizashi: 3, yari: 1, archerYumi: 0.3 }, make: (random, style) => edoSamurai(random, style, 'retainer') } },
   },
   satsuma: {
     label: "Saigō's army",

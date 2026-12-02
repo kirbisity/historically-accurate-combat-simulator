@@ -3140,6 +3140,8 @@ export const OUTFITS = {
       roninDesign('Black kosode', { kosode: '#1d1d21', hakama: '#17171b', under: '#2e2e33', cord: '#3a3a40' }),
       roninDesign('Charcoal kosode', { kosode: '#34343a', hakama: '#222024', under: '#1a1a1e', cord: '#5a5650' }),
       roninDesign('Dark indigo kosode', { kosode: '#222a40', hakama: '#1f1f25', under: '#c9c2b0', cord: '#3e4a62' }),
+      // The Akō rōnin's on the night of the raid (OUTFIT_SETS.ronin `raid`: the kikkō under it), not dealt to a rōnin at random.
+      { ...roninDesign('Black raid coat', { kosode: '#141417', hakama: '#141417', under: '#2a2a30', cord: '#d8d2c2' }), chosen: true },
     ],
   },
   // Sōhei, the warrior monks: armoured as a samurai but for the helmet (the
@@ -3968,15 +3970,21 @@ export const UNDER_ARMOUR = {
     covers: ['torso', 'UpperArm', 'Thigh'], zones: ['armpit', 'groin', 'neck', 'elbow', 'lacing'],
     skin: { trunk: 1, limb: 0.35 },
   },
-  // The Japanese mail of men who expected a fight out of armour (the Akō rōnin's on the night of the raid: Ōishi's account
-  // and the inquiry): the kusari-katabira, a jacket of fine riveted and butted rings sewn between cloth, its sleeves to the
-  // wrist (kusari-kote) and a mail-lined hood with an iron brow plate (hachigane) under the headcloth. Lighter rings than a
-  // European shirt's, and many butted: a little less against an edge and a point (`guard`); ~6 kg in all.
-  kusari: {
-    label: 'Kusari mail, sleeves and hood', extraMass: 0.1,
-    guard: { blunt: 0.25, cut: 0.8, pierce: 0.55 }, bullet: 0.08,
-    covers: ['torso', 'UpperArm', 'Forearm', 'Thigh', 'head'], zones: ['armpit', 'groin', 'neck', 'elbow', 'lacing'],
-    skin: { trunk: 1, limb: 0.6 },
+  // The kikkō manchira the Akō rōnin wore hidden under their clothes on the night of the raid (Ōishi's account and the
+  // Bakufu's inquiry: mail and plated undergarments, iron hoods): small hexagonal iron plates (kikkō, "tortoise shell"),
+  // each sewn into a pocket of cloth on a padded lining, side by side and not overlapping, small gaps between them; a vest
+  // over the chest, back and shoulders, light, supple and silent (~3 kg: `extraMass`). The plates turn an edge well (`cut`
+  // 0.8, under mail's 0.85: plates as good as rings to a cut, the gaps between them a little worse); a point finds the
+  // seams between the plates more often than not (`pierce` 0.4, between the padded coat's 0.3 and mail's 0.65); a blow is
+  // the padded lining's, a gambeson's (`blunt` 0.3). With it the kote of kusari mail over the forearms (`regions`: mail on
+  // cloth, no padding to speak of) and the hachigane, an iron plate over the brow on the headband (`regions.head`: only
+  // the forehead's share of the head, so a little of everything).
+  kikko: {
+    label: 'Kikkō manchira, kote and hachigane', extraMass: 0.06,
+    guard: { blunt: 0.3, cut: 0.8, pierce: 0.4 }, bullet: 0.05,
+    covers: ['torso', 'UpperArm', 'Forearm', 'head'], zones: ['armpit', 'neck', 'lacing'],
+    regions: { Forearm: { blunt: 0.1, cut: 0.75, pierce: 0.45 }, head: { blunt: 0.12, cut: 0.3, pierce: 0.15 } },
+    skin: { trunk: 0.8, limb: 0.3 },
   },
 };
 
@@ -4002,7 +4010,9 @@ export function layeredProtection(protection, layer) {
   const regions = { ...protection.regions };
   for (const region of layer.covers) {
     const outer = protectionIn(protection, region);
-    regions[region] = { ...protection.regions?.[region], blunt: through(outer.blunt, layer.guard.blunt), cut: cutBoth(outer.cut, layer.guard.cut), pierce: pierceBoth(outer.pierce, layer.guard.pierce) };
+    // (A layer may guard a region with a piece of its own: `regions`, the kikkō vest's mail kote.)
+    const guard = layer.regions?.[region] ?? layer.guard;
+    regions[region] = { ...protection.regions?.[region], blunt: through(outer.blunt, guard.blunt), cut: cutBoth(outer.cut, guard.cut), pierce: pierceBoth(outer.pierce, guard.pierce) };
   }
   return { ...protection, bullet: { ...protection.bullet, torso: through(protection.bullet?.torso, layer.bullet) }, regions };
 }

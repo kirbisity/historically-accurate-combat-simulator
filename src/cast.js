@@ -461,10 +461,15 @@ const EDO_NAMES = {
   conscript: [['Tanaka', 'Suzuki', 'Satō', 'Takahashi', 'Watanabe', 'Itō', 'Yamamoto', 'Nakamura', 'Kobayashi', 'Katō', 'Yoshida', 'Matsumoto'], ['Tarō', 'Jirō', 'Saburō', 'Heikichi', 'Kichitarō', 'Genzō', 'Tokuji', 'Matsuzō', 'Ushinosuke', 'Kamekichi', 'Torakichi', 'Sōkichi']],
 };
 
+// The raid's black coat over the kikkō (outfits.js ronin's design 3; OUTFIT_SETS.ronin `raid`).
+const AKO_RAID_DESIGN = 3;
+// A man of Kira's household woken in the night by the raid: frightened, unready (his own `courage`, gearTraits).
+const RETAINER_ROUSED = 0.15;
+
 /**
  * A samurai of the Edo period or the last of them (PERIOD_BUILD.japanese, by `rank`), in the rōnin's kosode and hakama (the
  * `ronin` kit: cloth, no armour), bareheaded: one of the Akō rōnin of 1703 (`ako`: the mail shirt they wore under their
- * clothes for the raid, its sleeves and hood: outfits.js UNDER_ARMOUR.kusari), one of Kira's household roused from sleep (`retainer`: no armour), or
+ * clothes for the raid: the kikkō manchira, outfits.js UNDER_ARMOUR.kikko), one of Kira's household roused from sleep (`retainer`: no armour), or
  * one of Saigō's Satsuma men of 1877 (`satsuma`: the sword, their rifles' cartridges spent). The rōnin's run (`charging`)
  * is the attackers' (ako, satsuma); a man woken in his own house stands where he is.
  */
@@ -472,7 +477,12 @@ export function edoSamurai(random = Math.random, style = 'katana', rank = 'ako')
   const base = varyCharacter(PRESETS.samurai, random, { sex: 'male' });
   const names = EDO_NAMES[rank];
   const name = `${pickOne(names[0], random)} ${pickOne(names[1], random)}`;
-  const outfit = { kind: 'ronin', design: randomDesign('ronin', random), ...(rank === 'ako' ? { under: 'kusari' } : {}) };
+  // (Drawn whatever the rank, so each rank's men are made from the same draws.)
+  const design = randomDesign('ronin', random);
+  // The Akō rōnin in the raid's black coat over the kikkō (OUTFIT_SETS.ronin `raid`), resolved to die: no fear of it at all
+  // (`courage` 1) and no pause before closing (`frenzy`: gearTraits), as men who had settled their affairs and meant to be
+  // dead by morning. Kira's household woken by them, frightened, in the dark (`courage` 0.15, `RETAINER_ROUSED`).
+  const outfit = rank === 'ako' ? { kind: 'ronin', design: AKO_RAID_DESIGN, courage: 1, frenzy: true } : { kind: 'ronin', design, ...(rank === 'retainer' ? { courage: RETAINER_ROUSED } : {}) };
   const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], ...(rank === 'retainer' ? {} : { charging: RONIN_CHARGING }) };
   return builtLike(soldier, PERIOD_BUILD.japanese[rank], random);
 }

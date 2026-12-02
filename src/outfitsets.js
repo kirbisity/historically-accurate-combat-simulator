@@ -227,6 +227,11 @@ export const OUTFIT_SETS = {
       patch: { extraMass: 0.18, helmet: { mass: 2, padding: 0.45, curve: 0.85 }, protection: { regions: { head: { blunt: 0.47, cut: 0.96, pierce: 0.6, deflects: true } } } },
     },
   ],
+  // The rōnin's kosode (its card OUTFIT_BLURBS.ronin), and the Akō rōnin's black coat over the kikkō manchira (UNDER_ARMOUR.kikko).
+  ronin: [
+    { key: 'own', designs: [0, 1, 2], name: 'Rōnin', blurb: null, patch: {} },
+    { key: 'raid', designs: [3], name: 'Akō rōnin, 1703', blurb: { en: 'A black coat over the kikkō manchira: small hexagons of iron sewn side by side into cloth, light and silent, with kote of mail over the forearms and an iron plate across the brow.\nOn the night of 14 December 1702 by the old calendar, forty-seven of Asano Naganori\u2019s former retainers went over the walls of Kira Yoshinaka\u2019s mansion in Edo by the front gate and the back at once. They had waited almost two years, and had let it be thought that they had forgotten.\nKira\u2019s household fought in its nightclothes. Not one rōnin died. Kira was found in a charcoal shed.\nThey carried his head across the city to their lord\u2019s grave. The shogunate let them die as samurai, by their own hands.', zh: '黑色外衣，里头是龟甲胴衣：一片片六角形小铁片并排缝在布里，轻便无声；前臂罩着锁子笼手，额前一块铁钵金。\n旧历元禄十五年十二月十四日夜，浅野长矩的四十七名旧臣从正门、后门同时翻进了吉良义央在江户的宅邸。他们等了将近两年，故意让人以为他们早已忘了。\n吉良家的人穿着睡衣迎战。浪人无一战死。吉良在一间炭房里被搜了出来。\n他们捧着他的首级穿过全城，供在主公墓前。幕府让他们以武士之礼，自行了断。' }, patch: { under: 'kikko' } },
+  ],
   samurai: [
     {
       key: 'open', designs: [0, 2], name: 'Ō-yoroi — open kabuto',
