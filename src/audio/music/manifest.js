@@ -107,6 +107,9 @@ export const SCENE_MUSIC = {
   mohi: 'medieval',
   ainJalut: 'ottoman',
   tumu: 'china',
+  // The Opium War on the Pearl River: the Chinese coast's cue, the ground fought over.
+  canton: 'china',
+  sanyuanli: 'china',
 };
 
 // (Dunnottar's boss: the supplied choir track; the 'boss' cue for any boss given no track of its own.)
