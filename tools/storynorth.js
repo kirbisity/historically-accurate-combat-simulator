@@ -1,16 +1,15 @@
 // The story's Liaodong battles (src/story/battles/06-liaodong, 07-sarhu, 08-hunriver) fought headless over seeds, the hero
 // AI-driven as every other man: how often he died, how many of his three comrades, each side's dead, who won.
 // Usage: node tools/storynorth.js <battle file, e.g. 07-sarhu> [seeds=10] [seconds=240] [rank=squadLeader] [place=front]
-// (A man is dead as battletally.js counts him: a death among the events, or down on the field at the end.)
+// (A man is dead as battletally.js counts him: a death among the events; one down on the field alive is wounded, not dead.)
 
 import { normaliseInputs } from '../src/body.js';
 import { mingSoldier } from '../src/cast.js';
 import { thinkAll } from '../src/ai.js';
 import { advance, createWorld, seededRandom } from '../src/physics.js';
-import { judgeBattle } from '../src/battleend.js';
+import { chaseOver, judgeBattle } from '../src/battleend.js';
 
-// After the battle is decided the winners still chase (main.js); this long (s) more, as the game would show it.
-const CHASE = 30;
+// After the battle is decided the winners still chase (main.js), until the chase ends of itself (battleend.js chaseOver).
 const DEATHS = new Set(['killed', 'bledOut', 'died', 'drowned']);
 
 /** A life to try a battle with: a southern spearman born 1568 (the spec), three comrades of bond 3, 2, 1. */
@@ -30,13 +29,13 @@ export function storyNorthBattle(battle, life, { seed = 1, seconds = 240, step =
   world.perceiver = setup.player;
   let time = 0;
   let decided = null;
-  while (time < seconds && !(decided !== null && time > decided + CHASE)) {
+  while (time < seconds && !(decided !== null && chaseOver(world))) {
     advance(world, step, (current, dt) => thinkAll(current, dt));
     time += step;
     if (decided === null && judgeBattle(world)) decided = time;
   }
   const deaths = new Set(world.events.filter((event) => DEATHS.has(event.kind) || (event.kind === 'severed' && event.joint === 'neck')).map((event) => event.fighter));
-  const dead = (index) => deaths.has(index) || (world.fighters[index].state === 'out' && !world.fighters[index].fled);
+  const dead = (index) => deaths.has(index);
   const side = (corner) => {
     const men = world.fighters.filter((fighter) => fighter.corner === corner);
     return { men: men.length, dead: men.filter((fighter) => dead(fighter.id)).length };

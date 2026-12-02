@@ -1546,7 +1546,7 @@ let bannerRedraw = null;
 // top of the screen, clear of the field: the battle goes on under it, and the
 // player may fight on, chase the runners or walk the field. A tap opens the
 // rest: how the other side lost, the battle's name and length, and for each
-// side its men, killed, wounded, down, crawled away, fled, rallied and still
+// side its men, killed, wounded, taken, crawled away, fled, rallied and still
 // standing (battletally.js: the same count the level tool makes; as it stood
 // when the battle was decided). Only the rows some side has any of are shown.
 // It comes up a moment after the decision (boxer.css: the last blow is seen first).
@@ -1591,7 +1591,7 @@ function summaryEl(tag, className, content = '') {
 /**
  * The banner as a battle's summary, at the moment it was decided (the tally is
  * of that moment; the battle goes on under it): the headline and one line a
- * side (killed, wounded, fled), small at the top of the screen; a tap opens how
+ * side (killed, wounded, taken, fled), small at the top of the screen; a tap opens how
  * it went, each side's whole tally and a fact or two. A draw at the time limit
  * (verdict.winner null): neither side holds the field.
  */
@@ -1617,7 +1617,7 @@ function showSummary(world, verdict) {
   const won = (corner) => (corner === winner ? ' won' : '');
   // The brief: a line a side, what it lost (a nought left out; nothing lost, "unbroken").
   const brief = summaryEl('div', 'summary-brief', ['red', 'blue'].map((corner) => {
-    const lost = [['killed', t('fight.brief.killed')], ['wounded', t('fight.brief.wounded')], ['fled', t('fight.brief.fled')]].filter(([field]) => tally[corner][field] > 0);
+    const lost = [['killed', t('fight.brief.killed')], ['wounded', t('fight.brief.wounded')], ['taken', t('fight.brief.taken')], ['fled', t('fight.brief.fled')]].filter(([field]) => tally[corner][field] > 0);
     return summaryEl('div', 'brief-side', [
       summaryEl('span', `brief-name ${hue(corner)}${won(corner)}`, names[corner]),
       summaryEl('span', 'brief-figures', lost.length ? lost.map(([field, label]) => `${tally[corner][field]} ${label}`).join(SEP) : t('fight.brief.unbroken')),
@@ -2351,8 +2351,8 @@ function consumeEvents() {
       // another; in a crowd something is always happening, and the icon says enough.
       const crowd = state.world.fighters.length > 2;
       if (!crowd || moment.always) startMoment(state.drama, moment, realSeconds());
-      // In a battle a man knocked senseless is finished where he lies: he reads as killed (battletally.js counts him so).
-      addIcon(state.drama, crowd && moment.kind === 'knockout' ? { ...moment, kind: 'killed' } : moment, realSeconds());
+      // (A man knocked senseless in a battle is down, not dead: battletally.js counts him wounded unless he dies.)
+      addIcon(state.drama, moment, realSeconds());
     }
     logEvent(event);
   }

@@ -1204,7 +1204,9 @@ const AGINCOURT_LEVEL = {
     // The vanguard packed close, shoulder to shoulder and rank on rank (so tight, the chroniclers say, they could hardly raise their arms).
     // (The ~250 m of the field they had crossed before the floor's last 36: physics.js marchBefore, at a laden walk through the plough.)
     red: { front: AGINCOURT.front.french, spacing: 0.85, rowSpacing: 1.0, perRow: 12, loose: 0.15, wings: HORSE_FIRST, marched: AGINCOURT.marched },
-    blue: { front: AGINCOURT.front.english, layout: agincourtLayout(), loose: 0.08, drill: HOLD_GROUND },
+    // Quarter (ai.js AI.quarter): the English took prisoners for ransom, then, with the French third line still on the field
+    // and the baggage attacked, Henry had most of them killed; an army that spared fewer than most.
+    blue: { front: AGINCOURT.front.english, layout: agincourtLayout(), loose: 0.08, drill: HOLD_GROUND, quarter: 0.3 },
   },
   cast: (random) => ({
     red: [...company(AGINCOURT.french.foot, (style) => frenchKnight(random, style)), ...company(AGINCOURT.french.retinue, (style) => frenchFoot(random, style)), ...company({ crossbow: AGINCOURT.french.crossbow }, (style) => frenchFoot(random, style)), ...company(AGINCOURT.french.horse, (style) => frenchKnight(random, style, { mounted: true }))],

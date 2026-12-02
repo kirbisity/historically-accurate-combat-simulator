@@ -48,8 +48,14 @@
 // on the world (world.verdict). The tools (tools/battlesim.js, tools/levels.js, tools/storymeasure.js) end their
 // battles by the final verdict, so their measurements and the game agree; world.verdictLog counts the defeats set,
 // cleared and reversed.
+//
+// 4. The chase (chaseOver): after the verdict the winners go after the runners as far as their wind and their horses
+// carry them (ai.js AI.pursuit chaseReach) and the beaten stream away, give themselves up or are cut down (AI.rout beaten,
+// AI.yield). It is over when no man of the winners has been after a man of the beaten still on his feet and in the
+// fight (not yielded and spared, not crawling off) for `quiet` s: the chase ends of itself, its length the mechanism's,
+// at most `chaseMost` s (a safety for the tools, never the usual end).
 
-import { AI, stillFighting, strengthOf } from './ai.js';
+import { AI, pastFighting, stillFighting, strengthOf } from './ai.js';
 import { boutWinner } from './physics.js';
 import { P } from './body.js';
 
@@ -87,6 +93,10 @@ export const BATTLE_END = {
   approachMost: 300,
   // At the time limit, momentum within this ratio of even is a draw.
   drawWithin: 1.25,
+  // The chase after the verdict (chaseOver): over once nobody has been chasing for this long (s)…
+  quiet: 5,
+  // …and at the very most this long (s) after the verdict.
+  chaseMost: 240,
 };
 
 const BATTLE_CORNERS = ['red', 'blue'];
@@ -246,4 +256,35 @@ export function concludeBattle(world) {
   const pending = world.verdictPending;
   if (!pending) return null;
   return settle(world, { winner: pending.winner, how: boutWinner(world) === pending.winner ? 'last' : 'collapsed', since: pending.time, concluded: true });
+}
+
+/**
+ * Whether any man of `winner`'s side, on his feet and fighting, is going for a man of the other side still on his feet and
+ * in the fight (not yielded and spared, not crawling off, not fled): the chase, or a fight still going on.
+ */
+export function pursuing(world, winner) {
+  for (const fighter of world.fighters) {
+    if (fighter.corner !== winner || fighter.focus === undefined || !stillFighting(fighter)) continue;
+    const prey = world.fighters[fighter.focus];
+    if (prey && prey.corner !== winner && prey.state === 'up' && !prey.fled && !prey.dormant && !pastFighting(prey)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether the chase after the verdict is over (BATTLE_END chase): nobody of the winners after a man of the beaten for
+ * `quiet` s, or `chaseMost` s since the verdict. False while there is no verdict. A draw: as soon as it is quiet. Call it
+ * each step after the verdict (world.chaseQuietSince keeps when the quiet began).
+ */
+export function chaseOver(world) {
+  const verdict = world.verdict;
+  if (!verdict) return false;
+  if (world.time - verdict.time >= BATTLE_END.chaseMost) return true;
+  const chasing = BATTLE_CORNERS.some((corner) => (verdict.winner ? verdict.winner === corner : true) && pursuing(world, corner));
+  if (chasing) {
+    world.chaseQuietSince = null;
+    return false;
+  }
+  world.chaseQuietSince ??= world.time;
+  return world.time - world.chaseQuietSince >= BATTLE_END.quiet;
 }
