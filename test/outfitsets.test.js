@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FACTION_KEYS, gearTraits, helmChoices, helmSlotOf, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, pickableSets, PICKABLE_OUTFIT_KEYS, setCard, setHelmSlot, wornCard } from '../src/outfits.js';
+import { FACTION_KEYS, firstDesignOf, gearTraits, helmChoices, helmSlotOf, OUTFIT_KEYS, outfitOf, outfitSets, OUTFITS, pickableSets, PICKABLE_OUTFIT_KEYS, setCard, setHelmSlot, wornCard } from '../src/outfits.js';
 import { OUTFIT_BLURBS, OUTFIT_SETS } from '../src/outfitsets.js';
+import { protectionAt } from '../src/physics.js';
 
 test('every design of an outfit belongs to exactly one of its sets', () => {
   for (const kind of Object.keys(OUTFIT_SETS)) {
@@ -79,4 +80,25 @@ test('the helmet slot: another kit\'s helm brings its guard, weight, face and th
   assert.ok(gearTraits(swapped).extraMass < before.extraMass);
   setHelmSlot(swapped, 'own');
   assert.deepEqual(gearTraits(swapped), before);
+});
+
+test('every helm guards the head the same on its own set as swapped onto any other body (a head region of `deflects` only carries its kit\'s figures)', () => {
+  const headOf = (gear) => {
+    const guard = protectionAt(gear, 'head');
+    return { blunt: guard.blunt ?? 0, cut: guard.cut ?? 0, pierce: guard.pierce ?? 0, deflects: Boolean(guard.deflects), bites: guard.bites, bullet: gear.protection.bullet?.head ?? 0 };
+  };
+  // (A layer under a kit that covers the head, UNDER_ARMOUR: the wearer's own, laid under whatever helm he wears.)
+  const headUnder = (gear) => Boolean(gear.under?.covers?.includes('head'));
+  const bodies = pickableSets().map(({ kind, key }) => ({ kind, design: firstDesignOf(kind, key) })).filter((body) => !headUnder(gearTraits({ outfit: body })));
+  for (const helm of helmChoices()) {
+    const own = gearTraits({ outfit: { kind: helm.kind, design: helm.design } });
+    if (headUnder(own)) continue;
+    const expected = headOf(own);
+    for (const body of bodies) assert.deepEqual(headOf(gearTraits({ outfit: { ...body, helm: { kind: helm.kind, design: helm.design } } })), expected, `${helm.key} on ${body.kind}/${body.design}`);
+  }
+  // (The Ming elite's, the banners' and the Bayara's helms name only `deflects` at the head: the coat's figures, not a bare head's.)
+  for (const kind of ['mingElite', 'bannerArmour', 'bayara']) {
+    const swapped = headOf(gearTraits({ outfit: { kind: 'commoner', design: 0, helm: { kind, design: 0 } } }));
+    assert.ok(swapped.blunt > 0.5 && swapped.cut > 0.9 && swapped.deflects, kind);
+  }
 });

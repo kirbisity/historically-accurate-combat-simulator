@@ -3733,11 +3733,13 @@ function helmPiece(kind, design) {
   const head = designs[at].head;
   if (!head) return null;
   const spec = setSpec(kind, setOfDesign(kind, at).key);
-  const protection = { ...NO_PROTECTION, ...spec.protection };
-  const guard = protection.regions?.head ?? { blunt: protection.blunt, cut: protection.cut, pierce: protection.pierce, deflects: Boolean(protection.deflects ?? spec.deflects) };
   // (In its own kit's metal, wherever it is worn: ARMOUR_METALS.)
-  const metal = !spec.metalTo || spec.metalTo.includes('head') ? spec.metal ?? 'iron' : 'iron';
-  return { kind, design: at, head, spec, helmet: spec.helmet ?? HELMETS[head.kind] ?? NO_HELMET, guard: temperFigures(guard, metal), bullet: protection.bullet?.head ?? 0 };
+  const protection = tempered({ ...NO_PROTECTION, ...spec.protection }, spec.metal ?? 'iron', spec.metalTo ?? null);
+  // The head as its own kit guards it (physics.js kitGuardAt): the kit's whole and its `deflects`, under what its head region
+  // names; so a region of `deflects` only carries the kit's figures with it, not the wearer's.
+  const region = protection.regions?.head;
+  const guard = { blunt: protection.blunt, cut: protection.cut, pierce: protection.pierce, deflects: Boolean(spec.deflects), ...(region ?? (protection.bites === undefined ? {} : { bites: protection.bites })) };
+  return { kind, design: at, head, spec, helmet: spec.helmet ?? HELMETS[head.kind] ?? NO_HELMET, guard, bullet: protection.bullet?.head ?? 0 };
 }
 
 /** A head piece's key in HELM_NAMES: its kind, its design or style, and '+mask' with a face mask. */
