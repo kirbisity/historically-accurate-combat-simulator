@@ -1,16 +1,22 @@
 // The armour roster (armourroster.js entries) on the generic roster page (rosterview.js): each set as a compact card (its
-// portrait, name, the first line of its description, a small radar and its guard on trunk and head) with a line of its tier,
-// people, period and price; its full card in the pop-up. Opened from the home screen's bottom links, and as a picker from the
+// portrait, name, the first line of its description, a small radar of its shape, its weight and movement) with a line of its
+// tier, people, period and price; its full card in the pop-up. No protection figures: real protection hangs on the blow, the
+// piece and where it lands, so the radar is a shape only, and the page and the pop-up link to the armour explainer. Opened from the home screen's bottom links, and as a picker from the
 // character creator's and the builder's armour choice ("Browse armour").
 
 import { armourRoster, priceText } from './armourroster.js';
 import { ARMOUR_TIERS, FACTION_KEYS, FACTIONS } from './outfits.js';
 import { openRoster } from './rosterview.js';
 import { setCardElement } from './setcard.js';
-import { t, tname } from './i18n.js';
+import { getLang, t, tname } from './i18n.js';
 
 /** A tier's name: the builder's armour picker's words (builder.tier.*), and the roster's own for no armour. */
 const armourTierName = (tier) => (tier === 'none' ? t('roster.armour.tier.none') : t(`builder.tier.${tier}`));
+
+/** The link to the armour explainer (assets/armour.html), as the character creator's armour step has it. */
+const armourHowLink = () => Object.assign(document.createElement('a'), {
+  className: 'armour-how', href: `assets/armour.html#${getLang() === 'zh' ? 'zh' : 'en'}`, target: '_blank', rel: 'noopener', textContent: t('wizard.armourHow'),
+});
 
 /** The line under a set's card: its tier, people, period and price. */
 function armourMetaLine(entry) {
@@ -34,18 +40,19 @@ export function openArmourRoster({ portrait = null, chosen = null, onPick = null
     title: t('roster.armour.title'),
     lede: onPick ? t('roster.armour.pickLede') : t('roster.armour.lede'),
     entries,
+    more: armourHowLink(),
     filters: [
       { key: 'tier', label: t('roster.armour.tier'), options: ARMOUR_TIERS.map((tier) => [tier, armourTierName(tier)]) },
       { key: 'people', label: t('roster.armour.people'), options: factions.map((faction) => [faction, tname(FACTIONS[faction].label)]) },
     ],
     tile: (entry) => {
-      const card = setCardElement(entry.card, picture(entry), { compact: true });
+      const card = setCardElement(entry.card, picture(entry), { compact: true, plain: true });
       card.querySelector('.set-text').append(armourMetaLine(entry));
       return card;
     },
     detail: (entry) => {
-      const card = setCardElement(entry.card, picture(entry));
-      card.querySelector('.set-text').append(armourMetaLine(entry), Object.assign(document.createElement('p'), { className: 'roster-note', textContent: t('roster.armour.priceNote') }));
+      const card = setCardElement(entry.card, picture(entry), { plain: true });
+      card.querySelector('.set-text').append(armourMetaLine(entry), Object.assign(document.createElement('p'), { className: 'roster-note', textContent: t('roster.armour.priceNote') }), armourHowLink());
       return card;
     },
     detailLabel: (entry) => t('builder.storyOf', { name: tname(entry.name) }),

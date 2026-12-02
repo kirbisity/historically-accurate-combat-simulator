@@ -28,8 +28,11 @@ function setRadarAxes(card) {
   ];
 }
 
-/** The radar of a card as SVG: six axes, rings at quarters, the kit's shape filled; labels left off when `small`. */
-export function setRadarSvg(card, { small = false } = {}) {
+/**
+ * The radar of a card as SVG: six axes, rings at quarters, the kit's shape filled; labels left off when `small`. `plain`: a
+ * shape only, its accessible name the axes without their figures (the armour roster's: real protection is not three numbers).
+ */
+export function setRadarSvg(card, { small = false, plain = false } = {}) {
   const axes = setRadarAxes(card);
   const size = small ? 52 : 150;
   const radius = small ? 23 : 52;
@@ -46,7 +49,7 @@ export function setRadarSvg(card, { small = false } = {}) {
     const [x, y] = point(index, 1.24);
     return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle">${label}</text>`;
   }).join('');
-  const title = axes.map(([label, share]) => `${label} ${setPercent(share)}`).join(', ');
+  const title = axes.map(([label, share]) => (plain ? label : `${label} ${setPercent(share)}`)).join(', ');
   return `<svg class="set-radar${small ? ' small' : ''}" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${title}"><title>${title}</title>${rings}${spokes}<polygon class="radar-shape" points="${shape}"/>${labels}</svg>`;
 }
 
@@ -57,19 +60,20 @@ function setBarsHtml(card) {
   return `<div class="set-bars"><div class="set-bar-row head-row"><span></span><span>${t('cards.blunt')}</span><span>${t('cards.cut')}</span><span>${t('cards.pierce')}</span></div>${row(t('cards.head'), card.head)}${row(t('cards.trunk'), card.torso)}${row(t('cards.arms'), card.arm)}</div>`;
 }
 
-/** The stats of a set's card: a line (weight, movement, the helmet), the radar and the bars, as HTML. */
-export function setStatsHtml(card) {
+/** The stats of a set's card: a line (weight, movement, the helmet), the radar and the bars (`plain`: the radar alone, unquantified), as HTML. */
+export function setStatsHtml(card, { plain = false } = {}) {
   const helmet = card.helm ? `${tname(card.helm)}, ${card.helmetKg.toFixed(1)} kg` : card.helmetKg >= 0.5 ? t('cards.helmetKg', { kg: card.helmetKg.toFixed(1) }) : '';
   return `<div class="set-line"><span>${card.kg >= 0.5 ? `${card.kg.toFixed(card.kg < 10 ? 1 : 0)} kg` : t('cards.noWeight')}</span><span>${t('cards.movement', { move: setMoveWord(card.movement) })}</span><span>${setFaceWord(card.face)}${helmet ? ` · ${helmet}` : ''}</span></div>`
-    + `<div class="set-charts">${setRadarSvg(card)}${setBarsHtml(card)}</div>`;
+    + `<div class="set-charts">${setRadarSvg(card, { plain })}${plain ? '' : setBarsHtml(card)}</div>`;
 }
 
 /**
  * A set's card element: `card` (outfits.js setCard), `picture` a function giving a promise of its portrait's URL (drawn only
  * once the card is on screen), `compact` for a card in a grid (the description, a small radar and a one-line summary),
- * `tile` for a choice in a picker (the picture, the name and its weight and movement only: the rest in its pop-up).
+ * `tile` for a choice in a picker (the picture, the name and its weight and movement only: the rest in its pop-up). `plain`:
+ * no protection figures (no bars, no trunk and head shares), the radar as a shape only (the armour roster).
  */
-export function setCardElement(card, picture, { compact = false, tile = false, chosen = false, tag = 'div' } = {}) {
+export function setCardElement(card, picture, { compact = false, tile = false, chosen = false, plain = false, tag = 'div' } = {}) {
   const element = document.createElement(tag);
   element.className = `set-card${tile ? ' tile' : compact ? ' compact' : ''}${chosen ? ' on' : ''}`;
   if (tag === 'button') element.type = 'button';
@@ -78,9 +82,10 @@ export function setCardElement(card, picture, { compact = false, tile = false, c
   const image = Object.assign(document.createElement('img'), { alt: '', draggable: false, className: 'set-portrait' });
   const text = document.createElement('div');
   text.className = 'set-text';
+  const guards = plain ? '' : `<br>${t('cards.trunkShort')} ${setPercent(card.torso.blunt)}/${setPercent(card.torso.cut)}/${setPercent(card.torso.pierce)}<br>${t('cards.headShort')} ${setPercent(card.head.blunt)}/${setPercent(card.head.cut)}/${setPercent(card.head.pierce)}`;
   const summary = compact
-    ? `<div class="set-mini">${setRadarSvg(card, { small: true })}<span class="set-sum">${card.kg >= 0.5 ? `${Math.round(card.kg)} kg · ` : ''}${setMoveWord(card.movement)}<br>${t('cards.trunkShort')} ${setPercent(card.torso.blunt)}/${setPercent(card.torso.cut)}/${setPercent(card.torso.pierce)}<br>${t('cards.headShort')} ${setPercent(card.head.blunt)}/${setPercent(card.head.cut)}/${setPercent(card.head.pierce)}</span></div>`
-    : setStatsHtml(card);
+    ? `<div class="set-mini">${setRadarSvg(card, { small: true, plain })}<span class="set-sum">${card.kg >= 0.5 ? `${Math.round(card.kg)} kg · ` : ''}${setMoveWord(card.movement)}${guards}</span></div>`
+    : setStatsHtml(card, { plain });
   // The description in its paragraphs (lines of the blurb): all of them on a full card, the first (what it is) in a grid's.
   const lines = pick(card.blurb).split('\n').filter(Boolean);
   const blurb = (compact ? lines.slice(0, 1) : lines).map((line, at, shown) => `<span class="set-blurb${shown.length > 1 && at === shown.length - 1 ? ' set-epigram' : ''}">${line}</span>`).join('');

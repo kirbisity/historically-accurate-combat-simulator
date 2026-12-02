@@ -18,7 +18,7 @@ export const UI_CARDS = {
   'roster.armour.era.industrial': { en: '19th century', zh: '十九世纪' },
   'roster.armour.era.modern': { en: 'Modern', zh: '现代' },
   'roster.armour.price': { en: '{n} oz silver (PPP)', zh: '白银 {n} 盎司（PPP）' },
-  'roster.armour.priceNote': { en: 'Price: the armour alone, by its weight and metal at its period\'s prices, in silver adjusted for buying power (PPP), as Battle Mode costs armies.', zh: '价格：只算护甲，按重量和用料、以当时的物价计，折算成购买力平价（PPP）白银，与战役模式的军费同一算法。' },
+  'roster.armour.priceNote': { en: 'Silver at the period\'s buying power (PPP), roughly what the kit cost then.', zh: '按当时购买力（PPP）折算的白银，约为这套甲当年的价钱。' },
   'roster.weapons.title': { en: 'Weapons', zh: '兵器' },
   'roster.weapons.lede': { en: 'Every weapon in the game: what it is, its length, weight and blows, and what it cost.', zh: '游戏里的每一件兵器：是什么，多长多重，怎么伤人，值多少钱。' },
   'roster.weapons.pickLede': { en: 'Tap a weapon to take it up. The i button shows its figures.', zh: '点一件兵器即可换上。i 按钮查看数据。' },
