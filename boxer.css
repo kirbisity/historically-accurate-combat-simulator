@@ -2899,7 +2899,7 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 .browse-weapons .browse-armour, .field .browse-armour { margin-top: 6px; }
 /* The weapon and unit rosters' cards (weaponrosterview.js, unitrosterview.js): the armour card's frame, a glyph or a portrait. */
 .weapon-glyph { display: grid; place-items: center; aspect-ratio: 1; color: var(--gold); }
-.weapon-glyph .glyph { width: 28px; height: 28px; }
+.weapon-glyph .glyph.drawn { font-size: 30px; }
 .roster-entry .weapon-card, .info-pop .weapon-card { grid-template-columns: 52px minmax(0, 1fr); }
 .roster-entry .weapon-glyph, .info-pop .weapon-glyph { width: 52px; }
 .weapon-harm { border-collapse: collapse; font: 11px var(--mono); width: max-content; max-width: 100%; }
