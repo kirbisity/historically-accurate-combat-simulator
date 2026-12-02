@@ -2888,7 +2888,7 @@ body[data-overlay]:not([data-overlay=""]) #rings-toggle { display: none; }
 .wizard-panel .step-body { flex-shrink: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 /* A phone on its side: the head of the panel made small, to leave the controls room. */
 @media (max-height: 480px) {
-  .wizard-panel { padding: 12px 14px; gap: 8px; }
+  .wizard-panel { padding: 12px 22px; gap: 8px; }
   .wizard-panel h1 { font-size: 20px; }
   .wizard-panel .steps li { flex-basis: 32px; }
   .wizard-panel .steps button { max-width: 32px; font-size: 11px; }

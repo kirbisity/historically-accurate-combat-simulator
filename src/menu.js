@@ -819,7 +819,7 @@ export function installMenus(game) {
       { key: 'training', get title() { return t('wizard.trainingStep'); }, render: stepTraining },
       { key: 'style', get title() { return t('wizard.style'); }, render: stepStyle },
       ...(event === 'boxing' ? [] : [
-        { key: 'arms', get title() { return t('wizard.arms'); }, render: stepArms },
+        { key: 'arms', get title() { return t('wizard.weaponsStep'); }, render: stepArms },
         { key: 'gear', get title() { return t('wizard.gear'); }, render: stepGear },
       ]),
       { key: 'look', get title() { return t('wizard.look'); }, render: stepLook },
@@ -1141,7 +1141,7 @@ export function installMenus(game) {
     // The weapons (armsFields), a step of their own before the armour.
     function stepArms(content) {
       const fields = armsFields();
-      content.append(...(fields.length ? fields : [el('p', { className: 'hint', textContent: t('wizard.armsNone') })]));
+      content.append(...(fields.length ? fields : [el('p', { className: 'hint', textContent: t('wizard.weaponsNone') })]));
     }
     // Outfit sets (outfitsets.js) under their factions, each a small tile (its picture and name), its description and stats in
     // a pop-up; the one worn above them (a tap: its card), with its finishes (colours, crests: the same stats).
