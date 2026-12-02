@@ -102,10 +102,9 @@ export const SCENE_MUSIC = {
   carrhae: 'mongol',
   // Sarhu: the Ming army's (the side the player leads).
   sarhu: 'china',
-  // The Mongol wars: the side the player leads, as Sarhu's. Béla's Hungary at Mohi, the Mamluks at Ain Jalut (the sultanates'
-  // cue), the Ming at Tumu.
-  mohi: 'medieval',
-  ainJalut: 'ottoman',
+  // The Mongol wars: the horde's own cue at Mohi and Ain Jalut; the Ming at Tumu, the side the player leads, as Sarhu's.
+  mohi: 'mongol',
+  ainJalut: 'mongol',
   tumu: 'china',
   // The Opium War on the Pearl River: the Chinese coast's cue, the ground fought over.
   canton: 'china',
