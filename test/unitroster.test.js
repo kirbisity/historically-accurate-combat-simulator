@@ -7,6 +7,7 @@ import { UNIT_TYPES, unitRoster } from '../src/unitroster.js';
 import { UI_TABLES } from '../src/i18n/ui.js';
 import { POLITIES } from '../src/factions.js';
 import { rosterButtons, withRosterDom } from './rosterdom.js';
+import { UNIT_NOTES } from '../src/unitnotes.js';
 
 test('the unit roster lists every faction fighter and every Battle Mode rank unit, once', () => {
   const ids = unitRoster().map((entry) => entry.id);
@@ -58,4 +59,15 @@ test('the unit roster as a picker: tapping a unit hands it to onPick and closes 
     assert.equal(rosterButtons(dom.body.children[0]).length, unitRoster().length);
     dom.body.children[0].remove();
   });
+});
+
+test('every unit has its own note, in English and Chinese, of a few sentences', () => {
+  for (const entry of unitRoster()) {
+    assert.ok(entry.note?.en && entry.note?.zh, entry.id);
+    assert.ok(entry.note.en.length <= 300, `${entry.id}: ${entry.note.en.length} characters`);
+  }
+  // A note standing for another names one that is there; no note goes unused.
+  for (const [key, note] of Object.entries(UNIT_NOTES)) if (typeof note === 'string') assert.ok(UNIT_NOTES[note] && typeof UNIT_NOTES[note] === 'object', key);
+  const used = new Set(unitRoster().flatMap((entry) => [entry.id, entry.id.split('.').slice(0, 2).join('.')]));
+  for (const key of Object.keys(UNIT_NOTES)) assert.ok(used.has(key), `unused note ${key}`);
 });
