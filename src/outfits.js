@@ -3993,8 +3993,10 @@ export function armChoices() {
     const piece = armPieceOf(each.kind, design);
     if (piece.integral || !piece.armour) continue;
     const key = armKey(each.kind, design);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    // (Two kits with the same arm guard, drawn and guarding alike, offer it once: the Han foot and horse.)
+    const same = `${OUTFITS[each.kind].designs[design].armor?.kind}|${JSON.stringify(piece.regions)}|${piece.extraMass.toFixed(4)}`;
+    if (seen.has(same)) continue;
+    seen.add(same);
     armChoiceList.push({ kind: each.kind, design, key, name: each.name, faction: each.faction, kg: piece.extraMass * HELM_SLOT_BODY_KG, tier: piece.tier });
   }
   return armChoiceList;
