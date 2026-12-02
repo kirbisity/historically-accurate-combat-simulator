@@ -6,11 +6,12 @@
 // A roster is data handed in, so one page serves every roster:
 //   openRoster({
 //     title, lede,                            the page's heading and the line under it (already in the language in force)
+//     more,                                   an element under the lede, a link say (optional)
 //     entries: [{ id, filters: { key: value } , ... }],   anything else on an entry is the roster's own
 //     filters: [{ key, label, options: [[value, label], ...] }],   a select per filter, 'all' first; entries match on entry.filters[key]
 //     tile(entry) -> Element,                 the entry's card in the list (a button is made round it)
 //     detail(entry) -> Element,               its full card, for the pop-up
-//     detailLarosterEl(entry) -> string,           the pop-up's accessible name (optional)
+//     detailLabel(entry) -> string,           the pop-up's accessible name (optional)
 //     chosen,                                 the id now worn or held (marked; picker mode scrolls to it)
 //     onPick(entry),                          picker mode: called with the entry tapped, then the page closes
 //     onClose(),                              called when the page closes, however it is closed
@@ -33,7 +34,7 @@ export function filterEntries(entries, picked) {
 let openRosterPage = null;
 
 /** Open a roster page (see the head of this file); returns the function that closes it. */
-export function openRoster({ title, lede = '', entries, filters = [], tile, detail, detailLabel = null, chosen = null, onPick = null, onClose = null }) {
+export function openRoster({ title, lede = '', more = null, entries, filters = [], tile, detail, detailLabel = null, chosen = null, onPick = null, onClose = null }) {
   openRosterPage?.();
   const picked = Object.fromEntries(filters.map((filter) => [filter.key, 'all']));
   const root = rosterEl('div', { className: `screen roster-screen${onPick ? ' picking' : ''}`, role: 'dialog', ariaModal: 'true', ariaLabel: title });
@@ -53,7 +54,7 @@ export function openRoster({ title, lede = '', entries, filters = [], tile, deta
   };
   const head = rosterEl('header', { className: 'screen-head' },
     rosterEl('button', { className: 'back', type: 'button', textContent: t('common.back'), onclick: close }),
-    rosterEl('div', { className: 'titles' }, rosterEl('h1', { textContent: title }), lede ? rosterEl('p', { className: 'lede', textContent: lede }) : null));
+    rosterEl('div', { className: 'titles' }, rosterEl('h1', { textContent: title }), lede ? rosterEl('p', { className: 'lede', textContent: lede }) : null, more));
   const count = rosterEl('span', { className: 'roster-count' });
   const list = rosterEl('div', { className: 'roster-list' });
   const bar = rosterEl('div', { className: 'roster-filters' }, ...filters.map((filter) => {

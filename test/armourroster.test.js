@@ -6,6 +6,7 @@ import { PRESETS } from '../src/body.js';
 import { ARMOUR_TIERS, firstDesignOf, pickableSets } from '../src/outfits.js';
 import { filterEntries, openRoster } from '../src/rosterview.js';
 import { UI_TABLES } from '../src/i18n/ui.js';
+import { setCardElement, setRadarSvg, setStatsHtml } from '../src/setcard.js';
 
 test('the armour roster lists every set the builders offer, once', () => {
   const ids = armourRoster().map((entry) => entry.id);
@@ -103,4 +104,26 @@ test('the roster as a picker: tapping an entry hands it to onPick and closes the
   } finally {
     Object.assign(globalThis, kept);
   }
+});
+
+test('the roster shows no protection figures: the radar a shape only, no bars, no trunk or head shares', () => {
+  const kept = { document: globalThis.document };
+  globalThis.document = fakeDom().document;
+  try {
+    const card = armourRoster().find((entry) => entry.id === 'knight/sallet').card;
+    const label = (svg) => svg.match(/aria-label="([^"]*)"/)[1];
+    assert.match(label(setRadarSvg(card)), /\d/, 'the builder\'s radar keeps its figures');
+    assert.doesNotMatch(label(setRadarSvg(card, { plain: true })), /\d/);
+    assert.doesNotMatch(setStatsHtml(card, { plain: true }), /set-bars|%/);
+    const compact = setCardElement(card, null, { compact: true, plain: true }).children[1].innerHTML;
+    const full = setCardElement(card, null, { plain: true }).children[1].innerHTML;
+    for (const html of [compact, full]) {
+      assert.match(html, /set-radar/);
+      assert.doesNotMatch(html, /set-bars|\d+\/\d+\/\d+/);
+      assert.match(html, /kg/);
+    }
+  } finally {
+    Object.assign(globalThis, kept);
+  }
+  assert.ok(UI_TABLES && Object.values(UI_TABLES).some((table) => table['roster.armour.priceNote']?.en.length < 80));
 });
