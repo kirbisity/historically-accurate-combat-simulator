@@ -31,7 +31,7 @@ import { largeBattleOf, tableOn } from './tableduel.js';
 import { armGenerals } from './battlegeneral.js';
 import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
 import { breakRun, directFighter, keyStick, playerCrawl, swingAt, toggleCrawl } from './control.js';
-import { chooseGroup, clearOrders, giveFireOrder, giveOrder } from './command.js';
+import { chooseGroup, clearOrders, giveFireOrder, giveOrder, standingHold } from './command.js';
 import { stepLastGate } from './lastgate.js';
 import { holdPlayer } from './levelmode/items.js';
 import { interact, levelBusy, levelThink, respawnPlayer, useItem } from './levelmode/level.js';
@@ -39,7 +39,7 @@ import { updateStage } from './levelmode/stage.js';
 import { musterLevel } from './muster.js';
 import { guardRetainer } from './randomarmy.js';
 import { P } from './body.js';
-import { createWorld, layWeapon, perform, startJump, step } from './physics.js';
+import { createWorld, perform, placeFighter, startJump, step } from './physics.js';
 import { preferredWalk } from './physics/gait.js';
 import { PLACE_ARENAS } from './props/arenasize.js';
 import { battleOf } from './scenarios.js';
@@ -71,12 +71,14 @@ export function simLevel(setup) {
  * `battleMode` (Battle Mode's generals and guards: battlegeneral.js armGenerals), whether the bout is played with the
  * battle's large-battle tiers (`largeBattle`, worked out here when not given: any battle of more than TABLE_DUEL.from
  * men, tableduel.js largeBattleOf), and the quality tier its simulation budget is read by (`simQuality`: detailload.js
- * SIM_BUDGET), and the weapons laid behind the red lead to be taken up (`groundWeapons`: weapon keys, the rosters' Test
- * armour bench, testbench.js). Returns the world; the level it was made from is `simLevel(setup)`.
+ * SIM_BUDGET), and where the men stand and whether the blue side holds its ground (`posts`: standPosts, the rosters'
+ * Test armour bench, testbench.js). Returns the world; the level it was made from is `simLevel(setup)`.
  */
 export function createSim(setup, level = simLevel(setup)) {
   const arena = level?.arena ?? PLACE_ARENAS[setup.place];
-  const world = createWorld(setup.entries, { seed: setup.seed, arena, rules: level?.rules, formation: level?.formation, place: setup.place, climate: level?.climate, general: setup.general ?? null });
+  // (Men at their posts, `posts`, are no company: no standard is raised among them, nobody forms up on a leader.)
+  const rules = level?.rules ?? (setup.posts ? { noStandards: true } : undefined);
+  const world = createWorld(setup.entries, { seed: setup.seed, arena, rules, formation: level?.formation, place: setup.place, climate: level?.climate, general: setup.general ?? null });
   // Battle Mode (`battleMode`: a set battle or the custom battle, not a level-mode stage): each side's commander, his bump
   // and his guards (battlegeneral.js), from the setup, so a replay makes them again. (Before the large-battle count: a
   // custom battle's guards are men on the field.)
@@ -87,34 +89,21 @@ export function createSim(setup, level = simLevel(setup)) {
   // The quality tier the simulation's budget is read by (detailload.js SIM_BUDGET: 'high', 'medium', 'low'; none: 'high'):
   // part of the setup, so a replay and every machine in a shared fight shed load alike.
   world.simQuality = setup.simQuality ?? 'high';
-  if (setup.groundWeapons?.length) layBenchWeapons(world, setup.groundWeapons);
+  if (setup.posts) standPosts(world, setup.posts);
   return world;
 }
 
-// The weapons laid behind the man played (layBenchWeapons): how far behind him (m), how far apart along their row, and the
-// margin kept from the arena's edge.
-export const BENCH_GROUND = { behind: 1.8, apart: 0.9, edge: 0.8 };
-
 /**
- * Weapons laid in a row on the ground behind the red lead (away from the blue), across his back, each `offered` (physics.js
- * layWeapon: taken up whatever is in his hands, control.js looseNearby), kept inside the arena.
+ * Each man stood at his post ([x, z]): the red lead at `red`, the blue side's men at `blue` in their order; with `hold`
+ * ({ shootWithin }), the blue side under a standing Hold (command.js standingHold), each keeping his post.
  */
-export function layBenchWeapons(world, kinds) {
-  const red = world.fighters.find((fighter) => fighter.corner === 'red');
-  const blue = world.fighters.find((fighter) => fighter.corner === 'blue');
-  if (!red) return;
-  const at = [red.x[P.pelvis * 3], red.x[P.pelvis * 3 + 2]];
-  const from = blue ? [blue.x[P.pelvis * 3], blue.x[P.pelvis * 3 + 2]] : [at[0] + 1, at[1]];
-  const length = Math.hypot(at[0] - from[0], at[1] - from[1]) || 1;
-  const back = [(at[0] - from[0]) / length, (at[1] - from[1]) / length];
-  const across = [-back[1], back[0]];
-  const half = world.arena ? [world.arena.halfX - BENCH_GROUND.edge, world.arena.halfZ - BENCH_GROUND.edge] : [Infinity, Infinity];
-  kinds.forEach((kind, index) => {
-    const offset = (index - (kinds.length - 1) / 2) * BENCH_GROUND.apart;
-    const x = at[0] + back[0] * BENCH_GROUND.behind + across[0] * offset;
-    const z = at[1] + back[1] * BENCH_GROUND.behind + across[1] * offset;
-    layWeapon(world, kind, [Math.max(-half[0], Math.min(half[0], x)), Math.max(-half[1], Math.min(half[1], z))], { offered: true, yaw: Math.atan2(-back[1], back[0]) });
+export function standPosts(world, { red = null, blue = [], hold = null }) {
+  const lead = world.fighters.find((fighter) => fighter.corner === 'red');
+  if (lead && red) placeFighter(lead, red[0], red[1]);
+  world.fighters.filter((fighter) => fighter.corner === 'blue').forEach((fighter, index) => {
+    if (blue[index]) placeFighter(fighter, blue[index][0], blue[index][1]);
   });
+  if (hold) standingHold(world, 'blue', hold);
 }
 
 // ---- A step's command ----------------------------------------------------------

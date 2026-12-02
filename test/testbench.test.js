@@ -9,8 +9,9 @@ import { openWeaponRoster } from '../src/weaponrosterview.js';
 import { STYLES } from '../src/moves.js';
 import { outfitOf } from '../src/outfits.js';
 import { P } from '../src/body.js';
+import { placeFighter } from '../src/physics.js';
 import { createSim, newCommand, stepSim } from '../src/sim.js';
-import { armourBench, BENCH_GROUND_SETS, BENCH_KITS, similarUnits, unitBench, weaponBench } from '../src/testbench.js';
+import { armourBench, benchClass, benchFoes, BENCH_KITS, BENCH_WEAPON_SETS, GAUNTLET, unitBench, weaponBench } from '../src/testbench.js';
 import { unitRoster } from '../src/unitroster.js';
 import { weaponRoster } from '../src/weaponroster.js';
 import { WEAPONS } from '../src/weapons.js';
@@ -33,35 +34,51 @@ function seeded(seed) {
   };
 }
 
-/** A bench's world as main.js testBench makes it (newBoutSteps' setup), stepped `seconds` with nobody played. */
-function runBench(bench, seconds, seed = 5) {
+/**
+ * A bench's world as main.js testBench makes it (newBoutSteps' setup), stepped `seconds` with nobody played; `before(world)`
+ * once it is made, and the men `held` (ids, or a function of the world) not thought for (as a story scene holds them).
+ * Returns the world and when each blue man first struck or loosed (`swung`, by id).
+ */
+function runBench(bench, seconds, { seed = 5, before = null, held = [] } = {}) {
   const entries = [{ inputs: normaliseInputs(structuredClone(bench.player)), corner: 'red' }, ...bench.opponents.map((inputs) => ({ inputs: normaliseInputs(structuredClone(inputs)), corner: 'blue' }))];
-  const setup = { mode: 'versus', scenario: null, muster: null, entries, seed, place: bench.place, general: null, groundWeapons: bench.groundWeapons };
+  const setup = { mode: 'versus', scenario: null, muster: null, entries, seed, place: bench.place, general: null, posts: bench.posts };
   const world = createSim(setup);
+  before?.(world);
   const orders = newOrders();
-  let blueSwung = 0;
+  const swung = new Map();
   for (let index = 0; index < seconds * 60; index += 1) {
     const command = newCommand();
     command.mode = 'versus';
     command.standStill = bench.opponentMode === 'passive' ? 'blue' : '';
+    command.held = typeof held === 'function' ? held(world) : held;
     stepSim(world, command, orders);
-    for (const fighter of world.fighters) if (fighter.corner === 'blue' && fighter.punch) blueSwung += 1;
+    for (const fighter of world.fighters) if (fighter.corner === 'blue' && fighter.punch && !swung.has(fighter.id)) swung.set(fighter.id, world.time);
   }
-  return { world, blueSwung };
+  return { world, blueSwung: swung.size, swung };
 }
 
-test('Test armour: both men wear the set, a weapon of each kind lies behind the player, the other stands still', () => {
+const hip = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const redOf = (world) => world.fighters.find((fighter) => fighter.corner === 'red');
+const bluesOf = (world) => world.fighters.filter((fighter) => fighter.corner === 'blue');
+
+test('Test armour: he wears the set, hands empty, before a gauntlet of unarmoured men each with a weapon of another kind', () => {
   for (const id of ['knight/sallet', 'samurai/open', 'legionary/own', 'mingBrigandine/bell']) {
     const bench = armourBench(armourEntry(id));
     assert.equal(worn(bench.player), id);
-    assert.equal(bench.opponents.length, 1);
-    assert.equal(worn(bench.opponents[0]), id);
-    assert.equal(bench.opponentMode, 'passive');
-    assert.ok(bench.groundWeapons.length >= 5, id);
-    for (const key of bench.groundWeapons) assert.ok(WEAPONS[key], key);
+    assert.equal(STYLES[bench.player.style].weapon ?? null, null, `${id}: no weapon`);
+    assert.equal(bench.opponentMode, 'hold');
+    assert.ok(bench.opponents.length >= 5, id);
+    const held = bench.opponents.map((inputs) => STYLES[inputs.style].weapon);
+    assert.deepEqual(held, bench.weapons, `${id}: each holds his weapon`);
+    assert.equal(new Set(held).size, held.length, `${id}: every weapon a different kind`);
+    for (const inputs of bench.opponents) assert.equal(worn(inputs), `${BENCH_KITS.bare.kind}/${BENCH_KITS.bare.set}`);
+    assert.equal(bench.posts.blue.length, bench.opponents.length);
+    // The shooters at the row's ends.
+    assert.ok(WEAPONS[bench.weapons[0]].ranged, id);
   }
-  assert.deepEqual(armourBench(armourEntry('samurai/open')).groundWeapons, BENCH_GROUND_SETS.japan);
-  for (const set of Object.values(BENCH_GROUND_SETS)) for (const key of set) assert.ok(WEAPONS[key], key);
+  assert.deepEqual([...armourBench(armourEntry('samurai/open')).weapons].sort(), [...BENCH_WEAPON_SETS.japan].sort());
+  for (const set of Object.values(BENCH_WEAPON_SETS)) for (const key of set) assert.ok(WEAPONS[key], key);
 });
 
 test('Test weapon: the player holds it; three still men stand before him, unarmoured, in mail, in plate', () => {
@@ -77,35 +94,64 @@ test('Test weapon: the player holds it; three still men stand before him, unarmo
   }
 });
 
-test('Test unit: the opponent is one of the nearest in rating, drawn anew each time', () => {
+test('Test unit: the opponent is always of his class, drawn anew and different each press', () => {
   const roster = unitRoster();
-  const entry = unitEntry('plate@england') ?? roster[0];
-  const near = similarUnits(entry, roster);
-  assert.ok(near.length > 1 && !near.includes(entry));
-  const farthest = Math.max(...near.map((other) => Math.abs(Math.log(other.rating / entry.rating))));
-  const nearerLeftOut = roster.filter((other) => other !== entry && other.rating && !near.includes(other) && Math.abs(Math.log(other.rating / entry.rating)) < farthest - 1e-9);
-  assert.deepEqual(nearerLeftOut, []);
+  for (const entry of roster) {
+    const kind = benchClass(entry.inputs);
+    const pool = benchFoes(entry, roster);
+    assert.ok(pool.length && !pool.includes(entry), entry.id);
+    assert.ok(pool.every((other) => benchClass(other.inputs) === kind), `${entry.id}: ${kind}`);
+    for (let seed = 1; seed <= 4; seed += 1) assert.equal(benchClass(unitBench(entry, roster, seeded(seed * 31 + entry.id.length)).opponents[0]), kind, entry.id);
+  }
+  const plate = unitEntry('plate@england');
   const foes = new Set();
+  let last = null;
   for (let seed = 1; seed <= 12; seed += 1) {
-    const bench = unitBench(entry, roster, seeded(seed));
-    assert.ok(near.some((other) => other.id === bench.foe));
+    const bench = unitBench(plate, roster, seeded(seed), last);
+    assert.notEqual(bench.foe, last);
     assert.equal(bench.opponentMode, 'fight');
-    assert.equal(bench.player.style, entry.inputs.style);
+    assert.equal(bench.player.style, plate.inputs.style);
+    last = bench.foe;
     foes.add(bench.foe);
   }
-  assert.ok(foes.size > 1, 'different seeds, different opponents');
+  assert.ok(foes.size > 3, 'different seeds, different opponents');
+  // A horse archer never draws a man on foot, nor heavy foot a rider or a shooter.
+  const horseArcher = unitEntry('parthians.archer.steppeBow');
+  for (let seed = 1; seed <= 40; seed += 1) {
+    assert.equal(benchClass(unitBench(horseArcher, roster, seeded(seed)).opponents[0]), 'horse');
+    assert.equal(benchClass(unitBench(plate, roster, seeded(seed)).opponents[0]), 'blade');
+  }
+  // The band is wide: half to twice his rating, where that holds enough.
+  assert.ok(benchFoes(plate, roster).every((other) => !other.rating || (other.rating >= plate.rating / 2 && other.rating <= plate.rating * 2)));
 });
 
-test('the benches fight headless: the ground weapons lie behind the player, the still men never swing', () => {
-  const armour = runBench(armourBench(armourEntry('knight/sallet')), 4);
-  const red = armour.world.fighters.find((fighter) => fighter.corner === 'red');
-  const blue = armour.world.fighters.find((fighter) => fighter.corner === 'blue');
-  const loose = armour.world.debris.filter((debris) => debris.kind === 'weapon' && debris.offered);
-  assert.equal(loose.length, BENCH_GROUND_SETS.europe.length);
-  const facing = [blue.x[P.pelvis * 3] - red.x[P.pelvis * 3], blue.x[P.pelvis * 3 + 2] - red.x[P.pelvis * 3 + 2]];
-  for (const debris of loose) assert.ok(Number.isFinite(debris.x[1]));
-  assert.ok(loose.every((debris) => (debris.x[0] - red.x[P.pelvis * 3]) * facing[0] + (debris.x[2] - red.x[P.pelvis * 3 + 2]) * facing[1] < 0), 'behind him');
-  assert.equal(armour.blueSwung, 0);
+test('the gauntlet fights headless: the man he walks up to goes for him, the others keep their posts', () => {
+  const bench = armourBench(armourEntry('knight/sallet'));
+  const target = bench.weapons.indexOf('spear');
+  const held = (world) => [redOf(world).id];
+  // Set down a couple of paces before the spearman and held there, his hands empty.
+  const run = runBench(bench, 5, { held, before: (world) => placeFighter(redOf(world), bench.posts.blue[target][0] - 2.2, bench.posts.blue[target][1]) });
+  assert.equal(redOf(run.world).weapon?.held ? redOf(run.world).weapon.kind : null, null);
+  const men = bluesOf(run.world);
+  assert.equal(men.length, bench.opponents.length);
+  assert.ok(run.swung.has(men[target].id), 'the spearman struck at him');
+  assert.ok(run.swung.get(men[target].id) < 4, 'within a few seconds');
+  for (const [index, man] of men.entries()) {
+    if (index === target) continue;
+    assert.ok(!run.swung.has(man.id), `${bench.weapons[index]} kept his hand`);
+    assert.ok(apart(hip(man), bench.posts.blue[index]) < 1, `${bench.weapons[index]} kept his post`);
+  }
+  // Walked up to a shooter, he looses at him.
+  const post = bench.posts.blue[0];
+  const shot = runBench(bench, 6, { held, before: (world) => placeFighter(redOf(world), post[0] - GAUNTLET.hold.shootWithin + 2, post[1]) });
+  assert.ok(shot.swung.has(bluesOf(shot.world)[0].id), `the ${bench.weapons[0]} loosed`);
+  // Where he starts, nobody comes for him or shoots.
+  const still = runBench(bench, 4, { held });
+  assert.equal(still.blueSwung, 0);
+  for (const [index, man] of bluesOf(still.world).entries()) assert.ok(apart(hip(man), bench.posts.blue[index]) < 1, bench.weapons[index]);
+});
+
+test('the other benches fight headless: the still men never swing', () => {
   const weapon = runBench(weaponBench(weaponEntry('longsword')), 4);
   assert.equal(weapon.world.fighters.filter((fighter) => fighter.corner === 'blue').length, 3);
   assert.equal(weapon.world.fighters.find((fighter) => fighter.corner === 'red').weapon?.kind, 'longsword');

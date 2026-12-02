@@ -335,6 +335,18 @@ export function giveOrder(world, by, kind, { dir = null, group = 'all' } = {}) {
 }
 
 /**
+ * A standing Hold that nobody gave (`by` null), set up with the world (the rosters' Test armour bench: sim.js standPosts):
+ * every man of the side holds the spot it finds him on and fights only a man who comes within reach, as on a Hold given;
+ * a shooter looses only at a man within `shootWithin` m (null: at any range). `engage` and `leash` (m) stand for COMMAND's
+ * (null: those): how far past both reaches a man is fought, how far from his spot he may go after him. It never lapses.
+ */
+export function standingHold(world, corner, { shootWithin = null, engage = null, leash = null } = {}) {
+  world.commands ??= {};
+  world.orderCount = (world.orderCount ?? 0) + 1;
+  world.commands[corner] = { kind: 'hold', by: null, at: [0, 0], dir: [1, 0], since: world.time, serial: world.orderCount, group: 'all', shootWithin, engage, leash };
+}
+
+/**
  * An order to the horse, on the riders themselves (their `wing`, formation.js):
  * Charge lets every held rider go; Hold reins in every rider up where he is,
  * held as a wing is (marked `byOrder`); Free hands those back to their wing's
@@ -913,6 +925,8 @@ export function keepOrders(world, dt = 0) {
     }
   }
   for (const [corner, command] of Object.entries(world.commands ?? {})) {
+    // (A standing order nobody gave, `by` null, never lapses: standingHold.)
+    if (command.by === null) continue;
     const giver = world.fighters[command.by];
     if (!giver || giver.state === 'out') delete world.commands[corner];
   }
@@ -937,8 +951,8 @@ export function keepOrders(world, dt = 0) {
 }
 
 /** Whether a man is close enough to fight where he stands: within both men's reach, and a little. */
-function withinReach(fighter, other) {
-  return other.state === 'up' && commandApart(commandAt(fighter), commandAt(other)) < reachOf(fighter) + reachOf(other) + COMMAND.engage;
+function withinReach(fighter, other, engage = COMMAND.engage) {
+  return other.state === 'up' && commandApart(commandAt(fighter), commandAt(other)) < reachOf(fighter) + reachOf(other) + engage;
 }
 
 /** Whether an enemy stands in the way a charge was given. */
@@ -1019,9 +1033,9 @@ export function obeyOrder(world, fighter, opponent, style, dt) {
   const place = placeFor(world, command, fighter);
   if (!place) return null;
   const away = commandApart(place, commandAt(fighter));
-  if (withinReach(fighter, opponent) && away < COMMAND.leash) return 'fight';
+  if (withinReach(fighter, opponent, command.engage ?? COMMAND.engage) && away < (command.leash ?? COMMAND.leash)) return 'fight';
   goToPlace(fighter, place, opponent);
-  if (away < COMMAND.turnFrom) shootFromPlace(world, fighter, opponent, style);
+  if (away < COMMAND.turnFrom) shootFromPlace(world, fighter, opponent, style, command.shootWithin ?? Infinity);
   return 'obeyed';
 }
 
@@ -1077,11 +1091,11 @@ function goToPlace(fighter, place, opponent) {
   fighter.strafe = clamp((offset[0] * left[0] + offset[1] * left[1]) / COMMAND.steer);
 }
 
-/** A shooter at his place shoots from it (or spans again), as a man in the ranks does; nobody near him yet. */
-function shootFromPlace(world, fighter, opponent, style) {
+/** A shooter at his place shoots from it (or spans again), as a man in the ranks does; nobody near him yet. Not at a man further than `within` m. */
+function shootFromPlace(world, fighter, opponent, style, within = Infinity) {
   const weapon = fighter.weapon;
   const gun = style.ranged && weapon?.held && weapon.spec.ranged && !weapon.spent ? style.ranged : null;
-  if (!gun || opponent.state !== 'up') return;
+  if (!gun || opponent.state !== 'up' || commandApart(commandAt(fighter), commandAt(opponent)) > within) return;
   if (weapon.spec.shot && !weapon.loaded) {
     fighter.reloading = true;
     return;

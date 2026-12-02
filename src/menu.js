@@ -162,7 +162,13 @@ export function installMenus(game) {
         el('button', { className: 'replay-intro', type: 'button', icon: 'shield', textContent: t('roster.armour.title'), onclick: () => openArmourRoster({ portrait: game.setPortrait, onTest: (entry) => { close(); game.testBench(armourBench(entry)); } }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'swords', textContent: t('roster.weapons.title'), onclick: () => openWeaponRoster({ onTest: (entry) => { close(); game.testBench(weaponBench(entry)); } }) }),
         el('button', { className: 'replay-intro', type: 'button', icon: 'figure', textContent: t('roster.units.title'), onclick: () => openUnitRoster({ portrait: game.portrait, onTest: (entry) => {
-          const again = () => unitBench(entry, unitRoster());
+          // (Each press a new opponent, never the last one again.)
+          let last = null;
+          const again = () => {
+            const bench = unitBench(entry, unitRoster(), Math.random, last);
+            last = bench.foe;
+            return bench;
+          };
           close();
           game.testBench(again(), again);
         } }) }),
