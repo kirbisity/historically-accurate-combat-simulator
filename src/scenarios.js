@@ -10,7 +10,7 @@ import { STYLES } from './moves.js';
 import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
 import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
-import { britishSoldier, qingGeneral, qingMan } from './cast.js';
+import { britishSoldier, pinNamedSides, qingGeneral, qingMan } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -1811,6 +1811,15 @@ export const SCENARIOS = {
     },
   },
 };
+
+// A battle's named men stand as their units are, not varied (cast.js pinNamed): its generals and the men it names.
+for (const scenario of Object.values(SCENARIOS)) {
+  for (const owner of [scenario, scenario.wings]) {
+    if (!owner?.cast) continue;
+    const cast = owner.cast;
+    owner.cast = (...args) => pinNamedSides(cast(...args));
+  }
+}
 
 /** Fighter inputs for a scenario: each body fed to its stated weight. */
 export function scenarioFighters(scenario) {

@@ -138,12 +138,20 @@ export const BODY = {
   // limb length (m/s per metre of limb); trained fast fibres add to it. Short
   // limbs top out sooner — why very small fighters are not the fastest.
   topSpeedPerMetre: { arm: 42, leg: 36 },
-  // Bulkier muscle is more pennate (fibres at a steeper angle): more force,
-  // slower shortening (Kawakami et al. 1993). Bulk is muscle kg per metre of
-  // limb; below the reference it costs nothing, above it the cost grows with
-  // the square of the excess, as fibre angles steepen.
+  // Bulkier muscle is more pennate: its fibres lie at a steeper angle to the tendon, and only the cos θ share of their
+  // shortening goes along it (Kawakami, Abe & Fukunaga 1993, J Appl Physiol 74: 2740: triceps fibres at ~15° in untrained
+  // men to 30-53° in bodybuilders, the angle growing with the muscle's thickness). Bulk is muscle kg per metre of limb over
+  // the reference (a trained middleweight's arm, its fibres at `pennationDeg`); the angle's sine grows in proportion to it
+  // (an ordinary man's arm ~16°, a heavyweight boxer's ~26°, a bodybuilder's ~36°, a sumo's ~49°, no steeper than
+  // `pennationMaxDeg`), and the limb's top speed goes as cos θ over the reference's, never above it: a heavyweight's hand
+  // loses ~5% of its ceiling, a bodybuilder's ~14%, a sumo's ~30%. The force grows with the muscle's section (allometryExponent)
+  // and the limb's mass with its volume, so a heavier man hits harder with hands about as fast: elite boxers' punch speeds
+  // differ little across the weight classes, the heavyweights' a few to ~15% slower (Walilko, Viano & Bir 2005, Br J Sports
+  // Med 39: 710; tools/speed-curve.js). (Until 2026-12 a cost of 1/(1 + 14 (bulk − 1)²) stood here: a heavyweight's hand
+  // ceiling half a middleweight's, a bodybuilder's an eighth, a plate knight 14% heavier at half his own.)
   referenceBulk: { arm: 3.5, leg: 9.5 },
-  pennationCost: 14,
+  pennationDeg: 20,
+  pennationMaxDeg: 60,
   hillCurvature: 1.0,
   kickForcePerMuscleKg: 95,
   neuralDriveBase: 0.55,
@@ -1223,6 +1231,16 @@ export function buildBody(rawInputs) {
   const legLength = lengths.thigh + lengths.shank;
   // The trunk turns the shoulders into a punch: the same cross-section law.
   const trunkForce = allometric(trunkMuscle, BODY.referenceMuscleKg.trunk) * force.trunk * muscleQuality;
+  // A limb's muscle bulkier than the reference's has its fibres at a steeper angle (BODY.pennationDeg): its top speed is
+  // the cos share of theirs, over the reference limb's. A build's `bulk`: how much more muscle a metre of its limb carries
+  // before its fibres steepen. (A metre of his own limb, at his given stature: the rig's is `rigScale` shorter, his muscle
+  // no bulkier for it.)
+  const pennation = (muscle, length, reference) => {
+    const bulk = muscle / (length / rigScale) / (reference * (build?.bulk ?? 1));
+    const base = (BODY.pennationDeg * Math.PI) / 180;
+    const angle = Math.min((BODY.pennationMaxDeg * Math.PI) / 180, Math.asin(Math.min(1, Math.sin(base) * Math.max(1, bulk))));
+    return Math.cos(angle) / Math.cos(base);
+  };
   for (const side of ['l', 'r']) {
     const armForce = allometric(arm(side), BODY.referenceMuscleKg.arm) * force.arm * muscleQuality * neuralDrive;
     motorForce[P[`${side}Hand`]] = armForce;
@@ -1233,14 +1251,9 @@ export function buildBody(rawInputs) {
     strikeForce[P[`${side}Foot`]] = kickForce;
     strikeForce[P[`${side}Knee`]] = kickForce * 0.9;
     const armLength = lengths.upperArm + lengths.forearmToFist;
-    // A build's `bulk`: how much more muscle a metre of its limb carries before its fibres steepen. (A metre of his own limb,
-    // at his given stature: the rig's is `rigScale` shorter, his muscle no bulkier for it.)
-    const armBulk = arm(side) / (armLength / rigScale) / (BODY.referenceBulk.arm * (build?.bulk ?? 1));
-    const legBulk = leg(side) / (legLength / rigScale) / (BODY.referenceBulk.leg * (build?.bulk ?? 1));
-    const pennation = (bulk) => 1 / (1 + BODY.pennationCost * Math.max(0, bulk - 1) ** 2);
-    topSpeed[P[`${side}Hand`]] = BODY.topSpeedPerMetre.arm * armLength * fastFibres * pennation(armBulk);
+    topSpeed[P[`${side}Hand`]] = BODY.topSpeedPerMetre.arm * armLength * fastFibres * pennation(arm(side), armLength, BODY.referenceBulk.arm);
     topSpeed[P[`${side}Elbow`]] = topSpeed[P[`${side}Hand`]] * 0.85;
-    topSpeed[P[`${side}Foot`]] = BODY.topSpeedPerMetre.leg * legLength * fastFibres * pennation(legBulk);
+    topSpeed[P[`${side}Foot`]] = BODY.topSpeedPerMetre.leg * legLength * fastFibres * pennation(leg(side), legLength, BODY.referenceBulk.leg);
     topSpeed[P[`${side}Knee`]] = topSpeed[P[`${side}Foot`]] * 0.6;
     motorForce[P[`${side}Shoulder`]] = trunkForce;
     motorForce[P[`${side}Hip`]] = trunkForce;
