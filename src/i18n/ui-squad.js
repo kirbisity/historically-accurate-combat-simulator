@@ -214,6 +214,7 @@ export const UI_SQUAD = {
   'tally.men': { en: 'Men', zh: '兵力' },
   'tally.killed': { en: 'Killed', zh: '阵亡' },
   'tally.wounded': { en: 'Wounded', zh: '负伤' },
+  'tally.taken': { en: 'Taken', zh: '被俘' },
   'tally.crawled': { en: 'Crawled away', zh: '爬离战场' },
   'tally.fled': { en: 'Fled the field', zh: '逃离战场' },
   'tally.rallied': { en: 'Rallied', zh: '重返战斗' },

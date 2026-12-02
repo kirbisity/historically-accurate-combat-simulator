@@ -2436,6 +2436,9 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   if (!rules.noStandards) formUp(world, (corner) => (standards[corner] ? fighters[standards[corner].leader] : null), formation);
   // A side's discipline (`formation[corner].discipline`, 0..1): a fact about that army, set by the level (ai.js AI.morale).
   world.discipline = Object.fromEntries(['red', 'blue'].map((corner) => [corner, formation[corner]?.discipline ?? 0]));
+  // A side's quarter (`formation[corner].quarter`, 0..1): how often its men spare an enemy who yields or lies helpless once
+  // the fight has gone out of him (ai.js AI.quarter); unset, ai.js's default (most men spared). A fact about that army.
+  world.quarter = Object.fromEntries(['red', 'blue'].map((corner) => [corner, formation[corner]?.quarter]));
   // A side lying in ambush (`formation[corner].ambush`: { signal } s; Cajamarca's Spaniards in the halls' doorways): its
   // men hidden (`hidden`: unseen by the other side, waiting) until the signal or until one of them strikes (ai.js springAmbush).
   for (const corner of ['red', 'blue']) {

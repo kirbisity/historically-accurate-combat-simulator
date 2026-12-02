@@ -489,9 +489,10 @@ function engaged(world, fighter, watched = false) {
 /**
  * The man the finisher is offered for, or null: an enemy on the floor within reach (the one he is locked on first, else the
  * nearest), in a fight with weapons, while he can kneel and no enemy on his feet is on him. `anyone`: a man of any side (a team-mate, a civilian) is
- * also a target, if no enemy is (the player's own choice: an explicit call, not the button).
+ * also a target, if no enemy is (the player's own choice: an explicit call, not the button). `spare(man)`: a man the caller leaves
+ * alive (the AI's quarter: ai.js sparedOnFloor), passed over.
  */
-export function finishTarget(world, fighter, { anyone = false, locked = null, range = FINISHER.reach, watched = false, unclaimed = false } = {}) {
+export function finishTarget(world, fighter, { anyone = false, locked = null, range = FINISHER.reach, watched = false, unclaimed = false, spare = null } = {}) {
   // Only where it is a fight with weapons (world.armed): in a bout of fists a man down is stood up or counted out, not stabbed.
   if (world.armed === false || !canFinish(fighter) || engaged(world, fighter, watched)) return null;
   const claimed = unclaimed ? claimedNear(world, fighter, range) : null;
@@ -500,7 +501,7 @@ export function finishTarget(world, fighter, { anyone = false, locked = null, ra
     let bestApart = Infinity;
     for (const man of crowdNear(world, [[fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2], range]]) ?? world.fighters) {
       // (Standing broken open by his big deflect, a man is the player's to execute: executable.)
-      if (man === fighter || !(helplessOnFloor(man) || (fighter.player && executable(world, man))) || !allowed(man) || !within(fighter, man, range) || claimed?.includes(man.id)) continue;
+      if (man === fighter || !(helplessOnFloor(man) || (fighter.player && executable(world, man))) || !allowed(man) || !within(fighter, man, range) || claimed?.includes(man.id) || spare?.(man)) continue;
       const apart = Math.hypot(man.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]) - (man.id === locked ? 0.5 : 0);
       if (apart < bestApart) {
         best = man;
@@ -577,7 +578,7 @@ function logFinisher(world, fighter, kind, target, effects) {
  * Begin the finisher on `target`: the dagger drawn, the steps in. `region` (a REGIONS name) overrides the place chosen. False if he
  * cannot (not on his feet, hands busy, the man not on the floor or too far, no blade to hold).
  */
-export function startFinisher(world, fighter, target, { region = null, force = false, range = FINISHER.reach } = {}) {
+export function startFinisher(world, fighter, target, { region = null, force = false, range = FINISHER.reach, spare = null } = {}) {
   // A man broken open by the man played's big deflect (WORLD.deflect.big, physics.js throwDownOpen): his execution, standing before
   // him, with his own weapon's blow (startExecution, executionBlow), the camera closing on it (drama.js DRAMA.execution).
   if (fighter.player && target && executable(world, target)) return startExecution(world, fighter, target);
@@ -594,7 +595,7 @@ export function startFinisher(world, fighter, target, { region = null, force = f
   fighter.punch = null;
   fighter.rush = null;
   fighter.defence = null;
-  fighter.finisher = { asked: Boolean(region), execution: false, standing: false, target: target.id, entry, keep, phase: 'approach', t: 0, started: world.time, kneeling: 0, thrustAt: null, shoulder: plan?.shoulder ?? null, plan, place: plan ? { along: plan.along } : {} };
+  fighter.finisher = { asked: Boolean(region), execution: false, standing: false, target: target.id, spare, entry, keep, phase: 'approach', t: 0, started: world.time, kneeling: 0, thrustAt: null, shoulder: plan?.shoulder ?? null, plan, place: plan ? { along: plan.along } : {} };
   logFinisher(world, fighter, 'finisher', target, [`draws the ${fighter.weapon.spec.label.toLowerCase()} to finish him`]);
   return true;
 }
@@ -679,6 +680,8 @@ function brokenOff(world, fighter, state, target) {
     // blow after it only while he is still broken open: recovered, he is a man to fight again.)
     if (state.standing ? target.state === 'out' || (state.tries > 0 && !(target.state === 'up' && target.brokenOpen > 0)) : !helplessOnFloor(target)) return target.state === 'out' ? 'the man is dead' : state.standing ? 'he has recovered' : 'the man is up';
     if (!within(fighter, target, state.standing ? FINISHER.execute.lost : FINISHER.lost)) return 'the man is gone';
+    // (The man's case changed as he came: crawling off broken now, or his side beaten, and spared: the caller's `spare`.)
+    if (state.spare?.(target)) return 'spares him';
   }
   return null;
 }

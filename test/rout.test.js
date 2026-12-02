@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P, PRESETS, buildBody, normaliseInputs } from '../src/body.js';
-import { AI, routFear, thinkAll } from '../src/ai.js';
+import { AI, chaseReach, quarterOf, routFear, stillFighting, thinkAll, trappedShare, yieldTo } from '../src/ai.js';
 import { advance, breakJoint, createWorld, crawlStance, inFight } from '../src/physics.js';
 import { contextAction, playerCrawl } from '../src/control.js';
 
@@ -178,4 +178,64 @@ test('a Victorian lady\'s hair decoration is hers to wear or leave off', async (
   } finally {
     delete globalThis.THREE;
   }
+});
+
+test('a beaten side fears it, and its runners come back the less (AI.rout beaten)', () => {
+  const men = (count, corner) => Array.from({ length: count }, () => ({ inputs: structuredClone(PRESETS.contender), corner }));
+  const world = createWorld([...men(6, 'red'), ...men(6, 'blue')], { seed: 2 });
+  thinkAll(world, 1 / 60);
+  const before = routFear(world, world.fighters[0]);
+  const winners = routFear(world, world.fighters[6]);
+  world.verdictPending = { winner: 'blue', loser: 'red', how: 'collapsed', time: 0 };
+  assert.ok(Math.abs(routFear(world, world.fighters[0]) - before - AI.rout.beaten) < 1e-9, 'the beaten side fears its defeat');
+  assert.equal(routFear(world, world.fighters[6]), winners, 'the winners do not');
+  world.verdictPending = { winner: null, how: 'time', time: 0 };
+  assert.ok(Math.abs(routFear(world, world.fighters[0]) - before) < 1e-9, 'a draw beats nobody');
+});
+
+test('the chase is the pursuer\'s wind and legs: a fresh man far, a blown one not at all, a rider furthest', () => {
+  const world = duel('contender', 'contender');
+  const [chaser, runner] = world.fighters;
+  chaser.stamina = 1;
+  const fresh = chaseReach(chaser, runner);
+  assert.equal(fresh, AI.pursuit.within);
+  chaser.stamina = AI.pursuit.spent;
+  assert.equal(chaseReach(chaser, runner), 0, 'blown: he lets them go');
+  chaser.stamina = 1;
+  chaser.mount = {};
+  assert.equal(chaseReach(chaser, runner), fresh * AI.pursuit.mounted, 'a rider rides them down');
+  chaser.mount = null;
+  runner.mount = {};
+  assert.ok(chaseReach(chaser, runner) < fresh, 'on foot after a rider: soon outrun');
+});
+
+test('a broken man caught yields: out of the fight, hands empty; spared by most armies, not by one that gives no quarter', () => {
+  const men = (count, corner) => Array.from({ length: count }, () => ({ inputs: structuredClone(PRESETS.contender), corner }));
+  const world = createWorld([...men(5, 'red'), ...men(5, 'blue')], { seed: 7 });
+  thinkAll(world, 1 / 60);
+  const [runner] = world.fighters;
+  const captor = world.fighters[5];
+  assert.equal(quarterOf(world, 'blue'), AI.quarter.spare, 'unset: most men spared');
+  // Nobody near: not trapped; an enemy at his back: trapped.
+  captor.x[P.pelvis * 3] = runner.x[P.pelvis * 3] + 30;
+  assert.equal(trappedShare(world, runner).share, 0);
+  for (let j = 0; j < captor.x.length / 3; j += 1) {
+    captor.x[j * 3] = runner.x[j * 3] + 1.2;
+    captor.x[j * 3 + 2] = runner.x[j * 3 + 2];
+  }
+  runner.panicked = true;
+  runner.stamina = 0;
+  const trapped = trappedShare(world, runner);
+  assert.equal(trapped.captor, captor);
+  assert.equal(trapped.share, 1, 'his wind gone: no running on');
+  world.quarter = { red: undefined, blue: 1 };
+  yieldTo(world, runner, captor);
+  assert.ok(runner.yielded && runner.spared, 'spared');
+  assert.ok(!stillFighting(runner), 'out of the fight');
+  assert.ok(!runner.weapon?.held, 'hands empty');
+  assert.ok(world.events.some((event) => event.kind === 'yield' && event.fighter === runner.id));
+  const other = world.fighters[1];
+  world.quarter.blue = 0;
+  yieldTo(world, other, captor);
+  assert.equal(other.spared, false, 'an army that gives no quarter');
 });

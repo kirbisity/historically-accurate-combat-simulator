@@ -4,7 +4,7 @@
 // battletally.js's own definitions (stillStanding, killed, the finisher of each man), so the bar during the battle and the
 // summary at its end always agree. The page draws it (battlebarview.js); nothing here touches the page.
 
-import { isDeath, lyingDown, noteFinisher, stillStanding } from './battletally.js';
+import { isDeath, noteFinisher, stillStanding } from './battletally.js';
 
 /**
  * What the events have said so far, kept per world and read on from where it left off: the bar is read every frame, and a
@@ -34,8 +34,8 @@ function barEvents(world) {
  * - start: its men at the start, the general's guards among them;
  * - fit: still in the fight and not broken (battletally.js stillStanding: not down and out, not fled, not crawling off, not
  *   running);
- * - lost: start − fit, the wounded out of it, the dead and the routed together;
- * - dead: the killed among the lost (battleTally's killed: dead, or down for good on the field), the bar's darker grey.
+ * - lost: start − fit, the wounded out of it, the taken, the dead and the routed together;
+ * - dead: the killed among the lost (battleTally's killed: the dead; the knocked cold and disabled are wounded), the bar's darker grey.
  * kills: the enemies finished by `played` (a Set of ids), the men the player has played this battle (main.js: the general and every man
  * he woke as after him), each man counted once, to the first blow that finished him (battletally.js noteFinisher).
  */
@@ -50,7 +50,7 @@ export function battleCounts(world, playerCorner, played = new Set()) {
       if (fighter.corner !== corner) continue;
       start += 1;
       if (stillStanding(fighter)) fit += 1;
-      else if (read.killed.has(fighter.id) || lyingDown(fighter)) dead += 1;
+      else if (read.killed.has(fighter.id)) dead += 1;
     }
     return { start, fit, lost: start - fit, dead };
   };
