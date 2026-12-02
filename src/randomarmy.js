@@ -99,6 +99,8 @@ const RANK_GRADES = {
   'hospitallers.knight': 'elite', 'hospitallers.sergeant': 'line',
   'east.samurai': 'elite', 'east.ashigaru': 'levy', 'east.horse': 'elite',
   'west.samurai': 'elite', 'west.ashigaru': 'levy', 'west.horse': 'elite',
+  'oda.samurai': 'elite', 'oda.ashigaru': 'levy', 'oda.horse': 'elite', 'takeda.samurai': 'elite', 'takeda.ashigaru': 'levy', 'takeda.horse': 'elite',
+  'ako.ronin': 'elite', 'kira.retainer': 'line', 'satsuma.samurai': 'elite', 'imperial1877.conscript': 'line',
   'raiders.ronin': 'elite', 'raiders.samurai': 'elite', 'raiders.japanese': 'levy', 'raiders.chinese': 'levy',
   'ming.elite': 'elite', 'ming.brigandine': 'line', 'ming.garrison': 'levy', 'ming.eliteInfantry': 'line', 'ming.horse': 'line',
   'qi.eliteInfantry': 'line', 'qi.elite': 'elite',

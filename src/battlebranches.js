@@ -33,9 +33,9 @@ export const BATTLE_BRANCHES = [
     battles: ['wokou', 'qiJiguang'], emblems: ['ming', 'japanese'],
   },
   {
-    key: 'japan', title: { en: 'Japan\'s wars', zh: '日本的战争' }, years: { en: '1593 – 1600', zh: '1593年 – 1600年' },
-    blurb: { en: 'Hideyoshi\'s armies in Korea, then the battle that settled who would rule Japan.', zh: '秀吉的大军在朝鲜，然后是决定谁统治日本的那一战。' },
-    battles: ['pyongyang', 'sekigahara'], emblems: ['japanese', 'ming'],
+    key: 'japan', title: { en: 'Japan\'s wars', zh: '日本的战争' }, years: { en: '1575 – 1877', zh: '1575年 – 1877年' },
+    blurb: { en: 'The guns at Nagashino, Hideyoshi\'s armies in Korea, the battle that settled who would rule Japan, the rōnin\'s night raid, and the last samurai charge.', zh: '长篠的铁炮，秀吉的大军在朝鲜，决定谁统治日本的那一战，浪人的夜袭，还有武士最后的冲锋。' },
+    battles: ['nagashino', 'pyongyang', 'byeokjegwan', 'sekigahara', 'ronin47', 'shiroyama'], emblems: ['japanese', 'ming'],
   },
   {
     key: 'ming', title: { en: 'The fall of the Ming', zh: '明之亡' }, years: { en: '1619 – 1661', zh: '1619年 – 1661年' },

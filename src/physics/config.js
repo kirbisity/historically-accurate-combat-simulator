@@ -454,6 +454,13 @@ export const WORLD = {
       nanjing1659: { air: 25, humidity: 0.78 },
       // Ulsan, the siege of 29 January - 19 February 1598: Ulsan's January mean 2.4 °C (nights -1.8), humidity ~49%.
       ulsan: { air: 1, humidity: 0.5 },
+      // Japan's battles (scenarios.js), each the nearest station's normals (JMA 1991-2020) less ~1 °C for the Little Ice Age
+      // before the 1850s. Nagashino, Mikawa, 29 June 1575: the rainy season, Nagoya's late June ~24 °C, humidity ~80%.
+      nagashino: { air: 23, humidity: 0.8 },
+      // Edo, 30 January 1703, before dawn, snow lying: Tokyo's January nights ~1 °C, the coldest decades of the period colder.
+      edo1703: { air: -2, humidity: 0.7 },
+      // Kagoshima, 24 September 1877, at dawn: its September nights ~23 °C, humid.
+      kagoshima1877: { air: 23, humidity: 0.8 },
     },
   },
   // The share of that he still gets in the middle of a blow of his own: he does not stop breathing to swing (at 0, as it was,

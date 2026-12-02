@@ -13,7 +13,7 @@ export const ERAS = {
     hanSoldier: 'ancient', guanYu: 'ancient',
     ironPagoda: 'medieval', wuxia: 'medieval', oyoroi: 'medieval', samurai: 'medieval', sohei: 'medieval', saladin: 'medieval', gaziAlp: 'medieval',
     tournament: 'earlyModern', conquistadorPlate: 'earlyModern', conquistadorQuilted: 'earlyModern',
-    kungfu: 'modern',
+    kungfu: 'modern', imperialArmy: 'modern',
   },
   // A medieval foot soldier with a gun is pike and shot.
   byWeapon: { matchlock: 'earlyModern' },

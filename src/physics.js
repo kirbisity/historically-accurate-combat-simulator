@@ -375,6 +375,9 @@ function shieldMakeFor(kind, inputs) {
 function weaponMakeFor(kind, inputs) {
   const makes = WEAPONS[kind]?.makes;
   if (!makes || !inputs) return null;
+  // (A kit's own make first, as a shield's: shieldMakeFor; then his people's.)
+  const kit = inputs.outfit?.kind;
+  if (kit && makes[kit]) return kit;
   const faction = factionOf(inputs);
   return makes[faction] ? faction : null;
 }

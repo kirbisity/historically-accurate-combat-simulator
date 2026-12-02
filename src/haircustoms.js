@@ -113,7 +113,7 @@ export const HAIR_CUSTOMS = {
 export const KIT_HAIR = {
   lateRoman: 'lateRome', ashigaru: 'ashigaru', ronin: 'ronin', templar: 'orders', tournament: 'courtly1500',
   landsknecht: 'early1500s', conquistadorPlate: 'early1500s', conquistadorQuilted: 'early1500s',
-  ironPagoda: 'manchu', wokou: 'wokou', wokouArmoured: 'wokou', kungfu: 'republicChina', wuxia: 'wuxia',
+  ironPagoda: 'manchu', imperialArmy: 'napoleonic', wokou: 'wokou', wokouArmoured: 'wokou', kungfu: 'republicChina', wuxia: 'wuxia',
   victorianGent: 'victorian', victorianLady: 'victorian', mexicaElite: 'mexicaElite', cumanHeavy: 'cumans',
   xiongnu: 'hunnic', hun: 'hunnic', hunNoble: 'hunnic', hides: 'palaeolithic',
 };

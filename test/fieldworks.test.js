@@ -336,8 +336,8 @@ test('a cannon ball through a horse\'s leg breaks it; through its body it drops 
   assert.ok(horse.state !== 'up', 'through the barrel: down within two seconds');
 });
 
-test('the battles with works (Agincourt, Cerignola, Qi Jiguang): the works where the lines are, the sides within the muster cap, each army one the setup screen has', () => {
-  for (const [key, defenders] of [['agincourt', 35], ['cerignola', 35], ['qiJiguang', 24]]) {
+test('the battles with works (Agincourt, Cerignola, Qi Jiguang, Nagashino): the works where the lines are, the sides within the muster cap, each army one the setup screen has', () => {
+  for (const [key, defenders] of [['agincourt', 35], ['cerignola', 35], ['qiJiguang', 24], ['nagashino', 42]]) {
     const level = battleOf(key);
     const cast = level.cast(seededRandom(2));
     assert.ok(cast.red.length <= MUSTER.cap && cast.blue.length <= MUSTER.cap, key);
@@ -355,7 +355,8 @@ test('the battles with works (Agincourt, Cerignola, Qi Jiguang): the works where
     // The setup screen's armies for its sides.
     for (const corner of ['red', 'blue']) for (const army of level.armies[corner]) assert.ok(ARMIES[army], `${key} ${army}`);
   }
-  assert.equal(SCENARIOS.nagashino, undefined, 'Nagashino gave way to Sekigahara');
+  // (Nagashino gave way to Sekigahara once, in the same place; it is back beside it, behind its own fence: 2026-12-02.)
+  assert.equal(SCENARIOS.nagashino.scene, 'sengoku');
   assert.equal(SCENARIOS.sekigahara.scene, 'sengoku', 'Sekigahara is fought in the Sengoku place');
   assert.equal(SCENARIOS.sekigahara.arena.works, undefined, 'in the open: no works');
   assert.ok(ARMIES.east && ARMIES.west, 'the East and the West, for the setup screen');

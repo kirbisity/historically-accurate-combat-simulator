@@ -11,6 +11,7 @@ import { SUBWAY_ARENA } from './props/arenasize.js';
 import { pyongyangTownTerrain } from './places/pyongyang.js';
 import { atahualpa, bannerman, conquistadorHorseman, drilledSoldier, englishArcher, englishManAtArms, europeanSoldier, footSoldier, frenchFoot, frenchKnight, pikeman, hanHorseman, hanShieldman, hospitaller, incaMan, mingHorseman, mingSoldier, mountedKnight, nobleKnight, ottomanSoldier, rebel, romanHorseman, roninWarrior, samuraiHorseman, sengokuWarrior, swatOfficer, wokouRaider, wokouSamurai, yakuza } from './cast.js';
 import { britishSoldier, pinNamedSides, qingGeneral, qingMan } from './cast.js';
+import { edoSamurai, imperialSoldier } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -1233,6 +1234,277 @@ const CERIGNOLA_LEVEL = {
   fighters: [],
 };
 
+// ---- Japan: Nagashino (1575), Byeokjegwan (1593), the Akō rōnin (1703), Shiroyama (1877) ----
+
+// Nagashino (Shitaragahara), 29 June 1575 (Tenshō 3, the 5th month, the 21st day). Takeda Katsuyori (~15,000) had laid siege
+// to Nagashino castle; Oda Nobunaga and Tokugawa Ieyasu (~38,000) came to relieve it and drew up on the low rise west of the
+// Rengo stream behind a horse fence (umayoke-saku) of posts and rails, open in places to sally through, with their teppō
+// behind it (a thousand picked gunners in the Shinchō kōki; three thousand in later tellings; the three ranks firing in turn
+// are a later story). Katsuyori's men came across the stream at the fence in attack after attack from dawn into the
+// afternoon, the horse among them, and were shot down at it; the Oda-Tokugawa came out through the fence after them. The
+// Takeda lost perhaps ten thousand, Yamagata Masakage, Baba Nobuharu and Naitō Masatoyo among them; the allies some six
+// thousand (the later chronicles' figures; Turnbull, Nagashino 1575, 2000). Here: forty-two of the allies (sixteen teppō at
+// the fence, spears and a few samurai behind) against twenty-six Takeda, ten of them mounted samurai; the stream before the
+// fence. The fence, its gaps, the stream and the guns held until the Takeda are in range (HOLD_AND_VOLLEY) are the allies'
+// whole advantage besides their numbers: nothing else is the battle's own.
+const NAGASHINO = {
+  arena: { halfX: 34, halfZ: 12 },
+  oda: { ashigaru: { matchlock: 16, spear: 16 }, samurai: { katana: 4, naginata: 2, yari: 4 } },
+  takeda: { samurai: { katana: 3, naginata: 2, yari: 3 }, ashigaru: { spear: 6, matchlock: 2 } },
+  takedaHorse: { yari: 8, katana: 2 },
+  front: { oda: 9, takeda: 18 },
+  // The fence: `before` m in front of the allies' front rank, the whole width, `height` m (posts and two rails, to a man's
+  // chest), open for `gap` m every `every` m along it (the sally ports).
+  fence: { before: 1.6, height: 1.5, gap: 2, every: 7 },
+  // The Rengo stream: a few metres of shallow water over a soft bed across the field, on the Takeda's side of the fence.
+  stream: { x: [-1.5, 1.5], depth: 0.12, firm: 0.2, viscosity: 1, footing: 0.65, surface: 'water', edge: 0.5, water: 0.25 },
+};
+// Oda's colours (the black lacquer of the East: Tokugawa's men stood with him) and the Takeda's red.
+const NAGASHINO_ODA = SEKIGAHARA_EAST;
+const NAGASHINO_TAKEDA = { tint: { armor: '#a3241c', lace: '#1a1a1d' }, banner: '#b3161b' };
+// A rainy-season morning in Mikawa: the night's rain over, a low haze over the stream.
+const NAGASHINO_WEATHER = { fog: [14, 110], sky: 0.7, pale: 0.55, sun: 0.8 };
+
+/** Nagashino's works: the horse fence before the allies' line, and the stream before it. */
+function nagashinoWorks() {
+  const { arena, front, fence, stream } = NAGASHINO;
+  const x = front.oda - fence.before;
+  const reach = arena.halfZ + 1;
+  const gaps = [];
+  for (let at = fence.every / 2; at + fence.gap < 2 * reach; at += fence.every) gaps.push([at, at + fence.gap]);
+  return {
+    walls: [{ points: [[x, -reach], [x, reach]], height: fence.height, kind: 'palisade', gaps }],
+    soft: [{ ...stream, z: [-reach, reach] }],
+  };
+}
+
+const NAGASHINO_LEVEL = {
+  title: 'Nagashino',
+  place: 'Shitaragahara, Mikawa · 29 June 1575',
+  blurb: {
+    en: "Takeda Katsuyori's army comes across the Rengo stream at the allies' line: the mounted samurai first, in red lacquer, then the foot. Oda Nobunaga and Tokugawa Ieyasu wait behind a fence of posts and rails on the rise beyond it, open only here and there, sixteen teppō at the fence holding their fire and the spears behind. Forty-two of the allies against twenty-six of the Takeda, ten of them on horse.\nThe Takeda horse had been the finest in Japan. Most of its captains died at the fence that day.",
+    zh: '武田胜赖的军队渡过连吾川，扑向联军的阵线：红漆铠甲的骑马武士在前，步卒在后。织田信长与德川家康守在对岸坡上的一道马防栅后面，栅栏只在几处留着缺口；十六挺铁炮伏在栅前，按住不放，长枪排在后头。联军四十二人，对武田二十六人，其中骑马者十人。\n武田的骑兵曾是日本最好的骑兵。那一天，它的大将多半死在了栅栏前。',
+  },
+  scene: 'sengoku',
+  weather: NAGASHINO_WEATHER,
+  climate: 'nagashino',
+  arena: { ...NAGASHINO.arena, works: nagashinoWorks(), camps: false },
+  // (The fence stands where it stood: the lines are not drawn further apart.)
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 24, maxDistance: 32 },
+  roster: { en: 'Twenty-six Takeda (ten mounted samurai) · forty-two of Oda and Tokugawa behind the fence: sixteen teppō, sixteen spears, ten samurai', zh: '武田二十六人（骑马武士十人） · 织田、德川四十二人守在栅后：铁炮十六、长枪十六、武士十' },
+  formation: {
+    red: { front: NAGASHINO.front.takeda, spacing: 1.3, rowSpacing: 1.6, perRow: 8, loose: 0.3, wings: HORSE_FIRST },
+    blue: { front: NAGASHINO.front.oda, spacing: 1.1, rowSpacing: 1.4, shootersFront: 2.5, perRow: 16, loose: 0.1, drill: HOLD_AND_VOLLEY },
+  },
+  cast: (random) => {
+    const oda = shootersBehind(Object.entries(NAGASHINO.oda).flatMap(([rank, styles]) => company(styles, (style) => sengokuWarrior(random, NAGASHINO_ODA, style, rank))));
+    const takeda = shootersBehind(Object.entries(NAGASHINO.takeda).flatMap(([rank, styles]) => company(styles, (style) => sengokuWarrior(random, NAGASHINO_TAKEDA, style, rank))));
+    const horse = company(NAGASHINO.takedaHorse, (style) => samuraiHorseman(random, NAGASHINO_TAKEDA, style));
+    // Led by Nobunaga (forty-one that summer) and Katsuyori (twenty-nine), each among his samurai.
+    const nobunaga = oda.findIndex((man) => man.outfit.kind !== 'ashigaru');
+    oda[nobunaga] = { ...oda[nobunaga], name: 'Oda Nobunaga', age: 41, leads: true };
+    takeda[0] = { ...takeda[0], name: 'Takeda Katsuyori', age: 29, leads: true };
+    return { red: [...takeda, ...horse], blue: oda };
+  },
+  armies: { red: ['takeda'], blue: ['oda'] },
+  fighters: [],
+};
+
+// Byeokjegwan (碧蹄馆), 27 February 1593. After Pyongyang, Li Rusong rode on toward Hanseong ahead of his foot and his guns
+// with his Liaodong horse, a few thousand, and was caught in the valley below the post station by the Japanese army that
+// had come out of the city, some fifteen to twenty thousand under Kobayakawa Takakage, Tachibana Muneshige in its van: they
+// came at the horse from the front and down both hillsides, on a valley floor of thawing paddy. Yang Yuan's horse came up
+// and got Li out; the Ming fell back north and did not try Hanseong again (Swope, A Dragon's Head and a Serpent's Tail, 2009;
+// Turnbull, Samurai Invasion, 2002). Li reported 264 killed and 276 horses lost; the Joseon officials thought three to six
+// hundred a side; the Japanese claimed thousands. Here at one man to some 350: fourteen of Li's horsemen in the paddy,
+// forty-eight Japanese ahead of them on the road and closing from either hillside (the layout below), on the mud of the
+// story's paddy (story/battles/04-byeokjegwan.js BYEOKJEGWAN_1593.paddy: the same ground).
+const BYEOKJEGWAN = {
+  arena: { halfX: 24, halfZ: 14 },
+  ming: { dao: 6, spear: 5, threeEyed: 3 },
+  // Tachibana's van on the road ahead; Kobayakawa's men on the two hillsides (`flank`: a body each side, `ahead` m before
+  // the van's front and `across` m out).
+  van: { samurai: { katana: 3, naginata: 1 }, ashigaru: { spear: 8, matchlock: 4 } },
+  flank: { samurai: { katana: 1, yari: 1 }, ashigaru: { spear: 6, matchlock: 5, archerYumi: 3 } },
+  front: { ming: 9, japanese: 9 },
+  ahead: 10,
+  across: 10.5,
+  paddy: { x: [-18, 18], z: [-6, 6], depth: 0.12, firm: 0.15, viscosity: 2, footing: 0.7, surface: 'mud', edge: 0.6, water: 0.02 },
+};
+// Kobayakawa's and Tachibana's men in the black of the Japanese army in Korea (as at Pyongyang).
+const BYEOKJEGWAN_COLOURS = SEKIGAHARA_WEST;
+const menIn = (ranks) => Object.values(ranks).reduce((sum, styles) => sum + total(styles), 0);
+const BYEOKJEGWAN_LAYOUT = [
+  ...block(menIn(BYEOKJEGWAN.van), { perRow: 8, spacing: 1.3, rowSpacing: 1.6 }),
+  ...[1, -1].flatMap((side) => block(menIn(BYEOKJEGWAN.flank), { back: -BYEOKJEGWAN.ahead, across: side * BYEOKJEGWAN.across, perRow: 8, spacing: 1.3, rowSpacing: 1.4 })),
+];
+
+/** The Japanese at Byeokjegwan in cast order (the van, then each hillside's body: BYEOKJEGWAN_LAYOUT's). */
+function byeokjegwanJapanese(random) {
+  const body = (ranks) => shootersBehind(Object.entries(ranks).flatMap(([rank, styles]) => company(styles, (style) => sengokuWarrior(random, BYEOKJEGWAN_COLOURS, style, rank))));
+  return [body(BYEOKJEGWAN.van), body(BYEOKJEGWAN.flank), body(BYEOKJEGWAN.flank)];
+}
+
+const BYEOKJEGWAN_LEVEL = {
+  title: 'Byeokjegwan',
+  place: 'Byeokjegwan, north of Hanseong · 27 February 1593',
+  blurb: {
+    en: "Li Rusong has ridden ahead of his army toward Hanseong with his Liaodong horse, and in the valley below the post station the Japanese are waiting for him: Tachibana Muneshige's men on the road ahead, Kobayakawa Takakage's coming down both hillsides. The valley floor is paddy, thawing to mud under the hooves. Fourteen of the Ming horse against forty-eight Japanese.\nYang Yuan's horse came up and got Li out. The Ming went back north, and the war turned to talk.",
+    zh: '李如松撇下大军，带着辽东骑兵直奔汉城，在碧蹄馆驿下的山谷里撞上了等着他的日军：立花宗茂的人堵在前头的大路上，小早川隆景的人从两边山坡压下来。谷底是水田，正在化冻，马蹄一踩就是泥。明军骑兵十四人，对日军四十八人。\n杨元的骑兵赶到，把李如松救了出去。明军退回北边，这场仗从此转到了谈判桌上。',
+  },
+  scene: 'sarhu',
+  weather: { fog: [10, 90], sky: 0.65, pale: 0.6, sun: 0.75 },
+  climate: 'byeokjegwan',
+  arena: { ...BYEOKJEGWAN.arena, works: { soft: [BYEOKJEGWAN.paddy] } },
+  // (The hillsides' bodies stand where the ambush was laid.)
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.42, distance: 22, maxDistance: 30 },
+  roster: { en: "Fourteen of Li Rusong's horse · forty-eight Japanese: sixteen in the van on the road, sixteen on each hillside", zh: '李如松的骑兵十四人 · 日军四十八人：大路上前锋十六人，两侧山坡各十六人' },
+  formation: {
+    red: { front: BYEOKJEGWAN.front.ming, spacing: 2.6, rowSpacing: 3.2, perRow: 5, loose: 0.2 },
+    blue: { front: BYEOKJEGWAN.front.japanese, layout: BYEOKJEGWAN_LAYOUT, loose: 0.25 },
+  },
+  cast: (random) => {
+    const red = company(BYEOKJEGWAN.ming, (style) => mingHorseman(random, style));
+    red[0] = { ...red[0], name: 'Li Rusong', age: 44, leads: true };
+    const [van, ...hills] = byeokjegwanJapanese(random);
+    van[0] = { ...van[0], name: 'Tachibana Muneshige' };
+    hills[0][0] = { ...hills[0][0], name: 'Kobayakawa Takakage', age: 60, leads: true };
+    return { red, blue: [...van, ...hills.flat()] };
+  },
+  armies: { red: ['ming'], blue: ['west'] },
+  fighters: [],
+};
+
+// The Akō rōnin, 30 January 1703 (Genroku 15, the 12th month, the 14th day), before dawn, in the snow. Asano Naganori had been
+// made to cut himself open for drawing his sword on Kira Yoshinaka in the shogun's castle; his house was put down and its
+// samurai turned rōnin. Two years on forty-seven of them, mail and iron-plated hoods under their black coats, spears, swords,
+// bows and mallets for the doors, broke into Kira's mansion at Honjo by the front gate (Ōishi Kuranosuke) and the back (his
+// son Chikara) at once. Kira's household, some sixty or more (the counts run past a hundred with the servants), were asleep;
+// many fought in their nightclothes with what they could find in the dark, some never came out of their rooms. The rōnin
+// lost no one; of Kira's men some sixteen were killed and twenty-odd wounded, and Kira was found in a charcoal shed and
+// beheaded (Ōishi's own account; the Bakufu's inquiry; Mitford, Tales of Old Japan, 1871). Here: twenty-four rōnin, fourteen
+// at the front gate and ten at the back, in their mail (cast.js edoSamurai), against thirty of the household roused from
+// sleep, unarmoured, scattered where they woke (their places, loose) and not drawn up: nothing else.
+const RONIN47 = {
+  arena: { halfX: 18, halfZ: 10 },
+  front: { yari: 4, katana: 8, archerYumi: 2 },
+  back: { yari: 3, katana: 6, archerYumi: 1 },
+  household: { katana: 22, yari: 6, archerYumi: 2 },
+  // The front gate's men `fronts.ronin` m from the middle; the back gate's `through` m on from them, past the house.
+  fronts: { ronin: 16, household: 2 },
+  through: 30,
+  // The household where they slept: a loose scatter through the house, `apart` m between them.
+  apart: 3,
+};
+// Night in the snow (the older look's dark: render.js applyWeather): the lanterns the rōnin carried, the snow's pale light.
+const RONIN47_WEATHER = { fog: [6, 45], colour: 0x141a26, sky: 0.25, pale: 0.45, sun: 0.08, dim: 0.45 };
+
+const RONIN47_LEVEL = {
+  title: 'The Forty-seven Rōnin',
+  place: "Kira's mansion, Honjo, Edo · 30 January 1703",
+  blurb: {
+    en: "Two years after their lord was made to cut himself open, his rōnin come over the walls of Kira Yoshinaka's mansion before dawn, in the snow: Ōishi Kuranosuke's men by the front gate, his son Chikara's by the back. They wear mail and iron hoods under their black coats. Kira's household wakes in the dark to the noise, in its nightclothes, and comes out with what it can find. Twenty-four rōnin against thirty of the household.\nNot one rōnin died that night. The shogunate praised their loyalty, and ordered them all to cut themselves open.",
+    zh: '主公被迫切腹两年后，他的浪人们在雪夜黎明前翻进了吉良义央的宅邸：大石内藏助带人走正门，他的儿子主税带人走后门。他们黑色外衣下贴身穿着锁甲，头戴铁钵卷。吉良家的人在黑暗里被喊杀声惊醒，穿着睡衣，摸到什么就拿什么冲出来。浪人二十四人，对吉良家三十人。\n那一夜，没有一个浪人死去。幕府赞其忠义，随后命他们全数切腹。',
+  },
+  scene: 'sengoku',
+  weather: RONIN47_WEATHER,
+  climate: 'edo1703',
+  arena: { ...RONIN47.arena, camps: false },
+  // (The back gate's men stand beyond the house, where they came in.)
+  spread: 1,
+  camera: { yaw: -0.5, pitch: 0.5, distance: 17, maxDistance: 22 },
+  roster: { en: "Twenty-four rōnin in hidden mail, fourteen at the front gate and ten at the back · thirty of Kira's household, roused from sleep", zh: '暗着锁甲的浪人二十四人，正门十四、后门十 · 从睡梦中惊起的吉良家臣三十人' },
+  formation: {
+    red: {
+      front: RONIN47.fronts.ronin,
+      layout: [...block(total(RONIN47.front), { perRow: 5, spacing: 1.2, rowSpacing: 1.4 }), ...block(total(RONIN47.back), { back: -RONIN47.through, perRow: 5, spacing: 1.2, rowSpacing: 1.4 })],
+      loose: 0.15,
+    },
+    blue: { front: RONIN47.fronts.household, layout: block(total(RONIN47.household), { perRow: 8, spacing: RONIN47.apart, rowSpacing: RONIN47.apart }), loose: 0.9 },
+  },
+  cast: (random) => {
+    const front = company(RONIN47.front, (style) => edoSamurai(random, style, 'ako'));
+    const back = company(RONIN47.back, (style) => edoSamurai(random, style, 'ako'));
+    front[0] = { ...front[0], name: 'Ōishi Kuranosuke', age: 44, leads: true };
+    back[0] = { ...back[0], name: 'Ōishi Chikara', age: 15 };
+    const household = company(RONIN47.household, (style) => edoSamurai(random, style, 'retainer'));
+    household[0] = { ...household[0], name: 'Kobayashi Heihachirō', leads: true };
+    return { red: [...front, ...back], blue: household };
+  },
+  armies: { red: ['ako'], blue: ['kira'] },
+  fighters: [],
+};
+
+// Shiroyama, 24 September 1877. The Satsuma Rebellion's end: Saigō Takamori and the last of his men, some three to five
+// hundred, had fought their way back into Kagoshima and held the hill of Shiroyama above it; Yamagata Aritomo closed it with
+// some thirty thousand of the Imperial Army behind ditches and bamboo fences. Before dawn the guns and the warships
+// bombarded the hill; then the infantry went up. Saigō's men, their cartridges long gone, came down at them with the sword.
+// Saigō was hit in the hip and died (by his own hand or a friend's, as the story is told); by seven in the morning every one
+// of them was dead (Ravina, The Last Samurai, 2004; Buck, The Satsuma Rebellion, 1973). Here: eighteen of Saigō's men, sword
+// and spear, against forty-eight conscripts with the Snider-Enfield (weapons.js SNIDER), three ranks deep, holding their fire.
+const SHIROYAMA = {
+  arena: { halfX: 24, halfZ: 12 },
+  satsuma: { katana: 15, yari: 3 },
+  imperial: { flintlock: 48 },
+  front: { satsuma: 14, imperial: 6 },
+};
+// The grey after the night's bombardment: smoke and the morning's mist on the hill.
+const SHIROYAMA_WEATHER = { fog: [12, 100], sky: 0.6, pale: 0.65, sun: 0.6 };
+
+const SHIROYAMA_LEVEL = {
+  title: 'Shiroyama',
+  place: 'Shiroyama, Kagoshima · 24 September 1877',
+  blurb: {
+    en: "The last of Saigō Takamori's rebels hold the hill above Kagoshima. The night's bombardment is over and the Imperial Army is coming up: conscripts, farmers' sons in dark blue with breech-loading rifles, three ranks deep. The samurai have no cartridges left. Saigō leads eighteen of them down the hill with the sword against forty-eight.\nThe men who had stood beside Saigō ten years before made the conscript army to end the samurai. By seven in the morning it had.",
+    zh: '西乡隆盛最后的叛军守在鹿儿岛城上的山上。一夜的炮击停了，政府军正爬上山来：征来的兵，农家子弟，深蓝军服，后膛步枪，列成三排。武士们的子弹早已打光。西乡率十八人持刀冲下山，迎着四十八人。\n十年前与西乡并肩的人，建起了这支征兵制的军队，为的是终结武士。到早上七点，它做到了。',
+  },
+  scene: 'sengoku',
+  weather: SHIROYAMA_WEATHER,
+  climate: 'kagoshima1877',
+  arena: { ...SHIROYAMA.arena, camps: false },
+  camera: { yaw: -0.5, pitch: 0.42, distance: 20, maxDistance: 28 },
+  roster: { en: "Eighteen of Saigō's samurai, sword and spear · forty-eight Imperial conscripts with the Snider rifle", zh: '西乡的武士十八人，持刀与枪 · 政府军征兵四十八人，持斯奈德步枪' },
+  formation: {
+    red: { front: SHIROYAMA.front.satsuma, spacing: 1.4, rowSpacing: 1.6, perRow: 9, loose: 0.35 },
+    blue: { front: SHIROYAMA.front.imperial, spacing: 0.9, rowSpacing: 1.0, perRow: 16, loose: 0.06, drill: HOLD_AND_VOLLEY },
+  },
+  cast: (random) => {
+    const red = company(SHIROYAMA.satsuma, (style) => edoSamurai(random, style, 'satsuma'));
+    red[0] = { ...red[0], name: 'Saigō Takamori', age: 49, leads: true };
+    const blue = company(SHIROYAMA.imperial, (style) => imperialSoldier(random, style));
+    const middle = Math.floor(blue.length / 2);
+    blue[middle] = { ...blue[middle], name: 'Yamagata Aritomo', age: 39, leads: true };
+    return { red, blue };
+  },
+  armies: { red: ['satsuma'], blue: ['imperial1877'] },
+  fighters: [],
+};
+
+// Their armies, for the setup screen (muster.js): Oda's and the Takeda's men (the Sengoku's ranks, in their colours), the
+// Akō rōnin and Kira's household, Saigō's men and the Imperial Army of 1877.
+Object.assign(ARMIES, {
+  oda: { label: 'Oda and Tokugawa', ...sengokuArmy(NAGASHINO_ODA) },
+  takeda: { label: 'The Takeda', ...sengokuArmy(NAGASHINO_TAKEDA) },
+  ako: {
+    label: 'The Akō rōnin',
+    ranks: { ronin: { label: 'Akō rōnin', kinds: ['ronin'], styles: ['katana', 'yari', 'archerYumi'], weights: { katana: 3, yari: 2, archerYumi: 0.5 }, make: (random, style) => edoSamurai(random, style, 'ako') } },
+  },
+  kira: {
+    label: "Kira's household",
+    ranks: { retainer: { label: 'Retainer', kinds: ['ronin'], styles: ['katana', 'yari', 'archerYumi'], weights: { katana: 4, yari: 1, archerYumi: 0.3 }, make: (random, style) => edoSamurai(random, style, 'retainer') } },
+  },
+  satsuma: {
+    label: "Saigō's army",
+    ranks: { samurai: { label: 'Satsuma samurai', kinds: ['ronin'], styles: ['katana', 'yari'], weights: { katana: 5, yari: 1 }, make: (random, style) => edoSamurai(random, style, 'satsuma') } },
+  },
+  imperial1877: {
+    label: 'Imperial Army, 1877',
+    ranks: { conscript: { label: 'Conscript', kinds: ['imperialArmy'], styles: ['flintlock'], make: (random, style) => imperialSoldier(random, style) } },
+  },
+});
+
 // ---- The Opium War: Canton and Sanyuanli, May 1841 ----
 
 // Canton, 25 May 1841: Gough's force (some 2,400, the 49th, the 26th Cameronians, the 18th Royal Irish, the Madras Native
@@ -1576,6 +1848,7 @@ export const SCENARIOS = {
     armies: { red: ['east'], blue: ['west'] },
     fighters: [],
   },
+  nagashino: NAGASHINO_LEVEL,
   pyongyang: {
     title: 'Pyongyang',
     place: 'Pyongyang, Joseon · 8 February 1593',
@@ -1609,6 +1882,9 @@ export const SCENARIOS = {
     armies: { red: ['ming'], blue: ['west'] },
     fighters: [],
   },
+  byeokjegwan: BYEOKJEGWAN_LEVEL,
+  ronin47: RONIN47_LEVEL,
+  shiroyama: SHIROYAMA_LEVEL,
   sarhu: {
     title: 'Sarhu',
     place: 'Sarhu and Jiefan, by the Hun River, Liaodong · 14 April 1619',

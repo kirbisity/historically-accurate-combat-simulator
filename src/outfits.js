@@ -1759,6 +1759,26 @@ export const OUTFITS = {
       lineDesign('Madras native infantry', '#a8201e', '#e8d48a', '#e8e4da', '#141414'),
     ],
   },
+  // The Imperial Japanese Army of 1877 (the Satsuma Rebellion): conscripts under the law of 1873, in the French-cut tunic
+  // and trousers of dark blue wool (or the summer's white linen) with the kepi, a waist belt and its cartridge boxes; the
+  // Snider-Enfield breech-loader and its bayonet (weapons.js SNIDER: the flintlock's style, this kit's make of the gun).
+  // Drilled a year or two to the line by French and then German instructors, not a lifetime (`skill` 0.4); peasants'
+  // sons set against the sword of the class that had ruled them, and afraid of it (the police swordsmen, the Battōtai, were
+  // raised in 1877 because the line would not close with Satsuma's blades; `courage` 0.4).
+  imperialArmy: {
+    skill: 0.4,
+    faction: 'japanese',
+    label: 'Imperial Japanese Army', movement: 'good', fists: 'bare',
+    // Tunic, belt and cartridge boxes, the kepi: ~3 kg on a 60 kg man (the pack left in the rear for the fight).
+    extraMass: 0.05,
+    // Wool (or linen) only: as the line's coat.
+    protection: { blunt: 0.1, cut: 0.12, pierce: 0.05, regions: { head: { blunt: 0.12, cut: 0.15, pierce: 0.05 } } },
+    courage: 0.4,
+    designs: [
+      { label: 'Dark blue, 1877', top: { kind: 'longsleeve', color: '#1b1e2c' }, bottom: { kind: 'pants', color: '#1b1e2c', fallFront: true }, head: { kind: 'policeCap', color: '#1b1e2c', gold: '#c9a24a' }, feet: { kind: 'dressShoe', color: '#141414' } },
+      { label: 'Summer whites, 1877', top: { kind: 'longsleeve', color: '#e4e0d4' }, bottom: { kind: 'pants', color: '#e4e0d4', fallFront: true }, head: { kind: 'policeCap', color: '#1b1e2c', gold: '#c9a24a' }, feet: { kind: 'dressShoe', color: '#141414' } },
+    ],
+  },
   // The cuirassier (the French heavy horse of 1804-1815, the Russian and the Saxon after them): a cuirass of breast and back
   // to the waist, a steel helmet with a crest and mane, a wool coat, breeches and the great boots; the straight heavy sword.
   // Big men on big horses (the French took recruits of 1.76 m and over), picked and drilled for the charge (`skill` 0.55).
@@ -3947,6 +3967,16 @@ export const UNDER_ARMOUR = {
     guard: { blunt: 0.3, cut: 0.85, pierce: 0.65 }, bullet: 0.1,
     covers: ['torso', 'UpperArm', 'Thigh'], zones: ['armpit', 'groin', 'neck', 'elbow', 'lacing'],
     skin: { trunk: 1, limb: 0.35 },
+  },
+  // The Japanese mail of men who expected a fight out of armour (the Akō rōnin's on the night of the raid: Ōishi's account
+  // and the inquiry): the kusari-katabira, a jacket of fine riveted and butted rings sewn between cloth, its sleeves to the
+  // wrist (kusari-kote) and a mail-lined hood with an iron brow plate (hachigane) under the headcloth. Lighter rings than a
+  // European shirt's, and many butted: a little less against an edge and a point (`guard`); ~6 kg in all.
+  kusari: {
+    label: 'Kusari mail, sleeves and hood', extraMass: 0.1,
+    guard: { blunt: 0.25, cut: 0.8, pierce: 0.55 }, bullet: 0.08,
+    covers: ['torso', 'UpperArm', 'Forearm', 'Thigh', 'head'], zones: ['armpit', 'groin', 'neck', 'elbow', 'lacing'],
+    skin: { trunk: 1, limb: 0.6 },
   },
 };
 
