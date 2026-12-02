@@ -2,7 +2,13 @@
 //
 //   voice:  [synth family, or a recorded take: sfx/sampled.js] → gain → low-pass (the air, a wall between, behind on speakers) → panner (HRTF, or stereo on speakers)
 //                                 ↘ send (by the voice's distance and the room) → the reverb
-//   buses:  effects | voices | ambience | music → master → compressor → mute → out;  the reverb (probed: acoustics.js) → master
+//                                 ↘ send (by the voice's distance, less the room's: acoustics.js openAirSend) → the open-air tail
+//   buses:  effects | voices | ambience | music → master → compressor → mute → out;  the reverb (probed: acoustics.js) and the open-air
+//           tail (one convolver and one echo for the whole mix: acoustics.js createOpenAirTail) → master
+//
+// How a voice sounds is the ear's distance model (ear.js heardAt: its level, the air's dulling, its share of the tail), by its distance
+// from the listener: playing, the man's head; watching, the camera, with a makeup gain (ear.js). What is heard at all is the circle's
+// (world.ear: the head, or the focus watched), which does not move with the camera.
 //
 // The context exists only after the first tap, click or key (browsers allow no sound before one); it sleeps while the page is hidden and
 // is woken when it comes back, by the next gesture if the browser wants one, built anew if it will not wake (wake.js).
@@ -18,8 +24,8 @@ import { sweepReach } from '../physics/terrain.js';
 import { P } from '../body.js';
 import { overdraftDepth } from '../physics/overdraft.js';
 import { readSounds } from './log.js';
-import { EAR, airCutoff, allocateVoices, behindCutoff, createListener, distanceGain, earDirection, isMapWide, isPhone, levelAtEar, placeListener } from './ear.js';
-import { OPEN_ROOM, PROBE, copyRoom, createReverb, probeRays, reverbSend, roomFromProbe, smoothRoom } from './acoustics.js';
+import { EAR, airCutoff, allocateVoices, behindCutoff, circleDistance, createListener, earDirection, heardGain, isMapWide, isPhone, levelHeard, placeListener } from './ear.js';
+import { OPEN_ROOM, PROBE, copyRoom, createOpenAirTail, createReverb, openAirSend, probeRays, reverbSend, roomFromProbe, smoothRoom } from './acoustics.js';
 import { countSectors, createFarField, createSectors } from './farfield.js';
 import { ambienceTargets, createAmbience } from './ambience.js';
 import { createMusic, musicMoment } from './music.js';
@@ -158,6 +164,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     for (const name of ['effects', 'voices', 'ambience', 'music']) {
       state.buses[name].dry.gain.setTargetAtTime(settings[name], now, 0.05);
       state.buses[name].wet.gain.setTargetAtTime(settings[name], now, 0.05);
+      state.buses[name].tail.gain.setTargetAtTime(settings[name], now, 0.05);
     }
     state.master.gain.setTargetAtTime(settings.master, now, 0.05);
     state.mute.gain.setTargetAtTime(settings.muted ? 0 : 1, now, 0.03);
@@ -250,15 +257,20 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     const reverbOut = ctx.createGain();
     reverbOut.connect(state.master);
     state.reverb = createReverb(ctx, reverbIn, reverbOut);
+    const tailIn = ctx.createGain();
+    // (A phone's tail is mono: half the convolving, on the machine that can least spare it.)
+    createOpenAirTail(ctx, tailIn, state.master, { mono: phone });
     state.buses = {};
     for (const name of ['effects', 'voices', 'ambience', 'music']) {
-      // Each bus: dry to the master, and a return to the reverb that each voice's own send feeds; both at the bus's level (a voice sent
-      // to the reverb with its bus turned down is turned down in the reverb too).
+      // Each bus: dry to the master, and returns to the reverb and to the open-air tail that each voice's own sends feed; all at the
+      // bus's level (a voice sent to the reverb with its bus turned down is turned down in the reverb too).
       const dry = ctx.createGain();
       dry.connect(state.master);
       const wet = ctx.createGain();
       wet.connect(reverbIn);
-      state.buses[name] = { dry, wet };
+      const tail = ctx.createGain();
+      tail.connect(tailIn);
+      state.buses[name] = { dry, wet, tail };
     }
     state.music = createMusic(ctx, state.buses.music.dry, { onMissing: (moment) => ui(moment) });
     // The recorded takes (samples.js), decoded in the background: until they are, the synth plays everything.
@@ -274,6 +286,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     // (The charge's panners are the far field's kind: rebuilt with them, their roars begun again on the next update.)
     stopCharges();
     for (const bed of state.farField?.beds ?? []) bed.panner.disconnect();
+    for (const chain of state.farPanners ?? []) chain.tail?.disconnect();
     state.farMode = speakers();
     state.farPanners = [];
     state.farField = createFarField(state.ctx, state.buses.ambience.dry, (azimuth, out) => {
@@ -281,6 +294,15 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       state.farPanners.push(chain);
       return chain.input;
     }, state.samples);
+  }
+
+  /** A far chain's send to the open-air tail (the far field's sectors, a charge): it is all far, and sent by how far (openAirSend). */
+  function farTail(chain) {
+    chain.tail = state.ctx.createGain();
+    chain.tail.gain.value = 0;
+    chain.input.connect(chain.tail);
+    chain.tail.connect(state.buses.ambience.tail);
+    return chain;
   }
 
   /** A panner into `out` for a side (far field): HRTF placed 30 m off on that side, or stereo with the behind-dulling. */
@@ -292,7 +314,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       panner.distanceModel = 'linear';
       panner.rolloffFactor = 0;
       panner.connect(out);
-      return { input: panner, panner, azimuth };
+      return farTail({ input: panner, panner, azimuth });
     }
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -301,7 +323,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     panner.pan.value = Math.sin(azimuth);
     filter.connect(panner);
     panner.connect(out);
-    return { input: filter, panner, azimuth };
+    return farTail({ input: filter, panner, azimuth });
   }
 
   // ---- Voices ---------------------------------------------------------------------------------------------------------------------------
@@ -365,7 +387,14 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     send.gain.value = bus === 'music' ? 0 : reverbSend(state.room, chain.distance);
     filter.connect(send);
     send.connect(state.buses[bus].wet);
-    chain.nodes.push(occlusion, filter, panner, send);
+    // The open-air tail: far voices faint, dull and dragged out (the user's call, 2026-12-02); in a closed room its reverb instead.
+    const tail = ctx.createGain();
+    tail.gain.value = bus === 'music' ? 0 : openAirSend(state.room, chain.distance);
+    filter.connect(tail);
+    tail.connect(state.buses[bus].tail);
+    chain.nodes.push(occlusion, filter, panner, send, tail);
+    chain.send = send;
+    chain.tail = tail;
     chain.occlusion = occlusion;
     chain.filter = filter;
     const voice = sfxVoice(ctx, occlusion);
@@ -426,6 +455,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     if (event.type === 'thunder') {
       chain.distance = distance;
       chain.filter.frequency.value = cutoffFor(chain);
+      chain.send.gain.value = reverbSend(state.room, distance);
+      chain.tail.gain.value = openAirSend(state.room, distance);
     }
     // A cry: after its reaction's delay, ducked under a louder sound just heard (the blow first: cries.js).
     const cry = event.cry;
@@ -441,11 +472,12 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     const world = info.world;
     // (While the bench is open it holds the ear and runs the tick itself.)
     if (!world || state.bench.open) return;
-    if (info.head) placeListener(listener, info.head, info.camera);
+    // (Watching, nobody played: the listener is the camera, the circle stays at its focus: ear.js.)
+    if (info.head) placeListener(listener, info.head, info.camera, Boolean(info.watching));
     world.ear ??= { x: 0, y: 0, z: 0, radius: EAR.radius };
-    world.ear.x = listener.x;
-    world.ear.y = listener.y;
-    world.ear.z = listener.z;
+    world.ear.x = listener.circle.x;
+    world.ear.y = listener.circle.y;
+    world.ear.z = listener.circle.z;
     world.ear.radius = EAR.radius;
     // The place (a PLACE_ARENAS key): what the log asks for the surface under a foot in a flat fight (audio/surface.js).
     if (info.place) world.place = info.place;
@@ -465,7 +497,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     let thunder = null;
     if (strike && strike.count !== state.strikeCount) {
       state.strikeCount = strike.count;
-      const distance = Math.hypot(strike.at[0] - listener.x, strike.at[1] - listener.z);
+      const distance = Math.hypot(strike.at[0] - listener.circle.x, strike.at[1] - listener.circle.z);
       thunder = { type: 'thunder', t: world.time ?? 0, x: strike.at[0], y: listener.y + 60, z: strike.at[1], distance };
     }
     state.clock += dt;
@@ -505,7 +537,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       ctx.listener.setOrientation(...listener.forward, ...listener.up);
     }
     // The events of this tick, the voices among them rationed into cries (cries.js): gathered, limited, ranked against the playing voices, played.
-    const voiced = state.cries.tick(events, world.fighters ?? [], listener, now);
+    // (Which cries are near enough is the circle's question: round its centre.)
+    const voiced = state.cries.tick(events, world.fighters ?? [], listener.circle, now);
     // (A cry let through is given with the face as well, for as long as it sounds: faceexpr.js.)
     for (const event of voiced) if (event.cry) noteCry(world, event);
     const candidates = soundCandidates(voiced, listener);
@@ -547,11 +580,13 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     breathe(info, now);
     whizz(world, now);
     state.flame.update(world, now, { ctx, samples: state.samples, out: state.buses.effects.dry, listener });
-    // The room: probed a few times a second (or the bench's place), eased.
+    // The room: probed a few times a second (or the bench's place), eased. Probed round the circle's centre, the head or the focus
+    // watched: the room the fight is in (a camera pulled back may be in a wall or over the roof).
     state.probeClock -= dt;
     if (state.probeClock <= 0) {
       state.probeClock = 1 / RATES.probe;
-      const target = state.bench.room ?? (state.terrain || state.roomTest ? roomFromProbe(probeRays(state.terrain, state.roomTest, [listener.x, listener.y, listener.z], state.probeHits)) : OPEN_ROOM);
+      const centre = listener.circle;
+      const target = state.bench.room ?? (state.terrain || state.roomTest ? roomFromProbe(probeRays(state.terrain, state.roomTest, [centre.x, centre.y, centre.z], state.probeHits)) : OPEN_ROOM);
       state.roomTarget = target;
     }
     if (state.roomTarget) {
@@ -559,7 +594,13 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       state.reverb.set(state.room, now);
     }
     // The far field: one pass over the fighters (or the bench's counts).
-    state.farField.update(state.bench.far ?? countSectors(world.fighters, listener, sectors), now);
+    const far = state.bench.far ?? countSectors(world.fighters, listener, sectors);
+    state.farField.update(far, now);
+    // (Each sector's din sent to the tail by its nearest man's distance: a far roar is mostly the wash.)
+    state.farField.beds.forEach((bed, sector) => {
+      const chain = state.farPanners.find((each) => each.input === bed.panner);
+      chain?.tail.gain.setTargetAtTime(openAirSend(state.room, Math.max(EAR.radius, far.nearest?.[sector] ?? Infinity)), now, 0.5);
+    });
     placeFarPanners();
     // The ambience and the music, a few times a second.
     state.ambienceClock -= dt;
@@ -567,7 +608,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       const step = 1 / RATES.ambience;
       state.ambienceClock = step;
       // (The beds duck under a loud fight as the music does.)
-      const scene = { ...info.ambience, room: state.room, ear: [listener.x, listener.y, listener.z], excitement: state.excitement, duck: Math.max(0, (state.loud - 78) / 20), ...state.bench.ambience };
+      const scene = { ...info.ambience, room: state.room, ear: [listener.circle.x, listener.circle.y, listener.circle.z], excitement: state.excitement, duck: Math.max(0, (state.loud - 78) / 20), ...state.bench.ambience };
       state.ambience.update(ambienceTargets(scene), scene, now, step);
       charges(world, now);
     }
@@ -610,8 +651,10 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
         const seen = earDirection(listener, side.at[0], listener.y, side.at[1]);
         bed.chain.azimuth = seen.azimuth;
         if (bed.chain.panner.pan) bed.chain.panner.pan.value = Math.sin(seen.azimuth);
+        bed.chain.tail.gain.setTargetAtTime(openAirSend(state.room, seen.distance), now, CHARGE.ease / 3);
       }
-      const level = side.charging && Number.isFinite(side.level) ? gainOfLevel(side.level) : 0;
+      // (Watching, with the makeup: chargeOf's level is by the distance from the listener, the camera.)
+      const level = side.charging && Number.isFinite(side.level) ? gainOfLevel(side.level) * listener.makeup : 0;
       bed.gain.gain.setTargetAtTime(level, now, CHARGE.ease / 3);
       // Over (the lines met, the men stopped): faded, then taken down.
       if (!level) {
@@ -628,6 +671,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     bed.gain.disconnect();
     bed.chain.input.disconnect();
     bed.chain.panner.disconnect();
+    bed.chain.tail.disconnect();
     state.farPanners = (state.farPanners ?? []).filter((chain) => chain !== bed.chain);
     state.charge.beds.delete(corner);
   }
@@ -671,7 +715,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     for (const fighter of world.fighters) {
       if (fighter === player || fighter.dormant || fighter.state === 'out') continue;
       const head = P.head * 3;
-      const d = Math.hypot(fighter.x[head] - listener.x, fighter.x[head + 1] - listener.y, fighter.x[head + 2] - listener.z);
+      // (The few near the circle's centre: the head, or the focus watched.)
+      const d = circleDistance(listener, fighter.x[head], fighter.x[head + 1], fighter.x[head + 2]);
       if (d < BREATH.near) others.push({ fighter, d });
     }
     others.sort((a, b) => a.d - b.d);
@@ -693,7 +738,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       const at = [fighter.x[head], fighter.x[head + 1], fighter.x[head + 2]];
       // His own mouth is a hand from his ears: the nearest a breath is heard from.
       const d = Math.max(0.3, Math.hypot(at[0] - listener.x, at[1] - listener.y, at[2] - listener.z));
-      const atEar = breath.level + 20 * Math.log10(Math.max(EAR.floor, 1 / d));
+      // (Nearer than 1 m his own breath is louder still: not capped at the level at 1 m as other sounds are.)
+      const atEar = breath.level + 20 * Math.log10(Math.max(EAR.floor, listener.makeup / d));
       const voice = placeVoice(at, 'voices', { atEar, priority: fighter === player ? 0 : -Infinity });
       if (!voice) continue;
       const own = voiceOfFighter(fighter);
@@ -714,7 +760,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     const seen = earDirection(listener, call.at[0], call.at[1], call.at[2]);
     // Its level at the ear, a wall between taken off it (placeVoice dulls it the same): drowned in the din, it is not played.
     const walled = blocked(call.at);
-    const atEar = levelAtEar(FIRE_CALL.level + call.db, seen.distance) - (walled ? EAR.blockedLoss : 0);
+    const atEar = levelHeard(listener, FIRE_CALL.level + call.db, seen.distance, circleDistance(listener, ...call.at)) - (walled ? EAR.blockedLoss : 0);
     const standing = fireCallStanding(info.world, call, info.player);
     const masked = fireCallMasked(atEar, state.dinBefore, standing);
     // Its rank for a voice (FIRE_CALL.priority): the level and its bonuses; would it have had one by its level alone (for tools).
@@ -753,7 +799,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       state.whizzed.add(arrow);
       const params = whizzParams(speed, closest);
       const at = [listener.x + cx, listener.y + cy, listener.z + cz];
-      const atEar = params.level + 20 * Math.log10(distanceGain(closest));
+      const atEar = levelHeard(listener, params.level, closest);
       const voice = placeVoice(at, 'effects', { atEar });
       if (voice) voice.chain.ends = playWhizz(voice, voice.out, params, now + t - params.seconds * 0.5 + 0.01, gainOfLevel(atEar));
     }
@@ -881,9 +927,10 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
 
   /**
    * Play an event as the bench asks: `event` (its type and fields) at `at` ([x, y, z], round a listener at the origin facing -z), now.
+   * `floored`: false to hear it by the plain inverse distance (the distance model alone, without the circle's floor: a measurement).
    * Returns { params, atEar, distance } (what was played), or null without a context.
    */
-  function playEventAt(event, at) {
+  function playEventAt(event, at, { floored = true } = {}) {
     if (!state.ctx) return null;
     const family = SOUND_FAMILIES[event.type];
     if (!family) return null;
@@ -891,7 +938,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     const direction = earDirection(listener, at[0], at[1], at[2]);
     const params = family.params(full);
     const distance = event.type === 'thunder' ? Math.max(direction.distance, event.distance ?? 2000) : direction.distance;
-    const atEar = params.level + 20 * Math.log10(distanceGain(distance, isMapWide(full)));
+    const atEar = params.level + 20 * Math.log10(heardGain(distance, listener.makeup, floored && !(isMapWide(full) && distance > EAR.radius)));
     playCandidate({ event: full, family, params, distance, azimuth: direction.azimuth, elevation: direction.elevation, atEar, mapWide: true });
     return { params, atEar, distance, azimuth: direction.azimuth };
   }
@@ -901,7 +948,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     if (!state.ctx) return null;
     const breath = breathParams(exertion, size);
     const d = Math.max(0.3, Math.hypot(at[0] - listener.x, at[1] - listener.y, at[2] - listener.z));
-    const atEar = breath.level + 20 * Math.log10(distanceGain(d));
+    const atEar = levelHeard(listener, breath.level, d);
     const voice = placeVoice(at, 'voices', { atEar: 200 });
     if (voice) playBreath(voice, voice.out, breath, state.ctx.currentTime + 0.01, gainOfLevel(atEar), inhale);
     return breath;
@@ -982,7 +1029,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
         if (!state.ctx) return null;
         const closest = Math.hypot(at[0] - listener.x, at[1] - listener.y, at[2] - listener.z);
         const params = whizzParams(speed, closest);
-        const atEar = params.level + 20 * Math.log10(distanceGain(closest));
+        const atEar = levelHeard(listener, params.level, closest);
         const voice = placeVoice(at, 'effects', { atEar: 200 });
         if (voice) voice.chain.ends = playWhizz(voice, voice.out, params, state.ctx.currentTime + 0.01, gainOfLevel(atEar));
         return params;

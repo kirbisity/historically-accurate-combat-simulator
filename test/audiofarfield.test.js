@@ -61,5 +61,6 @@ test('a real battle: every man past 20 m counted once, the energy summed as inco
   countSectors([man(50, 0), man(50, 0)], listener, two);
   const s = one.men.findIndex((count) => count === 1);
   assert.ok(Math.abs(sectorLevels(two, s).shout - sectorLevels(one, s).shout - 10 * Math.log10(2)) < 1e-9);
-  assert.ok(Math.abs(sectorLevels(one, s).shout - (FAR_FIELD.shoutIdle - 20 * Math.log10(50))) < 1e-9);
+  // (By the distance in three dimensions: his hips on the ground, the ear at a man's height.)
+  assert.ok(Math.abs(sectorLevels(one, s).shout - (FAR_FIELD.shoutIdle - 20 * Math.log10(Math.hypot(50, 1.7)))) < 1e-9);
 });
