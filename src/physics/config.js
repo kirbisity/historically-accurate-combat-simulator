@@ -462,6 +462,18 @@ export const WORLD = {
       mohi: { air: 8, humidity: 0.8 },
       ainJalut: { air: 29, humidity: 0.55 },
       tumu: { air: 27, humidity: 0.45 },
+      // The Horns of Hattin, Lower Galilee, 4 July 1187: Tiberias below has July days of ~37 °C; on the plateau ~300 m up,
+      // ~34 °C by the late morning, and dry (~35%) under the east wind; the Muslims fired the scrub upwind of the Franks.
+      hattin: { air: 34, humidity: 0.35 },
+      // Mi-Voie, between Josselin and Ploërmel, Brittany, 26 March 1351: Rennes's March mean ~8 °C, its afternoons ~12; damp.
+      josselin: { air: 11, humidity: 0.75 },
+      // Japan's battles (scenarios.js), each the nearest station's normals (JMA 1991-2020) less ~1 °C for the Little Ice Age
+      // before the 1850s. Nagashino, Mikawa, 29 June 1575: the rainy season, Nagoya's late June ~24 °C, humidity ~80%.
+      nagashino: { air: 23, humidity: 0.8 },
+      // Edo, 30 January 1703, before dawn, snow lying: Tokyo's January nights ~1 °C, the coldest decades of the period colder.
+      edo1703: { air: -2, humidity: 0.7 },
+      // Kagoshima, 24 September 1877, at dawn: its September nights ~23 °C, humid.
+      kagoshima1877: { air: 23, humidity: 0.8 },
     },
   },
   // The share of that he still gets in the middle of a blow of his own: he does not stop breathing to swing (at 0, as it was,

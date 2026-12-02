@@ -464,6 +464,7 @@
     ],
     "world": [
      "verdict",
+     "verdictPending",
      "collapseSince",
      "generals",
      "commanders",

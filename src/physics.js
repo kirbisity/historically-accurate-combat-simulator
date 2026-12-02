@@ -375,6 +375,9 @@ function shieldMakeFor(kind, inputs) {
 function weaponMakeFor(kind, inputs) {
   const makes = WEAPONS[kind]?.makes;
   if (!makes || !inputs) return null;
+  // (A kit's own make first, as a shield's: shieldMakeFor; then his people's.)
+  const kit = inputs.outfit?.kind;
+  if (kit && makes[kit]) return kit;
   const faction = factionOf(inputs);
   return makes[faction] ? faction : null;
 }
@@ -1060,7 +1063,7 @@ function uncovered(gear, part) {
   const under = gear.under;
   const zone = part === 'trunk' ? 'torso' : part;
   const bare = { ...gear.protection, blunt: 0, cut: 0, pierce: 0, deflects: false, bites: undefined, regions: undefined };
-  return under?.covers?.includes(zone) ? { ...bare, ...under.guard } : bare;
+  return under?.covers?.includes(zone) ? { ...bare, ...(under.regions?.[zone] ?? under.guard) } : bare;
 }
 
 /** What covers each place on him (coverage.js), read once from his kit's armour as drawn; null where it is not known (a kit drawn otherwise). */

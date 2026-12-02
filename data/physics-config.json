@@ -418,6 +418,26 @@
      "ulsan": {
       "air": 1,
       "humidity": 0.5
+     },
+     "hattin": {
+      "air": 34,
+      "humidity": 0.35
+     },
+     "josselin": {
+      "air": 11,
+      "humidity": 0.75
+     },
+     "nagashino": {
+      "air": 23,
+      "humidity": 0.8
+     },
+     "edo1703": {
+      "air": -2,
+      "humidity": 0.7
+     },
+     "kagoshima1877": {
+      "air": 23,
+      "humidity": 0.8
      }
     }
    },
@@ -848,6 +868,7 @@
     "fromHead": 3,
     "restitution": 0.2,
     "contactSeconds": 0.05,
+    "boneMass": 2.3,
     "rotation": 1,
     "cooldown": 0.6,
     "hard": 0.5,
@@ -1245,6 +1266,7 @@
     "fractureSpeed": 9.5
    },
    "injury": {
+    "ribBreath": 0.6,
     "trunkFatal": 2.5,
     "headFatal": 2.2,
     "limbBreak": 1.8,
@@ -1588,12 +1610,22 @@
      "share": 0.5,
      "shaft": 1000
     },
+    "setPoint": {
+     "aim": 1.3,
+     "into": 0.6,
+     "out": 0.5,
+     "turn": 0.25,
+     "jab": 0.5,
+     "recoil": 0.2,
+     "hold": 0.25
+    },
     "crash": {
      "fall": 8.5,
      "lateral": 1.5,
      "shockSeconds": 0.2,
      "shoveDecay": 3,
-     "alliedFrom": 5
+     "alliedFrom": 5,
+     "shrug": 0.3
     },
     "avoid": {
      "ahead": 1.5,
@@ -1612,13 +1644,19 @@
      "long": 1.2,
      "facing": 1,
      "dense": 1.5,
-     "every": 0.25
+     "every": 0.25,
+     "braced": 2
     },
     "stamina": {
      "gallopSeconds": 60,
      "restSeconds": 90,
      "slows": 0.3,
      "easy": 0.5
+    },
+    "gunfire": {
+     "near": 10,
+     "cannon": 3,
+     "seconds": 1.2
     },
     "turn": {
      "into": 0.3,

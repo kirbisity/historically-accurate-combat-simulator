@@ -120,6 +120,16 @@ export const PEOPLES = {
       // Sea raiders: short, thick men of the boats, heavy for their height (as mingSouth's).
       raider: { heightCm: -2, weightKg: 5, exercise: 0.12 },
       sohei: { heightCm: 3, weightKg: 7, exercise: 0.2, skill: 0.6 },
+      // The Edo period and the early Meiji (the shortest Japanese on record: Hiramoto's Edo series ~155-157 cm, the 1870s
+      // conscripts' ~157), so the people's own figure. Kira's household (1703: `retainer`), samurai of a great house in a
+      // century of peace, at the fencing hall now and then. The Akō rōnin (`ako`), who had trained for the night for a year
+      // and more, the swordsmen among them (Horibe Yasubei) the best of their day. Saigō's Satsuma men (1877: `satsuma`), the
+      // Jigen-ryū's one cut practised a thousand times a morning, hardened by seven months' campaigning, thin at the end from
+      // the siege's short rice. The conscripts of 1873's law (`conscript`), farmers' sons drilled a year or two to the line.
+      retainer: { exercise: -0.05, skill: 0.5 },
+      ako: { heightCm: 1, weightKg: 2, exercise: 0.22, skill: 0.7 },
+      satsuma: { heightCm: 1, weightKg: -2, exercise: 0.25, skill: 0.75 },
+      conscript: { weightKg: 1, exercise: 0.2, skill: 0.4 },
     },
   },
   // Castilian men of the early 1500s about 163-167 cm (Spanish skeletal series of the period, ~165), at a peasant's

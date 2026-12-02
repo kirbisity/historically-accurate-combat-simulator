@@ -814,6 +814,128 @@
     },
     "fighters": []
    },
+   "hattin": {
+    "title": "Hattin",
+    "place": "The Horns of Hattin, Galilee · 4 July 1187",
+    "blurb": {
+     "en": "The army of the kingdom of Jerusalem has marched a day and a night across the Galilee plateau in July with no water, and the scrub burns upwind of it. Its foot come up the last of the slope toward the springs of Hattin spent and parched, spears and crossbows round the knights of the Temple and their Grand Master. Saladin's horse ride round the hill and shoot: Turkman horse archers, camels of fresh arrows behind them, and his mamluks held back for the knights' charge.\nKing Guy was taken there with the True Cross. Jerusalem fell three months later.",
+     "zh": "七月，耶路撒冷王国的大军在加利利高原上走了一天一夜，滴水未得；上风处的灌木正烧着。步兵拖着干渴疲惫的身子爬上最后一段坡，往哈丁泉走，长矛手和弩手护着圣殿骑士和他们的大团长。萨拉丁的骑兵绕着山头放箭：突厥骑射手身后有骆驼驮着新箭，他的马穆鲁克按兵不动，专等骑士冲锋。\n居伊国王在这里连同真十字架一起被俘。三个月后，耶路撒冷陷落。"
+    },
+    "scene": "carrhae",
+    "climate": "hattin",
+    "arena": {
+     "halfX": 60,
+     "halfZ": 40
+    },
+    "spread": 1,
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.42,
+     "distance": 40,
+     "maxDistance": 60
+    },
+    "roster": {
+     "en": "Seven Templar knights on horse and twenty-three foot: fifteen spears, eight crossbows · Saladin, twenty-six horse archers and nine mamluks",
+     "zh": "圣殿骑士七骑、步兵二十三人：长矛十五、弩八 · 萨拉丁、骑射手二十六、马穆鲁克九骑"
+    },
+    "formation": {
+     "red": {
+      "front": 14,
+      "spacing": 0.9,
+      "rowSpacing": 1,
+      "perRow": 8,
+      "loose": 0.1,
+      "drill": {
+       "advance": false
+      },
+      "marched": {
+       "metres": 5000,
+       "pace": 0.6
+      },
+      "wings": {
+       "back": 0,
+       "by": 90
+      }
+     },
+     "blue": {
+      "front": 34,
+      "spacing": 5,
+      "rowSpacing": 6,
+      "perRow": 9,
+      "loose": 0.9,
+      "train": {
+       "back": 3
+      },
+      "wings": {
+       "styles": [
+        "kilijShield",
+        "maceShield"
+       ],
+       "back": 2,
+       "by": 120
+      }
+     }
+    },
+    "armies": {
+     "red": [
+      "crusaders1187"
+     ],
+     "blue": [
+      "ayyubids1187"
+     ]
+    },
+    "fighters": []
+   },
+   "thirty": {
+    "title": "The Combat of the Thirty",
+    "place": "The oak of Mi-Voie, between Josselin and Ploërmel, Brittany · 26 March 1351",
+    "blurb": {
+     "en": "Jean de Beaumanoir, captain of Josselin, has challenged Robert Bemborough, captain of Ploërmel, over his men's plundering of the country: thirty a side, at the oak halfway between their castles, on foot in harness, before a crowd that has come to watch. Bemborough's thirty are English, a few Germans and Bretons of the other party. Swords, hammers and axes, lances cut down for the foot. There are no archers and no horse: only armoured men, and how hard it is to kill one.\nThe day was remembered as the finest feat of arms of the age.",
+     "zh": "若瑟兰城的守将让·德·博马努瓦，为对方部下劫掠乡里，向普洛埃梅勒的守将罗伯特·本伯勒下了战书：每边三十人，在两座城堡中间的那棵橡树下，徒步披甲，当着赶来观看的人群一决高下。本伯勒的三十人里有英格兰人，也有几个德意志人和另一派的布列塔尼人。刀剑、战锤、斧头，骑枪截短了步战用。没有弓手，没有马：只有披甲的人，和杀死一个披甲的人有多难。\n这一天被后人传为那个时代最壮丽的武功。"
+    },
+    "scene": "field",
+    "climate": "josselin",
+    "arena": {
+     "halfX": 16,
+     "halfZ": 9,
+     "camps": false
+    },
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.38,
+     "distance": 15,
+     "maxDistance": 20
+    },
+    "roster": {
+     "en": "Thirty Bretons under Beaumanoir · thirty of Bemborough's English, Germans and Bretons: men-at-arms on foot",
+     "zh": "博马努瓦麾下布列塔尼人三十 · 本伯勒麾下英格兰、德意志与布列塔尼人三十：徒步重甲兵"
+    },
+    "formation": {
+     "red": {
+      "front": 5,
+      "spacing": 1,
+      "rowSpacing": 1.2,
+      "perRow": 10,
+      "loose": 0.12
+     },
+     "blue": {
+      "front": 5,
+      "spacing": 1,
+      "rowSpacing": 1.2,
+      "perRow": 10,
+      "loose": 0.12
+     }
+    },
+    "armies": {
+     "red": [
+      "bretons1351"
+     ],
+     "blue": [
+      "bemborough1351"
+     ]
+    },
+    "fighters": []
+   },
    "agincourt": {
     "title": "Agincourt",
     "place": "Agincourt, Artois · 25 October 1415",
@@ -1593,6 +1715,126 @@
     },
     "fighters": []
    },
+   "nagashino": {
+    "title": "Nagashino",
+    "place": "Shitaragahara, Mikawa · 29 June 1575",
+    "blurb": {
+     "en": "Takeda Katsuyori's army comes across the Rengo stream at the allies' line: the mounted samurai first, in red lacquer, then the foot. Oda Nobunaga and Tokugawa Ieyasu wait behind a fence of posts and rails on the rise beyond it, open only here and there, eighteen teppō at the fence holding their fire and the spears behind. Forty-eight of the allies against twenty-two of the Takeda, six of them on horse.\nThe Takeda horse had been the finest in Japan. Most of its captains died at the fence that day.",
+     "zh": "武田胜赖的军队渡过连吾川，扑向联军的阵线：红漆铠甲的骑马武士在前，步卒在后。织田信长与德川家康守在对岸坡上的一道马防栅后面，栅栏只在几处留着缺口；十八挺铁炮伏在栅前，按住不放，长枪排在后头。联军四十八人，对武田二十二人，其中骑马者六人。\n武田的骑兵曾是日本最好的骑兵。那一天，它的大将多半死在了栅栏前。"
+    },
+    "scene": "sengoku",
+    "weather": {
+     "fog": [
+      14,
+      110
+     ],
+     "sky": 0.7,
+     "pale": 0.55,
+     "sun": 0.8
+    },
+    "climate": "nagashino",
+    "arena": {
+     "halfX": 34,
+     "halfZ": 12,
+     "works": {
+      "walls": [
+       {
+        "points": [
+         [
+          7.4,
+          -13
+         ],
+         [
+          7.4,
+          13
+         ]
+        ],
+        "height": 1.5,
+        "kind": "palisade",
+        "gaps": [
+         [
+          3.5,
+          5.5
+         ],
+         [
+          10.5,
+          12.5
+         ],
+         [
+          17.5,
+          19.5
+         ]
+        ]
+       }
+      ],
+      "soft": [
+       {
+        "x": [
+         -1.5,
+         1.5
+        ],
+        "depth": 0.12,
+        "firm": 0.2,
+        "viscosity": 1,
+        "footing": 0.65,
+        "surface": "water",
+        "edge": 0.5,
+        "water": 0.25,
+        "z": [
+         -13,
+         13
+        ]
+       }
+      ]
+     },
+     "camps": false
+    },
+    "spread": 1,
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.42,
+     "distance": 24,
+     "maxDistance": 32
+    },
+    "roster": {
+     "en": "Twenty-two Takeda (six mounted samurai) · forty-eight of Oda and Tokugawa behind the fence: eighteen teppō, eighteen spears, twelve samurai",
+     "zh": "武田二十二人（骑马武士六人） · 织田、德川四十八人守在栅后：铁炮十八、长枪十八、武士十二"
+    },
+    "formation": {
+     "red": {
+      "front": 18,
+      "spacing": 1.3,
+      "rowSpacing": 1.6,
+      "perRow": 8,
+      "loose": 0.3,
+      "wings": {
+       "by": 3,
+       "release": 40
+      }
+     },
+     "blue": {
+      "front": 9,
+      "spacing": 1.1,
+      "rowSpacing": 1.4,
+      "shootersFront": 2.5,
+      "perRow": 16,
+      "loose": 0.1,
+      "drill": {
+       "advance": false,
+       "holdFire": true
+      }
+     }
+    },
+    "armies": {
+     "red": [
+      "takeda"
+     ],
+     "blue": [
+      "oda"
+     ]
+    },
+    "fighters": []
+   },
    "pyongyang": {
     "title": "Pyongyang",
     "place": "Pyongyang, Joseon · 8 February 1593",
@@ -1690,6 +1932,624 @@
      ],
      "blue": [
       "west"
+     ]
+    },
+    "fighters": []
+   },
+   "byeokjegwan": {
+    "title": "Byeokjegwan",
+    "place": "Byeokjegwan, north of Hanseong · 27 February 1593",
+    "blurb": {
+     "en": "Li Rusong has ridden ahead of his army toward Hanseong with his Liaodong horse, and in the valley below the post station the Japanese are waiting for him: Tachibana Muneshige's men on the road ahead, Kobayakawa Takakage's coming down both hillsides. The valley floor is paddy, thawing to mud under the hooves. Twelve of the Ming horsemen, most of them off their horses in the mud, against fifty Japanese.\nYang Yuan's horse came up and got Li out. The Ming went back north, and the war turned to talk.",
+     "zh": "李如松撇下大军，带着辽东骑兵直奔汉城，在碧蹄馆驿下的山谷里撞上了等着他的日军：立花宗茂的人堵在前头的大路上，小早川隆景的人从两边山坡压下来。谷底是水田，正在化冻，马蹄一踩就是泥。明军骑兵十二人，多半陷在泥里下了马，对日军五十人。\n杨元的骑兵赶到，把李如松救了出去。明军退回北边，这场仗从此转到了谈判桌上。"
+    },
+    "scene": "sarhu",
+    "weather": {
+     "fog": [
+      10,
+      90
+     ],
+     "sky": 0.65,
+     "pale": 0.6,
+     "sun": 0.75
+    },
+    "climate": "byeokjegwan",
+    "arena": {
+     "halfX": 24,
+     "halfZ": 14,
+     "works": {
+      "soft": [
+       {
+        "x": [
+         -18,
+         18
+        ],
+        "z": [
+         -6,
+         6
+        ],
+        "depth": 0.12,
+        "firm": 0.15,
+        "viscosity": 2,
+        "footing": 0.7,
+        "surface": "mud",
+        "edge": 0.6,
+        "water": 0.02
+       }
+      ]
+     }
+    },
+    "spread": 1,
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.42,
+     "distance": 22,
+     "maxDistance": 30
+    },
+    "roster": {
+     "en": "Twelve of Li Rusong's horsemen, five still mounted · fifty Japanese: eighteen in the van on the road, sixteen on each hillside",
+     "zh": "李如松的骑兵十二人，五人仍在马上 · 日军五十人：大路上前锋十八人，两侧山坡各十六人"
+    },
+    "formation": {
+     "red": {
+      "front": 9,
+      "spacing": 2.6,
+      "rowSpacing": 3.2,
+      "perRow": 5,
+      "loose": 0.2
+     },
+     "blue": {
+      "front": 9,
+      "layout": [
+       [
+        0,
+        -4.55
+       ],
+       [
+        0,
+        -3.25
+       ],
+       [
+        0,
+        -1.9500000000000002
+       ],
+       [
+        0,
+        -0.65
+       ],
+       [
+        0,
+        0.65
+       ],
+       [
+        0,
+        1.9500000000000002
+       ],
+       [
+        0,
+        3.25
+       ],
+       [
+        0,
+        4.55
+       ],
+       [
+        1.6,
+        -4.55
+       ],
+       [
+        1.6,
+        -3.25
+       ],
+       [
+        1.6,
+        -1.9500000000000002
+       ],
+       [
+        1.6,
+        -0.65
+       ],
+       [
+        1.6,
+        0.65
+       ],
+       [
+        1.6,
+        1.9500000000000002
+       ],
+       [
+        1.6,
+        3.25
+       ],
+       [
+        1.6,
+        4.55
+       ],
+       [
+        3.2,
+        -0.65
+       ],
+       [
+        3.2,
+        0.65
+       ],
+       [
+        -10,
+        5.95
+       ],
+       [
+        -10,
+        7.25
+       ],
+       [
+        -10,
+        8.55
+       ],
+       [
+        -10,
+        9.85
+       ],
+       [
+        -10,
+        11.15
+       ],
+       [
+        -10,
+        12.45
+       ],
+       [
+        -10,
+        13.75
+       ],
+       [
+        -10,
+        15.05
+       ],
+       [
+        -8.6,
+        5.95
+       ],
+       [
+        -8.6,
+        7.25
+       ],
+       [
+        -8.6,
+        8.55
+       ],
+       [
+        -8.6,
+        9.85
+       ],
+       [
+        -8.6,
+        11.15
+       ],
+       [
+        -8.6,
+        12.45
+       ],
+       [
+        -8.6,
+        13.75
+       ],
+       [
+        -8.6,
+        15.05
+       ],
+       [
+        -10,
+        -15.05
+       ],
+       [
+        -10,
+        -13.75
+       ],
+       [
+        -10,
+        -12.45
+       ],
+       [
+        -10,
+        -11.15
+       ],
+       [
+        -10,
+        -9.85
+       ],
+       [
+        -10,
+        -8.55
+       ],
+       [
+        -10,
+        -7.25
+       ],
+       [
+        -10,
+        -5.95
+       ],
+       [
+        -8.6,
+        -15.05
+       ],
+       [
+        -8.6,
+        -13.75
+       ],
+       [
+        -8.6,
+        -12.45
+       ],
+       [
+        -8.6,
+        -11.15
+       ],
+       [
+        -8.6,
+        -9.85
+       ],
+       [
+        -8.6,
+        -8.55
+       ],
+       [
+        -8.6,
+        -7.25
+       ],
+       [
+        -8.6,
+        -5.95
+       ]
+      ],
+      "loose": 0.25
+     }
+    },
+    "armies": {
+     "red": [
+      "ming"
+     ],
+     "blue": [
+      "west"
+     ]
+    },
+    "fighters": []
+   },
+   "ronin47": {
+    "title": "The Forty-seven Rōnin",
+    "place": "Kira's mansion, Honjo, Edo · 30 January 1703",
+    "blurb": {
+     "en": "Two years after their lord was made to cut himself open, his rōnin come over the walls of Kira Yoshinaka's mansion before dawn, in the snow: Ōishi Kuranosuke's men by the front gate, his son Chikara's by the back. They wear mail and iron hoods under their black coats. Kira's household wakes in the dark to the noise, in its nightclothes, and comes out with what it can find. Twenty-four rōnin against thirty of the household.\nNot one rōnin died that night. The shogunate praised their loyalty, and ordered them all to cut themselves open.",
+     "zh": "主公被迫切腹两年后，他的浪人们在雪夜黎明前翻进了吉良义央的宅邸：大石内藏助带人走正门，他的儿子主税带人走后门。他们黑色外衣下贴身穿着锁甲，头戴铁钵卷。吉良家的人在黑暗里被喊杀声惊醒，穿着睡衣，摸到什么就拿什么冲出来。浪人二十四人，对吉良家三十人。\n那一夜，没有一个浪人死去。幕府赞其忠义，随后命他们全数切腹。"
+    },
+    "scene": "sengoku",
+    "weather": {
+     "fog": [
+      6,
+      45
+     ],
+     "colour": 1317414,
+     "sky": 0.25,
+     "pale": 0.45,
+     "sun": 0.08,
+     "dim": 0.45
+    },
+    "climate": "edo1703",
+    "arena": {
+     "halfX": 18,
+     "halfZ": 10,
+     "camps": false
+    },
+    "spread": 1,
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.5,
+     "distance": 17,
+     "maxDistance": 22
+    },
+    "roster": {
+     "en": "Twenty-four rōnin in hidden mail, fourteen at the front gate and ten at the back · thirty of Kira's household, roused from sleep",
+     "zh": "暗着锁甲的浪人二十四人，正门十四、后门十 · 从睡梦中惊起的吉良家臣三十人"
+    },
+    "formation": {
+     "red": {
+      "front": 16,
+      "layout": [
+       [
+        0,
+        -2.4
+       ],
+       [
+        0,
+        -1.2
+       ],
+       [
+        0,
+        0
+       ],
+       [
+        0,
+        1.2
+       ],
+       [
+        0,
+        2.4
+       ],
+       [
+        1.4,
+        -2.4
+       ],
+       [
+        1.4,
+        -1.2
+       ],
+       [
+        1.4,
+        0
+       ],
+       [
+        1.4,
+        1.2
+       ],
+       [
+        1.4,
+        2.4
+       ],
+       [
+        2.8,
+        -1.7999999999999998
+       ],
+       [
+        2.8,
+        -0.6
+       ],
+       [
+        2.8,
+        0.6
+       ],
+       [
+        2.8,
+        1.7999999999999998
+       ],
+       [
+        -30,
+        -2.4
+       ],
+       [
+        -30,
+        -1.2
+       ],
+       [
+        -30,
+        0
+       ],
+       [
+        -30,
+        1.2
+       ],
+       [
+        -30,
+        2.4
+       ],
+       [
+        -28.6,
+        -2.4
+       ],
+       [
+        -28.6,
+        -1.2
+       ],
+       [
+        -28.6,
+        0
+       ],
+       [
+        -28.6,
+        1.2
+       ],
+       [
+        -28.6,
+        2.4
+       ]
+      ],
+      "loose": 0.15
+     },
+     "blue": {
+      "front": 2,
+      "layout": [
+       [
+        0,
+        -10.5
+       ],
+       [
+        0,
+        -7.5
+       ],
+       [
+        0,
+        -4.5
+       ],
+       [
+        0,
+        -1.5
+       ],
+       [
+        0,
+        1.5
+       ],
+       [
+        0,
+        4.5
+       ],
+       [
+        0,
+        7.5
+       ],
+       [
+        0,
+        10.5
+       ],
+       [
+        3,
+        -10.5
+       ],
+       [
+        3,
+        -7.5
+       ],
+       [
+        3,
+        -4.5
+       ],
+       [
+        3,
+        -1.5
+       ],
+       [
+        3,
+        1.5
+       ],
+       [
+        3,
+        4.5
+       ],
+       [
+        3,
+        7.5
+       ],
+       [
+        3,
+        10.5
+       ],
+       [
+        6,
+        -10.5
+       ],
+       [
+        6,
+        -7.5
+       ],
+       [
+        6,
+        -4.5
+       ],
+       [
+        6,
+        -1.5
+       ],
+       [
+        6,
+        1.5
+       ],
+       [
+        6,
+        4.5
+       ],
+       [
+        6,
+        7.5
+       ],
+       [
+        6,
+        10.5
+       ],
+       [
+        9,
+        -7.5
+       ],
+       [
+        9,
+        -4.5
+       ],
+       [
+        9,
+        -1.5
+       ],
+       [
+        9,
+        1.5
+       ],
+       [
+        9,
+        4.5
+       ],
+       [
+        9,
+        7.5
+       ]
+      ],
+      "loose": 0.9
+     }
+    },
+    "armies": {
+     "red": [
+      "ako"
+     ],
+     "blue": [
+      "kira"
+     ]
+    },
+    "fighters": []
+   },
+   "shiroyama": {
+    "title": "Shiroyama",
+    "place": "Shiroyama, Kagoshima · 24 September 1877",
+    "blurb": {
+     "en": "The last of Saigō Takamori's rebels hold the hill above Kagoshima. The night's bombardment is over and the Imperial Army is coming up: conscripts, farmers' sons in dark blue with breech-loading rifles, three ranks deep. The samurai have no cartridges left. Saigō leads eighteen of them down the hill with the sword against forty-eight.\nThe men who had stood beside Saigō ten years before made the conscript army to end the samurai. By seven in the morning it had.",
+     "zh": "西乡隆盛最后的叛军守在鹿儿岛城上的山上。一夜的炮击停了，政府军正爬上山来：征来的兵，农家子弟，深蓝军服，后膛步枪，列成三排。武士们的子弹早已打光。西乡率十八人持刀冲下山，迎着四十八人。\n十年前与西乡并肩的人，建起了这支征兵制的军队，为的是终结武士。到早上七点，它做到了。"
+    },
+    "scene": "sengoku",
+    "weather": {
+     "fog": [
+      12,
+      100
+     ],
+     "sky": 0.6,
+     "pale": 0.65,
+     "sun": 0.6
+    },
+    "climate": "kagoshima1877",
+    "arena": {
+     "halfX": 24,
+     "halfZ": 12,
+     "camps": false
+    },
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.42,
+     "distance": 20,
+     "maxDistance": 28
+    },
+    "roster": {
+     "en": "Eighteen of Saigō's samurai, sword and spear · forty-eight Imperial conscripts with the Snider rifle",
+     "zh": "西乡的武士十八人，持刀与枪 · 政府军征兵四十八人，持斯奈德步枪"
+    },
+    "formation": {
+     "red": {
+      "front": 14,
+      "spacing": 1.4,
+      "rowSpacing": 1.6,
+      "perRow": 9,
+      "loose": 0.35
+     },
+     "blue": {
+      "front": 6,
+      "spacing": 0.9,
+      "rowSpacing": 1,
+      "perRow": 16,
+      "loose": 0.06,
+      "drill": {
+       "advance": false,
+       "holdFire": true
+      }
+     }
+    },
+    "armies": {
+     "red": [
+      "satsuma"
+     ],
+     "blue": [
+      "imperial1877"
      ]
     },
     "fighters": []
@@ -2251,6 +3111,90 @@
     "armies": {
      "red": [
       "hospitallers"
+     ],
+     "blue": [
+      "ottomans"
+     ]
+    },
+    "fighters": []
+   },
+   "malta": {
+    "title": "Siege of Malta",
+    "place": "The breach at Senglea, Malta · 7 August 1565",
+    "blurb": {
+     "en": "Forty-three years after Rhodes, the Order of St John and the Sultan's army meet again. Mustafa Pasha's guns have opened the walls of Senglea, and the general assault goes up the rubble: azaps first, then the Janissaries and the heavy men. Behind the gap stand knights of the Order in plate, their sergeants, Spanish soldiers with arquebus and buckler, and Maltese militia with spears. The wall either side of the breach is still standing; the gap is all the Ottomans have to come through.\nThe Ottomans lost perhaps two in three of their army that summer. Malta held.",
+     "zh": "罗得岛之后四十三年，圣约翰骑士团与苏丹的大军再度交锋。穆斯塔法帕夏的炮轰开了森格莱阿的城墙，总攻顺着瓦砾往上涌：先是阿扎普，再是耶尼切里和重兵。缺口后面站着披板甲的骑士团骑士、他们的军士、拿火绳枪和圆盾的西班牙兵，还有执长矛的马耳他民兵。缺口两边的城墙还立着；奥斯曼人只能从这道缺口进来。\n那个夏天，奥斯曼大军折损了大约三分之二。马耳他守住了。"
+    },
+    "scene": "coastFort",
+    "arena": {
+     "halfX": 15,
+     "halfZ": 10,
+     "works": {
+      "walls": [
+       {
+        "points": [
+         [
+          -3.5,
+          3
+         ],
+         [
+          -3.5,
+          11
+         ]
+        ],
+        "height": 4.5,
+        "kind": "stone"
+       },
+       {
+        "points": [
+         [
+          -3.5,
+          -3
+         ],
+         [
+          -3.5,
+          -11
+         ]
+        ],
+        "height": 4.5,
+        "kind": "stone"
+       }
+      ]
+     }
+    },
+    "camera": {
+     "yaw": -0.5,
+     "pitch": 0.42,
+     "distance": 16,
+     "maxDistance": 20
+    },
+    "roster": {
+     "en": "Twenty-five at the breach: thirteen of the Order, seven Spanish soldiers, five Maltese · a wave of fifty Ottomans",
+     "zh": "缺口守军二十五人：骑士团十三、西班牙兵七、马耳他民兵五 · 奥斯曼军一波五十人"
+    },
+    "formation": {
+     "red": {
+      "front": 3,
+      "spacing": 1,
+      "rowSpacing": 1.2,
+      "perRow": 7,
+      "loose": 0.1,
+      "drill": {
+       "advance": false
+      }
+     },
+     "blue": {
+      "front": 8,
+      "spacing": 1.2,
+      "rowSpacing": 1.6,
+      "shootersFront": 4,
+      "perRow": 10,
+      "loose": 0.4
+     }
+    },
+    "armies": {
+     "red": [
+      "malta1565"
      ],
      "blue": [
       "ottomans"

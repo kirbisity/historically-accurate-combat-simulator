@@ -63,6 +63,11 @@ export const SCENE_MUSIC = {
   cerignola: 'medieval',
   sekigahara: 'japan',
   pyongyang: 'korea',
+  // Japan's other battles (scenarios.js): Japan's cue; Byeokjegwan, in Korea, the Korea cue as Pyongyang's.
+  nagashino: 'japan',
+  byeokjegwan: 'korea',
+  ronin47: 'japan',
+  shiroyama: 'japan',
   // No Andean cue: the nearest in the game, the Americas' (the Mexica's).
   cajamarca: 'aztec',
   zeelandia: 'china',
@@ -71,6 +76,9 @@ export const SCENE_MUSIC = {
   wokou: 'shinobi',
   qiJiguang: 'china',
   rhodes: 'ottoman',
+  malta: 'ottoman',
+  hattin: 'ottoman',
+  thirty: 'medieval',
   port: 'modern',
   pride: 'modern',
   subway: 'vespers',

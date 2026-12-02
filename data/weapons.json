@@ -346,7 +346,8 @@
     },
     "threat": 3.8,
     "art": "artSpear",
-    "grip": 0.5
+    "grip": 0.5,
+    "setsForHorse": true
    },
    "lance": {
     "saddleOnly": true,
@@ -456,7 +457,8 @@
     },
     "threat": 3.9,
     "art": "artSpear",
-    "grip": 0.5
+    "grip": 0.5,
+    "setsForHorse": true
    },
    "dangpa": {
     "art": "artSpear",
@@ -902,6 +904,40 @@
      "rainMisfire": 0.4,
      "reloadSeconds": 10,
      "ammo": 30
+    },
+    "makes": {
+     "imperialArmy": {
+      "label": "Snider-Enfield rifle",
+      "shot": {
+       "projectile": {
+        "kg": 0.031,
+        "velocity": 380,
+        "curve": "g1",
+        "bc": 0.2,
+        "calibre": 0.0147
+       },
+       "energy": 2238.2,
+       "lethal": {
+        "head": 1,
+        "torso": 1.35,
+        "limb": 0.45
+       },
+       "bleed": {
+        "head": 0.0024,
+        "torso": 0.0032,
+        "limb": 0.0016
+       },
+       "limbBreak": 0.75,
+       "impulse": 7.5,
+       "recoil": 12,
+       "spread": 0.004,
+       "movingSpread": 0.03,
+       "misfire": 0.01,
+       "rainMisfire": 0.03,
+       "reloadSeconds": 6,
+       "ammo": 60
+      }
+     }
     }
    },
    "pilum": {
@@ -2342,7 +2378,8 @@
      "zeta": 0.9
     },
     "threat": 4,
-    "grip": 0.45
+    "grip": 0.45,
+    "setsForHorse": true
    },
    "dagger": {
     "art": "artFleche",

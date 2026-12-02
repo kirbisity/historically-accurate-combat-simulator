@@ -78,6 +78,9 @@ export const ARMY_THEMES = {
     every: { banner: THEME_COLOURS.sashimono, crest: { mark: 'hollyhock', color: THEME_COLOURS.lacquer }, standard: THEME_COLOURS.fanGold } },
   ii: { label: "Ii's red", field: THEME_COLOURS.redLacquer, accent: THEME_COLOURS.fanGold, sign: THEME_COLOURS.redLacquer, lacquer: THEME_COLOURS.redLacquer, only: { mounted: true }, kinds: JAPANESE_KINDS,
     every: { banner: THEME_COLOURS.redLacquer, crest: { mark: 'none' }, standard: THEME_COLOURS.fanGold } },
+  // Nagashino: the Takeda's red, every man of it (Yamagata Masakage's akazonae was the army's terror).
+  takeda: { label: 'Takeda red', field: THEME_COLOURS.redLacquer, accent: THEME_COLOURS.fanGold, sign: THEME_COLOURS.redLacquer, lacquer: THEME_COLOURS.redLacquer, kinds: JAPANESE_KINDS,
+    every: { banner: THEME_COLOURS.redLacquer, crest: { mark: 'none' } } },
   west: { label: 'The West', field: THEME_COLOURS.westBlue, accent: THEME_COLOURS.lacingBlue, sign: THEME_COLOURS.westBlue, lace: THEME_COLOURS.lacingBlue, kinds: JAPANESE_KINDS,
     every: { banner: THEME_COLOURS.westBlue, crest: { mark: 'disc', color: THEME_COLOURS.sashimono } } },
   // ---- The Eight Banners ----
@@ -205,11 +208,18 @@ export const BATTLE_THEMES = {
   pyongyang: { red: ['mingRed'], blue: ['konishi'] },
   sarhu: { red: ['mingRed'], blue: ['banners'] },
   sekigahara: { red: ['ii', 'east'], blue: ['west'] },
+  nagashino: { red: ['takeda'], blue: ['east'] },
+  byeokjegwan: { red: ['mingRed'], blue: ['konishi'] },
   cajamarca: { red: ['spaniards'], blue: ['inca'] },
   zeelandia: { red: ['dutch'], blue: ['mingRed'] },
   nanjing: { red: ['mingRed'], blue: ['banners'] },
   // The Siege of Rhodes (1522) is the same Order and the same enemy as Malta (1565): the same colours.
   rhodes: { red: ['hospitallers'], blue: ['ottomans'] },
+  malta: { red: ['hospitallers'], blue: ['ottomans'] },
+  // Hattin: the Templars in the Order's own white and black (no theme over them), Saladin's Turkman horse in felt browns.
+  hattin: { red: [], blue: ['steppe'] },
+  // The Thirty: Beaumanoir's Bretons for Blois and France, Bemborough's company for Montfort and England.
+  thirty: { red: ['french'], blue: ['english'] },
   agincourt: { red: ['french'], blue: ['english'] },
   carrhae: { red: ['romans'], blue: ['parthians'] },
   catalaunian: { red: ['lateRomans', 'visigoths'], blue: ['huns', 'germans'] },
@@ -237,7 +247,7 @@ export const ARMY_DEFAULT = {
   ming: 'mingRed', koxinga: 'mingRed', coast: 'mingRed', banners: 'banners', east: 'east', west: 'west', spanish: 'spaniards', inca: 'inca',
   dutch: 'dutch', hospitallers: 'hospitallers', ottomans: 'ottomans', legion: 'romans', crassus: 'romans', parthians: 'parthians',
   lateRome: 'lateRomans', visigoths: 'visigoths', huns: 'huns', germans: 'germans', han: 'han', xiongnu: 'xiongnu', raiders: 'raiders',
-  france1415: 'french', england: 'english',
+  france1415: 'french', england: 'english', oda: 'east', takeda: 'takeda',
   mongols: 'steppe', oirats: 'steppe', hungary1241: 'hungary', mamluks: 'mamluks', ming1449: 'mingRed',
 };
 
