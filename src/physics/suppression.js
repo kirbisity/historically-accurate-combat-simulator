@@ -77,7 +77,7 @@ export const VOLLEY_SHOCK = {
 
 import { soundEvent } from '../audio/log.js';
 import { P } from '../body.js';
-import { closestBetween, hostile } from '../physics.js';
+import { closestBetween, hostile, reelBy } from '../physics.js';
 
 export const NEAR_MISS = {
   // Off (a tool's control run, tools/suppression.js): no man is noted near a missile's path, nothing is felt.
@@ -251,4 +251,61 @@ export function flinchPose(fighter, intent) {
   if (share <= 0) return;
   intent.dip += NEAR_MISS.pose.dip * share;
   intent.lean += NEAR_MISS.pose.lean * share;
+}
+
+// The hit: a missile that strikes him, whether it wounds or his armour or his shield stops it. The near miss's flinch at its
+// fullest, and the blow on top of it (one rule, an arrow, a bolt or a ball):
+// - The startle and the pain (`flinch`): the same flinch (Landis and Hunt's startle pattern; physics.js: no blow begun, no
+//   shot fired, no step forward at its start, his guard down), of up to `most` s, by the energy the missile put into him
+//   (`full` J in full, to the `power`): what went into his flesh, or what his armour took on its face and passed to the body
+//   behind it as a blunt blow (an arrow stopped by mail is still ~100 J on the ribs, a hammer's tap: a man in harness felt
+//   every arrow that did not go in, and bowed his head to them, as the French did walking into the arrows at Agincourt);
+//   of one his shield took or a hard face turned (glanced, bounced off), `spared` of it. × his steadiness, of which only
+//   `steadied` counts: a veteran's nerve holds the startle down, not the pain.
+// - The guard knocked out of line (`guard`): into his shield, or an arm he guards with, the missile's momentum moves that
+//   arm (its upper arm and forearm, and the shield or the weapon in that hand) by momentum ÷ mass; past `from` m/s he reels
+//   (physics.js reelBy: the deflect's jarred arm, his stroke gone and his guard with it), in full at `full` m/s. A war
+//   arrow (~3.6 N·s) into a shield on a 7 kg arm, ~0.5 m/s: a short reel; a crossbow's bolt or a musket's ball, more.
+// Nothing is per unit or per battle: a charge walking into the shooting is slowed and opened by as many hits as it takes, an
+// armoured man flinching less long (nothing gets in) than a bare one hit, but flinching (Nagashino's palisade, Agincourt's
+// stakes: the shooters and the men behind the works got the first blows, Turnbull, "Nagashino 1575", 2000; Curry, "Agincourt", 2005).
+export const MISSILE_HIT = {
+  on: true,
+  most: 1,
+  full: 400,
+  power: 0.5,
+  spared: 0.25,
+  steadied: 0.5,
+  guard: { from: 0.3, full: 1.5 },
+};
+
+/** The mass (kg) a missile into his `side` arm (or his shield, the left) has to move: the arm, and the shield or the weapon in that hand. */
+function guardMass(fighter, side) {
+  const segments = fighter.body.segments;
+  const arm = (segments[`${side}UpperArm`]?.mass ?? 2) + (segments[`${side}Forearm`]?.mass ?? 1.5);
+  const shield = side === 'l' && fighter.shield ? fighter.shield.spec?.mass ?? 0 : 0;
+  const weapon = fighter.weapon?.held && fighter.weapon.main === side ? fighter.weapon.spec?.mass ?? 0 : 0;
+  return arm + shield + weapon;
+}
+
+/**
+ * A missile struck him (MISSILE_HIT): `joules` the energy it put into him (or into the shield or the face that turned it,
+ * with `spared`), `momentum` (N·s) what it carried, `guard` the arm it struck him on that he guards with ('l', 'r'; the
+ * shield the left), `event` the hit's. His flinch, and his guard knocked out of line. Returns the flinch's seconds (0: none).
+ */
+export function feelHit(world, fighter, { joules = 0, momentum = 0, spared = false, guard = null, event = null } = {}) {
+  const spec = MISSILE_HIT;
+  if (!spec.on || fighter.state !== 'up' || fighter.body.gear.machine) return 0;
+  if (guard) {
+    const knock = momentum / guardMass(fighter, guard);
+    if (knock > spec.guard.from && event) reelBy(world, fighter, Math.min(1, (knock - spec.guard.from) / (spec.guard.full - spec.guard.from)), event);
+  }
+  const felt = Math.min(1, (Math.max(0, joules) * (spared ? spec.spared : 1)) / spec.full) ** spec.power;
+  const steady = Math.min(1, steadyUnderFire(world, fighter));
+  const seconds = spec.most * felt * (1 - spec.steadied + spec.steadied * steady);
+  if (seconds < NEAR_MISS.least || seconds <= (fighter.flinch ?? 0)) return 0;
+  fighter.flinch = seconds;
+  fighter.flinchFor = seconds;
+  event?.effects.push(`flinches (${seconds.toFixed(1)} s)`);
+  return seconds;
 }

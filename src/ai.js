@@ -938,6 +938,8 @@ function thinkEachMan(world, dt, playerIds) {
     if (fighter.dormant || fighter.corner === 'grey' || fighter.driven) continue;
     // A man lying in ambush waits where he is, unseen, for the signal (springAmbush).
     if (fighter.hidden) continue;
+    // Taken by surprise (WORLD.surprise): not yet awake to the fight, he stands where he was.
+    if (fighter.unawareUntil !== undefined && unaware(world, fighter)) continue;
     // Broken open by a big deflect (physics/deflect.js breakOpen): he decides nothing, no guard, no block, no stroke, until it passes.
     if (fighter.brokenOpen > 0) {
       fighter.guardHeld = false;
@@ -986,6 +988,16 @@ function thinkEachMan(world, dt, playerIds) {
     if (headcount) recountHead(fighter);
     fighter.aiOwed = 0;
   }
+}
+
+/**
+ * Whether a man of a side taken by surprise (physics.js createWorld `unawareUntil`, WORLD.surprise) is still unaware: till his
+ * moment, unless struck (any part hit since the start) or an enemy on his feet comes within `near` m. Once awake, for good.
+ */
+function unaware(world, fighter) {
+  const roused = world.time >= fighter.unawareUntil || fighter.hitAt.some((at) => at >= 0) || fighter.underFireAt !== undefined || world.fighters.some((other) => hostile(other, fighter) && other.state === 'up' && Math.hypot(other.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], other.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]) < WORLD.surprise.near);
+  if (roused) fighter.unawareUntil = undefined;
+  return !roused;
 }
 
 /**
@@ -4603,7 +4615,7 @@ function decide(world, fighter, dt) {
   if (incoming && fighter.seenPunch !== incoming) {
     fighter.seenPunch = incoming;
     const skill = fighter.body.inputs.exercise;
-    fighter.reactAt = AI.reactionSeconds - AI.reactionTrained * skill + (random() - 0.5) * 2 * AI.reactionJitter + (style.reactionSlow ?? 0) + WORLD.daze.reaction * dazedShare(fighter) + (incoming.spec.art ? AI.art.readLate : 0);
+    fighter.reactAt = AI.reactionSeconds - AI.reactionTrained * skill + (random() - 0.5) * 2 * AI.reactionJitter + (style.reactionSlow ?? 0) + WORLD.daze.reaction * dazedShare(fighter) + WORLD.worn.reaction * (fighter.worn ?? 0) + (incoming.spec.art ? AI.art.readLate : 0);
     fighter.reacted = false;
   }
   // Seen from when it starts to move, loading included; not while committed.

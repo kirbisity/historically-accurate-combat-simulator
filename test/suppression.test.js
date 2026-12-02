@@ -3,9 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normaliseInputs, P, PRESETS } from '../src/body.js';
 import { advance, createWorld, placeFighter, throwPunch } from '../src/physics.js';
-import { feelNearMiss, feelPasses, flinchShare, NEAR_MISS, passFalloff, passWeight, steadyUnderFire, VOLLEY_SHOCK, volleyShockLevel, volleyShockShare } from '../src/physics/suppression.js';
+import { feelHit, feelNearMiss, feelPasses, flinchShare, MISSILE_HIT, NEAR_MISS, passFalloff, passWeight, steadyUnderFire, VOLLEY_SHOCK, volleyShockLevel, volleyShockShare } from '../src/physics/suppression.js';
 import { thinkAll, volleyFear } from '../src/ai.js';
-import { firstHit } from '../src/physics/ranged.js';
+import { arrowHit, firstHit } from '../src/physics/ranged.js';
+import { ARROW, ARROW_MOMENTUM } from '../src/weapons.js';
+import { WORLD } from '../src/physics/config.js';
 import { beatOf, createHitFeel } from '../src/hitfeel.js';
 import { FLINTLOCK, GUN, MATCHLOCK } from '../src/weapons.js';
 
@@ -177,4 +179,53 @@ test('volley shock: a comrade hit by a missile beside him shakes him, one far of
   assert.ok(volleyShockLevel(world, near) > 0.5 * VOLLEY_SHOCK.hit * (1 - (Math.hypot(3, 1) - VOLLEY_SHOCK.near) / (VOLLEY_SHOCK.within - VOLLEY_SHOCK.near)), `beside: ${volleyShockLevel(world, near)}`);
   assert.equal(volleyShockLevel(far, far.fighters[2]), 0);
   assert.equal(volleyShockLevel(world, target), 0, 'not the man hit himself');
+});
+
+test('the hit: a missile that strikes him makes him flinch by the energy it put in, a ball longer than an arrow, one turned off his shield or a hard face less; into his shield or a guarding arm, his guard reels out of line', () => {
+  const world = field();
+  const [, target, other] = world.fighters;
+  const event = () => ({ effects: [] });
+  const arrow = feelHit(world, target, { joules: ARROW.joules, momentum: ARROW_MOMENTUM, event: event() });
+  target.flinch = 0;
+  const ball = feelHit(world, target, { joules: MATCHLOCK.energy, momentum: MATCHLOCK.impulse, event: event() });
+  target.flinch = 0;
+  const spared = feelHit(world, target, { joules: ARROW.joules, momentum: ARROW_MOMENTUM, spared: true, event: event() });
+  assert.ok(arrow > NEAR_MISS.least && ball > arrow && ball <= MISSILE_HIT.most && spared < arrow, `${arrow} ${ball} ${spared}`);
+  // His guarding arm: a ball's momentum jars it out of line (a reel: his stroke gone, his guard down as a stagger's).
+  const knocked = event();
+  feelHit(world, other, { joules: MATCHLOCK.energy, momentum: MATCHLOCK.impulse, guard: 'r', event: knocked });
+  assert.ok(other.stagger >= WORLD.deflect.reel[0] && other.stagger <= WORLD.deflect.reel[1] && knocked.effects.some((effect) => effect.startsWith('reels')), `${other.stagger}`);
+});
+
+test('the hit: an arrow in his guarding forearm (arrowHit) makes him flinch and jars the arm out of line; a man down feels nothing', () => {
+  const world = field();
+  const [gunner, target] = world.fighters;
+  const point = [(target.x[P.rElbow * 3] + target.x[P.rHand * 3]) / 2, (target.x[P.rElbow * 3 + 1] + target.x[P.rHand * 3 + 1]) / 2, (target.x[P.rElbow * 3 + 2] + target.x[P.rHand * 3 + 2]) / 2];
+  arrowHit(world, gunner, { fighter: target, capsule: { key: 'rForearm', a: P.rElbow, b: P.rHand }, point, target: 'body' }, [1, 0, 0]);
+  assert.equal(target.state, 'up');
+  assert.ok(target.flinch > NEAR_MISS.least, `${target.flinch}`);
+  assert.ok(target.stagger >= WORLD.deflect.reel[0], `${target.stagger}`);
+  target.flinch = 0;
+  target.state = 'out';
+  assert.equal(feelHit(world, target, { joules: 1000, momentum: 5 }), 0);
+});
+
+test('a side come in worn starts short of breath and recovers slower; a side taken by surprise stands unaware till its moment or till an enemy comes close', () => {
+  const make = (formation) => createWorld([{ inputs: man(), corner: 'red' }, { inputs: man(), corner: 'red' }, { inputs: man(), corner: 'blue' }], { seed: 1, arena: { halfX: 30, halfZ: 6 }, formation });
+  const fresh = make({});
+  const worn = make({ red: { worn: 1 } });
+  assert.ok(Math.abs(worn.fighters[0].stamina - fresh.fighters[0].stamina * (1 - WORLD.worn.stamina)) < 1e-9);
+  assert.equal(fresh.fighters[0].worn, undefined);
+  const surprised = make({ red: { surprised: 10 } });
+  const [first, second, foe] = surprised.fighters;
+  assert.equal(first.unawareUntil, 0);
+  assert.ok(second.unawareUntil > 0 && second.unawareUntil < 10);
+  placeFighter(foe, 20, 0);
+  placeFighter(second, -20, 0);
+  advance(surprised, 0.2, (current, dt) => thinkAll(current, dt));
+  assert.equal(first.unawareUntil, undefined, 'his moment is the start: awake');
+  assert.ok(second.unawareUntil !== undefined, 'not yet');
+  placeFighter(foe, -20 + WORLD.surprise.near / 2, 0);
+  advance(surprised, 0.1, (current, dt) => thinkAll(current, dt));
+  assert.equal(second.unawareUntil, undefined, 'an enemy close by wakes him');
 });

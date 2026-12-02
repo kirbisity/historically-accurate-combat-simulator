@@ -237,6 +237,8 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     crossing: undefined, crossed: undefined, crossingOwed: undefined,
     // Level mode (levelmode/level.js): hands at a wound while a bandage goes on ({ t, seconds }).
     tending: undefined,
+    // His side come in worn (WORLD.worn, 0..1), or taken by surprise (WORLD.surprise: unaware till this time, ai.js).
+    worn: undefined, unawareUntil: undefined,
     // The player's stamina overdraft (physics/overdraft.js): player (the man played), faintDue (a cost would pass the floor), fainted (down in a faint), blackout (the screen's black, 0..1), faintGrace (s after waking).
     player: undefined, overdraw: undefined, underFireAt: undefined, faintDue: undefined, fainted: undefined, blackout: undefined, faintGrace: undefined,
     // A near miss (physics/suppression.js): his suppression (`suppressed`, as of `suppressedAt`) and the flinch it gave him (`flinch` s left of `flinchFor`).
@@ -2454,6 +2456,21 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   for (const fighter of fighters) {
     const march = formation[fighter.corner]?.marched;
     if (march && !fighter.mount) marchBefore(world, fighter, march);
+  }
+  // A side come in worn (WORLD.worn: `formation[corner].worn`, thirst, the march, no sleep): his bar short at the start, his
+  // recovery (physics/heat.js heatRecovery) and his reading of blows (ai.js) slowed. A side taken by surprise
+  // (`formation[corner].surprised` s, WORLD.surprise): each man unaware till his own moment within it (by his place in the
+  // side's order, the golden ratio's spread: no draw), or till struck or come close to (ai.js thinkAll).
+  const order = { red: 0, blue: 0 };
+  for (const fighter of fighters) {
+    const side = formation[fighter.corner];
+    const nth = order[fighter.corner] ?? 0;
+    if (fighter.corner in order) order[fighter.corner] += 1;
+    if (side?.worn > 0) {
+      fighter.worn = Math.min(1, side.worn);
+      fighter.stamina *= 1 - WORLD.worn.stamina * fighter.worn;
+    }
+    if (side?.surprised > 0) fighter.unawareUntil = side.surprised * ((nth * 0.6180339887) % 1);
   }
   // The guns standing on the field, each with its crew (`artillery`: physics/artillery.js), and a wall's scaling ladders as
   // things that stand, are pushed off and are raised (physics/ladders.js), from the arena's works.
@@ -11453,9 +11470,18 @@ function throwDownOpen(world, fighter, event) {
 }
 
 function reel(world, fighter, energy, event) {
+  reelBy(world, fighter, Math.min(1, energy / WORLD.deflect.reelJoules), event);
+}
+
+/**
+ * His arm jarred out of line (the deflect's reel, WORLD.deflect `reel`): `share` 0..1 of the way from its fewest seconds to
+ * its most; his stroke and his rush gone, his guard down with it as a stagger's (staggerShare) for those seconds. A blade met
+ * (reel) or a missile in his shield or guarding arm (physics/suppression.js feelHit).
+ */
+export function reelBy(world, fighter, share, event) {
   const spec = WORLD.deflect;
   if (fighter.state !== 'up') return;
-  const seconds = spec.reel[0] + (spec.reel[1] - spec.reel[0]) * Math.min(1, energy / spec.reelJoules);
+  const seconds = spec.reel[0] + (spec.reel[1] - spec.reel[0]) * share;
   fighter.punch = null;
   fighter.rush = null;
   if (seconds > (fighter.stagger ?? 0)) {

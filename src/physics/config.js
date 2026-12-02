@@ -357,6 +357,18 @@ export const WORLD = {
   // quick: the bar is the fast-burn reserve, whose real recovery takes minutes (critical-power models' W' recovery), and the
   // game's rounds are short; a little slower is the first step towards that, set so the fights' pace is moved only a little.
   staminaRecovery: 0.06,
+  // A side come to the field worn (a level's `formation[corner].worn`, 0..1: a long march, thirst, a night without sleep):
+  // each man starts with `stamina` × worn of his bar gone, gets back his wind at (1 - `recovery` × worn) of the usual
+  // (physics/heat.js heatRecovery: dehydrated by a few per cent of his weight, a man's endurance falls by a fifth to a third,
+  // Cheuvront and Kenefick, "Dehydration: physiology, assessment, and performance effects", 2014), and is `reaction` × worn s
+  // slower to see a blow coming (ai.js: a night without sleep slows reaction by about a third, Lim and Dinges, 2008).
+  // Nothing else: what he does with what is left is his.
+  worn: { stamina: 0.6, recovery: 0.5, reaction: 0.06 },
+  // A side taken by surprise (a level's `formation[corner].surprised`, s: a night attack, a camp asleep): each of its men
+  // wakes to the fight some time within that many seconds of its start (spread over them by their order, no draw), or at
+  // once when struck or when an enemy comes within `near` m of him; till then he does not think, standing where he was
+  // (ai.js thinkAll). Kira's household at the rōnin's night attack, the Hungarian camp at Mohi before dawn.
+  surprise: { near: 4 },
   // Body heat (physics/heat.js; fighter.heat.core, °C). Work warms him and his kit and the air decide how fast it goes:
   // - core: where a man starts and where he is held at rest (37 °C; the body sheds or keeps heat to stay there, so he never
   //   cools below it here).
@@ -1875,6 +1887,11 @@ export const WORLD = {
     // checks it to a canter for up to `seconds` s, the nearer the longer: the flash and the bang, not the sight of guns (horses
     // had to be schooled to fire; the Ming and Qing manuals' horses drilled to the gun, and still started at a volley).
     gunfire: { near: 10, cannon: 3, seconds: 1.2 },
+    // A missile in it (physics/ranged.js missileInHorse): a horse an arrow or a ball goes into (not one its barding turned)
+    // falters, checked to a canter as at gunfire, for up to `seconds` s by the energy that went in over `joules` (its square
+    // root): the pain of it. Agincourt's and Crécy's wounded horses plunged and turned under the arrows before they reached
+    // the line (Monstrelet; Curry, "Agincourt", 2005). Blows in the mêlée do not check it (WORLD.mount.crash `shrug`).
+    struck: { seconds: 2, joules: 100 },
     // The horse's turning (physics/mounted.js stepHorse).
     // - into (s): the time it takes to get into its sharpest turn at its pace, or out of it: its yaw rate changes no faster
     //   than that turn rate over `into` (so the push across its legs, v × yaw rate, builds to its `lateral` over `into` at
