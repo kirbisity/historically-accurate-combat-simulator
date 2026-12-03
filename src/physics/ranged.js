@@ -1106,7 +1106,8 @@ export function fire(world, fighter, weapon = fighter.weapon, aimedAt = null, ai
     weapon.charges = Math.min(weapon.charges, ammoLeft(fighter, weapon));
     weapon.loaded = weapon.charges > 0;
     weapon.reloaded = 0;
-    if (!weapon.loaded && own) emptied(world, fighter);
+    // (A gun reloaded in the fight with a point to fall back on, `keepsLoading`: the spear-gun, loaded again, not emptied for good.)
+    if (!weapon.loaded && own && !weapon.spec.keepsLoading) emptied(world, fighter);
     if (damp === 'puff') {
       world.events.push({ time: world.time, kind: 'misfire', fighter: fighter.id, effects: ['a puff of smoke from the pan, and no shot'] });
       return;

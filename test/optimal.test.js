@@ -72,7 +72,7 @@ test('the order\'s proof breast turns a matchlock ball at range, not at the muzz
   assert.ok(!dented(ballAt('rThigh', 40)), 'the cuisse was never proved');
 });
 
-test('the spear-gun fires once, is never reloaded or resupplied, and then sets for horse as a spear', () => {
+test('the spear-gun fires, reloads like an arquebus, and can set its point for horse between shots', () => {
   const brother = orderMan(seededRandom(7), 'epsilon', 'spearGun');
   const target = normaliseInputs({ ...structuredClone(PRESETS.contender), sex: 'male', style: 'unskilled', accessories: [] });
   const world = createWorld([{ inputs: brother, corner: 'red' }, { inputs: target, corner: 'blue' }], { seed: 1, arena: { halfX: 12, halfZ: 6 } });
@@ -80,20 +80,19 @@ test('the spear-gun fires once, is never reloaded or resupplied, and then sets f
   placeFighter(world.fighters[1], 6, 0);
   advance(world, 0.5);
   const gunner = world.fighters[0];
-  assert.ok(gunner.weapon.loaded && !canSetForHorse(gunner), 'loaded, it is a gun');
+  assert.ok(!gunner.weapon.spec.firesOnce, 'not a one-shot gun');
+  assert.ok(gunner.weapon.loaded && canSetForHorse(gunner), 'loaded, and still he may set its point');
   assert.ok(throwPunch(world, gunner, 'fireLong', 'body'));
   advance(world, 2);
   assert.ok(world.events.some((event) => (event.kind === 'shot' || event.kind === 'misfire') && event.attacker === gunner.id));
-  if (world.events.some((event) => event.kind === 'misfire' && event.attacker === gunner.id)) return;
-  assert.equal(gunner.weapon.loaded, false);
-  assert.ok(gunner.weapon.spent, 'its one charge gone');
-  assert.equal(gunner.style, 'spearGunPoint', 'he takes up the point');
-  assert.ok(canSetForHorse(gunner), 'and can set it for horse');
-  advance(world, 20);
-  assert.ok(!gunner.weapon.loaded && !world.events.some((event) => event.kind === 'reloaded' || event.kind === 'resupplied'));
+  assert.ok(!gunner.weapon.spent, 'his charges are not gone with one shot');
+  gunner.reloading = true;
+  advance(world, 25);
+  assert.ok(gunner.weapon.loaded, 'reloaded');
+  assert.equal(gunner.style, 'spearGun', 'still a gun, not emptied for good');
 });
 
-test('a lay brother left to the AI shoots once at a horseman riding at him, then sets his point', () => {
+test('a lay brother left to the AI shoots at a horseman riding at him and sets his point', () => {
   const brother = orderMan(seededRandom(11), 'epsilon', 'spearGun');
   const rider = orderMan(seededRandom(13), 'gamma', 'lance');
   const world = createWorld([{ inputs: brother, corner: 'red' }, { inputs: rider, corner: 'blue' }], { seed: 2, arena: { halfX: 30, halfZ: 10 } });
@@ -106,8 +105,7 @@ test('a lay brother left to the AI shoots once at a horseman riding at him, then
     if (gunner.brace) braced = true;
   }
   const shots = world.events.filter((event) => (event.kind === 'shot' || event.kind === 'misfire') && event.attacker === gunner.id);
-  assert.ok(shots.length <= 1, 'never a second shot');
-  assert.ok(gunner.weapon?.spent || gunner.state !== 'up', 'fired');
+  assert.ok(shots.length >= 1 || gunner.state !== 'up', 'fired');
   assert.ok(braced || gunner.state !== 'up', 'set for the horse');
 });
 

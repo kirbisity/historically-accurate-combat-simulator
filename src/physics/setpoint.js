@@ -38,8 +38,9 @@ function listed(weapon) {
 /** Whether he can set his weapon for horse now: on his feet, not riding, a weapon marked for it in his hands. */
 export function canSetForHorse(fighter) {
   const weapon = fighter.weapon;
-  // (A gun marked for it, the spear-gun, only once its one charge is spent: before that it is a gun.)
-  if (!weapon?.held || (weapon.spec.ranged && !weapon.spent) || !listed(weapon).setsForHorse) return false;
+  // (A gun marked for it, the spear-gun: one loaded once for good (`firesOnce`) only once that charge is spent; one that is
+  // reloaded, at any time, the point set between shots.)
+  if (!weapon?.held || (weapon.spec.ranged && weapon.spec.firesOnce && !weapon.spent) || !listed(weapon).setsForHorse) return false;
   return fighter.state === 'up' && !fighter.mount && !fighter.crawling && !fighter.netted && !fighter.climbing && !fighter.jump && !fighter.clinch;
 }
 

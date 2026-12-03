@@ -874,8 +874,10 @@ export const WEAPONS = {
     harm: { swing: { blunt: 1 }, thrust: { pierce: 1.15, blunt: 0.4 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 10, zeta: 0.9 }, threat: 5.2, grip: 0.7, ranged: true, edgeUp: true,
     muzzle: [1.0, 0.02],
-    shot: { ...PLUMB_ARQUEBUS, ammo: 1 },
-    firesOnce: true,
+    // Reloaded like the arquebus it is (the user's call, 2026-12-03; was `firesOnce`, ammo 1): 24 charges, and set for horse
+    // between shots (physics/setpoint.js canSetForHorse: a reloadable gun marked for it may be set at any time).
+    shot: { ...PLUMB_ARQUEBUS },
+    keepsLoading: true,
     setsForHorse: true,
   },
   // The pilum in the hand (PILUM): held over the shoulder to throw; in the hand at close quarters, a light spear.

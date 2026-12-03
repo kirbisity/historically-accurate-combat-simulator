@@ -949,7 +949,7 @@ function updatePickup(world, fighter, dt) {
   if (fighter.weapon?.spec.shot && debris.charges !== undefined) fighter.weapon.charges = debris.charges;
   if (fighter.weapon?.spec.shot && debris.loaded === false) {
     fighter.weapon.loaded = false;
-    emptied(world, fighter);
+    if (!fighter.weapon.spec.keepsLoading) emptied(world, fighter);
   }
   world.events.push({ time: world.time, kind: 'pickup', fighter: fighter.id, weapon: debris.weapon, effects: [`picks up the ${WEAPON_LABEL(debris.weapon)}`] });
   // Heard: a weapon taken up off the floor (its `state` says only that it is done).

@@ -131,26 +131,15 @@ test('gamma: the enemy\'s shot first, though his foot is nearer; then his horse 
   assert.equal(doctrineFocus(world, gamma, near), horse, 'then a horse not a knight before his foot');
 });
 
-test('epsilon: fires once, then holds his spot, fighting only a man come to him', () => {
+test('epsilon on foot: his spear-gun reloads, so he shoots as his style does and is never held as spent', () => {
   const world = battle(['epsilon', 'beta', 'beta', 'beta'], [['swiss', 'pike'], ['swiss', 'pike']], 5);
   const [epsilon] = side(world, 'red');
   const [foe] = side(world, 'blue');
   epsilon.slot = null;
   place(epsilon, 0, 0);
   place(foe, 12, 0, Math.PI);
-  assert.equal(epsilon.weapon.spec.firesOnce, true);
+  assert.ok(!epsilon.weapon.spec.firesOnce);
   assert.equal(doctrineMove(world, epsilon, foe), null, 'loaded: he shoots as his style does');
-  epsilon.weapon.spent = true;
-  assert.equal(doctrineMove(world, epsilon, foe), 'obeyed', 'spent: he holds');
-  assert.equal(epsilon.move, 0, 'and does not go after a man 12 m off');
-  assert.deepEqual(epsilon.pod.spot, at(epsilon));
-  place(foe, 1.6, 0, Math.PI);
-  assert.equal(doctrineMove(world, epsilon, foe), 'fight', 'a man come to him he fights');
-  // Carried off his spot, he steps back to it.
-  place(foe, 12, 0, Math.PI);
-  place(epsilon, 2, 0);
-  doctrineMove(world, epsilon, foe);
-  assert.ok(epsilon.move < 0, 'back to his spot');
 });
 
 test('delta shot: a man pinned on the epsilons\' points before a nearer free one; none whose lane is fouled', () => {
