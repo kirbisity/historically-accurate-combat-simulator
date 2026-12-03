@@ -97,7 +97,7 @@ import { installAfflictions, paintAfflictions } from './afflictview.js';
 import { createAwarenessOverlay } from './levelmode/awarenessview.js';
 import { travelPlaces } from './levelmode/travel.js';
 import { floorAt } from './physics/terrain.js';
-import { cameraTerrain, createStageWorld, mechanismsOf, pullLever, setMechanism } from './levelmode/stage.js';
+import { cameraTerrain, createStageWorld, mechanismsOf, pullLever, regionContains, setMechanism, stagePlayer } from './levelmode/stage.js';
 import { attemptCount, attemptLog, attemptStory, bossFightOn, contextFor, createLevelWorld, drainRebuilds, drainUi, dropDown, endingDone, endingOf, interact, interactions, killBoss, killNoname, levelOpponent, restAtPoint, restartFromRest, useItem } from './levelmode/level.js';
 import { feetFloor } from './levelmode/items.js';
 import { snapshotGear } from './levelmode/checkpoints.js';
@@ -113,6 +113,7 @@ import { pinnedRung, QUALITY_MODES, readQuality, writeQuality } from './levelmod
 import { stormEnvironment, stormLastStrike, stormLook, stormOnSkyArrived, stormReset, stormSetLook, stormStrikeNow } from './levelmode/storm.js';
 import { stageWaters } from './levelmode/water.js';
 import { createAudioEngine } from './audio/engine.js';
+import { musicPlaceAt, musicPlaces } from './audio/music.js';
 import { createHitFeel, hitFeelFromHash, loadHitFeel, saveHitFeel } from './hitfeel.js';
 import { createHitFeelView } from './hitfeelview.js';
 import { createCombatFx } from './combatfx.js';
@@ -1294,12 +1295,27 @@ const frameErrors = new Set();
 // ---- Sound: what the ear is told each frame -------------------------------------------------------------------------------------------
 
 // One object, filled again each frame (audio/engine.js reads it): where the ear is, how the camera faces, the place and its weather, the moment for the music.
-const audioState = { head: [0, 1.6, 0], outcome: null, waters: { def: null, list: [] } };
+const audioState = { head: [0, 1.6, 0], outcome: null, waters: { def: null, list: [] }, place: null };
 const audioInfo = { world: null, camera: null, head: audioState.head, watching: false, player: null, terrain: null, room: null, place: null, strike: null, ambience: {}, music: {} };
 
 /** The moment the music marks in a stage (levelmode/level.js's messages): his death, the ending; for that world, and a while (he wakes at a rest and goes on). */
 function audioOutcome(world, outcome) {
   audioState.outcome = { world, outcome, at: realSeconds() };
+}
+
+/**
+ * The place of the stage with music of its own (manifest PLACE_MUSIC: Dunnottar's Old Drain) the stage's player is in, held at its edge
+ * (music.js musicPlaceAt); null off a stage. Kept per world: a new one starts from where he is.
+ */
+function musicPlaceNow(world, musicScene) {
+  const stage = world.stage;
+  if (!stage) return null;
+  if (audioState.place?.world !== world || audioState.place.scene !== musicScene) audioState.place = { world, scene: musicScene, places: musicPlaces(musicScene, stage.def), name: null };
+  const kept = audioState.place;
+  if (!kept.places.length) return null;
+  const me = stagePlayer(world);
+  kept.name = musicPlaceAt(kept.places, kept.name, [me.x[P.pelvis * 3], me.x[P.pelvis * 3 + 1], me.x[P.pelvis * 3 + 2]], regionContains);
+  return kept.name;
 }
 
 function audioScene() {
@@ -1346,13 +1362,15 @@ function audioScene() {
   // played: watching, no fanfare). A stage's outcome is one occurrence each (`outcomeAt`): each death in a run has its own.
   const winner = state.finishedAt !== null && state.game !== 'home' ? world.verdict?.winner ?? null : null;
   const kept = audioState.outcome?.world === world && realSeconds() - audioState.outcome.at < 15 ? audioState.outcome : null;
+  const musicScene = (state.scenario === CUSTOM_BATTLE.key ? levelNow()?.scene : state.scenario) ?? (stage ? stage.def.id ?? scene.place : scene.place);
   Object.assign(audioInfo.music, {
     menu: Boolean(document.body.dataset.overlay),
     game: state.game,
     boss: Boolean(stage?.level && bossFightOn(world)),
     outcome: kept?.outcome ?? (winner && me ? (me.corner === winner ? 'victory' : 'defeat') : null),
     outcomeAt: kept?.at ?? null,
-    scene: (state.scenario === CUSTOM_BATTLE.key ? levelNow()?.scene : state.scenario) ?? (stage ? stage.def.id ?? scene.place : scene.place),
+    scene: musicScene,
+    place: musicPlaceNow(world, musicScene),
   });
   return audioInfo;
 }

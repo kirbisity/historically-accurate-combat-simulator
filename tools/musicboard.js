@@ -7,12 +7,13 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import vm from 'node:vm';
-import { BOSS_MUSIC, MUSIC_CUES, SCENE_MUSIC } from '../src/audio/music/manifest.js';
+import { BOSS_MUSIC, MUSIC_CUES, PLACE_MUSIC, SCENE_MUSIC } from '../src/audio/music/manifest.js';
 import { MUSIC } from '../src/audio/music.js';
 import { AUDIO_SETTINGS } from '../src/audio/engine.js';
 import { SCENARIOS } from '../src/scenarios.js';
 import { CUSTOM_BATTLE } from '../src/custombattle.js';
 import { STAGE_LIST } from '../src/levelmode/story.js';
+import { LAST_GATE } from '../src/lastgate.js';
 
 const out = process.argv[2] ?? 'dist/music-board.html';
 const PROMPTS = JSON.parse(readFileSync('tools/music-prompts.json', 'utf8'));
@@ -74,19 +75,22 @@ function mp3Length(bytes) {
 const stageTitle = (key) => STAGE_LIST.find((stage) => stage.key === key)?.title ?? key;
 const mapLabel = (key) => CUSTOM_BATTLE.maps[key]?.label ?? null;
 
-/** Where an opening cue plays: the Battle Mode battles, the custom battle grounds and the stages whose scene names it. */
+/** Where an opening cue plays: the Battle Mode battles, the custom battle grounds, the stages whose scene names it, Last Stand Squad, and a stage's places with their own (PLACE_MUSIC). */
 function openingPlaces(id) {
   const scenes = Object.entries(SCENE_MUSIC).filter(([, cue]) => cue === id).map(([scene]) => scene);
+  const places = Object.entries(PLACE_MUSIC).flatMap(([scene, named]) => Object.entries(named).filter(([, cue]) => cue === id).map(([place]) => ({ scene, place })));
   const battles = scenes.filter((scene) => SCENARIOS[scene]).map((scene) => SCENARIOS[scene].title);
   const grounds = scenes.filter((scene) => mapLabel(scene)).map(mapLabel);
   const stages = scenes.filter((scene) => STAGE_LIST.some((stage) => stage.key === scene)).map(stageTitle);
-  const nowhere = scenes.filter((scene) => !SCENARIOS[scene] && !mapLabel(scene) && !STAGE_LIST.some((stage) => stage.key === scene));
+  const nowhere = scenes.filter((scene) => !SCENARIOS[scene] && !mapLabel(scene) && !STAGE_LIST.some((stage) => stage.key === scene) && scene !== LAST_GATE.place);
   const lines = [];
+  if (scenes.includes(LAST_GATE.place)) lines.push(['Last Stand Squad', 'every run, at every level']);
+  for (const { scene, place } of places) lines.push(['Level Mode', `${stageTitle(scene)}, while the player is in its place '${place}' (a section or a named region), in place of the stage's own`]);
   if (battles.length) lines.push(['Battle Mode', battles.join(', ')]);
   if (grounds.length) lines.push(['Custom battle grounds', grounds.join(', ')]);
   if (stages.length) lines.push(['Level Mode', stages.join(', ')]);
   if (nowhere.length) lines.push(['Mapped, not reached now', `scene ${nowhere.map((scene) => `'${scene}'`).join(', ')} (no battle, ground or stage of that name)`]);
-  return { scenes, lines };
+  return { scenes: scenes.length ? scenes : places.map((each) => each.scene), place: scenes.length ? null : places[0]?.place ?? null, lines };
 }
 
 const openingRule = `The whole battle or stage: faded in loud (×${MUSIC.loud}) for its first ${MUSIC.openingSeconds} s, then sunk over ${MUSIC.sink} s to faint (×${MUSIC.bed}) and looped under the fight until it ends.`;
@@ -119,8 +123,8 @@ function describe(id) {
       where: [['Every mode but the home screen', `the end of a bout or battle with a man played, for his side's ${id}${id === 'defeat' ? ' (in a Level Mode stage, each death)' : ' (in a Level Mode stage, the ending)'}`]],
       rule: 'Played once, not looped.' };
   }
-  const { scenes, lines } = openingPlaces(id);
-  return { ...base, title: cue.title ?? `${id[0].toUpperCase()}${id.slice(1)} opening`, used: lines.some(([label]) => label !== 'Mapped, not reached now'), play: { moment: 'opening', scene: scenes[0] }, where: lines, rule: openingRule };
+  const { scenes, place, lines } = openingPlaces(id);
+  return { ...base, title: cue.title ?? `${id[0].toUpperCase()}${id.slice(1)} opening`, used: lines.some(([label]) => label !== 'Mapped, not reached now'), play: { moment: 'opening', scene: scenes[0], place }, where: lines, rule: openingRule };
 }
 
 /** The seed tools/music-convert.py kept for a cue, if it says. */
@@ -140,7 +144,7 @@ const STINGS = ['victory', 'defeat'].map((kind) => ({
 const SILENT = [
   'The home screen and every menu opened from it',
   'Story chapters: no opening music (a fight\'s end still has its victory or defeat)',
-  'Quick fights, Versus, Last Stand, the training yard and the Sandbox: no opening (victory or defeat at the end)',
+  'Quick fights, Versus, the training yard and the Sandbox: no opening (victory or defeat at the end)',
   `Custom battles on ${Object.keys(CUSTOM_BATTLE.maps).filter((key) => !SCENE_MUSIC[key]).map(mapLabel).join(', ')}: no opening`,
 ];
 const DATA = {
@@ -208,7 +212,7 @@ function board(DATA) {
   function playInGame(cue) {
     sound();
     stopRaw();
-    music.update({ moment: cue.play.moment, key: `board:${cue.id}:${ctx.currentTime}`, scene: cue.play.scene, duck: 0 }, ctx.currentTime);
+    music.update({ moment: cue.play.moment, key: `board:${cue.id}:${ctx.currentTime}`, scene: cue.play.scene, place: cue.play.place ?? null, duck: 0 }, ctx.currentTime);
     now = { label: `${cue.title}, as in game`, from: ctx.currentTime, game: true, cue, seen: false };
   }
   /** The file, start to end once, or its loop's seam: from a few seconds before the loop's end, looping. */

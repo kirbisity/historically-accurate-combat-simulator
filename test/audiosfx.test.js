@@ -17,6 +17,7 @@ import { shotParams, whizzParams } from '../src/audio/sfx/ranged.js';
 import { thunderParams } from '../src/audio/sfx/world.js';
 import { ambienceTargets } from '../src/audio/ambience.js';
 import { createMusic, musicMoment } from '../src/audio/music.js';
+import { cueFor } from '../src/audio/music/manifest.js';
 import { exertionOf } from '../src/audio/engine.js';
 
 test('the level of a sound follows the energy it radiates: ten times the energy is 10 dB', () => {
@@ -137,7 +138,7 @@ test('music: the boss fight starts its cue (Dunnottar: the choir track), plays i
   };
   await tick({}, 1);
   // No boss fight: the stage's own piece, under everything (it sank to faint after its opening).
-  assert.equal(music.status().id, 'scottish', 'no boss: the stage piece');
+  assert.equal(music.status().id, cueFor('dunnottar', 'opening'), 'no boss: the stage piece');
   await tick({ boss: true }, 2);
   assert.equal(music.status().id, 'bossChoir');
   assert.equal(music.status().moment, 'boss');
@@ -154,5 +155,5 @@ test('music: the boss fight starts its cue (Dunnottar: the choir track), plays i
   assert.equal(music.status().id, 'bossChoir');
   // The boss down: his choir goes, and the stage's piece comes back.
   await tick({}, 90);
-  assert.equal(music.status().id, 'scottish');
+  assert.equal(music.status().id, cueFor('dunnottar', 'opening'));
 });

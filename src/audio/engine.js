@@ -619,7 +619,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     if (state.bench.open) state.music.maintain(now);
     else {
       const moment = musicMoment({ ...info.music, worldId: worldId(world), worldAge: performance.now() / 1000 - state.worldBorn });
-      state.music.update({ ...moment, scene: info.music?.scene, duck: Math.max(0, (state.loud - 78) / 20) }, now);
+      state.music.update({ ...moment, scene: info.music?.scene, place: info.music?.place ?? null, duck: Math.max(0, (state.loud - 78) / 20) }, now);
     }
   }
 

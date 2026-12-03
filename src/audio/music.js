@@ -6,31 +6,66 @@
 // embedded as base64 (`data`); each is fetched and decoded the first time it is wanted and kept. A loop plays on between its loop points (its seam is cross-faded in the
 // file itself); a change of cue cross-fades one into the next. Under loud action the music ducks.
 //
-// `musicMoment` is pure (Node tests); `createMusic` plays.
+// A stage's place may have a piece of its own (manifest PLACE_MUSIC: a section, or a named region): in it, that piece is the opening's, cross-faded
+// in as the player enters and out as he leaves (`musicPlaceAt`, with a margin at its edge).
+//
+// `musicMoment`, `musicPlaces` and `musicPlaceAt` are pure (Node tests); `createMusic` plays.
 
-import { MUSIC_CUES, cueFor } from './music/manifest.js';
+import { MUSIC_CUES, PLACE_MUSIC, cueFor } from './music/manifest.js';
 
 /**
  * The music's numbers: the fade of one cue into the next (s); how long a battle's piece plays loud at its opening (s), how loud
  * (`loud`, over the cue's own level: +3 dB), and the faint level it then sinks to over `sink` s and keeps under the fight to its end
  * (`bed`, a share of the cue's level: -13 dB, heard under the steel and the shouting, not over them); the duck's depth.
  */
-export const MUSIC = { fade: 2, openingSeconds: 45, loud: 1.41, bed: 0.22, sink: 8, duck: 0.55 };
+export const MUSIC = { fade: 2, openingSeconds: 45, loud: 1.41, bed: 0.22, sink: 8, duck: 0.55, placeMargin: 1.5 };
+// (`placeMargin`, m: a place's music is entered at its edge but left only this far past it, about two strides, so that a man walking along
+// the edge, or standing in a doorway, does not flip the music back and forth.)
+
+/** The games whose battle or run has its scene's piece (a stage and a Battle Mode battle are both 'level'; Last Stand Squad is 'lastgate'). */
+const PIECE_GAMES = new Set(['level', 'lastgate']);
 
 /**
  * The moment the game is at, for the music: { moment ('opening' | 'boss' | 'victory' | 'defeat' | null), key (one occurrence of
- * it: an opening is played once per world) }. `info`: { menu (a menu screen shown), game, worldId, worldAge (s), boss (a boss fight on:
- * its room sealed or his bar shown), outcome ('victory' | 'defeat' | null), outcomeAt (when that outcome came, if each is its own: a stage's
- * deaths, one defeat cue for each) }.
+ * it: an opening is played once per world, and once more each time the player goes into or out of a place with its own piece) }. `info`:
+ * { menu (a menu screen shown), game, worldId, worldAge (s), boss (a boss fight on: its room sealed or his bar shown), outcome ('victory' |
+ * 'defeat' | null), outcomeAt (when that outcome came, if each is its own: a stage's deaths, one defeat cue for each), place (the scene's
+ * place with music of its own he is in: musicPlaceAt) }.
  */
 export function musicMoment(info) {
   if (info.outcome) return { moment: info.outcome, key: `${info.worldId}:${info.outcome}${info.outcomeAt != null ? `@${info.outcomeAt}` : ''}` };
   if (info.boss) return { moment: 'boss', key: `${info.worldId}:boss` };
   // A menu screen is silent: a moment of its own all the same, so that whatever played before it is let go.
   if (info.menu) return { moment: null, key: 'menu' };
-  // A battle's piece plays the whole battle: loud at first, then faint (createMusic's maintain).
-  if (info.game === 'level') return { moment: 'opening', key: `${info.worldId}:opening` };
+  // A battle's piece plays the whole battle: loud at first, then faint (createMusic's maintain). A place's piece is an opening of its own.
+  if (PIECE_GAMES.has(info.game)) return { moment: 'opening', key: `${info.worldId}:opening${info.place ? `:${info.place}` : ''}` };
   return { moment: null, key: null };
+}
+
+/**
+ * A scene's places with music of their own, where they are on its stage: [{ name, region }], `region` the section's bounds (a section of that id) or
+ * the stage's named region (`stage.regions[name]`). Empty where the scene has none or there is no stage.
+ */
+export function musicPlaces(scene, stage) {
+  if (!stage) return [];
+  return Object.keys(PLACE_MUSIC[scene] ?? {})
+    .map((name) => ({ name, region: stage.sections?.find((section) => section.id === name)?.bounds ?? stage.regions?.[name] ?? null }))
+    .filter((place) => place.region);
+}
+
+/** The points a margin round [x, y, z] reaches: the point and one `margin` off it each way along each axis. */
+const marginPoints = ([x, y, z], margin) => [[x, y, z], [x - margin, y, z], [x + margin, y, z], [x, y - margin, z], [x, y + margin, z], [x, y, z - margin], [x, y, z + margin]];
+
+/**
+ * The place (of `places`, musicPlaces) the player at `point` [x, y, z] is in for the music, given the one he was in (`held`, a name or null): he
+ * stays in the held place while it is within `margin` of him, and only then is a place he stands right in taken (the first, in the
+ * manifest's order); else none. `contains(region, x, z, y)`: the stage's test (levelmode/stage.js regionContains), passed in so that this is pure.
+ */
+export function musicPlaceAt(places, held, point, contains, margin = MUSIC.placeMargin) {
+  const kept = held && places.find((place) => place.name === held);
+  if (kept && marginPoints(point, margin).some(([x, y, z]) => contains(kept.region, x, z, y))) return held;
+  const [x, y, z] = point;
+  return places.find((place) => contains(place.region, x, z, y))?.name ?? null;
 }
 
 /** base64 → ArrayBuffer. */
@@ -157,13 +192,13 @@ export function createMusic(ctx, out, { onMissing = () => {} } = {}) {
   return {
     master,
     maintain,
-    /** What is playing (the bench, tests): its cue and how many copies of it are laid down. */
-    status: () => ({ id: current?.id ?? null, copies: current?.copies.length ?? 0, moment: current?.moment ?? null }),
-    update({ moment, key, scene, duck = 0 }, when) {
+    /** What is playing (the bench, tests): its cue, how many copies of it are laid down, and its level now (its bus, over the cue's own gain). */
+    status: () => ({ id: current?.id ?? null, copies: current?.copies.length ?? 0, moment: current?.moment ?? null, level: current?.bus.gain.value ?? null, gain: current?.cue.gain ?? null }),
+    update({ moment, key, scene, place = null, duck = 0 }, when) {
       master.gain.setTargetAtTime(1 - MUSIC.duck * Math.max(0, Math.min(1, duck)), when, 0.25);
       if (key !== wantedKey) {
         wantedKey = key;
-        const id = moment && !finished.has(key) ? cueFor(scene, moment) : null;
+        const id = moment && !finished.has(key) ? cueFor(scene, moment, place) : null;
         if (!id) {
           if ((moment === 'victory' || moment === 'defeat') && !finished.has(key)) onMissing(moment);
           if (key) finished.add(key);

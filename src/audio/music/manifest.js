@@ -41,6 +41,14 @@ export const MUSIC_CUES = {
   vespers: piece('streetlight-vespers', 'Streetlight Vespers', 0.53, 198.81, 0.624),
   // Highland bagpipe, drone and bodhran.
   scottish: piece('scottish-cliffs', 'Lament of the Scottish Cliffs', 0.73, 224.93, 0.716),
+  // Three supplied horror scores (made with Suno), under the titles they came with: the Last Stand Squad's, Dunnottar's and its Old Drain's
+  // (the user's call, 2026-12-03).
+  // A loud score for the Last Stand Squad's wait in the mist: creeping dread, then shrieking strings, braams and pounding drums. Measured -16.0 LUFS.
+  ghastlyEnemy: piece('ghastly-enemy', 'The unknown ghastly enemy', 0.62, 204.41, 0.794),
+  // (Waiting for their files: Dunnottar's walk, The unknown journey, quiet dark ambient dread, drones, creaking, faint violin harmonics, a muffled
+  // heartbeat; and the Old Drain under the castle, The death destiny, a full horror score, atonal and dissonant.)
+  // unknownJourney: piece('unknown-journey', 'The unknown journey', START, END, GAIN),
+  // deathDestiny: piece('death-destiny', 'The death destiny', START, END, GAIN),
   // A triumphant fanfare: bronze horns, pipe organ, timpani (D major). Measured -16.7 LUFS.
   victory: { data: MUSIC_DATA_VICTORY, title: 'Victory Fanfare', mime: 'audio/mpeg', loop: false, loopStart: 0, loopEnd: 12.8, gain: 0.861 },
   // A lament: solo horn, low strings, organ, a timpani roll (D minor). Measured -13.6 LUFS.
@@ -85,7 +93,10 @@ export const SCENE_MUSIC = {
   port: 'modern',
   pride: 'modern',
   subway: 'vespers',
+  // (Dunnottar: The unknown journey in place of the Highland lament (the user's call, 2026-12-03), once its file is in: 'unknownJourney'.)
   dunnottar: 'scottish',
+  // Last Stand Squad (lastgate.js: its place, `LAST_GATE.place`, is its scene): the ghastly enemy coming out of the mist.
+  lastgate: 'ghastlyEnemy',
   colosseum: 'roman',
   stadium: 'modern',
   town: 'medieval',
@@ -111,13 +122,26 @@ export const SCENE_MUSIC = {
   sanyuanli: 'china',
 };
 
+/**
+ * A scene's places with music of their own: a stage's section (its id: the section's bounds) or a named region of it (`stage.regions`), each with its cue.
+ * While the player is in one, its cue plays in place of the scene's opening cue; out of it, the scene's own again (music.js musicPlaceAt and its margin:
+ * a man walking along the edge does not flip it). The boss and the stings still win over it (music.js musicMoment).
+ */
+export const PLACE_MUSIC = {
+  // Dunnottar's Old Drain, section `sewer` (dunnottar-sewer.js: the sea cave's grotto to the low door into the crypt, the cesspool with it): The death destiny.
+  // dunnottar: { sewer: 'deathDestiny' },   (waiting for its file)
+};
+
 // (Dunnottar's boss: the supplied choir track; the 'boss' cue for any boss given no track of its own.)
 export const BOSS_MUSIC = { dunnottar: 'bossChoir' };
 
-/** The cue for a moment ('opening' | 'boss' | 'victory' | 'defeat') in a scene, or null for none (the menus have no music) (a boss: his scene's own track, else the 'boss' cue). */
-export function cueFor(scene, moment) {
+/**
+ * The cue for a moment ('opening' | 'boss' | 'victory' | 'defeat') in a scene, or null for none (the menus have no music) (a boss: his scene's own track,
+ * else the 'boss' cue). `place`: the scene's place the player is in (PLACE_MUSIC), whose cue is the opening's there.
+ */
+export function cueFor(scene, moment, place = null) {
   if (moment === 'victory' || moment === 'defeat') return moment;
-  if (moment === 'opening') return SCENE_MUSIC[scene] ?? null;
+  if (moment === 'opening') return (place && PLACE_MUSIC[scene]?.[place]) || (SCENE_MUSIC[scene] ?? null);
   if (moment === 'boss') return BOSS_MUSIC[scene] ?? 'boss';
   return null;
 }
