@@ -239,10 +239,18 @@ export const NIAOCHONG = { ...MATCHLOCK, spread: 0.018, misfire: 0.12 };
  * balls cast loose to go down a fouled barrel; the powder of the Board's mills weak and coarse, its saltpetre short (the
  * British accounts: matchlocks "of rude construction", their powder poor: Ouchterlony, The Chinese War, 1844; Lin Zexu's
  * and Qishan's memorials on the state of the guns, as given in Fay, The Opium War, 1975). Wider than the Ming bird gun
- * (`spread` 0.022, its 0.018) and failing more often (`misfire` 0.15); slow to load in a fouled bore by men seldom drilled
+ * (`spread` 0.03, its 0.018: a worn, pitted bore, a loose ball and no sight; was 0.022) and failing more often (`misfire` 0.15); slow to load in a fouled bore by men seldom drilled
  * at it (`reloadSeconds` 22, the teppō's 15). The make for the Qing's men (WEAPONS.matchlock `makes`).
  */
-export const NIAOQIANG = { ...MATCHLOCK, spread: 0.022, misfire: 0.15, reloadSeconds: 22 };
+export const NIAOQIANG = { ...MATCHLOCK, spread: 0.03, misfire: 0.15, reloadSeconds: 22 };
+
+/**
+ * The Plumb Line arquebus (Kirbisity, the hypothetical faction): the same matchlock made as its accountants would have it
+ * made, bored true on a mill, its balls cast to the bore and patched, its powder corned and graded, a rear sight on the
+ * tang; nothing the 1520s could not do, all of it done every time. Tighter in its shot (`spread` 0.009, the matchlock's
+ * 0.0146) and failing less (`misfire` 0.04). The make for men who carry it (`inputs.makes`: cast.js orderMan).
+ */
+export const PLUMB_ARQUEBUS = { ...MATCHLOCK, spread: 0.009, misfire: 0.04 };
 
 /**
  * The san yan chong (三眼銃, "three-eyed gun"): three short iron barrels in
@@ -785,7 +793,7 @@ export const WEAPONS = {
     muzzle: [1.0, 0.02],
     shot: MATCHLOCK,
     // As each people made it (physics.js madeSpec, by his kit's faction): the Ming arsenals' bird gun (NIAOCHONG), the Qing's (NIAOQIANG).
-    makes: { chinese: { shot: NIAOCHONG }, manchu: { shot: NIAOQIANG } },
+    makes: { chinese: { shot: NIAOCHONG }, manchu: { shot: NIAOQIANG }, plumbLine: { label: 'Plumb Line arquebus', shot: PLUMB_ARQUEBUS } },
   },
   // The flintlock musket (FLINTLOCK) with its socket bayonet fixed: ~4.7 kg, the bayonet's 43 cm triangular blade past the
   // muzzle (`length` to its point), so a thrust in close goes in as a spear's does; swung, the butt and the barrel club.
@@ -813,7 +821,7 @@ export const WEAPONS = {
     harm: { swing: { blunt: 1 }, thrust: { pierce: 1.15, blunt: 0.4 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 10, zeta: 0.9 }, threat: 5.2, grip: 0.7, ranged: true, edgeUp: true,
     muzzle: [1.0, 0.02],
-    shot: { ...MATCHLOCK, ammo: 1 },
+    shot: { ...PLUMB_ARQUEBUS, ammo: 1 },
     firesOnce: true,
     setsForHorse: true,
   },
