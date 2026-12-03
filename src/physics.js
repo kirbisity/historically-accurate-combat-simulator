@@ -1889,7 +1889,7 @@ export function turnLimit(spec) {
  */
 function updateWeapon(fighter, h, weapon = fighter.weapon) {
   // (A staff's hands slide along it and either end strikes: physics/polegrip.js.)
-  if (weapon.spec.slides || weapon.gripBase || weapon.braceLead !== undefined) stepPoleGrip(fighter, weapon, strokeOf(fighter, weapon), STYLES[fighter.style], h);
+  if (weapon.spec.slides || weapon.gripBase || weapon.braceLead !== undefined || weapon.chokeLead !== undefined) stepPoleGrip(fighter, weapon, strokeOf(fighter, weapon), STYLES[fighter.style], h);
   const spec = weapon.spec;
   if (spec.turret && fighter.mount) {
     stepTurret(fighter, weapon, weapon.turretMark ?? null, h);
@@ -11631,7 +11631,16 @@ export function strikeThreat(attacker, defender) {
 export function reachOf(fighter) {
   if (!fighter.weapon?.held) return fighter.body.reach;
   // A whip reaches with its thong.
-  return fighter.body.reach + (fighter.weapon.spec.reach ?? fighter.weapon.spec.length * 0.75);
+  const spec = fullSpec(fighter.weapon);
+  return fighter.body.reach + (spec.reach ?? spec.length * 0.75);
+}
+
+/**
+ * A weapon's spec at its own grip: a headed one choked up on a man inside its head (ai.js AI.chokeUp) or sliding back out
+ * from it (physics/polegrip.js) is still the long weapon it is; a staff's sliding grip and one set for horse are as held.
+ */
+export function fullSpec(weapon) {
+  return weapon.gripBase && !weapon.gripBase.slides && weapon.braceLead === undefined ? weapon.gripBase : weapon.spec;
 }
 
 /** Total brain strain that puts this fighter down, given knockdowns so far. */

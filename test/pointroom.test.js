@@ -28,12 +28,26 @@ function firstThrust({ world, spearman, man }, seconds) {
   return null;
 }
 
-test('a spearman with his man inside the spearhead gives ground before he thrusts', () => {
+test('a spearman with his man inside the spearhead gives ground or chokes up on the shaft before he thrusts', () => {
   const game = standoff(-0.6);
   const before = apart(game.spearman, game.man);
   const thrust = firstThrust(game, AI.pointRoom.patience - 0.2);
-  assert.ok(apart(game.spearman, game.man) > before + 0.3, `he backed off: ${before.toFixed(2)} m to ${apart(game.spearman, game.man).toFixed(2)} m`);
+  const choked = Boolean(game.spearman.weapon.gripBase);
+  assert.ok(choked || apart(game.spearman, game.man) > before + 0.3, `he backed off (${before.toFixed(2)} m to ${apart(game.spearman, game.man).toFixed(2)} m) or slid his hands up (AI.chokeUp)`);
+  // (Its line as he now holds it: choked up, the head is nearer his hands.)
   if (thrust) assert.ok(thrust.gap >= 0, `a thrust only once his man is out at the point (begun ${thrust.gap.toFixed(2)} m from its line)`);
+});
+
+test('a spear choked up on a man inside its head: the hands slid up the shaft, and back out once he is clear', () => {
+  const game = standoff(-0.6);
+  const full = game.spearman.weapon.spec.length;
+  for (let step = 0; step < 30; step += 1) advance(game.world, 1 / 60, (current, dt) => thinkAll(current, dt, new Set([game.man.id])));
+  assert.equal(game.spearman.weapon.chokeLead !== undefined, true, 'choked up');
+  assert.ok(game.spearman.weapon.spec.length < full - 0.3, `the grip slid up: ${game.spearman.weapon.spec.length.toFixed(2)} m ahead of the hand, of ${full}`);
+  placeFighter(game.man, 3);
+  for (let step = 0; step < 90; step += 1) advance(game.world, 1 / 60, (current, dt) => thinkAll(current, dt, new Set([game.man.id])));
+  assert.equal(game.spearman.weapon.chokeLead, undefined, 'let out again');
+  assert.equal(game.spearman.weapon.spec.length, full, 'the weapon as listed');
 });
 
 test('a spearman with his man at the point thrusts without first giving ground', () => {

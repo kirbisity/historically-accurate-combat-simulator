@@ -12,10 +12,10 @@ import { keepOrders, obeyOrder, orderedFocus, orderKeepsPlace } from './command.
 import { finalChargeNerve } from './finalcharge.js';
 import { BATTLE_GENERAL, guardSlot, isCommander, keepCommanders } from './battlegeneral.js';
 import { P } from './body.js';
-import { MOVES, pointRoomOf, STRATEGIES, STYLES, moveRange } from './moves.js';
+import { MOVES, pointRoomOf, POINT_ROOM, STRATEGIES, STYLES, moveRange } from './moves.js';
 import { MAIMING, maimFear } from './maiming.js';
 import { parryWilling, timedParryAt } from './parrykeen.js';
-import { aimPoint, armGone, openVessel, inRiderArc, bladeFor, blockFor, bodyHarm, chinNow, couchedGap, crawlingAway, dazedShare, dropShield, dropWeapon, fightTier, guardReading, holdGuard, hostile, fillGrid, floorGrid, gridAround, inFight, legGone, legShare, limbGone, longPoint, nearestOpponent, perform, point, protectionAt, reachOf, goToGrips, shedStandard, sightAngle, staggerShare, startCrawl, startPickup, strikeThreat, throwPunch, toLocal, useMounted, WORLD, undeflectable, guardOverrun } from './physics.js';
+import { aimPoint, armGone, openVessel, inRiderArc, bladeFor, blockFor, bodyHarm, chinNow, couchedGap, crawlingAway, dazedShare, dropShield, dropWeapon, fightTier, guardReading, holdGuard, hostile, fillGrid, floorGrid, gridAround, inFight, legGone, legShare, limbGone, longPoint, nearestOpponent, perform, point, protectionAt, reachOf, goToGrips, shedStandard, sightAngle, staggerShare, startCrawl, startPickup, strikeThreat, throwPunch, toLocal, useMounted, WORLD, undeflectable, guardOverrun, fullSpec } from './physics.js';
 import { vec, yawRotate } from './pose.js';
 import { BLADES, cuttingWidth, edgeProofOf, edgeThrough, GUN, offHandAlong, pointThrough, pointWidthOf, stoppedBlunt, WEAPONS } from './weapons.js';
 import { FACTIONS, factionOf } from './outfits.js';
@@ -305,6 +305,22 @@ export const AI = {
   // as readingOf × `read`: a levy throws too soon or too late, a master meets him on the point. Spear v sword, the sword
   // man surging in from outside the spear's reach: met at the point, not let in to stand inside it.
   stopThrust: { closing: 0.6, wind: 0.15, read: 1.1, memory: 0.6 },
+  // A point held in line (pointInLine): a man wary of a longer weapon whose point is on him (a thrusting weapon outreaching
+  // his by blade.outreachedBy, its point toward him, no blow of it out or coming back) does not surge onto it when his
+  // wait is up: he edges to `draw` m inside where its head reaches to draw the thrust, and goes in the moment it is out
+  // and missed or beaten off the line (the openings: recovering). As often as his reading × `wait` (a master waits for
+  // the point to be displaced, a levy rushes it and is met on it, AI.stopThrust); no longer than `most` s past his wait.
+  // (Yari v katana, the sword man surging at a point in line on his timer: run onto it, or let in to the shaft, by chance.)
+  pointInLine: { wait: 1, draw: 0.15, most: 6 },
+  // Choking up (chokeUp): a man with a two-handed thrusting weapon no longer than `longest` m overall (a spear, a yari, a
+  // naginata, a halberd; not a pike, a lance or a kontos, too long to work in hand), his man come `inside` m within where
+  // its head begins to strike, slides his hands up the shaft (physics/polegrip.js, as fast as a hand runs along a rail):
+  // the main hand to `keep` of the haft behind the head, and never so near that the leading hand would sit on it (its
+  // spacing, and WORLD.grip headClear), the butt run out behind him. A short thrust from there, the point where the man
+  // is; less reach, the lunge planted (AI.pointRoom lungeFrom). Slid back out once the man is `room` m beyond the long
+  // grip's line again. (The spearman shortening his grip on a man who has passed the point: Japanese sōjutsu and the
+  // European half-staff alike.)
+  chokeUp: { keep: 0.35, longest: 3, inside: 0.1, room: 0.05 },
   // Giving ground with the longer weapon (holdTheRange, makeRoom; open ground only, not from a place in the ranks): back
   // and off the line, at `offLine` of his footwork sideways (× his skill, 0.5 + it), the side kept while he gives; with
   // the edge of the floor or a wall within `wallProbe` m behind him, along it to whichever side is clear for `sideProbe`
@@ -2320,8 +2336,8 @@ export function numbersNerve(world, mine, theirs) {
 export function outreached(fighter, opponent) {
   // His blade caught in a wolf-brush (physics/brush.js) reaches no one: he is gone in on, not held off.
   if (opponent.caught) return false;
-  const theirs = opponent.weapon?.held ? opponent.weapon.spec : null;
-  const mine = fighter.weapon?.held ? fighter.weapon.spec : null;
+  const theirs = opponent.weapon?.held ? fullSpec(opponent.weapon) : null;
+  const mine = fighter.weapon?.held ? fullSpec(fighter.weapon) : null;
   if (reachOf(opponent) - reachOf(fighter) > AI.blade.outreachedBy) return true;
   const sharp = theirs && Object.values(theirs.harm).some((mix) => (mix.cut ?? 0) + (mix.pierce ?? 0) > 0.3);
   return Boolean(sharp && !(mine && mine.length >= theirs.length - 0.1));
@@ -2592,7 +2608,8 @@ function cadenceStep(world, fighter, opponent, { distance, range, wary, cadence,
     wary = false;
     if (phase?.name !== 'work') start('work', Infinity);
   }
-  if (!phase) start('work', phaseLength(random, cadence.work));
+  // (Wary of a longer reach or an edge, he opens by sizing it up out of its reach, not by running onto it.)
+  if (!phase) start(wary ? 'move' : 'work', phaseLength(random, wary ? cadence.move : cadence.work));
   phase.t += dt;
   // Openings: he is recovering from a blow, committed, giving ground, or
   // his weapon's point is off the line to me.
@@ -2605,16 +2622,19 @@ function cadenceStep(world, fighter, opponent, { distance, range, wary, cadence,
   // Afraid, he lets the distance open rather than walk back into range.
   const approach = Math.max(0.3, 1 + Math.min(0, cadence.nerve) * AI.confidence.pressure * 0.5);
   if (phase.name === 'move') {
+    // A point in line: not rushed when his wait is up, drawn out at its reach instead (AI.pointInLine).
+    const drawing = wary && phase.t > phase.length && !recovering && waitsOnPoint(world, fighter, opponent, phase);
     // Circle at my distance (out of his reach if he outreaches me).
-    const hold = wary ? safe : range;
+    const hold = wary ? (drawing ? headReach(opponent, fighter) - AI.pointInLine.draw : safe) : range;
     if (distance < hold - blade.slack) fighter.move = wary ? -1 : -0.7;
     else if (distance > hold + blade.slack) fighter.move = (wary ? 0.6 : 1) * approach;
     else fighter.move *= Math.exp(-dt * 4);
     fighter.strafe = Math.max(-1, Math.min(1, fighter.strafe + (fighter.id % 2 ? 1 : -1) * cadence.mobility + uphillStrafe(fighter, opponent) * cadence.mobility));
     // Pressing (AI.press): a man who walks into his range, or misses, is met at once.
     const met = pressing && AI.press.meet && (recovering || distance <= (wary ? myRange : range) + AI.rangeSlack);
-    const opening = met || (recovering && random() < cadence.opening * dt * 10);
-    if ((phase.t > phase.length || opening) && fighter.stamina > (wary ? 0.3 : 0.15)) start('work', wary ? blade.surgeSeconds : phaseLength(random, cadence.work));
+    // (Waiting on the point, its miss or its beat is what he waited for: he goes at once.)
+    const opening = met || (recovering && (phase.onPoint || random() < cadence.opening * dt * 10));
+    if (((phase.t > phase.length && !drawing) || opening) && fighter.stamina > (wary ? 0.3 : 0.15)) start('work', wary ? blade.surgeSeconds : phaseLength(random, cadence.work));
     return false;
   }
   if (phase.name === 'retreat') {
@@ -2646,6 +2666,21 @@ function cadenceStep(world, fighter, opponent, { distance, range, wary, cadence,
   if (fighter.stamina < 0.25 && distance < range + 0.4 && !relentless(fighter)) fighter.move = -0.6;
   if (phase.t > phase.length && !fighter.punch && !fighter.aiCombo?.length) start('move', phaseLength(random, cadence.move));
   return true;
+}
+
+/**
+ * A point held in line on him (AI.pointInLine): his man's weapon a thrusting one that outreaches his, held toward him (the
+ * caller has seen no blow of it out or coming back). Whether he waits on it rather than surge: decided once for each spell
+ * (by his reading), and only for `most` s past the spell's end.
+ */
+function waitsOnPoint(world, fighter, opponent, phase) {
+  const spec = AI.pointInLine;
+  if (fighter.player || opponent.state !== 'up' || opponent.clinch || !opponent.weapon?.held || phase.t - phase.length > spec.most) return false;
+  if (reachOf(opponent) - reachOf(fighter) <= AI.blade.outreachedBy) return false;
+  const thrusts = Object.keys((STYLES[opponent.style] ?? STYLES.mix).attacks).some((name) => MOVES[name]?.mode === 'thrust' && strikesWithHead(name));
+  if (!thrusts) return false;
+  phase.onPoint ??= world.random() < readingOf(fighter) * spec.wait;
+  return phase.onPoint;
 }
 
 /**
@@ -2817,6 +2852,34 @@ function makeRoom(world, fighter, opponent) {
   fighter.running = false;
   giveGround(world, fighter, opponent);
   return world.time - fighter.aiRoom.since < (gap < -spec.deep ? spec.deepPatience : spec.patience);
+}
+
+/**
+ * The grip a weapon is choked up to (AI.chokeUp): m of it ahead of the main hand; null for one that is not choked (one
+ * hand, a sliding staff, a gun, a short weapon, one too long overall, or a style with no thrust of its head).
+ */
+export function chokedLead(spec, style) {
+  const choke = AI.chokeUp;
+  if (!spec || spec.slides || spec.ranged || spec.longGun || spec.hands === 'one' || spec.strikeFrom < POINT_ROOM.deadFrom || spec.length + spec.handle > choke.longest) return null;
+  if (!Object.keys(style?.attacks ?? {}).some((name) => MOVES[name]?.mode === 'thrust' && strikesWithHead(name))) return null;
+  const head = spec.length - spec.strikeFrom;
+  return Math.min(spec.length, head + Math.max(choke.keep * spec.strikeFrom, (spec.spacing ?? 0) + WORLD.grip.headClear));
+}
+
+/** His hands slid up the shaft on a man inside its head, and back out when he is clear again (AI.chokeUp). */
+function chokeUp(fighter, opponent, distance) {
+  const spec = AI.chokeUp;
+  const weapon = fighter.weapon;
+  if (!weapon) return;
+  const base = weapon.gripBase ?? weapon.spec;
+  const lead = weapon.held && weapon.braceLead === undefined && opponent.state === 'up' ? chokedLead(base, STYLES[fighter.style]) : null;
+  if (lead === null) {
+    weapon.chokeLead = undefined;
+    return;
+  }
+  const line = fighter.body.reach + base.strikeFrom + opponent.body.lengths.headRadius;
+  if (distance < line - spec.inside) weapon.chokeLead = lead;
+  else if (distance > line + spec.room) weapon.chokeLead = undefined;
 }
 
 /** Whether a move strikes with the weapon's head: one a man inside the head meets only the haft of. */
@@ -4861,6 +4924,8 @@ function decide(world, fighter, dt) {
     fighter.strafe = 0;
   }
   // His man inside his long weapon's head: room first, then the point (AI.pointRoom). A relentless man makes none: he strikes from where he stands.
+  // His man inside his long weapon's head: his hands up the shaft for a short point (AI.chokeUp).
+  chokeUp(fighter, opponent, distance);
   const cramped = relentless(fighter) ? false : makeRoom(world, fighter, opponent);
   // Relentless: never a step back, and out from a wall at his back (AI.relentless).
   if (relentless(fighter)) pressOn(world, fighter, opponent);

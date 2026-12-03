@@ -71,7 +71,8 @@ function poleLeadWanted(base, stroke, style, weapon) {
   const lead = stroke && stroke.t <= stroke.spec.duration ? stroke.spec.lead : null;
   const whole = base.length + base.handle;
   // (Set for horse: the grip the stance asks, physics/setpoint.js `braceLead`; a headed weapon's hand stays behind its head.)
-  const wanted = weapon.braceLead ?? lead ?? style?.weaponGuard?.lead ?? base.length;
+  // (Choked up on a man come inside its head, ai.js AI.chokeUp `chokeLead`: the hands slid up the shaft toward it.)
+  const wanted = weapon.braceLead ?? lead ?? weapon.chokeLead ?? style?.weaponGuard?.lead ?? base.length;
   const least = base.slides ? POLE_GRIP.endClear : base.length - base.strikeFrom + POLE_GRIP.endClear;
   return Math.min(whole - POLE_GRIP.endClear, Math.max(least, wanted));
 }
@@ -100,7 +101,7 @@ function poleTurnEnds(fighter, weapon, stroke, base) {
  * staff as now held (poleGripSpec). Nothing for any other weapon.
  */
 export function stepPoleGrip(fighter, weapon, stroke, style, h) {
-  if (!weapon?.spec?.slides && !weapon?.gripBase && weapon?.braceLead === undefined) return;
+  if (!weapon?.spec?.slides && !weapon?.gripBase && weapon?.braceLead === undefined && weapon?.chokeLead === undefined) return;
   const base = poleBaseOf(weapon);
   poleTurnEnds(fighter, weapon, stroke, base);
   const wanted = poleLeadWanted(base, stroke, style, weapon);
@@ -108,7 +109,7 @@ export function stepPoleGrip(fighter, weapon, stroke, style, h) {
   const lead = weapon.grip.lead + Math.max(-step, Math.min(step, wanted - weapon.grip.lead));
   weapon.grip.lead = lead;
   // A headed weapon back at its own grip, no longer set for horse: it is the weapon as listed again (no sliding grip kept).
-  if (!base.slides && weapon.braceLead === undefined && Math.abs(lead - base.length) < 1e-9) {
+  if (!base.slides && weapon.braceLead === undefined && weapon.chokeLead === undefined && Math.abs(lead - base.length) < 1e-9) {
     weapon.spec = base;
     weapon.gripBase = undefined;
     weapon.gripSpec = undefined;
