@@ -18,8 +18,11 @@ const piece = (name, title, start, end, gain) => ({ file: `assets/music/${name}.
 export const MUSIC_CUES = {
   // Gothic orchestral with a Roman legion's march: bronze horns, frame drum, tympanum.
   roman: piece('iron-legion', 'March of the Iron Legion', 0, 208.01, 0.832),
-  // Dark gothic orchestral: pipe organ, strings, low brass, timpani, wordless choir. Europe's middle ages, and a boss's fight.
-  medieval: piece('gothic-boss', 'Gothic boss fight', 0, 198.01, 0.676),
+  // Europe's late middle ages and Renaissance on the field: the gothic orchestra with fife and side drum, Landsknecht drums, shawms
+  // and sackbuts, natural trumpets and war horns, a hurdy-gurdy drone; no choir. Its own piece, so that Gothic boss fight is a boss's
+  // alone (the user's call, 2026-12-03). Measured -15.5 LUFS.
+  medieval: piece('european-battle', 'European Battle', 0.23, 219.65, 0.75),
+  // Dark gothic orchestral: pipe organ, strings, low brass, timpani, wordless choir. A boss's fight, kept for bosses.
   boss: piece('gothic-boss', 'Gothic boss fight', 0, 198.01, 0.676),
   // A Sengoku battlefield: taiko, shakuhachi, shamisen.
   japan: piece('samurais-come', 'Samurais Come', 0.65, 212.65, 0.776),
@@ -45,10 +48,10 @@ export const MUSIC_CUES = {
   // (the user's call, 2026-12-03).
   // A loud score for the Last Stand Squad's wait in the mist: creeping dread, then shrieking strings, braams and pounding drums. Measured -16.0 LUFS.
   ghastlyEnemy: piece('ghastly-enemy', 'The unknown ghastly enemy', 0.62, 204.41, 0.794),
-  // (Waiting for their files: Dunnottar's walk, The unknown journey, quiet dark ambient dread, drones, creaking, faint violin harmonics, a muffled
-  // heartbeat; and the Old Drain under the castle, The death destiny, a full horror score, atonal and dissonant.)
-  // unknownJourney: piece('unknown-journey', 'The unknown journey', START, END, GAIN),
-  // deathDestiny: piece('death-destiny', 'The death destiny', START, END, GAIN),
+  // Dunnottar's walk: quiet dark ambient dread, drones, creaking, faint violin harmonics, a muffled heartbeat. Measured -17.8 LUFS.
+  unknownJourney: piece('unknown-journey', 'The unknown journey', 1.29, 210.01, 0.977),
+  // The Old Drain under the castle: a full horror score, atonal and dissonant. Measured -16.6 LUFS.
+  deathDestiny: piece('death-destiny', 'The death destiny', 0.48, 109.61, 0.851),
   // A triumphant fanfare: bronze horns, pipe organ, timpani (D major). Measured -16.7 LUFS.
   victory: { data: MUSIC_DATA_VICTORY, title: 'Victory Fanfare', mime: 'audio/mpeg', loop: false, loopStart: 0, loopEnd: 12.8, gain: 0.861 },
   // A lament: solo horn, low strings, organ, a timpani roll (D minor). Measured -13.6 LUFS.
@@ -93,8 +96,8 @@ export const SCENE_MUSIC = {
   port: 'modern',
   pride: 'modern',
   subway: 'vespers',
-  // (Dunnottar: The unknown journey in place of the Highland lament (the user's call, 2026-12-03), once its file is in: 'unknownJourney'.)
-  dunnottar: 'scottish',
+  // Dunnottar: The unknown journey, in place of the Highland lament (the user's call, 2026-12-03); its boss's choir and its Old Drain's piece below.
+  dunnottar: 'unknownJourney',
   // Last Stand Squad (lastgate.js: its place, `LAST_GATE.place`, is its scene): the ghastly enemy coming out of the mist.
   lastgate: 'ghastlyEnemy',
   colosseum: 'roman',
@@ -129,7 +132,7 @@ export const SCENE_MUSIC = {
  */
 export const PLACE_MUSIC = {
   // Dunnottar's Old Drain, section `sewer` (dunnottar-sewer.js: the sea cave's grotto to the low door into the crypt, the cesspool with it): The death destiny.
-  // dunnottar: { sewer: 'deathDestiny' },   (waiting for its file)
+  dunnottar: { sewer: 'deathDestiny' },
 };
 
 // (Dunnottar's boss: the supplied choir track; the 'boss' cue for any boss given no track of its own.)
