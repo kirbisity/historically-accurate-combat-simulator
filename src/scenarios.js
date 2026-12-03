@@ -2773,6 +2773,9 @@ Object.assign(ARMIES, {
     // 33% of the losses and 1 elite man; lancers (shot 8, lancers 8) won 8/9, K:D 5.1, 2.0:1, the epsilons 55% of the losses
     // and 34 elite men. Three shot traded for four lancers (the shot were the line's dearest losses): 9/9, K:D 5.3, 2.2:1, the
     // epsilons 62% of the losses and 44 elite men; one alpha lost in nine battles.
+    // A pyramid's `styles` ({ rank: { style: share } }, the first style's men first, so the front ranks) arms a rank's men by
+    // data, else each carries the rank's first style: delta's foot the pike (set for horse) or the halberd (not set: it stood
+    // inside the square), or pikes in front and halberds behind as the pike-and-shot blocks carried them.
     pyramids: {
       lancers: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 5, lancer: 12 }, alphaFrom: 12, top: 'alpha', base: 'lancer' },
       gunners: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, epsilon: 8 }, alphaFrom: 12, top: 'alpha', base: 'epsilon' },
@@ -2781,7 +2784,7 @@ Object.assign(ARMIES, {
       alpha: { label: 'Alpha — brother-knight', kinds: ['knight'], designs: [5], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'alpha', style) },
       beta: { label: 'Beta — brother on foot', kinds: ['knight'], designs: [6], styles: ['warhammer'], make: (random, style) => orderMan(random, 'beta', style) },
       gamma: { label: 'Gamma — light horse', kinds: ['conquistadorPlate'], designs: [6], mounted: true, styles: ['espadaRodela'], make: (random, style) => orderMan(random, 'gamma', style) },
-      pike: { label: 'Delta — pikeman', kinds: ['conquistadorPlate'], designs: [5], styles: ['pike'], make: (random, style) => orderMan(random, 'pike', style) },
+      pike: { label: 'Delta — pikeman', kinds: ['conquistadorPlate'], designs: [5], styles: ['pike', 'halberd'], make: (random, style) => orderMan(random, 'pike', style) },
       shot: { label: 'Delta — arquebusier', kinds: ['footman'], designs: [5], styles: ['matchlock'], make: (random, style) => orderMan(random, 'shot', style) },
       epsilon: { label: 'Epsilon — lay brother', kinds: ['conquistadorPlate'], designs: [7], styles: ['spearGun'], make: (random, style) => orderMan(random, 'epsilon', style) },
       lancer: { label: 'Epsilon — lancer on the Plan', kinds: ['conquistadorPlate'], designs: [7], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'lancer', style) },

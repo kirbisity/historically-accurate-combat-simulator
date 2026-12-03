@@ -507,14 +507,31 @@ export function pyramidCounts(pyramid, { men = null, budget = null, most = Infin
   return counts;
 }
 
-/** An army mustered by promotion (pyramidCounts), its men top rank first, each the rank's first style; its first man leads. */
+/** An army mustered by promotion (pyramidCounts), its men top rank first, each rank split by the pyramid's `styles`; its first man leads. */
 function pyramidArmy(army, { men, budget, random, mapArena, level, corner, front, makeUnit, era }) {
   const spec = ARMIES[army];
-  const styleOf = (rank) => spec.ranks[rank].styles[0];
+  // A rank's men by style: the pyramid's `styles` ({ rank: { style: share } }, the first style's men first), else the rank's
+  // first style.
+  const splitOf = (rank) => Object.entries(spec.pyramid.styles?.[rank] ?? { [spec.ranks[rank].styles[0]]: 1 });
+  const styleAt = (rank, at, count) => {
+    const split = splitOf(rank);
+    const total = split.reduce((sum, [, share]) => sum + share, 0);
+    let upTo = 0;
+    for (const [style, share] of split) {
+      upTo += share / total * count;
+      if (at < Math.round(upTo)) return style;
+    }
+    return split.at(-1)[0];
+  };
   const sample = new Map();
+  const styleCost = (rank, style) => {
+    const key = `${rank}.${style}`;
+    if (!sample.has(key)) sample.set(key, manCost(makeUnit?.(rankUnitId(army, rank, style), 0) ?? rankMan(army, rank, style, seededRandom(RANDOM_ARMY.retainerSeed))).total);
+    return sample.get(key);
+  };
   const costOf = (rank) => {
-    if (!sample.has(rank)) sample.set(rank, manCost(makeUnit?.(rankUnitId(army, rank, styleOf(rank)), 0) ?? rankMan(army, rank, styleOf(rank), seededRandom(RANDOM_ARMY.retainerSeed))).total);
-    return sample.get(rank);
+    const split = splitOf(rank);
+    return split.reduce((sum, [style, share]) => sum + share * styleCost(rank, style), 0) / split.reduce((sum, [, share]) => sum + share, 0);
   };
   const most = men ?? (budget === null ? RANDOM_ARMY.men : RANDOM_ARMY.most);
   const counts = pyramidCounts(spec.pyramid, { men: budget === null ? most : null, budget, most, costOf });
@@ -524,7 +541,7 @@ function pyramidArmy(army, { men, budget, random, mapArena, level, corner, front
   const cheapest = Math.min(...order.map((rank) => rankSample(army, rank).cost));
   for (const rank of order) {
     for (let i = 0; i < counts[rank]; i += 1) {
-      const style = styleOf(rank);
+      const style = styleAt(rank, i, counts[rank]);
       const man = makeUnit?.(rankUnitId(army, rank, style), cast.length) ?? rankMan(army, rank, style, random);
       cast.push(cast.length ? man : { ...man, leads: true });
       grades.push(rankGrade(army, rank, cheapest));

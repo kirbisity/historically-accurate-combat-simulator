@@ -223,7 +223,7 @@ export const NAMES_BATTLES = {
   'Spanish arquebusier': '西班牙火绳枪手',
   // The Order of the Plumb Line (scenarios.js ARMIES.optimal).
   'The Order of the Plumb Line': '准绳修会', 'Alpha — brother-knight': '甲等——骑士修士', 'Beta — brother on foot': '乙等——徒步修士', 'Gamma — light horse': '丙等——轻骑',
-  'Delta — pikeman': '丁等——长枪手', 'Delta — arquebusier': '丁等——火绳枪手', 'Epsilon — lay brother': '戊等——杂役兄弟', 'Epsilon — lancer on the Plan': '戊等——计划内的枪骑', 'Plumb Line black and gold': '准绳黑金',
+  'Delta — pikeman': '丁等——长枪手', 'Delta — pikeman · Pike': '丁等——长枪手 · 长矛', 'Delta — pikeman · Halberd': '丁等——长枪手 · 长戟', 'Delta — arquebusier': '丁等——火绳枪手', 'Epsilon — lay brother': '戊等——杂役兄弟', 'Epsilon — lancer on the Plan': '戊等——计划内的枪骑', 'Plumb Line black and gold': '准绳黑金',
   'Spanish horse': '西班牙骑兵',
   'Tlaxcalan warrior': '特拉斯卡拉战士',
   'Mexica warrior': '墨西加战士',

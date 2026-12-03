@@ -70,3 +70,24 @@ test('pyramidCounts: rounding goes to the ranks furthest behind; what is left ov
   assert.ok(counts.a * 30 + counts.b * 10 + counts.c * 5 <= 100);
   assert.ok(counts.a * 30 + counts.b * 10 + counts.c * 5 > 95, 'the base fills the rest');
 });
+
+test('a pyramid\'s `styles` arms a rank by data: delta all halberds, or pikes in front and halberds behind, at the same counts', () => {
+  const pyramid = ARMIES.optimal.pyramid;
+  const delta = (army) => army.units.filter((unit) => rankOf(unit) === 'pike').map((unit) => unit.split('.')[2]);
+  try {
+    const pikes = randomArmy('optimal', { budget: 2500, random: seededRandom(2) });
+    assert.ok(delta(pikes).length > 4 && delta(pikes).every((style) => style === 'pike'), 'the rank\'s first style by default');
+    ARMIES.optimal.pyramid = { ...pyramid, styles: { pike: { halberd: 1 } } };
+    const halberds = randomArmy('optimal', { budget: 2500, random: seededRandom(2) });
+    assert.ok(delta(halberds).every((style) => style === 'halberd'));
+    assert.deepEqual(countsOf(halberds), countsOf(pikes));
+    assert.ok(halberds.cast.filter((man) => man.style === 'halberd').every((man) => man.pod === 'delta'));
+    ARMIES.optimal.pyramid = { ...pyramid, styles: { pike: { pike: 6, halberd: 4 } } };
+    const mixed = delta(randomArmy('optimal', { budget: 2500, random: seededRandom(2) }));
+    assert.equal(mixed.length, delta(pikes).length);
+    assert.equal(mixed.filter((style) => style === 'pike').length, Math.round(mixed.length * 0.6));
+    assert.equal(mixed.indexOf('halberd'), mixed.lastIndexOf('pike') + 1, 'the pikes first (the front ranks), then the halberds');
+  } finally {
+    ARMIES.optimal.pyramid = pyramid;
+  }
+});
