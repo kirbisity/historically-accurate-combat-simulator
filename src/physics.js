@@ -10560,11 +10560,14 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   // (And the point stopped on the armour, skidding or short of going through: a blow on it, BLADES.stopped.)
   const pointStopped = pointShare * (1 - pointGoes) * BLADES.stopped;
   // (And an edge stopped on armour that does not turn it: mail, lamellar, cloth take the blow under it, as a point stopped
-  // does; plate turns it, and it glances.)
-  const edgeStopped = !protection.deflects && edgeJoules > 0 ? mix.cut * (Math.min(edgeJoules, edgeProof) / edgeJoules) * BLADES.stopped : 0;
+  // does; plate turns it, and it glances. So does a rigid helmet (rigidHelmet: a kabuto, a sallet, a morion) whatever the
+  // kit's body armour: its steel bowl turns an edge as plate does, though the lamellar or mail under it does not. It took
+  // the kit's `deflects`, and an edge stopped on a samurai's kabuto landed as up to a hammer's blow on the brain, 2026-12-02.)
+  const turnsEdge = Boolean(protection.deflects) || (capsule.key === 'head' && !capsule.neck && !intoGap && !intoGape && rigidHelmet(body.gear, protection));
+  const edgeStopped = !turnsEdge && edgeJoules > 0 ? mix.cut * (Math.min(edgeJoules, edgeProof) / edgeJoules) * BLADES.stopped : 0;
   const bluntShare = (mix.blunt + pointStopped + edgeStopped) * (1 - (protection.blunt ?? 0) * (1 - (haft ? 0 : spec.hilt === 'cross' ? hiltCrush() : wspec.crush ?? 0)));
   // (An edge always glances off plate; a point that bites square does not.)
-  const glanced = skids || (Boolean(protection.deflects) && mix.cut + mix.pierce > 0.2 && !(pointLed && mix.pierce > 0));
+  const glanced = skids || (turnsEdge && mix.cut + mix.pierce > 0.2 && !(pointLed && mix.pierce > 0));
   // Glass on steel or hard armour chips.
   if (wspec.brittle && (protection.cut ?? 0) >= BLADES.chipsOn && mix.cut + mix.pierce > 0.2) chip(world, attacker);
   // An edge dulls on what is harder than flesh (its share of the blow, against the armour's hardness), and the blade takes
