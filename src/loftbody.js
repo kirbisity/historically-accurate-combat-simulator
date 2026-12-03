@@ -375,6 +375,10 @@ export const LOFT = {
   // iron man's helmet flaps fluttered, and read as the flaps themselves going soft.) Such cloth standing off the body keeps
   // its own looseness, but takes no soft swing either (no floor, no flutter: clothsway.js).
   sway: { from: 0.022, full: 0.12, cell: 0.13, lying: 0.001, hung: 0.85, hungPower: 1.2, pinned: 0.05 },
+  // A design cut close (`fit: 'tight'`, the user's call for Kirbisity, 2026-12-03: fitted doublets and sleeves, skin-tight
+  // leather leggings, nothing that flutters): its garments stand off the body `share` of what their kind's do (a top's
+  // `loose`, `sleeveLoose`, a leg's), and none of its cloth hangs loose (no looseness: it takes no swing or wind, clothsway.js).
+  tight: { share: 0.35 },
   // Armour that gives (the user's call, 2026-11-20: as the Iron Pagoda's bard, every flexible armour, men and horses alike): a
   // piece wearing one of these tiles hangs as loose as cloth would standing as far off the skin, times its give (mail freest,
   // laced lamellae and kozane a little stiffer, scales stiffer, a coat of plates in cloth stiffer still; plate, a solid dō, a
@@ -5054,7 +5058,10 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
   // the view turns roles into the design's colours.
   const { look } = outfitOf(body.inputs);
   const top = look.top && (!look.top.female || female) ? look.top : null;
-  const topShape = top ? TOPS[top.kind] : null;
+  // (Cut close, `fit: 'tight'`: each garment nearer the body, LOFT.tight.)
+  const tight = look.fit === 'tight';
+  const fitted = (loose) => (tight && loose > 1 ? 1 + (loose - 1) * LOFT.tight.share : loose);
+  const topShape = top ? (tight ? { ...TOPS[top.kind], loose: fitted(TOPS[top.kind].loose), sleeveLoose: fitted(TOPS[top.kind].sleeveLoose ?? 1) } : TOPS[top.kind]) : null;
   // A tailored cut (LOFT.tailoring: its lapels, buttons, pockets and skirt), where the design names one.
   const cut = tailoringOf(top);
   const bottom = look.bottom ?? null;
@@ -5933,7 +5940,7 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     if (base) baseParts[`${side}Thigh`] = { a: hip, b: knee, forward: legForward, ...ringProfiles((t) => thighRings(t, t, [t])[0], hip, knee, legForward), bend: limbShapes(baseTraits, 'thigh', side).mass };
     else loft(mesh, thighRings(-0.14, 1.0, skinCount(10)), skinSides, { ...(legs ? { bend: ruledBend(legs.thigh, 'thigh', side, legReach[0] > 0 ? [[-0.3, legReach[0]]] : []) } : {}), ...skinUv(`${side}Thigh`), part: `${side}Thigh` });
     mesh.covers[`${side}Thigh`] = legReach[0] > 0 ? [[-0.3, legReach[0]]] : [];
-    const legLoose = { hakama: 1.3, bloomers: 1.32, tights: 1.03, trackPants: 1.14, splitShorts: 1.06, trunks: 1.08, longShorts: 1.1, ragTrousers: 1.24, bunker: 1.3 }[bottom?.kind] ?? 1.12;
+    const legLoose = fitted({ hakama: 1.3, bloomers: 1.32, tights: 1.03, trackPants: 1.14, splitShorts: 1.06, trunks: 1.08, longShorts: 1.1, ragTrousers: 1.24, bunker: 1.3 }[bottom?.kind] ?? 1.12);
     const outer = side === 'l' ? 1 : -1;
     const legPattern = (ring, angle) => {
       // (A pleat's fold lies in its neighbour's shade.)
@@ -6144,7 +6151,8 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
   // How loose the cloth hangs, point by point (measured while the skin under it is still here); not on a crowd's body.
   const bends = lowDetail ? null : new Float32Array(positionArray.length / 3);
   const pins = lowDetail ? null : new Uint8Array(positionArray.length / 3);
-  let sway = lowDetail ? null : looseness(positionArray, colors, stiff, uvs, mesh.hung ?? null, mesh.kinds, mesh.bodyFall ?? null, bends, mesh.held ?? null, pins);
+  // (A design cut close hangs nothing loose: LOFT.tight.)
+  let sway = lowDetail || tight ? null : looseness(positionArray, colors, stiff, uvs, mesh.hung ?? null, mesh.kinds, mesh.bodyFall ?? null, bends, mesh.held ?? null, pins);
   // What a boned piece holds (a corset): the cloth worn on the same part within its span, under it or over it (a bodice's
   // foot, a skirt's band), is laced down with it and hangs no looser than it does: not at all.
   if (sway && mesh.ringOf && !faceted) {

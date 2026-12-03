@@ -225,18 +225,20 @@ export const ARMOR_KINDS = {
   },
   // Kirbisity's own (factions.js optimal; outfits.js the order designs), drawn after the user's concept art of 2026-12-03:
   // - the lay brother's (`orderVest`): a small proof breastplate on shoulder straps over the chest only, the belly in the wool
-  //   doublet (`cloth`) under it, the shirt's linen sleeves bare; nothing on the legs but the leather breeches;
+  //   doublet (`cloth`) under it, the shirt's linen sleeves bare; nothing on the legs but the leather leggings;
   // - the light horseman's (`orderLight`): three layers, the mail shirt with its collar (coif), sleeves and skirt; over it the
-  //   studded brigandine (`cloth` riveted) from the hips to the chest and its skirt panels; over that the small proof
+  //   studded brigandine (`cloth` riveted) from the hips to the chest; over that the small proof
   //   breastplate; a laminated spaulder on each shoulder, plate knees and greaves over the mail.
   orderVest: {
-    trunk: [[-0.06, 0.97, 1.12, 'cloth'], [0.5, 0.95, 1.2, 'steel']], skirt: [0.2, 0.3, 1.14, 'cloth'],
+    // (The doublet fitted, ending at the hips: no skirt to flap, the user's call, 2026-12-03.)
+    trunk: [[-0.06, 0.97, 1.08, 'cloth'], [0.5, 0.95, 1.2, 'steel']],
     rigidBreastplate: [0.5, 0.95],
     straps: [[0.84, 0.2, 0.97, 0.2, 0.08, 1.24, 'leather'], [0.84, -0.2, 0.97, -0.2, 0.08, 1.24, 'leather']],
   },
   orderLight: {
     trunk: [[-0.12, 1.02, 1.1, MAIL], [-0.06, 0.6, 1.2, 'cloth'], [0.5, 0.95, 1.26, 'steel']],
-    skirt: [[0.6, 0.4, 1.14, MAIL], [0.45, 0.45, 1.24, 'cloth']], collar: 'mail',
+    // (The brigandine's cloth skirt panels left off: nothing that flaps, the user's call, 2026-12-03; the mail skirt under.)
+    skirt: [0.6, 0.4, 1.14, MAIL], collar: 'mail',
     // (The brigandine's rivet heads, in rows round the belly: drawn as studs, the rivet tile reading as steel at close range.)
     studs: [0.1, 0.22, 0.34, 0.46].flatMap((t) => [-0.9, -0.45, 0, 0.45, 0.9].map((angle) => [t, angle, 0.012, 1.215, 'gold'])),
     rigidBreastplate: [0.5, 0.95],

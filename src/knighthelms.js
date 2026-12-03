@@ -389,7 +389,47 @@ export const KNIGHT_HELM_CHOICES = Object.fromEntries(Object.entries(KNIGHT_FORM
 export function knightFormOf(kind, choice, design) {
   if (!KNIGHT_HELM_KINDS.includes(kind) || choice === 'now') return null;
   const name = KNIGHT_HELM_CHOICES[choice] ?? design;
-  return KNIGHT_FORMS[name] ?? null;
+  return KNIGHT_FORMS[name] ?? KNIGHT_FORMS[KNIGHT_DRESSED[name]?.base] ?? null;
+}
+
+/**
+ * Designs drawn as another's plates (`base`, a KNIGHT_FORMS name: its skull, visor, bevor, gorget plates and sheet) with
+ * pieces of their own over them (burgonetview.js), `drop` the base's parts left off. Head radii, as above.
+ *
+ * burgonet  the Plumb Line burgonet (Kirbisity's, a hypothetical piece after the user's art of 2026-12-03, on the closed
+ *           burgonets of c. 1540-60: Met 04.3.217, the Negroli burgonets): a close helmet in function, its visor and bevor
+ *           shut over the face (the close helmet's, sight and breaths), under a burgonet's tall comb, a peak drawn to a point
+ *           over the visor and brims flaring out and down over the cheeks and the neck, and a pair of sculpted wings rising
+ *           from the skull's sides.
+ *   comb    raised from the skull's middle line (`foot`: from that height before and behind), `high` over it at most, its
+ *           highest `peak` of the way from the brow to the nape; `shape` 'crescent' (rounded) or 'peaked' (drawn up to a
+ *           point); `thick` through; its crest roped.
+ *   brim    rooted round the skull at height `at` (above the visor's top), reaching out `front` (the peak, `sharp` how
+ *           narrow its point), `side` and `back`, falling `droop` [front, side, back] at its edge, a `keel` down the peak's
+ *           middle; its edge roped.
+ *   wings   (WING_STYLES, the design's `wings`): rooted on the skull `turn` of the half-turn round from the face at height
+ *           `y`, `size` long (head radii), turned from pointing back toward pointing out `spread`, splayed out `splay` and tilted up
+ *           `lean` (rad), its arm (the leading edge the feathers grow from) `arm` [back, up] of its size; `rows` of feathers, each [count, length (share),
+ *           fan from, fan to (deg from back toward up)]; a `boss` at the root (the wing's shoulder, in the art's alpha).
+ */
+export const KNIGHT_DRESSED = {
+  burgonet: {
+    base: 'closeHelmet', label: 'Plumb Line burgonet', drop: ['comb'],
+    comb: { foot: 0.45, high: 0.8, peak: 0.36, thick: 0.06, shape: 'crescent' },
+    brim: { at: 0.46, front: 0.72, side: 0.4, back: 0.4, sharp: 7, droop: [0.46, 0.62, 0.2], keel: 0.14 },
+  },
+};
+
+/** Wing styles (KNIGHT_DRESSED `wings`): a small pair (the art's beta) or a great one (its alpha). */
+export const WING_STYLES = {
+  small: { turn: 0.47, y: 0.74, size: 0.86, spread: 1.25, splay: 0.1, lean: 0, arm: [0.05, 0.3], rows: [[7, 1, -14, 36], [5, 0.6, -8, 34], [4, 0.32, 0, 34]], boss: 0.08 },
+  great: { turn: 0.52, y: 0.62, size: 1.15, spread: 0.85, splay: 0.12, lean: 0, arm: [0.1, 0.36], rows: [[10, 1, 12, 86], [8, 0.62, 16, 80], [6, 0.34, 22, 72]], boss: 0.15 },
+};
+
+/** A knight's helmet's own pieces over its base's (KNIGHT_DRESSED), or null: none when `#knighthelm` draws every one in another. */
+export function knightDressOf(kind, choice, design) {
+  if (!KNIGHT_HELM_KINDS.includes(kind) || (choice !== 'own' && choice !== undefined)) return null;
+  return KNIGHT_DRESSED[design] ?? null;
 }
 
 /** Triangles a design is drawn with (before outlines). */

@@ -21,7 +21,8 @@ import { buildWarMask, hairStrands, maskPointAt } from './menpo.js';
 import { buildHanHood, buildMingDesignHelm, buildQingHood, buildTassel } from './chinahelmview.js';
 import { HONGYING_MOUNTS, MING_ELITE_HOOD, MING_OFFICER_HELMS, mingHoodGrid, SWING, swingStep, TASSELS } from './chinahelms.js';
 import { designFormOf, formGrid, formPoint, headRadiusAt, HELM_SPAN, KABUTO_FORM, maskOnFace, MASK_FITS } from './helmforms.js';
-import { knightFormOf, knightGrid } from './knighthelms.js';
+import { knightDressOf, knightFormOf, knightGrid } from './knighthelms.js';
+import { buildKnightDress } from './burgonetview.js';
 import { FOOT, footwearParts } from './footwear.js';
 import { handBlend, handParts, handPose } from './handform.js';
 import { HAND_MAPS, handSheet } from './handmaps.js';
@@ -780,7 +781,7 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
     }
     case 'greatHelm': {
       // A knight's helmet under study (helmstyle.js `knight`; knighthelms.js), fitted over the head, with its baked maps.
-      if (buildKnightHelm(group, head, r, metal(steel, color))) {
+      if (buildKnightHelm(group, head, r, metal(steel, color), lowDetail)) {
         fitted = true;
         break;
       }
@@ -870,7 +871,7 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       buildStechhelm(group, head, r, steel, { lowDetail });
       break;
     case 'bascinet': {
-      if (buildKnightHelm(group, head, r, metal(steel, color))) {
+      if (buildKnightHelm(group, head, r, metal(steel, color), lowDetail)) {
         fitted = true;
         break;
       }
@@ -2946,12 +2947,15 @@ function knightMesh(form, part, material) {
  * aventail or the coif (`head.coif`) below; a crowd's man in the same helmet. False for none or where the maps are not there
  * (drawn as before).
  */
-function buildKnightHelm(group, head, r, iron) {
+function buildKnightHelm(group, head, r, iron, lowDetail = false) {
   const form = knightFormOf(head.kind, HELM_STYLE.knight, head.design);
   if (!form || !helmMapsReady() || !helmMapSheet(form.sheet)) return false;
+  // A design dressed over its base's plates (knighthelms.js KNIGHT_DRESSED: the Plumb Line burgonet's comb, brims, wings).
+  const dress = knightDressOf(head.kind, HELM_STYLE.knight, head.design);
   // The mail aventail is not gilt with the plates (render.js `userData.decor`).
   const mailIron = iron.userData.decor ? Object.assign(iron.clone(), { userData: { ...iron.userData, decor: null } }) : iron;
   for (const [name, part] of Object.entries(form.parts)) {
+    if (dress?.drop?.includes(name)) continue;
     const side = part.double ? THREE.DoubleSide : THREE.FrontSide;
     const material = part.look === 'liner' ? surface(0x0d0c0b, { roughness: 1 }) : helmMaterial(part.look === 'mail' ? mailIron : iron, form.sheet, { side, cut: !!form.cut });
     const mesh = knightMesh(form, part, material);
@@ -2960,6 +2964,7 @@ function buildKnightHelm(group, head, r, iron) {
     if (part.look === 'liner') mesh.userData.noOutline = true;
     group.add(mesh);
   }
+  if (dress) buildKnightDress(group, dress, head, r, iron, { ropedEdge, lowDetail });
   // The great helm over the Templar's mail coif.
   if (head.coif && !form.parts.aventail) {
     const coif = new THREE.Mesh(new THREE.CylinderGeometry(1.0 * r, 1.36 * r, 0.8 * r, 18, 1, true), surface(new THREE.Color(head.coif).getHex(), { roughness: 0.9 }));

@@ -422,6 +422,7 @@ export const NAMES_KIT = {
   'Sallet and bevor': '萨雷盔与护颌',
   'Hounskull bascinet': '犬吻盔',
   'Close helmet': '闭合盔',
+  'Plumb Line burgonet': '准绳会闭面勃艮第盔',
   'Great helm': '桶盔',
   'Kettle hat': '铁锅盔',
   'Burgundian kettle hat': '勃艮第铁锅盔',

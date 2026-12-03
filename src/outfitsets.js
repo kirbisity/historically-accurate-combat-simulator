@@ -567,7 +567,7 @@ export const OUTFIT_BLURBS = {
 // The helmet slot (outfits.js helmChoices): a kit's helm worn with another kit, named by its head piece (outfits.js helmKey:
 // the head's kind, its design or style after a colon, '+mask' with a face mask). A helm not named here takes its set's name.
 export const HELM_NAMES = {
-  'bascinet:sallet': 'Sallet and bevor', 'bascinet:hounskull': 'Hounskull bascinet', 'bascinet:closeHelmet': 'Close helmet',
+  'bascinet:sallet': 'Sallet and bevor', 'bascinet:hounskull': 'Hounskull bascinet', 'bascinet:closeHelmet': 'Close helmet', 'bascinet:burgonet': 'Plumb Line burgonet',
   greatHelm: 'Great helm',
   'kettleHat:a': 'Kettle hat', 'kettleHat:b': 'Burgundian kettle hat', 'kettleHat:c': 'German sallet',
   morion: 'Morion', 'cabasset:spanish': 'Cabasset', potHelmet: 'Pot helmet',
