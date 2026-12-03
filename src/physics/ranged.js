@@ -479,7 +479,8 @@ function spendMissile(world, fighter, weapon) {
   const left = ammoLeft(fighter, weapon) - 1;
   if (weapon.spec.bow) fighter.arrows = left;
   else fighter.rounds = left;
-  if (left > 0 || resupplyInLine(world, fighter, weapon, carried)) return;
+  // (A gun loaded once for good, `firesOnce`: the spear-gun, its one shot given and nothing more brought up to it.)
+  if (left > 0 || (!weapon.spec.firesOnce && resupplyInLine(world, fighter, weapon, carried))) return;
   weapon.spent = true;
   const what = weapon.spec.bow ? 'his quiver is empty' : weapon.spec.shot.bolt ? 'his bolts are spent' : weapon.spec.shot.flame ? 'his tanks are empty' : 'his powder and shot are spent';
   world.events.push({ time: world.time, kind: weapon.spec.bow ? 'quiverEmpty' : 'ammoEmpty', fighter: fighter.id, weapon: weapon.kind, effects: [what] });

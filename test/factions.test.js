@@ -112,11 +112,11 @@ test('every faction with a period army or fighters rolls a random army; the Swis
   assert.ok(Object.keys(ARMIES).length);
 });
 
-test('the regions are the user\'s sheet of 2026-11-30: Gladiators in Europe, one Non-historical region of five factions', () => {
+test('the regions are the user\'s sheet of 2026-11-30: Gladiators in Europe, one Non-historical region of five factions (six with the hypothetical Optimal, 2026-12-03)', () => {
   assert.deepEqual(REGION_KEYS, ['europe', 'eastAsia', 'steppe', 'westAsia', 'americas', 'nonHistorical']);
   assert.equal(FACTION_REGIONS.steppe.label, 'Central Asia');
-  assert.deepEqual(politiesIn('nonHistorical'), ['street', 'ring', 'law', 'machines', 'primates']);
-  assert.deepEqual(politiesIn('nonHistorical').map((key) => POLITIES[key].label), ['Civilians', 'Ring sports', 'Modern', 'Machines', 'Primates']);
+  assert.deepEqual(politiesIn('nonHistorical'), ['street', 'ring', 'law', 'machines', 'optimal', 'primates']);
+  assert.deepEqual(politiesIn('nonHistorical').map((key) => POLITIES[key].label), ['Civilians', 'Ring sports', 'Modern', 'Machines', 'Optimal', 'Primates']);
   assert.equal(POLITIES.frenchEmpire.label, 'Napoleonic France');
   // Old region keys still name a region (a save, a code), and an old faction key its faction.
   for (const old of ['civilian', 'modern', 'wild']) assert.equal(regionKey(old), 'nonHistorical', old);
@@ -139,8 +139,8 @@ test('every faction and region has an accent colour and an emblem in the sheet, 
     else assert.ok(cells.has(spec.emblem), `${key}: ${spec.emblem}`);
     for (const period of spec.periods) if (period.emblem) assert.ok(cells.has(period.emblem), `${key}.${period.key}`);
   }
-  // Only Russia waits for an emblem of its own.
-  assert.deepEqual(POLITY_KEYS.filter((key) => !POLITIES[key].emblem), ['russia']);
+  // Only Russia waits for an emblem of its own; the hypothetical Optimal is a drawn shield by design.
+  assert.deepEqual(POLITY_KEYS.filter((key) => !POLITIES[key].emblem), ['russia', 'optimal']);
   assert.equal(emblemSpec('region:wild').cell, 'region-nonHistorical', 'an old region key');
   assert.equal(emblemSpec('knights').cell, 'england', 'an old faction key');
   assert.equal(emblemSpec('japanese', 'wokou').cell, 'wokou', 'a period\'s own');

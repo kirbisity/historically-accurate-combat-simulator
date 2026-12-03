@@ -246,8 +246,24 @@ const UNIT_NOTES_MODERN = {
   'infantry.rifleman': 'infantry',
 };
 
+// The Order of the Plumb Line (factions.js optimal): an army that never was, and its accountants.
+const UNIT_NOTES_OPTIMAL = {
+  orderAlpha: { en: 'A brother-knight of the Order of the Plumb Line: shot-proof plate over mail, on a barded destrier, the most expensive object in the army, kept in reserve like the treasury. He is sent in once, when the ledger says, to break what is stuck. The order forbids him to enjoy it.', zh: '准绳修会的骑士修士。板甲经火绳枪试射过关，甲下再衬锁子甲，胯下战马披钢甲：全军最贵的一件东西，像国库一样留作预备。他只出击一次，时机由账本决定，去打破僵局。会规禁止他乐在其中。' },
+  orderBeta: { en: 'A brother-at-arms on foot, in the same proof harness and mail, with the pollaxe the order\'s trials found best for opening other men\'s plate. He is slow, he is hot, and he does not move back. The order calculated what one step back costs over a whole line, and made it a sin.', zh: '徒步的修士兵，同一副防弹板甲加锁子甲，手持长柄战斧：修会试验过，开别人的板甲，这个最好用。他走得慢，闷得热，从不后退。修会算过整条战线退一步要付出多少，于是把后退定为罪。' },
+  orderGamma: { en: 'A light horseman of the order in mail and an open helmet, on the fastest horse it could buy, with lance and sabre. He takes ground, rides down gunners and hunts horse. His rule forbids looting, glory and pursuit past the point of profit; he has been seen to regret all three.', zh: '修会的轻骑，锁子甲配敞面盔，骑修会买得到的最快的马，一杆轻骑枪，一把马刀。他抢占地形，冲散火枪手，猎杀敌方骑兵。会规禁止劫掠、禁止邀功、禁止追击到无利可图之处；三条他都被人见到后悔过。' },
+  orderPike: { en: 'A pikeman of the order in breastplate and morion, the pike long enough that a horse must be persuaded to die on it. The order pays him on the first of every month, a thing no king in his century managed, and in return he stands exactly where the diagram says.', zh: '修会长枪手，胸甲高冠盔，长枪长到马得先被说服去死才肯撞上来。修会每月初一准时发饷，这是同时代任何君王都没做到的事；作为回报，他站在图纸上画的那个位置，一寸不差。' },
+  orderShot: { en: 'An arquebusier of the order in a black brigandine, firing from behind the pikes and never running out, because the order\'s quartermasters are the only men it pays more than the knights. He has been told that every ball is a sermon. He has not been told what it says.', zh: '修会火枪手，黑布面甲，躲在长枪后面射击，弹药从不断供：修会里唯一比骑士拿钱更多的，是军需官。有人告诉他，每颗铅弹都是一篇布道。没人告诉他讲的是什么。' },
+  orderEpsilon: { en: 'A lay brother, the cheapest man the order fields: a padded jack, an iron cap, a ration weighed to the ounce, and a matchlock with a spear point at the muzzle. He fires once, then grounds the butt and waits for the horse. Whether one shot was worth him is on the chapter\'s agenda.', zh: '修会的杂役兄弟，全军最便宜的人：一件棉甲，一顶铁帽，口粮称到钱，一杆枪口装了矛头的火绳枪。他在委员会选定的距离开一枪，然后把枪托拄进土里，等着骑兵。修会里还没人问过，这一枪值不值他这个人；这件事已经列入议程。' },
+  'optimal.alpha': 'orderAlpha',
+  'optimal.beta': 'orderBeta',
+  'optimal.gamma': 'orderGamma',
+  'optimal.pike': 'orderPike',
+  'optimal.shot': 'orderShot',
+  'optimal.epsilon': 'orderEpsilon',
+};
+
 /** Every unit's note: { en, zh }, or a key whose note stands for it. */
-export const UNIT_NOTES = { ...UNIT_NOTES_EUROPE, ...UNIT_NOTES_ANCIENT, ...UNIT_NOTES_JAPAN, ...UNIT_NOTES_MING, ...UNIT_NOTES_EAST, ...UNIT_NOTES_MODERN };
+export const UNIT_NOTES = { ...UNIT_NOTES_EUROPE, ...UNIT_NOTES_ANCIENT, ...UNIT_NOTES_JAPAN, ...UNIT_NOTES_MING, ...UNIT_NOTES_EAST, ...UNIT_NOTES_MODERN, ...UNIT_NOTES_OPTIMAL };
 
 /** A unit's note ({ en, zh } or null): by its own id, else by its rank's 'army.rank'. */
 export function unitNote(id) {

@@ -66,6 +66,29 @@ export const OUTFIT_SETS = {
         gaps: { mail: ['armpit', 'elbow', 'groin'], closed: ['neck'] },
       },
     },
+    // The Order of the Plumb Line's proof harness (factions.js optimal): the late harness with its breast thickened to be proof
+    // against an arquebus ball at range (`bulletRating` 800 J: a matchlock's ball past ~19 m, physics/ranged.js bulletHit; closer,
+    // the ball's share goes through as ever), ~3 kg heavier for it; worn over a mail shirt (`outfit.under`, UNDER_ARMOUR.mail).
+    {
+      key: 'proof', designs: [5], name: 'Order harness — proof breast',
+      blurb: { en: 'Blackened plate of the 1530s with a breastplate thick enough to be shot at by the armourer before delivery, the dent left in as a receipt. Mail under it, because the order’s accountants found that the armpit was where the money went.\nIt weighs as much as a small child and costs as much as a large farm. The brothers are told this is the cheapest way to keep a brother alive, and believe it, because it is written down.\nNo one has ever asked the brother whether he wished to run.', zh: '一五三〇年代的黑色板甲，胸甲厚到交货前要先让甲匠开一枪，凹痕留着，权当收据。甲下还衬一层锁子甲，因为修会的账房算过：钱都是从腋下漏掉的。\n全套重如一个孩童，贵如一座大庄园。修士们被告知，这是保住一名修士最便宜的办法；他们信了，因为账上写着。\n从来没人问过修士本人，想不想跑。' },
+      patch: {
+        extraMass: 0.32, bulletRating: 800, courage: 0.85,
+        helmet: { mass: 3.1, padding: 0.7, curve: 0.82, face: 'closed' },
+        protection: { regions: { head: { blunt: 0.67, cut: 1, pierce: 0.97, deflects: true } } },
+        gaps: { mail: ['armpit', 'elbow', 'groin'], closed: ['neck'] },
+      },
+    },
+  ],
+  // The order's light horse (factions.js optimal): Osman's alp's mail and open helmet, the order's own (`order`).
+  gaziAlp: [
+    { key: 'own', designs: [0, 1], name: 'Alp — Osman\'s gazi', blurb: null, patch: {} },
+    {
+      key: 'order', designs: [2], name: 'Order light horse — mail and open helmet',
+      blurb: { en: 'Mail shirt and open helmet of the order’s light horse, the stradiot’s kit bought in bulk. Nothing on him that slows the horse, nothing on the horse at all.\nHe hunts the enemy’s horse and the enemy’s gunners, and is forbidden by the rule to chase anything that is not worth its price.\nThe rule was drafted by a man who had never ridden, and it works.', zh: '修会轻骑的锁子甲与敞面盔，就是巴尔干轻骑兵那一身，成批采购。身上没有一样东西拖慢马，马身上什么都不披。\n他专猎敌人的骑兵和火枪手，会规禁止他追逐任何不值本钱的东西。\n会规是一个从没骑过马的人起草的，偏偏管用。' },
+      // (No turban wound round the helmet: a little lighter.)
+      patch: { extraMass: 0.15, courage: 0.85 },
+    },
   ],
   footman: [
     {
@@ -101,6 +124,13 @@ export const OUTFIT_SETS = {
         gaps: { thrust: 0.44, swing: 0.11, lacing: 0 },
       },
     },
+    // The order's arquebusiers (factions.js optimal): the black brigandine, the men steadier than any company's.
+    {
+      key: 'order', designs: [5], name: 'Order brigandine and kettle hat',
+      blurb: { en: 'Black brigandine and kettle hat of the order’s shot. Riveted plates in canvas, issued by number and returned by number, the dead man’s coat cleaned and reissued within the week.\nThe chapter calculated that a gunner who stands is worth three who run, and priced his coat at one and a half.\nThe surplus went to the chapel roof.', zh: '修会火枪手的黑布面甲与铁锅盔。帆布里铆着铁片，按编号发放，按编号收回；死者的甲洗净了，一周之内便发给下一个人。\n修会算过：一个站得住的火枪手，抵得上三个会跑的；他这身甲，按一个半人的价钱配。\n省下的钱，修了礼拜堂的屋顶。' },
+      // (The thicker plates the order buys: ~1 kg more than a company's.)
+      patch: { extraMass: 0.135, courage: 0.85 },
+    },
   ],
   archer: [
     {
@@ -118,6 +148,12 @@ export const OUTFIT_SETS = {
       blurb: { en: 'Padded jacket of a longbowman under a sallet of good steel, far too fine for a farmer’s son. It sits a little loose. The lining is stained with someone else’s sweat.\nA poor archer found such a helmet on the field, going through the dead with a knife. The heralds counted the noblemen who fell. No one counted what was taken off them.\nIt was the only way the newest steel ever trickled down.\nThe blood in the lining is not yet dry.', zh: '长弓手的棉甲与好钢深盔。对农家子弟而言，这顶盔太过精良。戴着略松，衬里浸着别人的汗。\n穷弓手的盔，是持刀在死人堆里翻来的。纹章官仔细清点阵亡的贵人；从他们身上取走了什么，无人清点。\n最新的钢，只有这一条路流到底下。\n衬里的血，还没有干透。' },
       patch: { extraMass: 0.046, helmet: { mass: 2.1, padding: 0.4, curve: 0.75, hold: 'half' }, protection: { regions: { head: { blunt: 0.52, cut: 0.9, pierce: 0.66 } } } },
     },
+    // The order's lay brothers (factions.js optimal): the padded jack and an iron cap, the cheapest men it fields.
+    {
+      key: 'order', designs: [4], name: 'Order lay brother — jack and iron cap',
+      blurb: { en: 'Padded jack and iron cap of a lay brother of the order: the cheapest coat that still stops a spent arrow, on the cheapest man who will still stand still.\nHe is fed exactly enough to lift the gun, and the ration was weighed to the ounce by a committee.\nHe fires once. Then he plants the gun in the ground and waits for the horses, because the arithmetic says somebody has to.', zh: '修会杂役兄弟的棉甲与铁帽：挡得住强弩之末的最便宜的甲，穿在站得住的最便宜的人身上。\n他吃的口粮刚好够他端起火枪，分量由一个委员会精确到钱。\n他只开一枪。然后把枪拄在地上，等着骑兵冲过来，因为账上算过：总得有人站在那里。' },
+      patch: { extraMass: 0.05, courage: 0.85, protection: { regions: { head: { blunt: 0.5, cut: 0.88, pierce: 0.6 } } } },
+    },
   ],
   conquistadorPlate: [
     {
@@ -134,6 +170,13 @@ export const OUTFIT_SETS = {
       key: 'pot', designs: [3], name: 'VOC pikeman — corselet and pot',
       blurb: { en: 'Body armour and broad pot helmet of a Dutch East India Company pikeman, blackened against rust. Bought by shareholders, worn on their behalf.\nIn 1621 the Company sent men like him to the Banda Islands. Its governor had the islanders killed, starved or enslaved, so that the Company alone could sell nutmeg.\nThe first modern corporation had its own army.\nThe ledger for that year records nutmeg.', zh: '荷兰东印度公司长枪手的身甲与宽檐铁盔，涂黑以防锈。股东出钱购置，士兵代股东穿上。\n一六二一年，公司将这样的兵派往班达群岛。总督下令，岛民或杀，或饿死，或卖为奴，好让肉豆蔻只由公司一家出售。\n世上第一家现代公司，自有一支军队。\n那一年的账本上，记的是肉豆蔻。' },
       patch: { extraMass: 0.17, protection: { regions: { head: { blunt: 0.53, cut: 0.91, pierce: 0.78 } } } },
+    },
+    // The order's pikemen (factions.js optimal): breastplate, mail sleeves and morion.
+    {
+      key: 'order', designs: [5], name: 'Order pikeman — breastplate and morion',
+      blurb: { en: 'Breastplate, mail sleeves and morion of the order’s pikemen, black cloth under bright steel. Half a harness: the half a horse can reach.\nThe order bought the other half of every harness it did not buy, and counts the saving every Lent.\nIts pikemen are the only soldiers anywhere who are paid on time, which the order regards as its one true miracle.', zh: '修会长枪手的胸甲、锁袖与高冠盔，亮钢之下一身黑衣。半副盔甲：马够得着的那一半。\n每一副没买的另一半，修会都记在账上，每逢斋期清点一遍省下的钱。\n天下所有军队里，唯有它的长枪手按时领饷，修会认为这是它唯一真正的神迹。' },
+      // (With tassets to mid-thigh, which the conquest's men left off: the half harness of a pikeman of the front rank.)
+      patch: { extraMass: 0.19, courage: 0.85, protection: { regions: { Thigh: { blunt: 0.4, cut: 0.95, pierce: 0.85 } } } },
     },
   ],
   conquistadorQuilted: [

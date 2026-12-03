@@ -4908,7 +4908,7 @@ function paintCrest(g, crest) {
 // A `tabard` badge is the whole front and back of the trunk (a surcoat's field and its cross, drawn flat).
 export const SIGN_PIECE = { badge: { width: 0.17, height: 0.21, y: -0.2 }, tabard: { width: 0.3, height: 0.46, y: -0.3 }, sash: { width: 0.055, length: 0.62, y: -0.27, slope: 0.62 }, standOff: 0.035, front: 1.12 };
 
-/** The badge's canvas: its field, the cross (or the saltire) in its colour, a border if it has one. */
+/** The badge's canvas: its field, the cross (or the saltire, or a disc) in its colour, a border if it has one. */
 function badgeTexture(badge) {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -4920,6 +4920,14 @@ function badgeTexture(badge) {
     g.strokeStyle = badge.border;
     g.lineWidth = 6;
     g.strokeRect(3, 3, 58, 74);
+  }
+  // A plain disc (the Order of the Plumb Line's: armythemes.js optimal).
+  if (badge.mark === 'disc') {
+    g.fillStyle = badge.color;
+    g.beginPath();
+    g.arc(32, 36, 17, 0, Math.PI * 2);
+    g.fill();
+    return new THREE.CanvasTexture(canvas);
   }
   g.strokeStyle = badge.color;
   g.lineWidth = 13;

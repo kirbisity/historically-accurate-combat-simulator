@@ -210,6 +210,15 @@ export const ARMY_THEMES = {
     ottomanHeavy: { paint: { top: 'field', bottom: 'deep' } },
     steppeLight: { paint: { top: 'field', 'armor.color': 'field', 'armor.cloth': 'field' } },
   } },
+  // The Order of the Plumb Line (factions.js optimal, a hypothetical army): black cloth under the steel, a plain white disc on
+  // the chest and back (the order's sign is a plumb bob's bob seen from above: nothing of any real faith's).
+  optimal: { label: 'Black, the white disc', field: '#1c1c20', accent: '#ece5d3', sign: '#ece5d3', kinds: {
+    knight: { paint: { top: 'field', bottom: 'deep' } },
+    footman: { paint: { 'armor.cloth': 'field' } },
+    archer: { paint: { 'armor.cloth2': 'field' } },
+    conquistadorPlate: { paint: { top: 'field', 'armor.cloth': 'field' } },
+    gaziAlp: { paint: { top: 'field' } },
+  }, every: { badge: { field: '#1c1c20', mark: 'disc', color: '#ece5d3', tabard: true } } },
   knightsRed: { label: 'Red and white', field: '#9e1b1b', accent: THEME_COLOURS.crossWhite, sign: THEME_COLOURS.crossWhite, kinds: {
     knight: { paint: { top: 'field', bottom: 'deep' } },
     footman: { paint: { 'armor.cloth': 'field' } },
@@ -264,7 +273,7 @@ export const ARMY_DEFAULT = {
   lateRome: 'lateRomans', visigoths: 'visigoths', huns: 'huns', germans: 'germans', han: 'han', xiongnu: 'xiongnu', raiders: 'raiders',
   france1415: 'french', england: 'english', oda: 'east', takeda: 'takeda',
   mongols: 'steppe', oirats: 'steppe', hungary1241: 'hungary', mamluks: 'mamluks', ming1449: 'mingRed',
-  france1525: 'french', imperial1525: 'imperial', tlaxcala: 'tlaxcala', mexica: 'mexica',
+  france1525: 'french', imperial1525: 'imperial', tlaxcala: 'tlaxcala', mexica: 'mexica', optimal: 'optimal',
 };
 
 /** A custom battle's factions (factions.js POLITIES `theme`): a main theme and an alternate. The rest keep their own colours. */

@@ -61,6 +61,9 @@ export const NAME_PARTS_EAST = {
 };
 
 export const NAME_PARTS = {
+  // The Order of the Plumb Line's brothers (cast.js orderMan).
+  Anselm: '安瑟姆', Bertil: '贝蒂尔', Casimir: '卡西米尔', Dorian: '多里安', Evrard: '埃夫拉尔', Fulk: '富尔克', Gaspard: '加斯帕尔', Hilarion: '希拉里翁', Jorund: '约伦德',
+  Lucan: '卢坎', Marek: '马雷克', Nestor: '涅斯托尔', Otmar: '奥特马尔', Pell: '佩尔', Quirin: '奎林', Radim: '拉迪姆', Sever: '塞维尔', Tobiah: '托比亚',
   // The random fighters' first names.
   Aldo: '阿尔多', Bram: '布拉姆', Cass: '卡斯', Dario: '达里奥', Emil: '埃米尔', Felix: '费利克斯', Goran: '戈兰', Hugo: '雨果', Ivo: '伊沃', Jonas: '约纳斯',
   Kenta: '健太', Luca: '卢卡', Mateo: '马特奥', Niko: '尼科', Omar: '奥马尔', Pavel: '帕维尔', Rafe: '拉夫', Silas: '赛拉斯', Tariq: '塔里克', Ugo: '乌戈',

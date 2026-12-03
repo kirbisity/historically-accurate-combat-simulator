@@ -15,6 +15,7 @@ import { frenchPike, landsknecht, otumbaWarrior } from './cast.js';
 import { hungarian, mamluk, steppeWarrior } from './cast.js';
 import { ayyubidRider, crusader, MALTESE_DESIGNS, malteseMan, saladinAtHattin, thirtyMan } from './cast.js';
 import { edoSamurai, imperialSoldier } from './cast.js';
+import { orderMan } from './cast.js';
 import { gallicHorseman, gothWarrior, hunRider, infantrySoldier, lateRomanSoldier, parthianRider, republicanLegionary, xiongnuRider } from './cast.js';
 
 // Rome against Han: thirty-five a side (every level's armies are kept to about seventy men in all: the
@@ -2750,3 +2751,25 @@ export function scenarioWorld(key, seed = 1) {
   const fighters = scenario.cast ? Object.entries(scenario.cast(seededRandom(seed))).flatMap(([corner, side]) => side.map((inputs) => ({ inputs, corner }))) : scenarioFighters(scenario);
   return createWorld(fighters, { seed, arena: scenario.arena, rules: scenario.rules, formation: scenario.formation, place: scenario.scene, climate: scenario.climate });
 }
+
+// ---- The Order of the Plumb Line (factions.js optimal): a hypothetical army ----
+
+// What a rich empire of c. 1520-1550 would field if it bought only for effect and cost: a fictional militant order, its every
+// man drilled and steady (`discipline` 1, as Qi Jiguang's; its kits' `courage`, outfitsets.js). Five tiers (cast.js ORDER_RANKS):
+// alpha the brother-knights on barded horse, sent in to break a stalemate; beta the brothers on foot in the same harness with
+// the pollaxe, who hold; gamma the light horse, who take ground and hunt horse and shot; delta pike and shot, who shape the
+// field; epsilon the lay brothers with the spear-gun, one shot and then the point set for horse.
+Object.assign(ARMIES, {
+  optimal: {
+    label: 'The Order of the Plumb Line',
+    discipline: 1,
+    ranks: {
+      alpha: { label: 'Alpha — brother-knight', kinds: ['knight'], designs: [5], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'alpha', style) },
+      beta: { label: 'Beta — brother on foot', kinds: ['knight'], designs: [5], styles: ['warhammer'], make: (random, style) => orderMan(random, 'beta', style) },
+      gamma: { label: 'Gamma — light horse', kinds: ['gaziAlp'], designs: [2], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'gamma', style) },
+      pike: { label: 'Delta — pikeman', kinds: ['conquistadorPlate'], designs: [5], styles: ['pike'], make: (random, style) => orderMan(random, 'pike', style) },
+      shot: { label: 'Delta — arquebusier', kinds: ['footman'], designs: [5], styles: ['matchlock'], make: (random, style) => orderMan(random, 'shot', style) },
+      epsilon: { label: 'Epsilon — lay brother', kinds: ['archer'], designs: [4], styles: ['spearGun'], make: (random, style) => orderMan(random, 'epsilon', style) },
+    },
+  },
+});

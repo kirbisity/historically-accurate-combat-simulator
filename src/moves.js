@@ -2299,6 +2299,12 @@ STYLES.nagaeYari = { ...STYLES.pike, label: 'Nagae-yari', weapon: 'nagaeYari', h
 STYLES.flintlock = { ...STYLES.matchlock, label: 'Flintlock musket', weapon: 'flintlock', emptyStyle: 'bayonet', ratedAs: 'matchlock', ranged: { ...STYLES.matchlock.ranged, holdFire: true } };
 STYLES.bayonet = { ...STYLES.spear, label: 'Bayonet', hidden: true, weapon: 'flintlock', fallback: 'mix',
   attacks: { spearThrust: 0.55, spearJab: 0.3, spearSweep: 0.15 } };
+// The spear-gun (weapons.js spearGun; the Order of the Plumb Line's lay brothers): the matchlock man's ways, the fire held for
+// the range the gun carries true (`holdFire`, as the line's), one shot; then (`emptyStyle`) the point's: the bayonet's thrusts
+// with the gun in both hands, and set for horse when horse comes (ai.js keepBraces; physics/setpoint.js).
+STYLES.spearGun = { ...STYLES.matchlock, label: 'Spear-gun', weapon: 'spearGun', emptyStyle: 'spearGunPoint', ratedAs: 'matchlock', ranged: { ...STYLES.matchlock.ranged, holdFire: true } };
+STYLES.spearGunPoint = { ...STYLES.spear, label: 'Spear-gun point', hidden: true, weapon: 'spearGun', fallback: 'mix',
+  attacks: { spearThrust: 0.55, spearJab: 0.3, spearSweep: 0.15 } };
 // The cuirassier's heavy straight sword (weapons.js heavySword): on foot, the arming sword's plain cuts and thrusts, the point
 // first (the French drill's); in the saddle the same, his own sword ridden with (`rideWith: 'own'`).
 STYLES.heavySword = { ...STYLES.joan, label: 'Heavy cavalry sword', weapon: 'heavySword', ratedAs: 'joan', attacks: { gladiusThrust: 0.55, gladiusCut: 0.4, forehand: 0.05 } };

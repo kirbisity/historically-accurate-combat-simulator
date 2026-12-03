@@ -20,7 +20,8 @@
 //   branches entangle and screen: Qi Jiguang's spearmen and carts took the charge, not the brush);
 // - the pitchfork, the stone-tipped spear, the trident, the tepoztopilli: no cavalry to meet (the stone age and the pre-Conquest
 //   Americas had none) or no drill;
-// - thrown weapons (javelins, pila) and every gun: a gun with a bayonet stays a gun here (Fire on its button).
+// - thrown weapons (javelins, pila) and every gun: a gun with a bayonet stays a gun here (Fire on its button); but the
+//   spear-gun (weapons.js spearGun, `firesOnce`), once its one shot is gone, is a short spear and sets as one.
 
 import { MOVES } from '../moves.js';
 import { POSE, vec, yawRotate } from '../pose.js';
@@ -37,7 +38,8 @@ function listed(weapon) {
 /** Whether he can set his weapon for horse now: on his feet, not riding, a weapon marked for it in his hands. */
 export function canSetForHorse(fighter) {
   const weapon = fighter.weapon;
-  if (!weapon?.held || weapon.spec.ranged || !listed(weapon).setsForHorse) return false;
+  // (A gun marked for it, the spear-gun, only once its one charge is spent: before that it is a gun.)
+  if (!weapon?.held || (weapon.spec.ranged && !weapon.spent) || !listed(weapon).setsForHorse) return false;
   return fighter.state === 'up' && !fighter.mount && !fighter.crawling && !fighter.netted && !fighter.climbing && !fighter.jump && !fighter.clinch;
 }
 

@@ -375,6 +375,10 @@ export const NAMES_KIT = {
   'Milanese harness — hounskull bascinet': '米兰甲——犬吻盔',
   'Late harness — close helmet': '晚期板甲——闭合盔',
   'Brigandine and kettle hat': '布面甲与铁锅盔',
+  // The Order of the Plumb Line's sets and designs (outfitsets.js, outfits.js).
+  'Order harness — proof breast': '修会板甲——防弹胸甲', 'Order brigandine and kettle hat': '修会布面甲与铁锅盔', 'Order lay brother — jack and iron cap': '修会杂役兄弟——棉甲与铁帽',
+  'Order pikeman — breastplate and morion': '修会长枪手——胸甲与高冠盔', 'Order light horse — mail and open helmet': '修会轻骑——锁子甲与敞面盔',
+  'Order proof harness, blackened': '修会防弹板甲，涂黑', 'Order brigandine, black and white': '修会布面甲，黑白', 'Order jack, iron cap': '修会棉甲，铁帽', 'Order pikeman, black': '修会长枪手，黑衣', 'Order light horse, black coat': '修会轻骑，黑袍',
   'Brigandine and German sallet': '布面甲与德式萨雷盔',
   'Brigandine and Burgundian kettle': '布面甲与勃艮第铁锅盔',
   'Mail shirt and kettle hat': '锁子甲衫与铁锅盔',
@@ -570,6 +574,7 @@ export const NAMES_KIT = {
   'Whip': '长鞭',
   'Matchlock': '火绳枪',
   'Three-eyed gun': '三眼铳',
+  'Spear-gun': '矛铳', 'Spear-gun point': '矛铳刺',
   'Crossbow': '十字弩',
   'Crossbow (nu)': '弩',
   'AR-15': 'AR-15步枪',

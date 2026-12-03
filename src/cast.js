@@ -1086,3 +1086,41 @@ export function malteseMan(random = Math.random, style = 'spear') {
   return builtLike(soldier, PERIOD_BUILD.french.foot, random);
 }
 export const MALTESE_DESIGNS = [2, 4];
+
+// ---- The Order of the Plumb Line (factions.js optimal: a hypothetical army, not a historical one) ----
+
+/**
+ * The order's men by rank (scenarios.js ARMIES.optimal): the kit (each the order's own design of a kit of the game, its set's
+ * `courage` the order's: outfitsets.js), the build (mean height cm, weight kg, training; `skill` past the kit's where the order
+ * drilled them harder), and how he is armed (`arms`: loadout.js slots; `under`: a mail shirt under the harness, outfits.js
+ * UNDER_ARMOUR; `horse`: the breed he rides).
+ * - alpha, the brother-knights: the proof harness over mail on the destrier in its plate bard; the couched lance, the flanged
+ *   mace (the saddle's crushing arm against plate) when it breaks, the long sword last.
+ * - beta, the brothers on foot: the same harness over mail and the pollaxe (the war hammer).
+ * - gamma, the light horse: the alp's mail and open helmet on the Arab (the quickest horse the game has), the lance and the
+ *   kılıç (the sabre).
+ * - pike and shot (delta): breastplate and morion with the pike; the brigandine and kettle hat with the matchlock.
+ * - epsilon, the lay brothers: the padded jack and iron cap, lean, the spear-gun (weapons.js spearGun).
+ */
+export const ORDER_RANKS = {
+  alpha: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', mounted: true, arms: { second: 'flangedMace', third: 'longsword' }, build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.8 } },
+  beta: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.75 } },
+  gamma: { base: 'gaziAlp', kind: 'gaziAlp', design: 2, horse: 'arabian', mounted: true, build: { heightCm: 170, weightKg: 66, exercise: 0.88, skill: 0.7 } },
+  pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, build: { heightCm: 172, weightKg: 72, exercise: 0.86, skill: 0.6 } },
+  shot: { base: 'contender', kind: 'footman', design: 5, build: { heightCm: 170, weightKg: 68, exercise: 0.8, skill: 0.55 } },
+  epsilon: { base: 'contender', kind: 'archer', design: 4, build: { heightCm: 168, weightKg: 58, exercise: 0.8, skill: 0.45 } },
+};
+
+const ORDER_NAMES = [['Brother', 'Brother', 'Brother'], ['Anselm', 'Bertil', 'Casimir', 'Dorian', 'Evrard', 'Fulk', 'Gaspard', 'Hilarion', 'Ivo', 'Jorund', 'Konrad', 'Lucan', 'Marek', 'Nestor', 'Otmar', 'Pell', 'Quirin', 'Radim', 'Sever', 'Tobiah']];
+
+/** A man of the Order of the Plumb Line of `rank` (ORDER_RANKS), with `style`. */
+export function orderMan(random = Math.random, rank = 'beta', style = 'warhammer') {
+  const spec = ORDER_RANKS[rank];
+  const base = varyCharacter(PRESETS[spec.base], random, { sex: 'male' });
+  const name = `${pickOne(ORDER_NAMES[0], random)} ${pickOne(ORDER_NAMES[1], random)}`;
+  const outfit = { kind: spec.kind, design: spec.design, ...(spec.under ? { under: spec.under } : {}), ...(spec.horse ? { horse: spec.horse } : {}) };
+  const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'tan'], random), facialHair: pickOne(['none', 'stubble', 'beard'], random) };
+  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, ...(spec.arms ? { arms: spec.arms } : {}) };
+  const built = builtLike(soldier, spec.build, random);
+  return spec.mounted ? { ...built, mounted: true } : built;
+}

@@ -45,7 +45,7 @@ export const FACTION_REGIONS = {
   americas: { label: 'The Americas', glyph: 'pyramid', colour: '#8E3B8E', emblem: 'region-americas', blurb: { en: 'The Mexica and the Inca, before and as the Spaniards came.', zh: '墨西加与印加，西班牙人来之前，和来的时候。' } },
   // (One region for all that is not a historical army, the user's sheet of 2026-11-30: it was three, "Civilians & Sport",
   // "Modern" and "Primates & Machines"; REGION_ALIASES keeps their keys.)
-  nonHistorical: { label: 'Non-historical', glyph: 'city', colour: '#5B4F8C', emblem: 'region-nonHistorical', blurb: { en: 'Not armies: civilians and the masters of the martial arts, the fighting sports, the police and soldiers of today, machines, and the apes.', zh: '不是军队：平民与武术宗师、格斗运动、今天的警察和士兵、机器，还有猿猴。' } },
+  nonHistorical: { label: 'Non-historical', glyph: 'city', colour: '#5B4F8C', emblem: 'region-nonHistorical', blurb: { en: 'Not armies: civilians and the masters of the martial arts, the fighting sports, the police and soldiers of today, machines, and the apes; and one army that never was.', zh: '不是军队：平民与武术宗师、格斗运动、今天的警察和士兵、机器，还有猿猴；外加一支从未存在过的军队。' } },
 };
 export const REGION_KEYS = Object.keys(FACTION_REGIONS);
 
@@ -329,6 +329,18 @@ export const POLITIES = {
     region: 'nonHistorical', label: 'Machines', glyph: 'robot', colour: '#4A4E54', emblem: 'machines', era: 'modern', prices: 'modern',
     blurb: { en: 'Machines, and a man in one: humanoid robots, a combat bot, robot dogs and a powered exoskeleton.', zh: '机器，和机器里的一个人：人形机器人、战斗机器人、机器狗，还有动力外骨骼。' },
     periods: [{ key: 'machines', label: 'Today', years: '2020–', units: ['combatBot', 'humanoid', 'miniHumanoid', 'dogGo2', 'dogSpot', 'dogVision60', 'exoArmoured'] }],
+  },
+  // A hypothetical army (the user's, 2026-12-03): not one that fought, but what a rich, dynamic empire of c. 1520-1550 would
+  // field if it chose by effect and cost alone, as no real army could (its politics, its nobles, its purse). Raised as a
+  // militant religious order of the game's own invention, the Order of the Plumb Line, every man of it drilled and steady
+  // (scenarios.js ARMIES.optimal `discipline`; outfitsets.js its kits' `courage`). Five tiers: cast.js ORDER_RANKS.
+  optimal: {
+    region: 'nonHistorical', label: 'Optimal', glyph: 'target', colour: '#2A2B31', emblem: null, charge: 'chevron', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'optimal', alt: 'knightsRed' }, standard: '#1c1c20',
+    blurb: { en: 'What if an empire of the 1530s bought only what worked? The Order of the Plumb Line: proof-armoured knights, brothers with the pollaxe, light horse, pike and shot, and lay brothers who fire once and hold.', zh: '假如一五三〇年代的某个帝国只买管用的东西？准绳修会：防弹甲骑士、持长柄战斧的修士、轻骑、长枪与火枪，还有只开一枪便原地死守的杂役兄弟。' },
+    periods: [
+      { key: 'plumbLine', label: 'The Order of the Plumb Line', years: '1520–1550', units: ['orderAlpha', 'orderBeta', 'orderGamma', 'orderPike', 'orderShot', 'orderEpsilon'], armies: ['optimal'], general: { army: 'optimal', rank: 'alpha', style: 'lance' }, retainer: { army: 'optimal', rank: 'beta', style: 'warhammer' } },
+    ],
   },
   primates: {
     region: 'nonHistorical', label: 'Primates', glyph: 'ape', colour: '#6B4423', emblem: 'primates', era: 'beasts', prices: 'ancient',

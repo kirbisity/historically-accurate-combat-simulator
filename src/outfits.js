@@ -1154,6 +1154,9 @@ export const OUTFITS = {
       // The fluted harness of the 1510s-20s and its close helmet.
       plateDesign('Bright, wine arming coat', '#c4c9d0', true, false, '#5a1a22', 'closeHelmet'),
       plateDesign('Russeted', '#7a5a42', false, true, '#2a2622', 'hounskull'),
+      // The Order of the Plumb Line's proof harness (factions.js optimal; OUTFIT_SETS knight `proof`): the blackened late harness
+      // and close helmet, the breast thickened to shot-proof. Only the order's men wear it (`chosen`).
+      { ...plateDesign('Order proof harness, blackened', '#34373c', false, false, '#1a1a1c', 'closeHelmet'), chosen: true },
     ],
   },
   // Joan of Arc: a full white harness (polished, unpainted plate: "armure
@@ -1342,6 +1345,8 @@ export const OUTFITS = {
       footmanDesign('Mail shirt', 'haubergeon', '#5a4a30', '#b8a888', { design: 'a', brim: 2.0, coif: true }),
       footmanDesign('Breastplate', 'breastplate', '#6a1e22', '#a89070', { design: 'c', brim: 1.8, tall: true }),
       footmanDesign('Brigandine, black', 'brigandine', '#1c1c20', '#8a7a60', { design: 'b', brim: 1.85, tall: true, coif: true }),
+      // The order's shot (factions.js optimal; OUTFIT_SETS footman `order`): a black brigandine and kettle hat.
+      { ...footmanDesign('Order brigandine, black and white', 'brigandine', '#1a1a1c', '#d8d2c4', { design: 'c', brim: 1.8, tall: true }), chosen: true },
     ],
   },
   // A Landsknecht Doppelsöldner of the 1520s-40s, as the reenactor's clips show him: a polished munition breastplate with a
@@ -2823,6 +2828,8 @@ export const OUTFITS = {
     designs: [
       { label: 'Mail, green coat', top: { kind: 'longsleeve', color: '#2f5a3a' }, bottom: { kind: 'pants', color: '#3a2a22' }, armor: { kind: 'mailMirror', color: '#8d9097', mail: '#6a6d73', gold: '#b8a066' }, head: { kind: 'chichak', color: '#8d9097', gold: '#b8a066', turban: '#ece4d0', mail: '#6a6d73' }, feet: { kind: 'ottomanBoot', color: '#5a3a22' } },
       { label: 'Mail, red coat', top: { kind: 'longsleeve', color: '#7a1418' }, bottom: { kind: 'pants', color: '#2a2622' }, armor: { kind: 'mailMirror', color: '#8d9097', mail: '#6a6d73', gold: '#b8a066' }, head: { kind: 'chichak', color: '#8d9097', gold: '#b8a066', turban: '#e8dcc0', mail: '#6a6d73' }, feet: { kind: 'ottomanBoot', color: '#3a2416' } },
+      // The order's light horse (factions.js optimal; OUTFIT_SETS gaziAlp `order`): the same mail and open helmet, no turban, a black coat.
+      { label: 'Order light horse, black coat', chosen: true, top: { kind: 'longsleeve', color: '#1c1c20' }, bottom: { kind: 'pants', color: '#2a2622' }, armor: { kind: 'mailMirror', color: '#8d9097', mail: '#6a6d73', gold: '#d8d2c4' }, head: { kind: 'chichak', color: '#8d9097', gold: '#d8d2c4', mail: '#6a6d73' }, feet: { kind: 'compactBoot', color: '#1c1c20' } },
     ],
   },
   // Salah ad-Din Yusuf ibn Ayyub (1137–1193), as the Ayyubid and Syrian
@@ -2956,6 +2963,8 @@ export const OUTFITS = {
       // The Dutch East India Company's pikemen of the 1660s: breastplate and a pot helmet.
       conquistadorDesign('VOC pikeman', '#3a3a40', '#2a2622', 'potHelmet', '#d06a1a'),
       conquistadorDesign('Russet doublet', '#6a3a22', '#2a2622', 'cabasset'),
+      // The order's pikemen (factions.js optimal; OUTFIT_SETS conquistadorPlate `order`): breastplate and morion over black.
+      { ...conquistadorDesign('Order pikeman, black', '#1c1c20', '#1c1c20', 'morion', '#d8d2c4'), chosen: true },
     ],
   },
   // A conquistador in escaupil: the quilted cotton armour taken from the
@@ -3001,6 +3010,8 @@ export const OUTFITS = {
       { label: 'Russet jack, bare head', top: { kind: 'longsleeve', color: '#7a4a2a' }, bottom: { kind: 'tights', color: '#3a3326' }, armor: { kind: 'escaupil', color: '#8a5a36', cloth: '#8a5a36', cloth2: '#6e4628' }, head: null, feet: { kind: 'turnshoe', color: '#2a1d14' } },
       { label: 'Green-and-white livery', top: { kind: 'longsleeve', color: '#2f5a32' }, bottom: { kind: 'tights', color: '#d8d0bc' }, armor: { kind: 'escaupil', color: '#d2c8b0', cloth: '#d2c8b0', cloth2: '#2f5a32' }, head: { kind: 'kettleHat', design: 'a', color: '#7d8087', brim: 1.85 }, feet: { kind: 'turnshoe', color: '#2a1d14' } },
       { label: 'Red jack, sallet', top: { kind: 'longsleeve', color: '#8a2a22' }, bottom: { kind: 'tights', color: '#2a2622' }, armor: { kind: 'escaupil', color: '#9a3a2c', cloth: '#9a3a2c', cloth2: '#7a2a20' }, head: { kind: 'kettleHat', design: 'c', bevor: false, color: '#9aa0a8', brim: 1.55, tall: true }, feet: { kind: 'turnshoe', color: '#2a1d14' } },
+      // The order's lay brothers (factions.js optimal; OUTFIT_SETS archer `order`): an undyed jack and an iron cap.
+      { label: 'Order jack, iron cap', chosen: true, top: { kind: 'longsleeve', color: '#1c1c20' }, bottom: { kind: 'tights', color: '#2a2622' }, armor: { kind: 'escaupil', color: '#d2ccbc', cloth: '#d2ccbc', cloth2: '#1c1c20' }, head: { kind: 'kettleHat', design: 'a', color: '#7d8087', brim: 1.6 }, feet: { kind: 'turnshoe', color: '#2a1d14' } },
     ],
   },
   // ---- Level Mode (Dunnottar): kits no random deal and no picker offers (`levelOnly`) ----

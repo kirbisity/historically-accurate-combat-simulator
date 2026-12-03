@@ -799,6 +799,23 @@ export const WEAPONS = {
     // As a kit carries it (physics.js madeSpec): the Imperial Japanese Army's Snider-Enfield breech-loader of 1877 (SNIDER).
     makes: { imperialArmy: { label: 'Snider-Enfield rifle', shot: SNIDER } },
   },
+  // The spear-gun (the Order of the Plumb Line's, factions.js optimal: a hypothetical arm, an early plug-bayonet idea): the
+  // matchlock (its barrel, its ball: MATCHLOCK) with a short spear point fixed beside the muzzle, 0.45 m of iron past it, so the
+  // whole stands ~1.8 m from butt to point (the gun's 1.32 m and the point). Loaded once and fired once (`firesOnce`: no reload,
+  // nothing brought up to him, physics/ranged.js spendMissile); fired, he grounds the butt and sets the point for horse as a
+  // spearman does (`setsForHorse`; physics/setpoint.js canSetForHorse: a gun spent of its one charge), the point thrust as the
+  // flintlock's bayonet is (STYLES.spearGunPoint). Short for a set point: a horse checks at a pike's 4-5 m hedge, here at
+  // under 2, which is why these men stand packed with the pikes behind them.
+  spearGun: {
+    label: 'Spear-gun', hands: 'two', length: 1.45, strikeFrom: 1.06, handle: 0.32, spacing: 0.42, supportAhead: true, longGun: true,
+    mass: 4.3, balance: 0.38, radius: 0.02, pointWidth: 0.02,
+    harm: { swing: { blunt: 1 }, thrust: { pierce: 1.15, blunt: 0.4 } },
+    contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 10, zeta: 0.9 }, threat: 5.2, grip: 0.7, ranged: true, edgeUp: true,
+    muzzle: [1.0, 0.02],
+    shot: { ...MATCHLOCK, ammo: 1 },
+    firesOnce: true,
+    setsForHorse: true,
+  },
   // The pilum in the hand (PILUM): held over the shoulder to throw; in the hand at close quarters, a light spear.
   pilum: {
     label: 'Pilum', hands: 'one', length: 1.5, strikeFrom: 1.1, handle: 0.5, mass: 2, balance: 0.45, radius: 0.012, pointWidth: 0.01,

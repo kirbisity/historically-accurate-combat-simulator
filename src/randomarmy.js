@@ -102,6 +102,7 @@ const RANK_GRADES = {
   'oda.samurai': 'elite', 'oda.ashigaru': 'levy', 'oda.horse': 'elite', 'takeda.samurai': 'elite', 'takeda.ashigaru': 'levy', 'takeda.horse': 'elite',
   'ako.ronin': 'elite', 'kira.retainer': 'line', 'satsuma.samurai': 'elite', 'imperial1877.conscript': 'line',
   'raiders.ronin': 'elite', 'raiders.samurai': 'elite', 'raiders.japanese': 'levy', 'raiders.chinese': 'levy',
+  'optimal.alpha': 'elite', 'optimal.beta': 'elite', 'optimal.gamma': 'line', 'optimal.pike': 'line', 'optimal.shot': 'line', 'optimal.epsilon': 'levy',
   'ming.elite': 'elite', 'ming.brigandine': 'line', 'ming.garrison': 'levy', 'ming.eliteInfantry': 'line', 'ming.horse': 'line',
   'qi.eliteInfantry': 'line', 'qi.elite': 'elite',
   'coast.garrison': 'levy', 'coast.brigandine': 'line',

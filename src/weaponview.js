@@ -630,19 +630,22 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       );
       break;
     }
-    case 'matchlock': {
+    case 'matchlock':
+    case 'spearGun': {
+      // (The spear-gun is the matchlock with a spear point fixed beside its muzzle: drawn below.)
+      const muzzle = spec.muzzle?.[0] ?? spec.length;
       // A teppō / arquebus: a long octagonal iron barrel on a slender wooden
       // stock, brass bands, the serpentine and pan by the trigger hand with
       // the match smouldering in it, the ramrod under the barrel (+z is up).
       const barrelIron = steelMaterial(envMap, { vertexColors: false, color: 0x3a3c40, roughness: 0.45 });
-      const barrel = cylinder(0.011, 0.014, 0, spec.length, barrelIron, 8);
+      const barrel = cylinder(0.011, 0.014, 0, muzzle, barrelIron, 8);
       barrel.position.z = 0.03;
       const stock = new THREE.Mesh(new THREE.BoxGeometry(0.032, spec.handle + 0.12, 0.05), wood);
       stock.position.set(0, -spec.handle / 2 + 0.04, -0.005);
       stock.rotation.x = 0.08;
-      const forestock = new THREE.Mesh(new THREE.BoxGeometry(0.03, spec.length - 0.12, 0.026), wood);
-      forestock.position.set(0, (spec.length - 0.12) / 2 + 0.04, 0.012);
-      const ramrod = cylinder(0.004, 0.004, 0.08, spec.length - 0.04, dark, 6);
+      const forestock = new THREE.Mesh(new THREE.BoxGeometry(0.03, muzzle - 0.12, 0.026), wood);
+      forestock.position.set(0, (muzzle - 0.12) / 2 + 0.04, 0.012);
+      const ramrod = cylinder(0.004, 0.004, 0.08, muzzle - 0.04, dark, 6);
       ramrod.position.z = -0.006;
       const lock = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.07, 0.02), brass);
       lock.position.set(0, 0.03, 0.022);
@@ -656,6 +659,12 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
         const band = cylinder(0.016, 0.016, at - 0.008, at + 0.008, brass, 8);
         band.position.z = 0.03;
         group.add(band);
+      }
+      if (kind === 'spearGun') {
+        // The point: an iron socket clamped under the muzzle, the leaf-shaped head on past it below the barrel's line.
+        const socket = cylinder(0.013, 0.013, muzzle - 0.1, muzzle + 0.02, steel, 10);
+        const blade = bladeMesh(bladeGeometry(muzzle + 0.02, spec.length - muzzle - 0.02, 0.03, 0.012, 0.35), polished);
+        group.add(socket, blade);
       }
       break;
     }
