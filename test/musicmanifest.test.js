@@ -57,9 +57,9 @@ test('cueFor covers every scenario, Dunnottar and the colosseum', () => {
   assert.equal(cueFor('yard', 'boss'), 'boss');
   assert.equal(cueFor('nowhere', 'opening'), null);
   assert.equal(cueFor('ring', 'opening'), null);
-  // (The menus have no music.)
-  assert.equal(cueFor(null, 'menu'), null);
-  assert.equal(MUSIC_CUES.menu, undefined, 'the old menu theme is gone');
+  // (The menus have the main background piece, Requiem for the Soldier.)
+  assert.equal(cueFor(null, 'menu'), 'menu');
+  assert.equal(MUSIC_CUES.menu.title, 'Requiem for the Soldier');
   assert.equal(cueFor(null, 'opening'), null);
 });
 
@@ -75,7 +75,7 @@ test('the embedded music fits 2 MB and the pieces 60 MB, each loaded only when i
 });
 
 test('the supplied pieces are all played somewhere', () => {
-  const played = new Set([...Object.values(SCENE_MUSIC), ...Object.values(PLACE_MUSIC).flatMap((places) => Object.values(places)), 'boss']);
+  const played = new Set([...Object.values(SCENE_MUSIC), ...Object.values(PLACE_MUSIC).flatMap((places) => Object.values(places)), 'boss', 'menu']);
   // (The Highland lament, Dunnottar's until The unknown journey took its place: kept, its file with it, until it is decided whether it goes or plays elsewhere.)
   const kept = new Set(['scottish']);
   for (const [id, cue] of Object.entries(MUSIC_CUES)) if (cue.file && !kept.has(id)) assert.ok(played.has(id), `${id} (${cue.title}) plays nowhere`);

@@ -1,6 +1,6 @@
 // The music, at moments. A battle's own piece: loud at its opening, then faint under the fight for the rest of it (looped until
-// the battle ends); the Noname boss fight while his bar shows; victory and defeat (once). The rest of the time there is none: the ambience
-// and the fight are the sound. The menus (the home screen and the screens opened from it) have none.
+// the battle ends); the Noname boss fight while his bar shows; victory and defeat (once); and on the menus (the home screen and the
+// screens opened from it) the game's main background piece. The rest of the time there is none: the ambience and the fight are the sound.
 //
 // The cues (audio/music/manifest.js): the scenes' pieces are supplied recordings fetched from beside the page (`file`), the stings
 // embedded as base64 (`data`); each is fetched and decoded the first time it is wanted and kept. A loop plays on between its loop points (its seam is cross-faded in the
@@ -35,8 +35,8 @@ const PIECE_GAMES = new Set(['level', 'lastgate']);
 export function musicMoment(info) {
   if (info.outcome) return { moment: info.outcome, key: `${info.worldId}:${info.outcome}${info.outcomeAt != null ? `@${info.outcomeAt}` : ''}` };
   if (info.boss) return { moment: 'boss', key: `${info.worldId}:boss` };
-  // A menu screen is silent: a moment of its own all the same, so that whatever played before it is let go.
-  if (info.menu) return { moment: null, key: 'menu' };
+  // A menu screen has the game's main background piece (manifest `menu`), one key for all the menus so it plays on from screen to screen.
+  if (info.menu) return { moment: 'menu', key: 'menu' };
   // A battle's piece plays the whole battle: loud at first, then faint (createMusic's maintain). A place's piece is an opening of its own.
   if (PIECE_GAMES.has(info.game)) return { moment: 'opening', key: `${info.worldId}:opening${info.place ? `:${info.place}` : ''}` };
   return { moment: null, key: null };
