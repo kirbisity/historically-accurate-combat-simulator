@@ -25,6 +25,15 @@ export const ARMOUR_COVER = {
   armour: ['steel', 'mail', 'kozane', 'lamellae', 'scales', 'studded', 'armor', 'pad', 'splint'],
 };
 
+// Whether the piece drawn at a place turns an edge (physics.js protectionAt: its `deflects`, the edge glancing off), by what it
+// is made of, whatever the kit's figures there say: solid plate and lames (steel: a breastplate, a dō of solid lames, tassets,
+// vambraces, greaves) turn it; mail stops a cut by its rings, a brigandine by the plates behind its cloth face, cloth and the
+// bare skin not at all, and none of them glances (an edge stopped on them lands as a blow). Lamellar and scale (kozane,
+// lamellae, scales) and splints sewn on cloth are small plates laced or sewn on a give: the game has them take the blow as mail
+// does unless the kit says its plates turn it (heavy iron lamellar: the Iron Pagoda's, Guan Yu's scale), so they keep what the
+// kit or its region says; so does a stuff the drawing does not tell (`armor`: lacquer over plates or leather; `pad`).
+export const EDGE_TURNS = { steel: true, mail: false, studded: false, cloth: false, bare: false };
+
 // A piece of another stuff than the kit's own, over a place the kit does not name: what that stuff stops (the mail sleeves
 // and skirt under a conquistador's breastplate are mail, not the breastplate). Mail: riveted mail on its padding, as the mail
 // shirt worn under a coat (outfits.js UNDER_ARMOUR.mail).
@@ -119,6 +128,18 @@ export function coverageOf(armorKind, { fists = null, hands = null, feet = null,
 export function piecesAt(cover, part, t) {
   const list = cover?.[part] ?? [];
   return list.filter((piece) => t >= piece.from && t <= piece.to).reverse();
+}
+
+/** What most of a part is covered by (the outermost armour piece along it, ARMOUR_COVER.armour, or `quilted` its cloth), or null where no armour is drawn on it. */
+export function mostStuff(cover, part) {
+  const count = {};
+  const steps = 40;
+  for (let step = 0; step < steps; step += 1) {
+    const over = piecesAt(cover, part, (step + 0.5) / steps).find((piece) => ARMOUR_COVER.armour.includes(piece.material) || (cover.quilted && piece.material === 'cloth'));
+    if (over) count[over.material] = (count[over.material] ?? 0) + 1;
+  }
+  const [most] = Object.entries(count).sort((a, b) => b[1] - a[1]);
+  return most?.[0] ?? null;
 }
 
 /** The share of a part (0 to 1) that some piece covers, its armour (ARMOUR_COVER.armour) or any (`any`: cloth too). */

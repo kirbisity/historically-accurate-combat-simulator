@@ -11,7 +11,7 @@ import { idleMotion, lifePhases } from './life.js';
 import { armHold, fitStance, freshShare, kickCeiling, stanceAbility } from './stancefit.js';
 import { blowSide, DEFENCES, MOVES, STYLES, strikeTargets } from './moves.js';
 import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions, helmetNameOf, outfitOf } from './outfits.js';
-import { ARMOUR_COVER, COVERED_STUFF, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
+import { ARMOUR_COVER, COVERED_STUFF, EDGE_TURNS, coverageKnown, coverageOf, coveredShare, mostStuff, piecesAt } from './coverage.js';
 import { BLADES, edgeProofOf, edgeThrough, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, stoppedBlunt, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
 import { SPACING, WORLD } from './physics/config.js';
@@ -955,7 +955,26 @@ export function protectionAt(gear, capsuleKey, along = null) {
   // What it is made of there (coverage.js: the piece over the place; `stuff`), where coverage is known: rigid armour has gaps,
   // mail and cloth none (physics/gaps.js rigidAt).
   const stuff = stuffAt(gear, capsuleKey, along);
-  return stuff === undefined ? guard : { ...guard, stuff };
+  if (stuff === undefined) return guard;
+  // Whether it turns an edge is its piece's (coverage.js EDGE_TURNS), not the kit's whole `deflects` a region without its own
+  // took (a samurai's dō of solid lames, a breastplate's tassets, a vambrace on a mail or lamellar kit did not glance an edge,
+  // 2026-12-02). A figure the kit says is worn where the table draws no armour (`worn`: a gladiator's manica, drawn by
+  // arenaview.js over what the table calls cloth or skin) is its own piece, and keeps what it says.
+  // (The part as a whole, where it is reckoned covered: what most of it is covered by, a mail sleeve under a breastplate kit,
+  // the greaves of a mail one.)
+  const piece = along == null && stuff !== 'bare' ? wholeStuffAt(gear, capsuleKey) ?? stuff : stuff;
+  const turns = guard.worn && !ARMOUR_COVER.armour.includes(piece) ? undefined : EDGE_TURNS[piece];
+  return turns === undefined || Boolean(guard.deflects) === turns ? { ...guard, stuff } : { ...guard, stuff, deflects: turns };
+}
+
+/** What most of a part (the trunk or a limb, not its hand or its foot) is covered by (coverage.js mostStuff); null where not known or no armour is drawn on it. */
+function wholeStuffAt(gear, capsuleKey) {
+  const part = capsuleKey.replace(/^[lr](?=[A-Z])/, '');
+  if (part === 'head' || part === 'Hand') return null;
+  const side = /^[lr](?=[A-Z])/.test(capsuleKey) ? capsuleKey[0] : 'l';
+  const cover = armourCoverOf(gear)?.[side];
+  const name = part === 'trunk' ? 'trunk' : part[0].toLowerCase() + part.slice(1);
+  return cover?.[name] ? mostStuff(cover, name) : null;
 }
 
 /** What a kit is made of at a place on him: the armour piece over it (its material), 'bare' where none, undefined where coverage is not known (or the head). */
