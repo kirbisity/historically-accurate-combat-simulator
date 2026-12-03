@@ -12,7 +12,7 @@ import { outfitOf } from '../src/outfits.js';
 import { P } from '../src/body.js';
 import { placeFighter } from '../src/physics.js';
 import { createSim, newCommand, stepSim } from '../src/sim.js';
-import { armourBench, benchClass, benchFoes, BENCH_KITS, BENCH_WEAPON_SETS, GAUNTLET, unitBench, weaponBench } from '../src/testbench.js';
+import { armourBench, benchClass, benchFoes, BENCH_KITS, GAUNTLET, unitBench, weaponBench } from '../src/testbench.js';
 import { unitRoster } from '../src/unitroster.js';
 import { weaponRoster } from '../src/weaponroster.js';
 import { WEAPONS } from '../src/weapons.js';
@@ -69,17 +69,19 @@ test('Test armour: he wears the set, hands empty, before a gauntlet of unarmoure
     assert.equal(worn(bench.player), id);
     assert.equal(STYLES[bench.player.style].weapon ?? null, null, `${id}: no weapon`);
     assert.equal(bench.opponentMode, 'hold');
-    assert.ok(bench.opponents.length >= 5, id);
+    assert.deepEqual(bench.weapons, GAUNTLET.weapons, id);
     const held = bench.opponents.map((inputs) => STYLES[inputs.style].weapon);
     assert.deepEqual(held, bench.weapons, `${id}: each holds his weapon`);
     assert.equal(new Set(held).size, held.length, `${id}: every weapon a different kind`);
     for (const inputs of bench.opponents) assert.equal(worn(inputs), `${BENCH_KITS.bare.kind}/${BENCH_KITS.bare.set}`);
     assert.equal(bench.posts.blue.length, bench.opponents.length);
-    // The shooters at the row's ends.
-    assert.ok(WEAPONS[bench.weapons[0]].ranged, id);
+    // The player in the middle, the four in the Colosseum's four corners.
+    assert.equal(bench.place, 'colosseum');
+    assert.deepEqual(bench.posts.red, [0, 0]);
+    assert.equal(new Set(bench.posts.blue.map(([x, z]) => `${Math.sign(x)}${Math.sign(z)}`)).size, 4, id);
   }
-  assert.deepEqual([...armourBench(armourEntry('samurai/open')).weapons].sort(), [...BENCH_WEAPON_SETS.japan].sort());
-  for (const set of Object.values(BENCH_WEAPON_SETS)) for (const key of set) assert.ok(WEAPONS[key], key);
+  for (const key of GAUNTLET.weapons) assert.ok(WEAPONS[key], key);
+  assert.equal(WEAPONS.longSpear.hands, 'two');
 });
 
 test('Test weapon: the player holds it; three still men stand before him, unarmoured, in mail, in plate', () => {
@@ -128,10 +130,12 @@ test('Test unit: the opponent is always of his class, drawn anew and different e
 
 test('the gauntlet fights headless: the man he walks up to goes for him, the others keep their posts', () => {
   const bench = armourBench(armourEntry('knight/sallet'));
-  const target = bench.weapons.indexOf('spear');
+  const target = bench.weapons.indexOf('longSpear');
+  // A man set `back` m from a post, toward the middle of the floor.
+  const before = (post, back) => [post[0] - Math.sign(post[0]) * back, post[1]];
   const held = (world) => [redOf(world).id];
   // Set down a couple of paces before the spearman and held there, his hands empty.
-  const run = runBench(bench, 5, { held, before: (world) => placeFighter(redOf(world), bench.posts.blue[target][0] - 2.2, bench.posts.blue[target][1]) });
+  const run = runBench(bench, 5, { held, before: (world) => placeFighter(redOf(world), ...before(bench.posts.blue[target], 2.2)) });
   assert.equal(redOf(run.world).weapon?.held ? redOf(run.world).weapon.kind : null, null);
   const men = bluesOf(run.world);
   assert.equal(men.length, bench.opponents.length);
@@ -144,7 +148,7 @@ test('the gauntlet fights headless: the man he walks up to goes for him, the oth
   }
   // Walked up to a shooter, he looses at him.
   const post = bench.posts.blue[0];
-  const shot = runBench(bench, 6, { held, before: (world) => placeFighter(redOf(world), post[0] - GAUNTLET.hold.shootWithin + 2, post[1]) });
+  const shot = runBench(bench, 6, { held, before: (world) => placeFighter(redOf(world), ...before(post, GAUNTLET.hold.shootWithin - 2)) });
   assert.ok(shot.swung.has(bluesOf(shot.world)[0].id), `the ${bench.weapons[0]} loosed`);
   // Where he starts, nobody comes for him or shoots (the hold outlasting the orders cleared as play is taken up: main.js).
   const still = runBench(bench, 4, { held, before: (world) => clearOrders(world) });

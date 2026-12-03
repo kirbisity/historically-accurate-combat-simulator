@@ -8,15 +8,16 @@
 //                   standStill); 'hold': each holds his post and fights only a man come within his reach, a shooter only
 //                   one within GAUNTLET.hold.shootWithin (a standing Hold, command.js standingHold); 'fight': it fights as it would;
 //   place           where (the sandbox's places, props/arenasize.js).
-// - Test armour: he wears the set, his hands empty; a gauntlet of men stands in a row across the field before him, each
-//   with a weapon of another kind (a sword, a spear, a hammer or mace, a dagger, a bow or crossbow, a gun where the period
-//   had one), unarmoured; he walks up to whichever he likes, and that man goes for him.
+// - Test armour: he wears the set, his hands empty, in the middle of the Colosseum; four unarmoured men hold its far corners,
+//   with a matchlock, an ōdachi, a two-handed war spear and a war hammer; he walks up to whichever he likes, and that man
+//   goes for him.
 // - Test weapon: he holds it; three men stand still in front of him: unarmoured, a common soldier's mail, full plate.
 // - Test unit: he plays the unit against another of the same broad class (benchClass: a rider, a gun, a bow, a hand
 //   weapon, empty hands, a machine, an animal) within a wide band of his rating (benchFoes), drawn at random each time;
 //   that man fights.
 
 import { PRESETS } from './body.js';
+import { PLACE_ARENAS } from './props/arenasize.js';
 import { isMounted } from './horses.js';
 import { STYLES } from './moves.js';
 import { firstDesignOf } from './outfits.js';
@@ -33,60 +34,34 @@ export const BENCH_KITS = {
   plate: { kind: 'knight', set: 'sallet' },
 };
 
-// The weapons of the armour bench's gauntlet: one of each kind (a sword, a spear, a hammer or mace, a dagger, a bow or
-// crossbow, a gun where the period had one), the set's own people's where it is easy.
-export const BENCH_WEAPON_SETS = {
-  europe: ['armingSword', 'spear', 'warhammer', 'dagger', 'crossbow', 'matchlock'],
-  japan: ['katana', 'yari', 'kanabo', 'wakizashi', 'yumi', 'matchlock'],
-  china: ['dao', 'spear', 'flangedMace', 'dagger', 'chineseBow', 'threeEyed'],
-  ancient: ['gladius', 'spear', 'clava', 'dagger', 'compositeBow'],
-  industrial: ['saber', 'spear', 'warhammer', 'knife', 'flintlock', 'rifle'],
-  modern: ['baton', 'spear', 'bat', 'knife', 'pistol', 'shotgun'],
-};
-
-/** Which of BENCH_WEAPON_SETS goes with an armour set: by its people, else its period. */
-export function benchWeaponSet(faction, era) {
-  if (faction === 'japanese') return 'japan';
-  if (faction === 'chinese' || faction === 'manchu') return 'china';
-  return ['ancient', 'industrial', 'modern'].includes(era) ? era : 'europe';
-}
-
 /** A man of the model's build in a set (kind, set key), fighting in `style`. */
 export function benchMan(kind, set, { name, style = 'unskilled' } = {}) {
   return { ...structuredClone(PRESETS.amateur), ...BENCH_MODEL, name, style, outfit: { kind, design: firstDesignOf(kind, set) }, accessories: [], mounted: false };
 }
 
-// The armour bench's gauntlet, on the open field: the player `from` m back of the middle, the row of men `ahead` m before
-// him across his way, `apart` m from each other (well out of each other's reach, so one comes at him at a time), the
-// shooters at its ends; a shooter looses only at a man within `shootWithin` m of him (nearer him than his neighbour). Each
-// steps out to a man `engage` m past both their reaches, and goes after him as far as `leash` m from his post
-// (command.js standingHold).
-export const GAUNTLET = { place: 'field', from: -10, ahead: 14, apart: 8, hold: { shootWithin: 7, engage: 1.5, leash: 2.5 } };
-
-/** The gauntlet's weapons in their places along the row: the hand weapons in the middle, the bows and guns at its ends. */
-export function gauntletOrder(keys) {
-  const order = new Array(keys.length).fill(null);
-  keys.filter((key) => WEAPONS[key].ranged).forEach((key, index) => {
-    order[index % 2 ? keys.length - 1 - (index >> 1) : index >> 1] = key;
-  });
-  const hands = keys.filter((key) => !WEAPONS[key].ranged);
-  return order.map((key) => key ?? hands.shift());
-}
+// The armour bench's gauntlet, in the Colosseum: the player in the middle, four men in its far corners (`corner` m in from
+// each end and side wall, props/arenasize.js), each with a weapon of another kind: a matchlock, an ōdachi, a two-handed
+// war spear and a war hammer (the user's pick, 2026-12-02: the same four for every set). A shooter looses only at a man
+// within `shootWithin` m of him. Each steps out to a man `engage` m past both their reaches, and goes after him as far as
+// `leash` m from his post (command.js standingHold).
+export const GAUNTLET = { place: 'colosseum', weapons: ['matchlock', 'odachi', 'longSpear', 'warhammer'], corner: 2.2, hold: { shootWithin: 7, engage: 1.5, leash: 2.5 } };
 
 /**
- * Test armour: an armour roster entry ({ kind, key, faction, era }) worn by the player, his hands empty, before a gauntlet
- * of unarmoured men each with a weapon of another kind (BENCH_WEAPON_SETS, `weapons` in their order along the row), each
- * holding his post (opponentMode 'hold').
+ * Test armour: an armour roster entry ({ kind, key }) worn by the player, his hands empty, in the middle of the Colosseum;
+ * GAUNTLET's four unarmoured men in its corners, each with his weapon and holding his post (opponentMode 'hold').
  */
 export function armourBench(entry) {
-  const weapons = gauntletOrder(BENCH_WEAPON_SETS[benchWeaponSet(entry.faction, entry.era)]);
-  const across = (index) => (index - (weapons.length - 1) / 2) * GAUNTLET.apart;
+  const weapons = GAUNTLET.weapons;
+  const { halfX, halfZ } = PLACE_ARENAS[GAUNTLET.place];
+  const x = halfX - GAUNTLET.corner;
+  const z = halfZ - GAUNTLET.corner;
+  const corners = [[x, z], [x, -z], [-x, z], [-x, -z]];
   return {
     kind: 'armour', id: entry.id, weapons,
     player: benchMan(entry.kind, entry.key, { name: 'Tester' }),
     // (Each named for his weapon: his name is his tag in the fight.)
     opponents: weapons.map((key) => benchMan(BENCH_KITS.bare.kind, BENCH_KITS.bare.set, { name: WEAPONS[key].label, style: styleForWeapon(key) })),
-    posts: { red: [GAUNTLET.from, 0], blue: weapons.map((_, index) => [GAUNTLET.from + GAUNTLET.ahead, across(index)]), hold: { ...GAUNTLET.hold } },
+    posts: { red: [0, 0], blue: weapons.map((_, index) => corners[index]), hold: { ...GAUNTLET.hold } },
     opponentMode: 'hold', place: GAUNTLET.place,
   };
 }
