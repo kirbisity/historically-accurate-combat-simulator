@@ -9,7 +9,7 @@ import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
 import { aheadOfSlot, DRILL, fallIn, fromSlot, moveFormations, moveWings, volleyCalled, volleyDue, walkToSlot, WINGS } from './formation.js';
 import { keepOrders, obeyOrder, orderedFocus, orderKeepsPlace } from './command.js';
-import { doctrineFocus, doctrineKeepsPlace, doctrineMove, doctrineRide, keepDoctrine, sideDoctrine } from './doctrine.js';
+import { DOCTRINE, doctrineFocus, doctrineKeepsPlace, doctrineMove, doctrineRide, keepDoctrine, sideDoctrine } from './doctrine.js';
 import { finalChargeNerve } from './finalcharge.js';
 import { BATTLE_GENERAL, guardSlot, isCommander, keepCommanders } from './battlegeneral.js';
 import { P } from './body.js';
@@ -1175,7 +1175,10 @@ function keepLeaders(world) {
     }
     if (bearer) standard.leader = bearer.id;
     // Where they rally: the standard where it lies (taking it up comes first), else the general, the standard beside him.
-    const at = lying ? lying.x : general ? point(general.x, P.pelvis) : point(bearer.x, P.pelvis);
+    // A side that fights by doctrine has nobody to form on (doctrine.js): its men keep with each other, on the middle of its
+    // foot, so the line goes forward as one and not back to a leader in the reserve.
+    const drilled = sideDoctrine(world, corner) && DOCTRINE.line.together ? doctrineMiddle(side) : null;
+    const at = drilled ?? (lying ? lying.x : general ? point(general.x, P.pelvis) : point(bearer.x, P.pelvis));
     // The man going for it keeps going while he can, rather than two turning back and forth.
     // (Not a man crawling, nor one without the hand to carry it: maiming.js.)
     const able = side.filter((fighter) => fighter.state === 'up' && !fighter.panicked && !fighter.clinch && !fighter.pin && !fighter.crawling && !armGone(fighter, 'r'));
@@ -1186,6 +1189,17 @@ function keepLeaders(world) {
     const shaken = Boolean(lying) || (!sideDoctrine(world, corner) && world.time - (standard.lostAt ?? -Infinity) < AI.panic.leaderLostFor);
     world.leaders[corner] = { leader: bearer, general, at: [at[0], at[2]], standing: side.length, lying, taker, shaken };
   }
+}
+
+/** The middle ([x, y, z]) of a side's men up on foot (else of all its men up), or null. */
+function doctrineMiddle(side) {
+  const up = side.filter((fighter) => fighter.state === 'up' && !fighter.panicked);
+  const foot = up.filter((fighter) => !fighter.mount);
+  const men = foot.length ? foot : up;
+  if (!men.length) return null;
+  const sum = [0, 0, 0];
+  for (const man of men) for (let axis = 0; axis < 3; axis += 1) sum[axis] += man.x[P.pelvis * 3 + axis];
+  return sum.map((value) => value / men.length);
 }
 
 /** A side's general (AI.general), if he is still fighting (stillFighting; the man played while he is in the fight); else null. */
