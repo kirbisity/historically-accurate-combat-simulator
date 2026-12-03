@@ -1,9 +1,10 @@
 // Last Stand Squad (was The Last Gate): a quick score mode. A hero and the squad the player picked (squad.js: bought out of
 // a budget of points) stand in formation before a castle's gate (placed by hand: musterview.js), and the enemy comes out of
-// the fog in waves: a "Wave N" banner, the wave's few men (more each wave, slowly), the wave cleared, a breather, the next.
-// The score is how many the squad kills (the hero's own counted apart), how many waves it survives and how long it lasts;
-// the run ends when the hero falls (or all the squad with him). The gate is the ground's backdrop now, not a thing to lose:
-// a foe goes for the nearest of the squad, not through the gateway.
+// the fog in a continuous stream, not in waves (the user's call, 2026-12-03): no banner, no breather; after a short opening
+// moment one man after another walks out of the mist, and the pressure rises with the time the squad has lasted.
+// The score is how many the squad kills (the hero's own counted apart) and how long it lasts, with the toughest kind of foe
+// it lived to face; the run ends when the hero falls (or all the squad with him). The gate is the ground's backdrop now,
+// not a thing to lose: a foe goes for the nearest of the squad, not through the gateway.
 // Four levels (LAST_GATE_MODES), each its own people, its own champion and its own ladder of foes:
 // - 1 Japan, The Rice Riot: a samurai in tōsei gusoku with the ōdachi; the ikki climbs from starved peasants to ashigaru,
 //   rōnin, sōhei (warrior monks) and samurai;
@@ -18,15 +19,17 @@
 // No foe in any level carries a bow, a crossbow or a gun (lastGateFoe: a shooter's style is put down for a spear).
 //
 // Nothing here makes a foe weak or a hero strong but their bodies and kit: the rebels begin as cast.js starvedRebel's men
-// (starved to a BMI of 14–15.5, which takes their strength and wind: body.js, physiology.js), bare-handed; each wave climbs
-// its level's `ladder` of foes (LAST_GATE_FOES), rung by rung, each man as hard as his build, his drill and his kit make
-// him, nothing added. The horde never breaks: they have nothing left to lose (their kit's `courage` set to 1, the same path
-// as a machine's fearlessness: ai.js fearTarget). A level's difficulty is all in its foes (`waves`, `ladder`): how many in
-// a wave and at once (few, and growing slowly: fewer but tougher), who they are, how fast they walk and run.
+// (starved to a BMI of 14–15.5, which takes their strength and wind: body.js, physiology.js), bare-handed; as the
+// pressure rises the stream climbs its level's `ladder` of foes (LAST_GATE_FOES), rung by rung, each man as hard as his
+// build, his drill and his kit make him, nothing added. The horde never breaks: they have nothing left to lose (their
+// kit's `courage` set to 1, the same path as a machine's fearlessness: ai.js fearTarget). A level's difficulty is all in its
+// foes (`stream`, `ladder`), each figure a function of one number, the pressure (lastGatePressure: 1 when the opening
+// moment ends, one more every LAST_GATE.stream.secondsPerStep s): how many on the field at once (few, and growing slowly:
+// fewer but tougher), how often the next walks out, who they are, how fast they walk and run.
 //
-// The horde is shown without its cost: a fixed pool of foes (the world's fighter list never grows), the wave's few awake,
-// the rest dormant (as a level's sleeping men are) and woken one by one just inside the mist, fresh (physics.js
-// reviveFighter) as the wave needs them; the fallen are cleared after a while.
+// The horde is shown without its cost: a fixed pool of foes (the world's fighter list never grows), the few on the field
+// awake, the rest dormant (as a level's sleeping men are) and woken one by one just inside the mist, fresh (physics.js
+// reviveFighter) whenever the field is short of the pressure's number; the fallen are cleared after a while.
 //
 // The world's own AI fights; this module only walks each foe at the nearest of the squad until he is near enough to fight
 // (`driven`, as level mode's awareness walks its men), and keeps the squad at its places while no foe is near and no order
@@ -89,11 +92,17 @@ export const LAST_GATE = {
   threat: { across: 0.5, switch: 4, room: 6 },
   // A rider back to his post at his horse's trot, there within `within` m (a horse is not stopped on a coin), and stood facing the mist.
   rideHome: { within: 2 },
-  // The waves' rhythm (s): before the first, a moment to take it in (`opening`); between waves a breather (`breather`), the
-  // "Wave N" banner at its end; a wave whose last men will not come on (crawling, lost) is given up after `stall` s.
+  // Before the first foe walks out, a moment to take it in (s).
   opening: 3,
-  breather: 6,
-  stall: 75,
+  // The stream: the pressure (lastGatePressure) is 1 when the opening ends and one more every `secondsPerStep` s survived;
+  // the levels' figures (`stream`) and ladders (`climb`) are lgRamps of it, one step standing for one of the old waves (their
+  // tuning carried over as it was). Those waves went at the pace of the killing, some 45 s each at Night Shift to some 110 s
+  // at the Jacquerie (headless runs, tools/lastgate.js), about 75 s in the middle; a stream keeps the field full where a wave
+  // thinned out at its tail and stopped for a breather, so its steps are a little longer than that middle, to keep a run
+  // as long as it was. At 75 s three of the four levels' runs came out 10–18% shorter than the waves' (medians of 4 seeds),
+  // at 85 s three came out 12–28% longer; at 80 s they run from a fifth shorter (the Jacquerie) to a quarter longer (the
+  // Rice Riot), the levels' spread larger than the step's own effect: one step for all, between the two.
+  stream: { secondsPerStep: 80 },
   // Rain standing in the field's hollows, [x, z, half-length, half-width] (m): shallow puddles (soft ground with water over it: physics/fieldworks.js),
   // drawn as Dunnottar's water is (levelmode/kitwater.js 'puddle', rung by feet and splashed), heard as a splash, reddened by the blood that falls in.
   // A few in the gateway's mouth, where the fighting is; more out across the field.
@@ -110,11 +119,12 @@ export const LAST_GATE = {
 };
 
 /**
- * A wave's figure: [at wave 1, more each wave up to `steepFrom`, more each wave after it, least, most]. The early slope keeps
- * the first waves short; the late one, steeper, makes the waves after it the end of most runs.
+ * A figure of the pressure (lastGatePressure, 1 and up, fractional): [at 1, more for each step up to `steepFrom`, more for
+ * each step after it, least, most]. The early slope keeps the first minutes gentle; the late one, steeper, makes the
+ * pressure past it the end of most runs.
  */
-export function lgRamp([first, early, late, low = -Infinity, high = Infinity], wave, steepFrom) {
-  const value = first + early * (Math.min(wave, steepFrom) - 1) + late * Math.max(0, wave - steepFrom);
+export function lgRamp([first, early, late, low = -Infinity, high = Infinity], pressure, steepFrom) {
+  const value = first + early * (Math.min(pressure, steepFrom) - 1) + late * Math.max(0, pressure - steepFrom);
   return Math.max(low, Math.min(high, value));
 }
 
@@ -143,11 +153,12 @@ const LG_PEOPLE = {
  * kit, trained to LAST_GATE.heroSkill), the men the squad builder offers first (`factions`, squad.js) and buys first
  * (`soldier`, a roster key), and his men when no squad is given (`companion(random, index)`). The horde: `people` (the
  * starved of its land), `enemy(random, kind)` makes a foe of a kind (LAST_GATE_FOES); `ladder` the kinds from the weakest to
- * the best (`rungs`) and how far up them wave w has climbed (`climb`, an lgRamp of the rung: at 2.4, 60% of those woken are
- * of rung 2 and 40% of rung 3: lastGateRebelKind); and `waves`: wave w brings `count` foes in all, keeps at most `alive` of
- * them on the field (at most LAST_GATE.liveCap), wakes one every `every` s while short, walks them at `pace` of a full walk,
- * `run` of them running, trained to `skill` (the androids only: a man's skill is his own, his rung's); each an lgRamp,
- * steeper from wave `steepFrom` on.
+ * the best (`rungs`) and how far up them the pressure has climbed (`climb`, an lgRamp of the rung: at 2.4, 60% of those woken
+ * are of rung 2 and 40% of rung 3: lastGateRebelKind); and `stream`: at a pressure, at most `alive` foes on the field at once
+ * (at most LAST_GATE.liveCap), one woken every `every` s while the field is short, walked at `pace` of a full walk, `run` of
+ * them running, trained to `skill` (the androids only: a man's skill is his own, his rung's); each an lgRamp, steeper from
+ * pressure `steepFrom` on. (The waves' `count`, the men a wave brought in all, has no place in a stream: the field topped
+ * up to `alive` at the `every` pace is the whole of it, and how many come in all is however many the squad can kill.)
  */
 export const LAST_GATE_MODES = {
   samurai: {
@@ -164,15 +175,13 @@ export const LAST_GATE_MODES = {
     // yari (okegawa-dō, jingasa); the rōnin (katana, or both swords); the sōhei with the naginata; the samurai with the katana
     // in ō-yoroi or tōsei gusoku (a lifetime's training): the jizamurai and the temples' monks who led the risings.
     ladder: { rungs: ['unarmed', 'staff', 'ragSpear', 'ashigaru', 'ronin', 'sohei', 'samurai'], climb: [0, 0.5, 0.75, 0, 6] },
-    waves: {
+    stream: {
       steepFrom: 4,
-      // 3 in the first wave, one more each wave, then one and a half: fewer, each harder (the ladder).
-      count: [3, 1, 1.5, 1, 30],
-      // On the field at once: 3, then 4 by wave 3, one more every two waves after, 8 at most.
+      // On the field at once: 3, then 4 by pressure 3, one more every two steps after, 8 at most: fewer, each harder (the ladder).
       alive: [3, 0.4, 0.5, 2, 8],
-      // One woken every 2.5 s at first, quicker each wave.
+      // One woken every 2.5 s at first, quicker with each step.
       every: [2.5, -0.2, -0.25, 0.8, 4],
-      // Near a full walk from the first (a quick score mode: no long wait for them), a few running from the first, half by wave 6.
+      // Near a full walk from the first (a quick score mode: no long wait for them), a few running from the first, half by pressure 6.
       pace: [0.85, 0.04, 0.06, 0, 1],
       run: [0.12, 0.06, 0.15, 0, 0.9],
     },
@@ -191,10 +200,9 @@ export const LAST_GATE_MODES = {
     // the man-at-arms with the long sword in brigandine or mail; the knight in full plate with the long sword, then with the
     // war hammer (French knights, built as they were): Guillaume Cale had the free companies' men among his.
     ladder: { rungs: ['unarmed', 'staff', 'peasant', 'spear', 'footman', 'manAtArms', 'knight', 'hammerKnight'], climb: [0.3, 0.6, 0.85, 0, 7] },
-    waves: {
+    stream: {
       steepFrom: 4,
-      // A few more than the samurai's (a rider cannot be everywhere).
-      count: [3, 1, 1.5, 1, 30],
+      // A few more on the field than the samurai's (a rider cannot be everywhere).
       alive: [3, 0.5, 0.5, 2, 9],
       every: [2.4, -0.2, -0.25, 0.8, 4],
       pace: [0.85, 0.04, 0.06, 0, 1],
@@ -219,14 +227,13 @@ export const LAST_GATE_MODES = {
     // with a spear in his rags; the garrison man in his padded coat with the spear, then with the dao; the brigandine man in
     // his iron hat with the spear, then with the sabre and round shield; the elite with the guandao in the long coat, last.
     ladder: { rungs: ['unarmed', 'staff', 'ragSpear', 'mingGarrison', 'mingGarrisonDao', 'mingBrigandine', 'mingShield', 'mingElite'], climb: [0.2, 0.6, 0.85, 0, 7] },
-    waves: {
+    stream: {
       steepFrom: 4,
       // Rebels who come on fast at men who shoot them (`run`).
-      count: [3, 1, 1.5, 1, 30],
       alive: [3, 0.4, 0.5, 2, 8],
       every: [2.5, -0.2, -0.25, 0.8, 4],
       pace: [0.85, 0.04, 0.06, 0, 1],
-      // Running at him from the start (a man shot at runs), most of them by wave 6.
+      // Running at him from the start (a man shot at runs), most of them by pressure 6.
       run: [0.2, 0.08, 0.15, 0, 0.95],
     },
   },
@@ -242,16 +249,15 @@ export const LAST_GATE_MODES = {
     enemy: (random) => lastGateAndroid(random),
     // One kind: the depot's androids, all alike (they get better by `skill`: they learn).
     ladder: { rungs: ['android'], climb: [0, 0, 0, 0, 0] },
-    waves: {
+    stream: {
       steepFrom: 4,
       // Machines that never tire: a few at first (each takes several rounds), then the depot empties.
-      count: [3, 1.5, 2.5, 1, 40],
       alive: [2, 0.8, 1, 2, 12],
       every: [3, -0.4, -0.4, 0.6, 4],
-      // A steady walk from the first (no hunger in them); they run (a machine's sprint) from wave 4.
+      // A steady walk from the first (no hunger in them); they run (a machine's sprint) from pressure 4.
       pace: [0.8, 0.05, 0.1, 0, 1],
       run: [0, 0.05, 0.22, 0, 0.9],
-      // Their fighting routines (the kickboxing they were shown) better each wave after the fourth: they learn.
+      // Their fighting routines (the kickboxing they were shown) better with each step past the fourth: they learn.
       skill: [0.4, 0, 0.08, 0, 0.8],
     },
   },
@@ -263,17 +269,20 @@ export const LAST_GATE_HERO_KEYS = LAST_GATE_MODE_KEYS;
 
 const lgMode = (key) => LAST_GATE_MODES[key] ?? LAST_GATE_MODES.samurai;
 
-/** A level's figure for this wave (`knob`: count, alive, every, pace, run, skill; null if the level leaves it to its foes). */
-export function lastGateWaveValue(mode, knob, wave) {
-  const waves = lgMode(mode).waves;
-  return waves[knob] ? lgRamp(waves[knob], wave, waves.steepFrom) : null;
+/** The pressure after `seconds` of the run: 1 until the opening moment ends, then one more every LAST_GATE.stream.secondsPerStep s. */
+export function lastGatePressure(seconds) {
+  return 1 + Math.max(0, seconds - LAST_GATE.opening) / LAST_GATE.stream.secondsPerStep;
 }
 
-/** How many foes wave `wave` of a level brings in all, and how many of them at most on the field at once. */
-export function lastGateWaveSize(mode, wave) {
-  const count = Math.round(lastGateWaveValue(mode, 'count', wave));
-  const alive = Math.min(LAST_GATE.liveCap, count, Math.round(lastGateWaveValue(mode, 'alive', wave)));
-  return { count, alive };
+/** A level's figure at this pressure (`knob`: alive, every, pace, run, skill; null if the level leaves it to its foes). */
+export function lastGateStreamValue(mode, knob, pressure) {
+  const stream = lgMode(mode).stream;
+  return stream[knob] ? lgRamp(stream[knob], pressure, stream.steepFrom) : null;
+}
+
+/** The most foes of a level on their feet at once at this pressure (never more than LAST_GATE.liveCap). */
+export function lastGateAlive(mode, pressure) {
+  return Math.min(LAST_GATE.liveCap, Math.round(lastGateStreamValue(mode, 'alive', pressure)));
 }
 
 /**
@@ -394,7 +403,7 @@ export function createLastGate(mode, { companions = LAST_GATE.companionsMax, men
   const random = seededRandom(seed * 7919 + 17);
   const squad = men ? men.map((inputs) => structuredClone(inputs)) : Array.from({ length: Math.max(0, Math.min(LAST_GATE.companionsMax, companions)) }, (_, index) => spec.companion(random, index));
   const defenders = [normaliseInputs(spec.hero()), ...squad.map((inputs) => normaliseInputs(inputs))];
-  // The pool, each slot a man of the ladder's first rung; woken, he is made afresh as his wave's rung (lgWakeRebel).
+  // The pool, each slot a man of the ladder's first rung; woken, he is made afresh as the pressure's rung (lgWakeRebel).
   const first = spec.ladder.rungs[0];
   const foes = Array.from({ length: LAST_GATE.pool }, () => lgEnemy(key, random, first));
   const entries = [...defenders.map((inputs) => ({ inputs, corner: 'red' })), ...foes.map((inputs) => ({ inputs, corner: 'blue' }))];
@@ -421,15 +430,15 @@ export function createLastGate(mode, { companions = LAST_GATE.companionsMax, men
   world.lastGate = {
     mode: key, hero: key, heroId: 0, companions: squad.length, squad: defenders.length,
     time: 0,
-    // The wave now (the next, in a breather), its part ('breather' or 'fight'), when the breather ends, how many of the wave
-    // are woken so far and when the last was; how many waves the squad has cleared.
-    wave: 1, phase: 'breather', breatherUntil: LAST_GATE.opening, spawned: 0, lastSpawn: 0, cleared: 0,
+    // The pressure now (lastGatePressure), how many foes have walked out of the mist so far, and how many are on their feet.
+    pressure: 1, woken: 0, foesUp: 0,
     over: null,
     kills: { hero: 0, squad: 0, total: 0 },
     pool, posts, random,
     nextWake: 0, eventCursor: 0,
     lastHitBy: new Map(), downAt: new Map(), drive: new Map(),
-    peak: { awake: 0, rebels: 0 },
+    // The most men and foes on their feet at once, and the highest rung of the ladder that has walked out (-1: none yet).
+    peak: { awake: 0, rebels: 0, rung: -1 },
     // For the page: fighters whose bodies were made new (their models to build again), and what to tell the player.
     rebuilds: [], news: [],
   };
@@ -459,19 +468,19 @@ export function lastGateArena() {
   };
 }
 
-/** How far up its ladder this level's wave has climbed (a rung, fractional: 2.4 is between rungs 2 and 3). */
-export function lastGateRung(wave, mode = 'samurai') {
+/** How far up its ladder this level's stream has climbed at this pressure (a rung, fractional: 2.4 is between rungs 2 and 3). */
+export function lastGateRung(pressure, mode = 'samurai') {
   const spec = lgMode(mode);
-  return lgRamp(spec.ladder.climb, wave, spec.waves.steepFrom);
+  return lgRamp(spec.ladder.climb, pressure, spec.stream.steepFrom);
 }
 
 /**
- * The kind of the next foe woken in wave `wave` of this level (`roll` 0–1): the rung below the climb or the one above it,
+ * The kind of the next foe woken at this pressure in this level (`roll` 0–1): the rung below the climb or the one above it,
  * the upper by the climb's fraction (at 2.4, 40% of rung 3).
  */
-export function lastGateRebelKind(wave, roll, mode = 'samurai') {
+export function lastGateRebelKind(pressure, roll, mode = 'samurai') {
   const rungs = lgMode(mode).ladder.rungs;
-  return rungs[Math.max(0, Math.min(rungs.length - 1, Math.floor(lastGateRung(wave, mode) + roll)))];
+  return rungs[Math.max(0, Math.min(rungs.length - 1, Math.floor(lastGateRung(pressure, mode) + roll)))];
 }
 
 /** Foes awake and not down for good. */
@@ -495,25 +504,26 @@ function lgCountAwake(world) {
   const run = world.lastGate;
   run.peak.awake = Math.max(run.peak.awake, awake);
   run.peak.rebels = Math.max(run.peak.rebels, rebels);
+  run.foesUp = rebels;
   return { awake, rebels };
 }
 
-/** Wake a dormant slot of the pool just inside the mist as a fresh man of this kind (trained to the wave's skill, where the level sets one); returns him, or null if the pool is spent. */
+/** Wake a dormant slot of the pool just inside the mist as a fresh man of this kind (trained to the pressure's skill, where the level sets one); returns him, or null if the pool is spent. */
 function lgWakeRebel(world, kind, x = LAST_GATE.spawn.x) {
   const run = world.lastGate;
   const slot = run.pool.find((entry) => world.fighters[entry.id].dormant);
   if (!slot) return null;
   const fighter = world.fighters[slot.id];
   const z = (run.random() * 2 - 1) * LAST_GATE.spawn.spread;
-  const wave = run.wave;
-  const skill = lastGateWaveValue(run.mode, 'skill', wave);
+  const pressure = run.pressure;
+  const skill = lastGateStreamValue(run.mode, 'skill', pressure);
   const man = lgEnemy(run.mode, run.random, kind);
   const inputs = skill === null ? man : { ...man, skill };
   reviveFighter(world, fighter, inputs, { at: [x + run.random() * 2, 0, z], yaw: Math.PI });
   fighter.dormant = undefined;
   run.lastHitBy.delete(fighter.id);
   run.downAt.delete(fighter.id);
-  run.drive.set(fighter.id, { pace: lastGateWaveValue(run.mode, 'pace', wave) * (0.85 + 0.3 * run.random()), running: run.random() < lastGateWaveValue(run.mode, 'run', wave) });
+  run.drive.set(fighter.id, { pace: lastGateStreamValue(run.mode, 'pace', pressure) * (0.85 + 0.3 * run.random()), running: run.random() < lastGateStreamValue(run.mode, 'run', pressure) });
   lgDrive(world, fighter, null);
   run.rebuilds.push(fighter.id);
   return fighter;
@@ -532,7 +542,7 @@ function lgSleepRebel(world, fighter) {
 /** Walk him at a man of the squad (`toward`, [x, z]), or, with none, at the gate. */
 function lgDrive(world, fighter, toward) {
   const gate = LAST_GATE.gate;
-  const way = world.lastGate.drive.get(fighter.id) ?? { pace: lastGateWaveValue(world.lastGate.mode, 'pace', 1), running: false };
+  const way = world.lastGate.drive.get(fighter.id) ?? { pace: lastGateStreamValue(world.lastGate.mode, 'pace', 1), running: false };
   fighter.driven = true;
   fighter.walking = true;
   fighter.goTo = toward ? [toward[0], 0, toward[1]] : [gate.x + 1, 0, 0];
@@ -646,35 +656,19 @@ function lgReadEvents(world) {
   }
 }
 
-/** The waves: a breather ended (the next wave on, its banner), a wave's men woken as it needs them, a wave cleared. */
-function lgWaves(world, live) {
+/**
+ * The stream: the pressure from the time lasted; past the opening moment, while fewer foes are on their feet than the
+ * pressure's `alive`, the next walks out of the mist every `every` s, of the kind the pressure's climb gives.
+ */
+function lgStream(world, live) {
   const run = world.lastGate;
-  if (run.phase === 'breather') {
-    if (run.time < run.breatherUntil) return;
-    run.phase = 'fight';
-    run.spawned = 0;
-    run.lastSpawn = run.time;
-    run.nextWake = run.time;
-    run.news.push({ kind: 'wave', wave: run.wave });
-  }
-  const { count, alive } = lastGateWaveSize(run.mode, run.wave);
-  // All come and all down (or the last of them given up on): the wave cleared, a breather before the next.
-  if (run.spawned >= count && (live === 0 || run.time - run.lastSpawn > LAST_GATE.stall)) {
-    run.cleared = run.wave;
-    run.news.push({ kind: 'cleared', wave: run.wave });
-    run.wave += 1;
-    run.phase = 'breather';
-    run.breatherUntil = run.time + LAST_GATE.breather;
-    return;
-  }
-  if (run.spawned < count && live < alive && run.time >= run.nextWake) {
-    const kind = lastGateRebelKind(run.wave, run.random(), run.mode);
-    if (lgWakeRebel(world, kind)) {
-      run.spawned += 1;
-      run.lastSpawn = run.time;
-      run.nextWake = run.time + lastGateWaveValue(run.mode, 'every', run.wave);
-    }
-  }
+  run.pressure = lastGatePressure(run.time);
+  if (run.time < LAST_GATE.opening || live >= lastGateAlive(run.mode, run.pressure) || run.time < run.nextWake) return;
+  const kind = lastGateRebelKind(run.pressure, run.random(), run.mode);
+  if (!lgWakeRebel(world, kind)) return;
+  run.woken += 1;
+  run.nextWake = run.time + lastGateStreamValue(run.mode, 'every', run.pressure);
+  run.peak.rung = Math.max(run.peak.rung, lgMode(run.mode).ladder.rungs.indexOf(kind));
 }
 
 /**
@@ -708,7 +702,7 @@ export function stepLastGate(world, dt, { playerId = null } = {}) {
     if (hero.state === 'out' || hero.fled) run.over = { how: 'fallen', time: run.time };
     else if (!defenders.some((fighter) => inFight(fighter))) run.over = { how: 'overrun', time: run.time };
     if (run.over) run.news.push({ kind: 'over', how: run.over.how });
-    else lgWaves(world, lgLiveRebels(world).length);
+    else lgStream(world, lgLiveRebels(world).length);
   }
   // Cleared: the long fallen, and (the pool short) the longest fallen sooner.
   const live = lgLiveRebels(world).length;
@@ -720,7 +714,7 @@ export function stepLastGate(world, dt, { playerId = null } = {}) {
     if (run.time - at >= LAST_GATE.clearAfter) lgSleepRebel(world, fighter);
     else if (short && run.time - at >= LAST_GATE.clearSoonest && (!oldest || at < run.downAt.get(oldest.id))) oldest = fighter;
   }
-  if (oldest && live < lastGateWaveSize(run.mode, run.wave).alive) lgSleepRebel(world, oldest);
+  if (oldest && live < lastGateAlive(run.mode, run.pressure)) lgSleepRebel(world, oldest);
   // The foes: at the nearest of the squad on foot (a rider is not chased round the field: he rides at them), or at the man in their way.
   const onFoot = standing.filter((fighter) => !fighter.mount);
   for (const slot of run.pool) {
@@ -796,14 +790,17 @@ export function drainLastGate(world) {
 
 /**
  * What a run came to: the level (its hero), how long the squad lasted, its kills (all, the hero's own, the rest of the
- * squad's), the waves it cleared and the wave it fell in, how it ended, and the squad's size.
+ * squad's), the pressure it stood at the end (lastGatePressure, to a tenth), the toughest kind of foe that came at it
+ * (`toughest`, a ladder rung's key, or null: none came), how it ended, and the squad's size.
  */
 export function lastGateResult(world) {
   const run = world.lastGate;
+  const seconds = run.over?.time ?? run.time;
   return {
-    hero: run.mode, seconds: Math.round(run.over?.time ?? run.time),
+    hero: run.mode, seconds: Math.round(seconds),
     kills: run.kills.total, heroKills: run.kills.hero, squadKills: run.kills.squad,
-    waves: run.cleared, wave: run.wave, how: run.over?.how ?? null, squad: run.squad, companions: run.companions,
+    pressure: Math.round(lastGatePressure(seconds) * 10) / 10, toughest: lgMode(run.mode).ladder.rungs[run.peak.rung] ?? null,
+    how: run.over?.how ?? null, squad: run.squad, companions: run.companions,
   };
 }
 
@@ -813,9 +810,12 @@ export function lastGateResult(world) {
 
 export const LAST_GATE_BOARD = { key: 'gladiator/laststand-board', keep: 10 };
 
-/** Better first: more kills (the squad's, the hero's among them), then more waves cleared, then longer lasted, then earlier. */
+/**
+ * Better first: more kills (the squad's, the hero's among them), then longer lasted, then earlier. (Runs saved in the waves'
+ * days carry a `waves` count; it is read past, as is any other field the board does not rank by.)
+ */
 export function lastGateCompare(a, b) {
-  return (b.kills - a.kills) || ((b.waves ?? 0) - (a.waves ?? 0)) || (b.seconds - a.seconds) || String(a.date).localeCompare(String(b.date));
+  return (b.kills - a.kills) || (b.seconds - a.seconds) || String(a.date).localeCompare(String(b.date));
 }
 
 /** The board with this run in it, best first, `keep` long; and where the run stands in it (null: not on it). */
@@ -855,7 +855,7 @@ export function createLastGateBoard(storage, { today = () => null } = {}) {
     best: (mode = 'samurai') => list(mode)[0] ?? null,
     add(run) {
       const mode = run.hero in LAST_GATE_MODES ? run.hero : 'samurai';
-      const entry = { hero: mode, kills: run.kills, heroKills: run.heroKills ?? 0, seconds: run.seconds, waves: run.waves ?? 0, squad: run.squad ?? null, date: run.date ?? today() };
+      const entry = { hero: mode, kills: run.kills, heroKills: run.heroKills ?? 0, seconds: run.seconds, toughest: run.toughest ?? null, squad: run.squad ?? null, date: run.date ?? today() };
       const ranked = lastGateRank(read(mode), entry);
       const key = lastGateBoardKey(mode);
       memory.set(key, ranked.runs);
@@ -875,28 +875,31 @@ export function lastGateClock(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** The line a player shares: "Last Stand Squad as the Samurai: 57 rebels cut down (21 by my hand), 8 waves, 3:42. HACS". */
+/** The line a player shares: "Last Stand Squad as the Samurai: 57 rebels cut down (21 by my hand), 3:42. HACS". */
 export function lastGateShareText(result) {
   const mode = lgMode(result.hero);
   const foes = result.kills === 1 ? mode.foe : mode.foes;
-  const waves = t(result.waves === 1 ? 'squad.wave' : 'squad.waves', { n: result.waves ?? 0 });
-  return t('squad.shareLine', { title: tname(LAST_GATE.title), label: tname(mode.label), kills: result.kills, foes: tname(foes), felled: tname(mode.felled), mine: result.heroKills ?? 0, waves, clock: lastGateClock(result.seconds) });
+  return t('squad.shareLine', { title: tname(LAST_GATE.title), label: tname(mode.label), kills: result.kills, foes: tname(foes), felled: tname(mode.felled), mine: result.heroKills ?? 0, clock: lastGateClock(result.seconds) });
 }
 
 /**
  * The words on a run's poster: the line over the time, the time the squad lasted, the foes it felled ("57 FELL"), the
- * hero's own and the waves ("21 BY HIS HAND · 8 WAVES"), the hero's name and what he is ("THE SAMURAI · ŌDACHI"), and the mark.
+ * hero's own ("21 BY HIS HAND"), the hero's name and what he is ("THE SAMURAI · ŌDACHI"), and the mark.
  */
 export function lastGatePosterWords(result, name = null) {
   const mode = lgMode(result.hero);
-  const waves = result.waves ?? 0;
   return {
     over: t('squad.poster.over'),
     held: lastGateClock(result.seconds),
     fell: t('squad.poster.fell', { n: result.kills }),
-    by: t('squad.poster.by', { mine: result.heroKills ?? 0, waves: t(waves === 1 ? 'squad.poster.wave' : 'squad.poster.waves', { n: waves }) }),
+    by: t('squad.poster.by', { mine: result.heroKills ?? 0 }),
     name: tname(name ?? mode.label).toUpperCase(),
     title: t('squad.poster.title', { label: tname(mode.label).toUpperCase(), weapon: tname(mode.weapon).toUpperCase() }),
     mark: `HACS · ${tname(LAST_GATE.title).toUpperCase()}`,
   };
+}
+
+/** The name of a foe of the ladder (a rung's key: LAST_GATE_FOES, or the androids' `android`), in the language in force; null for none. */
+export function lastGateFoeName(kind) {
+  return kind ? t(`squad.foe.${kind}`) : null;
 }

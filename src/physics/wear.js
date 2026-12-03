@@ -9,7 +9,7 @@
 // These are pure sums: they say what broke and why; physics.js breaks it (breakWeapon, breakShield).
 
 import { WORLD } from './config.js';
-import { MATERIALS, buildOf, freeShaft } from '../weapons.js';
+import { MATERIALS, buildOf, freeShaft, stoppedBlunt } from '../weapons.js';
 
 /** A uniform draw in (0, 1) from a string: the same piece of wood or steel is always as strong. */
 function pieceDraw(key) {
@@ -120,7 +120,7 @@ export function bluntEdge(weapon, mix) {
   if (keen >= 1 || mix.cut <= 0) return mix;
   const lost = mix.cut * (1 - keen);
   mix.cut -= lost;
-  mix.blunt += lost * WORLD.skill.flatBlunt;
+  mix.blunt = stoppedBlunt(mix.blunt, lost * WORLD.skill.flatBlunt);
   return mix;
 }
 

@@ -17,7 +17,7 @@ import { MAIMING, maimFear } from './maiming.js';
 import { parryWilling, timedParryAt } from './parrykeen.js';
 import { aimPoint, armGone, openVessel, inRiderArc, bladeFor, blockFor, bodyHarm, chinNow, couchedGap, crawlingAway, dazedShare, dropShield, dropWeapon, fightTier, guardReading, holdGuard, hostile, fillGrid, floorGrid, gridAround, inFight, legGone, legShare, limbGone, longPoint, nearestOpponent, perform, point, protectionAt, reachOf, goToGrips, shedStandard, sightAngle, staggerShare, startCrawl, startPickup, strikeThreat, throwPunch, toLocal, useMounted, WORLD, undeflectable, guardOverrun } from './physics.js';
 import { vec, yawRotate } from './pose.js';
-import { BLADES, cuttingWidth, edgeProofOf, edgeThrough, GUN, offHandAlong, pointThrough, pointWidthOf, WEAPONS } from './weapons.js';
+import { BLADES, cuttingWidth, edgeProofOf, edgeThrough, GUN, offHandAlong, pointThrough, pointWidthOf, stoppedBlunt, WEAPONS } from './weapons.js';
 import { FACTIONS, factionOf } from './outfits.js';
 import { castNet } from './physics/net.js';
 import { diveRollOutlook, startDiveRoll, wantsDiveRoll } from './physics/diveroll.js';
@@ -5287,7 +5287,7 @@ function blowThrough(mix, on, crush, joules, width) {
       stopped += mix.pierce * (1 - goes) * BLADES.stopped;
     }
   }
-  const blunt = (mix.blunt + stopped / ARMOUR_DRAWS.length) * (1 - (on.blunt ?? 0) * (1 - crush));
+  const blunt = stoppedBlunt(mix.blunt, stopped / ARMOUR_DRAWS.length) * (1 - (on.blunt ?? 0) * (1 - crush));
   return (edge + point) / ARMOUR_DRAWS.length + blunt;
 }
 

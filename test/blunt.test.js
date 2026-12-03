@@ -200,3 +200,21 @@ test('a body blow hurts a thin man far more than a fat one', () => {
   const [slight, plain, heavy] = [thin, ordinary, fat].map(taken);
   assert.ok(slight > 1.25 * plain && plain > 1.1 * heavy && slight > 1.5 * heavy, `${slight} ${plain} ${heavy}`);
 });
+
+// A blade or point the armour stops lands as at most a bar's blow of its mass and speed (weapons.js stoppedBlunt,
+// BLADES.stoppedMost): its momentum, not its cutting. It was uncapped, and a guandao's or a zhanmadao's cut stopped on mail
+// landed as 1.2 blunt through it, more than a flanged mace's, 2026-12-02.
+test('an edge stopped on mail or lamellar lands as no more than a bar, well short of a mace', async () => {
+  const { stoppedBlunt } = await import('../src/weapons.js');
+  assert.equal(stoppedBlunt(0.4, 0.8), 1);
+  assert.equal(stoppedBlunt(0.4, 0.3), 0.7);
+  assert.equal(stoppedBlunt(1.5, 0.3), 1.5);
+  const { strikeAt } = await import('../tools/weapon-strikes.js');
+  const hitOn = (style, move, distance, outfit) => strikeAt(style, move, 'body', distance, { outfit }).hit;
+  for (const [style, move, distance] of [['guandao', 'naginataRising', 2.55], ['guandao', 'naginataCut', 1.35], ['zhanmadao', 'naginataRising', 2.7], ['halberd', 'hammerOverhead', 2.1]]) {
+    const hit = hitOn(style, move, distance, 'templar');
+    assert.ok(hit && (hit.cut ?? 0) < 20, `${style} ${move} is stopped on the mail`);
+    assert.ok(hit.harm <= 1 + 1e-9, `${style} ${move} on mail: blunt ${hit.harm.toFixed(2)}`);
+  }
+  assert.ok(hitOn('warhammer', 'hammerSide', 1.5, 'templar').harm > 1.2, 'a war hammer on mail is still a hammer');
+});

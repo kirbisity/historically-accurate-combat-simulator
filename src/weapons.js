@@ -2065,6 +2065,12 @@ export const BLADES = {
   // turned to its flat (WORLD.skill.flatBlunt). So a lance at the gallop that does not go through still stoves a man in:
   // the user's call, 2026-11-09 (a Bayara on foot took a full charge on his brigandine for under 5% of his health).
   stopped: 0.5,
+  // But a blade or a point the armour stops is at most a bar of its mass and speed brought up short on him (`stoppedMost`, the
+  // blunt share of a blow with no edge or point, a club's 1): what it carries into him is its momentum, the same whatever its
+  // edge would have cut, not its cutting (stoppedBlunt). Its own `blunt` past that (a heavy head's, a guandao's) stands. It was
+  // uncapped, and a zhanmadao's or an odachi's cut stopped on lamellar or mail landed as 1.2-1.6 blunt, a flanged mace's 1.5,
+  // and sword fights in armour ended in broken limbs, 2026-12-02.
+  stoppedMost: 1,
   // What it takes to cut through a limb at a joint, and the trunk at any level (physics.js limbResistance,
   // trunkResistance): one rule for both, from what is in the section on this body (body.js segments: bone inside, muscle
   // and organs round it, fat outside), so a thick arm resists more than a thin one, a big man's femur more than a small
@@ -2652,6 +2658,14 @@ export function effectiveMassAt(spec, armMass, distance, armLength = 0.6, along 
 /** Whether a thrust's contact is its point going in: on the point (`pointFrom`), driven near along the blade. */
 export function pointFirst(spec, along, at) {
   return at >= (spec.pointFrom ?? BLADES.pointShare) && along > 0.5;
+}
+
+/**
+ * The blunt share of a blow whose edge or point did not go in (stopped on the armour, or turned to the flat): its own `blunt`
+ * and the `stopped` share it adds, to at most a bar's blow (BLADES.stoppedMost); never less than its own.
+ */
+export function stoppedBlunt(blunt, stopped) {
+  return blunt + Math.min(stopped, Math.max(0, BLADES.stoppedMost - blunt));
 }
 
 /**
