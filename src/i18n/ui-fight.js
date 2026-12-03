@@ -123,6 +123,8 @@ export const UI_FIGHT = {
   // ---- Battle Mode: the order bar greyed for a man who is not his side's general (fightui/command.js) ----
   'fight.generalFallen': { en: 'Your general has fallen', zh: '主将阵亡' },
   'fight.onlyGeneral': { en: 'Only the general commands', zh: '只有主将能下令' },
+  // A side that fights by doctrine (doctrine.js: Kirbisity's pods): the bar's place taken by this note.
+  'fight.byDoctrine': { en: 'Your army fights by doctrine — no orders', zh: '我军依条令作战，不受号令' },
   // ---- Battle Mode: the strength bar across the top (battlebarview.js) and the crown on the player's own card ----
   'bar.you': { en: 'You', zh: '我方' },
   'bar.enemy': { en: 'Enemy', zh: '敌方' },

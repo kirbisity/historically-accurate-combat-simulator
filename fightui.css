@@ -151,6 +151,8 @@ body:not(.playing) .fu-pick { display: none; }
 .fu-orders-off .fu-order:active { background: rgba(var(--pit), 0.55); }
 .fu-order-barred { justify-self: start; margin-top: 2px; padding: 3px 10px; border-radius: var(--r-pill); background: rgba(var(--pit), 0.6); font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-shadow: 0 1px 2px rgba(var(--pit), 0.8); pointer-events: none; }
 .fu-order-barred[hidden] { display: none; }
+/* A side that fights by doctrine (doctrine.js): no buttons, only the note in their place. */
+.fu-orders-doctrine > :not(.fu-order-barred) { display: none !important; }
 .fu-order-said-in { animation: fu-order-said 1.6s ease-out forwards; }
 @keyframes fu-order-said { 0% { opacity: 0; translate: -6px 0; } 12% { opacity: 1; translate: 0 0; } 75% { opacity: 1; } 100% { opacity: 0; } }
 .banner:not([hidden]) ~ .fight-ui .fu-orders, .banner:not([hidden]) ~ .fight-ui .fu-order-said { visibility: hidden; }
