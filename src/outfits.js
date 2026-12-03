@@ -1163,9 +1163,9 @@ export const OUTFITS = {
         const design = { ...plateDesign('Kirbisity proof harness, blued black', '#262a32', 'sprays', false, '#141416', 'closeHelmet'), fit: 'tight' };
         const edged = { decor: { kind: 'brass', gold: '#d4a640' }, gold: '#d4a640' };
         // Its helmet the Plumb Line burgonet (knighthelms.js KNIGHT_DRESSED; the user's art of 2026-12-03) in blackened steel,
-        // its comb drawn up to a point, one great sculpted phoenix wing each side, gilt (the user's call, 2026-12-03: the gold
-        // wings on the alpha and beta the army's one ornament past its black and gold trim).
-        const burgonet = { design: 'burgonet', comb: 'peaked', wings: 'great', wingColor: '#d4a640' };
+        // its skull drawn up to a point, one great sculpted wing each side in its dark steel, its feathers' rims gilt (the art's
+        // dark wing, kept in the army's gold trim: the user's call of 2026-12-03 for gold wings).
+        const burgonet = { design: 'burgonet', comb: 'peaked', wings: 'great', wingColor: '#4a505c', wingTrim: '#d4a640' };
         return { ...design, chosen: true, armor: { ...design.armor, ...edged }, head: { ...design.head, ...edged, ...burgonet }, feet: { ...design.feet, ...edged } };
       })(),
       // - The brother on foot's (beta): darkened steel etched and gilt in broad bands of scrolls (the art's gold arabesque

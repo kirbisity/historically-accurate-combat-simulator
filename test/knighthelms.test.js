@@ -4,7 +4,7 @@ import { buildBody, PRESETS } from '../src/body.js';
 import { HELM_MAP_DATA } from '../src/helmmaps-data.js';
 import { HELM_STYLE, helmStyleFrom, setHelmStyle } from '../src/helmstyle.js';
 import { formCuts, formPoint, HELM_HEAD, headRadiusAt } from '../src/helmforms.js';
-import { KNIGHT_DRESSED, KNIGHT_FORMS, KNIGHT_HELM_CHOICES, KNIGHT_HELM_KINDS, knightDressOf, knightFormOf, knightGrid, knightPoint, knightTriangles, WING_STYLES } from '../src/knighthelms.js';
+import { KNIGHT_DRESSED, KNIGHT_FORMS, KNIGHT_HELM_CHOICES, KNIGHT_HELM_KINDS, knightDressOf, knightFormOf, knightGrid, knightPoint, knightTriangles, KNIGHT_DRESSED_SHAPES, WING_STYLES } from '../src/knighthelms.js';
 import { gearTraits, OUTFITS } from '../src/outfits.js';
 
 // The head's radius (cm) as drawn, and the drawn head's scale over the body's head radius (render.js).
@@ -254,8 +254,9 @@ test('the Plumb Line burgonet: the close helmet\'s plates under a comb, brims an
   // Compared in another form (#knighthelm=5), or drawn as before, it is not dressed.
   assert.equal(knightDressOf('bascinet', '5', 'burgonet'), null);
   assert.equal(knightDressOf('kettleHat', 'own', 'burgonet'), null);
-  assert.deepEqual(dress.drop, ['comb']);
-  for (const style of Object.values(WING_STYLES)) assert.ok(style.rows.every(([count, share]) => count > 0 && share > 0 && share <= 1));
+  assert.deepEqual(dress.drop, ['shell', 'comb', 'visor', 'bevor', 'liner']);
+  for (const shape of Object.values(KNIGHT_DRESSED_SHAPES)) assert.ok(shape.skull.high > 1 && shape.brim.front > shape.brim.side, 'a tall skull, a brim drawn forward in a prow');
+  for (const style of Object.values(WING_STYLES)) assert.ok(style.layers.every(([scale, count]) => count > 0 && scale > 0 && scale <= 1));
   // Alpha, beta and the shadow king: the close helmet's figures, weight and closed face (outfitsets.js), the burgonet drawn.
   const close = gearTraits({ outfit: { kind: 'knight', design: 3 } });
   for (const design of [5, 6, 7]) {
