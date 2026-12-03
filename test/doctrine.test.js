@@ -7,7 +7,7 @@ import { placeMounted } from '../src/physics/mounted.js';
 import { rankMan } from '../src/randomarmy.js';
 import { ARMIES } from '../src/scenarios.js';
 import { armGenerals } from '../src/battlegeneral.js';
-import { canCommand, giveFinalCharge, giveFireOrder, giveOrder, ordersBarred } from '../src/command.js';
+import { canCommand, giveFinalCharge, giveFireOrder, giveOrder, ordersBarred, standingHold } from '../src/command.js';
 import { judgeBattle } from '../src/battleend.js';
 import { DOCTRINE, doctrineFocus, doctrineMove, keepDoctrine, podOf, sideDoctrine } from '../src/doctrine.js';
 
@@ -64,7 +64,11 @@ test('no general on the field: Battle Mode arms none for the doctrine side, no g
   assert.ok(world.verdict, 'judged');
 });
 
-test('alpha: waits in reserve, charges a prize stuck in a melee, breaks off within seconds and rides back to re-form', () => {
+test('alpha: waits in reserve, charges a prize stuck in a melee, breaks off within seconds and rides back to re-form', (t) => {
+  // (The betas' line not halted on its spots: held, they cut the Swiss down before the alpha is there.)
+  const held = DOCTRINE.line.hold;
+  DOCTRINE.line.hold = false;
+  t.after(() => { DOCTRINE.line.hold = held; });
   const world = battle(['alpha', 'beta', 'beta', 'beta'], [['swiss', 'halberd'], ['swiss', 'halberd'], ['swiss', 'halberd']], 3);
   const [alpha, ...betas] = side(world, 'red');
   const foes = side(world, 'blue');
@@ -156,4 +160,24 @@ test('delta shot: a man pinned on the epsilons\' points before a nearer free one
   // A man on him comes first.
   place(free, 2, 0, Math.PI);
   assert.equal(doctrineFocus(world, shot, free, { fouled: () => false }), free);
+});
+
+test('the line: with no general to form on it goes forward as one (not back to the alpha in reserve), then halts short and holds', () => {
+  const world = battle(['alpha', 'pike', 'pike', 'pike', 'shot', 'shot', 'epsilon', 'epsilon'], [['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike']], 2);
+  const red = side(world, 'red');
+  const foes = side(world, 'blue');
+  red.forEach((man, index) => place(man, man.mount ? -40 : -20, index * 1.5 - 6));
+  foes.forEach((foe, index) => place(foe, 40, index * 1.5 - 3, Math.PI));
+  // The Swiss stand where they are (a standing Hold): the doctrine side must come on to them.
+  standingHold(world, 'blue');
+  const footX = () => {
+    const foot = red.filter((man) => !man.mount && man.state === 'up');
+    return foot.reduce((sum, man) => sum + at(man)[0], 0) / foot.length;
+  };
+  const from = footX();
+  for (let time = 0; time < 60; time += 0.5) advance(world, 0.5, (current, dt) => thinkAll(current, dt));
+  assert.ok(footX() - from > 20, `went forward: ${from.toFixed(1)} -> ${footX().toFixed(1)}`);
+  assert.equal(world.doctrine.red.hold, true, `halted (gap ${world.doctrine.red.gap.toFixed(1)} m)`);
+  assert.ok(world.doctrine.red.gap > DOCTRINE.line.halt - 8, `short of the Swiss: ${world.doctrine.red.gap.toFixed(1)} m`);
+  assert.ok(red.some((man) => podOf(man) === 'epsilon' && man.weapon?.spent), 'an epsilon fired');
 });

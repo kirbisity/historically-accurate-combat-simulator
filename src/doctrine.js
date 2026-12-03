@@ -34,6 +34,11 @@ export const DOCTRINE = {
   every: 0.5,
   // An enemy is in a melee with a man of ours within `engaged` m of him.
   engaged: 2.6,
+  // The line on foot (the pods on foot but a spent epsilon, who holds his own spot). With no general to form on, the men keep
+  // with each other (`together`: ai.js keepLeaders forms them on the middle of the side's foot). They go forward until an
+  // enemy is within `halt` m of the nearest of them, then each holds the spot he stands on (`hold`: fights a man come within
+  // reach and `engage` m, never further than `leash` m from it; a shooter shoots from it), until the enemy is `release` m off.
+  line: { together: true, hold: true, halt: 20, release: 28, engage: 1.2, leash: 2.5, arrive: 0.6, steer: 1.5 },
   pods: {
     alpha: {
       // The reserve: `behind` m behind the side's middle, the riders `spacing` m apart across it.
@@ -156,7 +161,7 @@ export function keepDoctrine(world) {
     const mid = middle(ours.filter((man) => !man.mount)) ?? middle(ours);
     const foe = middle(theirs);
     if (!mid || !foe) {
-      world.doctrine[corner] = { at: world.time, mid, foe, axis: [1, 0], reserve: mid, prizes: [], pinned: [], shot: [], horse: [], foot: [] };
+      world.doctrine[corner] = { at: world.time, mid, foe, axis: [1, 0], reserve: mid, prizes: [], pinned: [], shot: [], horse: [], foot: [], hold: false };
       continue;
     }
     const length = docApart(mid, foe) || 1;
@@ -187,7 +192,16 @@ export function keepDoctrine(world) {
       else if (man.mount) horse.push(man.id);
       else foot.push(man.id);
     }
-    world.doctrine[corner] = { at: world.time, mid, foe, axis, reserve, prizes, pinned, shot, horse, foot };
+    // The gap between the nearest of his foot and the nearest of ours: the line halts inside `halt`, goes on again past `release`.
+    let gap = Infinity;
+    const theirAt = theirs.map(docAt);
+    for (let index = 0; index < ours.length; index += 1) {
+      if (ours[index].mount) continue;
+      for (const there of theirAt) gap = Math.min(gap, docApart(ourAt[index], there));
+    }
+    const line = DOCTRINE.line;
+    const hold = line.hold && (known?.hold ? gap < line.release : gap < line.halt);
+    world.doctrine[corner] = { at: world.time, mid, foe, axis, reserve, prizes, pinned, shot, horse, foot, gap, hold };
   }
 }
 
@@ -460,20 +474,50 @@ function gammaRide(world, fighter, opponent, style, dt, { ride, gunfight, pictur
  * 'fight' (fight the man before him where he stands) or null. An epsilon, his one shot gone and in no rank, holds the spot
  * he fired from: fights a man come to him, chases nobody.
  */
+const LINE_PODS = new Set(['beta', 'delta', 'deltaShot', 'epsilon']);
+
 export function doctrineMove(world, fighter, opponent) {
-  if (podNow(world, fighter) !== 'epsilon' || fighter.mount || fighter.slot || !opponent) return null;
+  const pod = podNow(world, fighter);
+  if (!LINE_PODS.has(pod) || fighter.mount || fighter.slot || !opponent) return null;
   const weapon = fighter.weapon;
-  if (!weapon?.spec.firesOnce || !weapon.spent) return null;
-  const spec = DOCTRINE.pods.epsilon;
+  const spent = pod === 'epsilon' && weapon?.spec.firesOnce && weapon.spent;
+  const picture = pictureOf(world, fighter);
   const state = (fighter.pod ??= { phase: 'free', since: world.time, target: null });
-  state.spot ??= docAt(fighter);
-  if (state.phase !== 'hold') {
-    state.phase = 'hold';
-    state.since = world.time;
+  if (!spent) {
+    // The line: on the move, as he would; halted, on the spot he stood on when it halted.
+    if (!picture?.hold) {
+      if (state.phase === 'line') {
+        state.phase = 'free';
+        state.spot = null;
+      }
+      // Going on: further than `halt` from his man, he walks on the way to the enemy with the rest (a shooter too, who would
+      // otherwise keep his distance and drag the line back); nearer, he fights as he would.
+      if (!DOCTRINE.line.hold || !picture?.mid || docApart(docAt(fighter), docAt(opponent)) <= DOCTRINE.line.halt) return null;
+      const me = docAt(fighter);
+      fighter.goTo = [me[0] + picture.axis[0] * 5, 0, me[1] + picture.axis[1] * 5];
+      fighter.move = 1;
+      fighter.strafe = 0;
+      fighter.running = false;
+      return 'obeyed';
+    }
+    if (state.phase !== 'line') {
+      state.phase = 'line';
+      state.since = world.time;
+      state.spot = docAt(fighter);
+    }
+  } else {
+    if (state.phase !== 'hold') {
+      state.phase = 'hold';
+      state.since = world.time;
+      state.spot = state.spot ?? docAt(fighter);
+    }
   }
+  const spec = spent ? DOCTRINE.pods.epsilon : DOCTRINE.line;
   if (fighter.clinch || fighter.pin || fighter.pickup) return 'fight';
   const me = docAt(fighter);
   const away = docApart(me, state.spot);
+  // A loaded shooter shoots from his spot (the gunfight's own), so long as it does not walk him off it.
+  if (!spent && weapon?.held && weapon.spec.ranged && !weapon.spent && away < spec.leash) return 'fight';
   const reach = (fighter.weapon?.spec.length ?? 1) + (opponent.weapon?.held ? opponent.weapon.spec.length ?? 1 : 1);
   if (opponent.state === 'up' && docApart(me, docAt(opponent)) < reach + spec.engage && away < spec.leash) return 'fight';
   // Back to (or standing on) his spot, facing his man.
@@ -502,5 +546,5 @@ export function doctrineKeepsPlace(world, fighter) {
   const pod = podNow(world, fighter);
   if (!pod || !fighter.pod) return false;
   if (fighter.mount) return pod === 'alpha' || pod === 'gamma';
-  return pod === 'epsilon' && fighter.pod.phase === 'hold' && !fighter.slot;
+  return (fighter.pod.phase === 'hold' || fighter.pod.phase === 'line') && LINE_PODS.has(pod) && !fighter.slot;
 }

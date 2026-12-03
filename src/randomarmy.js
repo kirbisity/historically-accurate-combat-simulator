@@ -425,6 +425,8 @@ export function randomArmy(faction, { men = null, tier = 0.5, random = seededRan
   // (A period and its core army may be asked for, `era` and `core`; else rolled.)
   const era = eras ? eras.find((each) => each.key === eraKey) ?? armyPick(eras, (each) => each.weight ?? 1, random) : null;
   const core = era ? (era.armies.includes(coreKey) ? coreKey : era.armies[Math.floor(random() * era.armies.length)].split('.')[0]) : null;
+  // An army mustered by promotion (scenarios.js ARMIES `pyramid`: Kirbisity's) is its pyramid at the size asked, not a roll.
+  if (core && ARMIES[core]?.pyramid) return pyramidArmy(core, { men, budget, random, mapArena, level, corner, front, makeUnit, era });
   const pool = poolOf(faction, era, core);
   const leader = era ? eraGeneral(era, random) : generalsOf(faction)?.general;
   const general = leader ? makeUnit?.(unitKeyOf(leader), 0) ?? unitMan(leader, random) : null;
@@ -464,4 +466,65 @@ export function randomArmy(faction, { men = null, tier = 0.5, random = seededRan
   const ground = level ?? { arena: mapArena ?? { halfX: 30, halfZ: 15 } };
   const lead = general ? 0 : null;
   return { cast, places: armyPlaces(ground, corner, cast, { general: lead, front }), lead, units: cast.map(unitIdOf), grades, era: era?.key ?? null, core };
+}
+
+/**
+ * How many men of each rank an army mustered by promotion fields (scenarios.js ARMIES `pyramid`: { shares, alphaFrom, top,
+ * base }): its `shares` scaled to `budget` silver (each rank's man costing `costOf(rank)`) or, with no budget, to `men` men,
+ * rounded down, the man short of a whole one given to the ranks furthest behind their share while the silver (and `most`
+ * men) allow, the base rank (`base`, the cheapest) filling what is left. An army of `alphaFrom` men or more has at least one
+ * of the `top` rank, the base giving up what he costs. Returns { rank: count }.
+ */
+export function pyramidCounts(pyramid, { men = null, budget = null, most = Infinity, costOf }) {
+  const ranks = Object.keys(pyramid.shares);
+  const shares = pyramid.shares;
+  const total = ranks.reduce((sum, rank) => sum + shares[rank], 0);
+  const unitCost = ranks.reduce((sum, rank) => sum + shares[rank] * costOf(rank), 0);
+  const scale = budget !== null ? budget / unitCost : (men ?? total) / total;
+  const counts = Object.fromEntries(ranks.map((rank) => [rank, Math.floor(scale * shares[rank])]));
+  const size = () => ranks.reduce((sum, rank) => sum + counts[rank], 0);
+  const spent = () => ranks.reduce((sum, rank) => sum + counts[rank] * costOf(rank), 0);
+  const room = (rank) => size() + 1 <= Math.min(most, budget === null ? men ?? total : Infinity) && (budget === null || spent() + costOf(rank) <= budget);
+  if (!counts[pyramid.top] && scale * total >= pyramid.alphaFrom) {
+    counts[pyramid.top] = 1;
+    while (budget !== null && spent() > budget && counts[pyramid.base] > 0) counts[pyramid.base] -= 1;
+    if (budget !== null && spent() > budget) counts[pyramid.top] = 0;
+  }
+  // The rest: each time to the rank furthest behind its share of the men so far, while one more fits; then the base.
+  for (;;) {
+    const n = size() + 1;
+    const behind = ranks.filter(room).sort((a, b) => (shares[b] / total * n - counts[b]) - (shares[a] / total * n - counts[a]));
+    const rank = behind.find((each) => shares[each] / total * n - counts[each] > 0) ?? (room(pyramid.base) ? pyramid.base : null);
+    if (!rank) break;
+    counts[rank] += 1;
+  }
+  return counts;
+}
+
+/** An army mustered by promotion (pyramidCounts), its men top rank first, each the rank's first style; its first man leads. */
+function pyramidArmy(army, { men, budget, random, mapArena, level, corner, front, makeUnit, era }) {
+  const spec = ARMIES[army];
+  const styleOf = (rank) => spec.ranks[rank].styles[0];
+  const sample = new Map();
+  const costOf = (rank) => {
+    if (!sample.has(rank)) sample.set(rank, manCost(makeUnit?.(rankUnitId(army, rank, styleOf(rank)), 0) ?? rankMan(army, rank, styleOf(rank), seededRandom(RANDOM_ARMY.retainerSeed))).total);
+    return sample.get(rank);
+  };
+  const most = men ?? (budget === null ? RANDOM_ARMY.men : RANDOM_ARMY.most);
+  const counts = pyramidCounts(spec.pyramid, { men: budget === null ? most : null, budget, most, costOf });
+  const order = Object.keys(spec.ranks).filter((rank) => counts[rank]);
+  const cast = [];
+  const grades = [];
+  const cheapest = Math.min(...order.map((rank) => rankSample(army, rank).cost));
+  for (const rank of order) {
+    for (let i = 0; i < counts[rank]; i += 1) {
+      const style = styleOf(rank);
+      const man = makeUnit?.(rankUnitId(army, rank, style), cast.length) ?? rankMan(army, rank, style, random);
+      cast.push(cast.length ? man : { ...man, leads: true });
+      grades.push(rankGrade(army, rank, cheapest));
+    }
+  }
+  const ground = level ?? { arena: mapArena ?? { halfX: 30, halfZ: 15 } };
+  const lead = cast.length ? 0 : null;
+  return { cast, places: armyPlaces(ground, corner, cast, { general: lead, front }), lead, units: cast.map(unitIdOf), grades, era: era?.key ?? null, core: army };
 }

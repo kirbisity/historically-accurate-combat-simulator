@@ -2765,6 +2765,10 @@ Object.assign(ARMIES, {
     discipline: 1,
     // It fights by doctrine, not orders (doctrine.js: its pods, no general on the field, no order bar).
     doctrine: 'pods',
+    // It musters by promotion, not by the roll (randomarmy.js pyramidCounts): a man rises a tier by results, so its tiers stand
+    // in a fixed pyramid, these shares of its men (scaled to the silver or the men asked; the alpha one at least in an army of
+    // `alphaFrom` men; what is left over goes to the base). Shares tuned against the enemy panel at equal silver (2026-12-03).
+    pyramid: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, epsilon: 8 }, alphaFrom: 12, top: 'alpha', base: 'epsilon' },
     ranks: {
       alpha: { label: 'Alpha — brother-knight', kinds: ['knight'], designs: [5], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'alpha', style) },
       beta: { label: 'Beta — brother on foot', kinds: ['knight'], designs: [6], styles: ['warhammer'], make: (random, style) => orderMan(random, 'beta', style) },
