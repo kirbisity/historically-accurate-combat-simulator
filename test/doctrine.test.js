@@ -181,3 +181,29 @@ test('the line: with no general to form on it goes forward as one (not back to t
   assert.ok(world.doctrine.red.gap > DOCTRINE.line.halt - 8, `short of the Swiss: ${world.doctrine.red.gap.toFixed(1)} m`);
   assert.ok(red.some((man) => podOf(man) === 'epsilon' && man.weapon?.spent), 'an epsilon fired');
 });
+
+test('epsilon lancer: the enemy\'s dearest-kitted rider first, though his foot is nearer; with no rider left, his dearest man on foot. The alpha leaves knights to him', () => {
+  const world = battle(['lancer', 'alpha', 'pike', 'pike'], [['swiss', 'pike'], ['blackBand', 'pike'], ['gendarme', 'lance']], 4);
+  const [lancer, alpha] = side(world, 'red');
+  const [swiss, black, gendarme] = side(world, 'blue');
+  place(lancer, -20, 0);
+  place(alpha, -40, 0);
+  side(world, 'red').slice(2).forEach((man, index) => place(man, -18, index * 2 + 4));
+  place(swiss, 0, 0, Math.PI);
+  place(black, 2, 2, Math.PI);
+  place(gendarme, 40, 10, Math.PI);
+  keepDoctrine(world);
+  assert.equal(doctrineFocus(world, lancer, swiss)?.id, gendarme.id, 'the knight, not the nearer pike');
+  // The alpha's prize is never a knight (DOCTRINE.pods.alpha knightShare), even stuck in a fight.
+  place(gendarme, -17, 4.5, Math.PI);
+  world.doctrine = null;
+  keepDoctrine(world);
+  assert.ok(world.doctrine.red.prizes.includes(gendarme.id), 'the knight is stuck on the pikes');
+  alpha.pod = { phase: 'reserve', since: 0, target: null };
+  advance(world, 0.1, (current, dt) => thinkAll(current, dt));
+  assert.notEqual(alpha.pod.target, gendarme.id, 'the alpha does not charge the knight');
+  gendarme.state = 'out';
+  lancer.pod.retargetAt = 0;
+  const next = doctrineFocus(world, lancer, swiss);
+  assert.ok(next && !next.mount && next.corner === 'blue', 'then the dearest man on foot');
+});

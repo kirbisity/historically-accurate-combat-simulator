@@ -51,6 +51,10 @@ export const DOCTRINE = {
       stuck: 3, close: 4, longest: 14,
       // Home within `home` m: re-formed. An enemy rider within `meet` m of him there is met with a charge.
       home: 4, meet: 15,
+      // Never at a rider worth `knightShare` of his own kit or more (a knight is an exchange: the epsilon lancer's), nor met
+      // when he rides at the reserve; never at a man with `packed` or more of his own on foot within `packWithin` m (a
+      // packed body or a hedge is no place for a horse).
+      knightShare: 0.5, packed: 4, packWithin: 3,
     },
     gamma: {
       // The arc: to a point `wide` m out on the enemy's flank and `deep` m past his target, then in; given up for the strike
@@ -61,7 +65,12 @@ export const DOCTRINE = {
       // s between a fresh look for his target.
       retarget: 1,
       // His prey's kinds, first first (keepDoctrine's `shot`, `horse`, `foot`).
-      order: ['shot', 'horse', 'foot'],
+      order: ['gun', 'bow', 'horse', 'foot'],
+    },
+    epsilonHorse: {
+      // The exchange: the enemy's dearest-kitted rider first, then his dearest-kitted man on foot; looked at again every
+      // `retarget` s while the man he rides at stands.
+      retarget: 1,
     },
     epsilon: {
       // Spent, he holds his spot: fights a man within reach and `engage` m, never further than `leash` m from it.
@@ -81,7 +90,7 @@ const docUp = (fighter) => fighter.state === 'up' && !fighter.fled && !fighter.p
 const docHeading = (x, z) => Math.atan2(-z, x);
 
 // The pod of a man of the order's ranks (randomarmy.js rankUnit "army.rank.style"), where his inputs carry no `pod`.
-const RANK_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 'delta', shot: 'deltaShot', epsilon: 'epsilon' };
+const RANK_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 'delta', shot: 'deltaShot', epsilon: 'epsilon', lancer: 'epsilonHorse' };
 
 /** A man's pod (inputs `pod`, cast.js ORDER_PODS; else read off his rank), or null. */
 export function podOf(fighter) {
@@ -161,7 +170,7 @@ export function keepDoctrine(world) {
     const mid = middle(ours.filter((man) => !man.mount)) ?? middle(ours);
     const foe = middle(theirs);
     if (!mid || !foe) {
-      world.doctrine[corner] = { at: world.time, mid, foe, axis: [1, 0], reserve: mid, prizes: [], pinned: [], shot: [], horse: [], foot: [], hold: false };
+      world.doctrine[corner] = { at: world.time, mid, foe, axis: [1, 0], reserve: mid, prizes: [], pinned: [], shot: [], gun: [], bow: [], horse: [], foot: [], hold: false };
       continue;
     }
     const length = docApart(mid, foe) || 1;
@@ -184,12 +193,16 @@ export function keepDoctrine(world) {
     const prizes = theirs.filter((man) => engagedWith(man)).sort((a, b) => worthOf(world, b) - worthOf(world, a)).slice(0, spec.worthiest).map((man) => man.id);
     const pinned = theirs.filter((man) => engagedWith(man, ['epsilon', 'beta'])).map((man) => man.id);
     const shot = [];
+    const gun = [];
+    const bow = [];
     const horse = [];
     const foot = [];
     for (const man of theirs) {
       const weapon = man.weapon;
-      if (weapon?.held && weapon.spec.ranged && !weapon.spent && !weapon.spec.firesOnce) shot.push(man.id);
-      else if (man.mount) horse.push(man.id);
+      if (weapon?.held && weapon.spec.ranged && !weapon.spent && !weapon.spec.firesOnce) {
+        shot.push(man.id);
+        (weapon.spec.shot ? gun : bow).push(man.id);
+      } else if (man.mount) horse.push(man.id);
       else foot.push(man.id);
     }
     // The gap between the nearest of his foot and the nearest of ours: the line halts inside `halt`, goes on again past `release`.
@@ -201,7 +214,7 @@ export function keepDoctrine(world) {
     }
     const line = DOCTRINE.line;
     const hold = line.hold && (known?.hold ? gap < line.release : gap < line.halt);
-    world.doctrine[corner] = { at: world.time, mid, foe, axis, reserve, prizes, pinned, shot, horse, foot, gap, hold };
+    world.doctrine[corner] = { at: world.time, mid, foe, axis, reserve, prizes, pinned, shot, gun, bow, horse, foot, gap, hold };
   }
 }
 
@@ -268,6 +281,41 @@ function nearestFoe(world, fighter) {
   return least;
 }
 
+/** Whether `man` is a rider kitted at DOCTRINE.pods.alpha `knightShare` of the alpha's own kit or more (an exchange, not a prize). */
+function isKnight(world, fighter, man) {
+  return Boolean(man.mount) && worthOf(world, man) >= DOCTRINE.pods.alpha.knightShare * worthOf(world, fighter);
+}
+
+/** Whether `packed` or more of his own side on foot stand within `packWithin` m of `man` (him not counted). */
+function packedAbout(world, man, { packed, packWithin }) {
+  const there = docAt(man);
+  let near = 0;
+  for (const other of world.fighters) {
+    if (other === man || other.corner !== man.corner || other.mount || !docUp(other) || docApart(docAt(other), there) >= packWithin) continue;
+    if ((near += 1) >= packed) return true;
+  }
+  return false;
+}
+
+/** The epsilon lancer's pick: the enemy's dearest-kitted rider up, else his dearest-kitted man on foot; or null. */
+function lancerPrey(world, fighter) {
+  let best = null;
+  let bestRider = false;
+  let most = -Infinity;
+  for (const man of world.fighters) {
+    if (man.corner === fighter.corner || man.corner === 'grey' || man.dormant || !docUp(man)) continue;
+    const rider = Boolean(man.mount);
+    if (bestRider && !rider) continue;
+    const worth = worthOf(world, man);
+    if ((rider && !bestRider) || worth > most) {
+      best = man;
+      bestRider = rider;
+      most = worth;
+    }
+  }
+  return best;
+}
+
 /** The alpha rider's pick: the worthiest prize stuck in a fight within reach, by a clear lane; or null. */
 function alphaPrize(world, fighter, picture) {
   const spec = DOCTRINE.pods.alpha;
@@ -275,6 +323,7 @@ function alphaPrize(world, fighter, picture) {
   for (const id of picture.prizes) {
     const man = world.fighters[id];
     if (!man || !docUp(man) || docApart(at, docAt(man)) > spec.reach || inHedge(world, man, spec)) continue;
+    if (isKnight(world, fighter, man) || packedAbout(world, man, spec)) continue;
     if (laneClear(world, fighter, at, man)) return man;
   }
   return null;
@@ -348,6 +397,24 @@ export function doctrineFocus(world, fighter, chosen, { fouled = null } = {}) {
     }
     return chosen;
   }
+  if (pod === 'epsilonHorse' && fighter.mount) {
+    let target = state.target === null ? null : world.fighters[state.target];
+    if (!target || !docUp(target) || world.time >= (state.retargetAt ?? 0)) {
+      const prey = lancerPrey(world, fighter);
+      state.retargetAt = world.time + DOCTRINE.pods.epsilonHorse.retarget;
+      // (Kept while he still stands and is still the dearest: a fresh pick only when he is down or another is dearer.)
+      if (prey && prey !== target) {
+        fighter.ride = null;
+        state.target = prey.id;
+      }
+      target = prey;
+    }
+    if (target) {
+      fighter.focus = target.id;
+      return target;
+    }
+    return chosen;
+  }
   if (pod === 'deltaShot') {
     const spec = DOCTRINE.pods.deltaShot;
     const weapon = fighter.weapon;
@@ -384,6 +451,13 @@ export function doctrineRide(world, fighter, opponent, style, dt, { ride, gunfig
   if (!state) return false;
   if (pod === 'alpha') return alphaRide(world, fighter, opponent, style, dt, { ride, gunfight, picture, state });
   if (pod === 'gamma') return gammaRide(world, fighter, opponent, style, dt, { ride, gunfight, picture, state });
+  if (pod === 'epsilonHorse') {
+    // Straight at his man, as the riding AI charges.
+    const target = state.target === null ? null : world.fighters[state.target];
+    if (!target || !docUp(target)) return false;
+    ride(world, fighter, target, style, dt, { gunfight });
+    return true;
+  }
   return false;
 }
 
@@ -400,7 +474,7 @@ function alphaRide(world, fighter, opponent, style, dt, { ride, gunfight, pictur
     const rested = (horse.tire ?? 0) <= spec.tired && world.time - (state.lastCharge ?? -Infinity) >= spec.rest;
     // An enemy riding at him where he waits: he meets him (a horse standing is a horse ridden down), then rides off as from
     // any charge; not again before `rest` s, so he does not wheel to and fro at a rider hanging about the reserve.
-    const threat = world.time - (state.lastCharge ?? -Infinity) >= spec.rest && opponent && opponent.mount && docUp(opponent) && docApart(docAt(fighter), docAt(opponent)) < spec.meet ? opponent : null;
+    const threat = world.time - (state.lastCharge ?? -Infinity) >= spec.rest && opponent && opponent.mount && docUp(opponent) && !isKnight(world, fighter, opponent) && docApart(docAt(fighter), docAt(opponent)) < spec.meet ? opponent : null;
     const prize = threat ?? (rested ? alphaPrize(world, fighter, picture) : null);
     if (prize) {
       toPhase('charge');
@@ -545,6 +619,6 @@ export function doctrineMove(world, fighter, opponent) {
 export function doctrineKeepsPlace(world, fighter) {
   const pod = podNow(world, fighter);
   if (!pod || !fighter.pod) return false;
-  if (fighter.mount) return pod === 'alpha' || pod === 'gamma';
+  if (fighter.mount) return pod === 'alpha' || pod === 'gamma' || pod === 'epsilonHorse';
   return (fighter.pod.phase === 'hold' || fighter.pod.phase === 'line') && LINE_PODS.has(pod) && !fighter.slot;
 }

@@ -1108,7 +1108,7 @@ export const MALTESE_DESIGNS = [2, 4];
  */
 // Each rank's pod (inputs `pod`): the tag Kirbisity's battle doctrine reads to know a man's tier (the pike and the shot both
 // delta, told apart as 'delta' and 'deltaShot').
-export const ORDER_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 'delta', shot: 'deltaShot', epsilon: 'epsilon' };
+export const ORDER_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 'delta', shot: 'deltaShot', epsilon: 'epsilon', lancer: 'epsilonHorse' };
 
 // Builds (the user's, 2026-12-03): the alpha a head taller (190 cm), the rest 180 cm, as roles and promotions; weight by
 // role: the beta heaviest, the delta next, the gamma light (a rider need not be heavy for a charge), the epsilon lightest,
@@ -1120,18 +1120,35 @@ export const ORDER_RANKS = {
   pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, pistol: 'wheellockPistol', build: { heightCm: 180, weightKg: 82, exercise: 0.86, skill: 0.6 } },
   shot: { base: 'contender', kind: 'footman', design: 5, build: { heightCm: 180, weightKg: 80, exercise: 0.8, skill: 0.55 } },
   epsilon: { base: 'contender', kind: 'conquistadorPlate', design: 7, build: { heightCm: 180, weightKg: 63, exercise: 0.8, skill: 0.45 } },
+  // The epsilon on a horse (the user's, 2026-12-03: a man on the Plan can ride too): the lay brother's small proof breast and wool,
+  // lean, on the cheapest horse that still brings a plate knight down head-on (tools sweep: see DOCTRINE.pods.epsilonHorse),
+  // the lance, then the sword.
+  lancer: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 7, horse: 'manchu', mounted: true, arms: { second: 'armingSword' }, build: { heightCm: 180, weightKg: 55, exercise: 0.8, skill: 0.5 } },
 };
 
 const ORDER_NAMES = [['Brother', 'Brother', 'Brother'], ['Anselm', 'Bertil', 'Casimir', 'Dorian', 'Evrard', 'Fulk', 'Gaspard', 'Hilarion', 'Ivo', 'Jorund', 'Konrad', 'Lucan', 'Marek', 'Nestor', 'Otmar', 'Pell', 'Quirin', 'Radim', 'Sever', 'Tobiah']];
+const ORDER_SISTERS = [['Sister', 'Sister', 'Sister'], ['Adela', 'Brigida', 'Clemence', 'Dagny', 'Edith', 'Fenna', 'Gisela', 'Hedda', 'Ilse', 'Jutta', 'Katrin', 'Liesl', 'Maren', 'Odile', 'Petra', 'Ragna', 'Sabine', 'Tilde']];
 
-/** A man of the Order of the Plumb Line of `rank` (ORDER_RANKS), with `style`. */
+// The order's women (the user's, 2026-12-03: about one in five, the house promoting by results, not by birth). `share` of the
+// order's men are women, each rank's chance that times its `ranks` weight (most among the light horse, the shot and the
+// lay brothers, fewest among the heavy harnesses). Picked and promoted, they stand at the tall end of a woman's range: the
+// rank's build less CAST.sexHeight plus `taller` cm, at the rank's build x CAST.sexBuild (the cast's own rule for a woman).
+export const ORDER_WOMEN = { share: 0.2, taller: 4, ranks: { alpha: 0.5, beta: 0.5, gamma: 1.5, pike: 1, shot: 1.1, epsilon: 1.1, lancer: 1.1 } };
+
+/** A man of the Order of the Plumb Line of `rank` (ORDER_RANKS), with `style` (a woman ORDER_WOMEN's share of the time). */
 export function orderMan(random = Math.random, rank = 'beta', style = 'warhammer') {
   const spec = ORDER_RANKS[rank];
-  const base = varyCharacter(PRESETS[spec.base], random, { sex: 'male' });
-  const name = `${pickOne(ORDER_NAMES[0], random)} ${pickOne(ORDER_NAMES[1], random)}`;
+  // (Drawn every time, whatever the share, so the rest of the man is drawn the same at any share.)
+  const sex = random() < ORDER_WOMEN.share * (ORDER_WOMEN.ranks[rank] ?? 1) ? 'female' : 'male';
+  const base = varyCharacter(PRESETS[spec.base], random, { sex });
+  const names = sex === 'female' ? ORDER_SISTERS : ORDER_NAMES;
+  const name = `${pickOne(names[0], random)} ${pickOne(names[1], random)}`;
   const outfit = { kind: spec.kind, design: spec.design, ...(spec.under ? { under: spec.under } : {}), ...(spec.horse ? { horse: spec.horse } : {}) };
-  const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'tan'], random), facialHair: pickOne(['none', 'stubble', 'beard'], random) };
-  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], makes: { matchlock: 'plumbLine' }, ...(spec.arms ? { arms: spec.arms } : {}), ...(spec.pistol ? { pistol: spec.pistol } : {}) };
-  const built = builtLike(soldier, spec.build, random);
+  const beard = pickOne(['none', 'stubble', 'beard'], random);
+  const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'tan'], random), facialHair: sex === 'female' ? 'none' : beard };
+  const soldier = { ...base, sex, name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], makes: { matchlock: 'plumbLine' }, ...(spec.arms ? { arms: spec.arms } : {}), ...(spec.pistol ? { pistol: spec.pistol } : {}) };
+  const heightCm = sex === 'female' ? spec.build.heightCm - CAST.sexHeight + ORDER_WOMEN.taller : spec.build.heightCm;
+  const build = sex === 'female' ? { ...spec.build, heightCm, weightKg: spec.build.weightKg * CAST.sexBuild * (heightCm / spec.build.heightCm) ** 2 } : spec.build;
+  const built = builtLike(soldier, build, random);
   return spec.mounted ? { ...built, mounted: true } : built;
 }

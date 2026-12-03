@@ -25,11 +25,11 @@ test('Kirbisity (optimal): the faction loads, its five tiers (six ranks) and car
   const faction = POLITIES.optimal;
   assert.ok(faction && faction.periods[0].armies.includes('optimal'));
   const ranks = customUnitsOf('optimal').filter((unit) => unit.army === 'optimal');
-  assert.deepEqual(ranks.map((unit) => unit.rank), ['alpha', 'beta', 'gamma', 'pike', 'shot', 'epsilon']);
+  assert.deepEqual(ranks.map((unit) => unit.rank), ['alpha', 'beta', 'gamma', 'pike', 'shot', 'epsilon', 'lancer']);
   for (const unit of ranks) {
     const man = unit.make(0);
     // (The men on the Plan, epsilon, steadier still: nothing left to lose but the way back.)
-    assert.equal(outfitOf(man).spec.courage, unit.rank === 'epsilon' ? 0.95 : 0.85, `${unit.id}: the order's steadiness`);
+    assert.equal(outfitOf(man).spec.courage, ['epsilon', 'lancer'].includes(unit.rank) ? 0.95 : 0.85, `${unit.id}: the order's steadiness`);
     assert.ok(manCost(man).total > 0, unit.id);
     assert.ok(unitNote(unit.id)?.zh, `${unit.id} note`);
   }
@@ -39,7 +39,7 @@ test('Kirbisity (optimal): the faction loads, its five tiers (six ranks) and car
   // Its six tiers' cards and the shadow king's, who never takes the field: its general is a brother-knight. Each man's pod.
   assert.equal(cardsOf('optimal').length, 7);
   assert.equal(generalsOf('optimal').general.rank, 'alpha');
-  assert.deepEqual(ranks.map((unit) => unit.make(0).pod), ['alpha', 'beta', 'gamma', 'delta', 'deltaShot', 'epsilon']);
+  assert.deepEqual(ranks.map((unit) => unit.make(0).pod), ['alpha', 'beta', 'gamma', 'delta', 'deltaShot', 'epsilon', 'epsilonHorse']);
   const king = cardsOf('optimal').find((card) => card.key === 'kirbis');
   assert.ok(unitNote('kirbis')?.zh && outfitOf(king.inputs).spec.bulletRating === 900, 'the shadow king: his note, the richest proof harness');
   assert.ok(manCost(king.inputs).total > cost.beta, 'and the dearest man on foot');

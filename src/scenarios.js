@@ -2776,6 +2776,7 @@ Object.assign(ARMIES, {
       pike: { label: 'Delta — pikeman', kinds: ['conquistadorPlate'], designs: [5], styles: ['pike'], make: (random, style) => orderMan(random, 'pike', style) },
       shot: { label: 'Delta — arquebusier', kinds: ['footman'], designs: [5], styles: ['matchlock'], make: (random, style) => orderMan(random, 'shot', style) },
       epsilon: { label: 'Epsilon — lay brother', kinds: ['conquistadorPlate'], designs: [7], styles: ['spearGun'], make: (random, style) => orderMan(random, 'epsilon', style) },
+      lancer: { label: 'Epsilon — lancer on the Plan', kinds: ['conquistadorPlate'], designs: [7], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'lancer', style) },
     },
   },
 });

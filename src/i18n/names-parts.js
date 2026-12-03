@@ -64,6 +64,9 @@ export const NAME_PARTS = {
   // The Order of the Plumb Line's brothers (cast.js orderMan).
   Anselm: '安瑟姆', Bertil: '贝蒂尔', Casimir: '卡西米尔', Dorian: '多里安', Evrard: '埃夫拉尔', Fulk: '富尔克', Gaspard: '加斯帕尔', Hilarion: '希拉里翁', Jorund: '约伦德',
   Lucan: '卢坎', Marek: '马雷克', Nestor: '涅斯托尔', Otmar: '奥特马尔', Pell: '佩尔', Quirin: '奎林', Radim: '拉迪姆', Sever: '塞维尔', Tobiah: '托比亚',
+  // Its sisters.
+  Adela: '阿德拉', Brigida: '布丽吉达', Clemence: '克莱芒丝', Dagny: '达格妮', Edith: '伊迪丝', Fenna: '芬娜', Gisela: '吉塞拉', Hedda: '海达', Ilse: '伊尔莎',
+  Jutta: '尤塔', Katrin: '卡特琳', Liesl: '莉泽尔', Maren: '玛伦', Odile: '奥迪尔', Petra: '佩特拉', Ragna: '拉格娜', Sabine: '萨宾', Tilde: '蒂尔德',
   // The random fighters' first names.
   Aldo: '阿尔多', Bram: '布拉姆', Cass: '卡斯', Dario: '达里奥', Emil: '埃米尔', Felix: '费利克斯', Goran: '戈兰', Hugo: '雨果', Ivo: '伊沃', Jonas: '约纳斯',
   Kenta: '健太', Luca: '卢卡', Mateo: '马特奥', Niko: '尼科', Omar: '奥马尔', Pavel: '帕维尔', Rafe: '拉夫', Silas: '赛拉斯', Tariq: '塔里克', Ugo: '乌戈',
@@ -162,7 +165,7 @@ export const NAME_TITLES = {
   // Police and the army.
   Officer: '警员', 'Sgt.': '中士', 'Cpl.': '下士', 'Pvt.': '列兵', PFC: '一等兵', 'Spc.': '专业军士',
   // Lords and knights, the Order of St John, the French.
-  Sir: '爵士', Lord: '勋爵', Fra: '骑士', Brother: '修士', Sergeant: '军士', Messire: '大人', Sire: '老爷',
+  Sir: '爵士', Lord: '勋爵', Fra: '骑士', Brother: '修士', Sister: '修女', Sergeant: '军士', Messire: '大人', Sire: '老爷',
   // Janissary ranks after the name.
   Çavuş: '传令官', Bölükbaşı: '队长',
   // The warrior monks' titles.

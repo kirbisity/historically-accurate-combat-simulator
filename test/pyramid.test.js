@@ -1,6 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pyramidCounts, randomArmy } from '../src/randomarmy.js';
+import { musteredByPromotion, pyramidCounts, randomArmy } from '../src/randomarmy.js';
+import { customLevel, firstBattle, rollSide } from '../src/custombattle.js';
+import { ORDER_WOMEN } from '../src/cast.js';
+
+test('the setup screen: Kirbisity\'s mix is locked (musteredByPromotion), its size rolled to the men asked; other factions as they were', () => {
+  assert.equal(musteredByPromotion('optimal'), true);
+  assert.equal(musteredByPromotion('france'), false);
+  const battle = { ...firstBattle(), factions: { red: 'optimal', blue: 'france' }, lead: { corner: 'red', index: 0 } };
+  const rolled = rollSide({ ...battle, rollMen: 25 }, 'red');
+  assert.equal(rolled.sides.red.men.length, 25);
+  assert.equal(rolled.rollMen, undefined, 'the size asked is not kept on the battle');
+  assert.ok(customLevel(rolled).cast().red.length === 25);
+});
+
+test('about one in five of the order are women, built as the cast builds a woman at the tall end of the range', () => {
+  const army = randomArmy('optimal', { men: 200, random: seededRandom(4) });
+  const women = army.cast.filter((man) => man.sex === 'female');
+  assert.ok(women.length / army.cast.length > 0.14 && women.length / army.cast.length < 0.28, `${women.length} of ${army.cast.length}`);
+  assert.ok(women.every((woman) => woman.name.startsWith('Sister ')));
+  const share = ORDER_WOMEN.share;
+  ORDER_WOMEN.share = 0;
+  try {
+    assert.equal(randomArmy('optimal', { men: 60, random: seededRandom(4) }).cast.filter((man) => man.sex === 'female').length, 0);
+  } finally {
+    ORDER_WOMEN.share = share;
+  }
+});
 import { armyCost } from '../src/armycost.js';
 import { seededRandom } from '../src/physics.js';
 import { ARMIES } from '../src/scenarios.js';

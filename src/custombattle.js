@@ -491,7 +491,7 @@ export function sideCost(battle, corner) {
  * it has (CUSTOM_BATTLE.first's if none), its general played if the player was playing on it, the enemy matched to it
  * again (matchEnemy); the enemy's to cost what the player's side costs times the budget scale, `generated`.
  */
-export function rollSide(battle, corner) {
+export function rollSide({ rollMen = null, ...battle }, corner) {
   const own = playerCorner(battle);
   const rolls = (battle.rolls ?? 0) + 1;
   const tier = battle.tier ?? CUSTOM_BATTLE.first.tier;
@@ -502,7 +502,8 @@ export function rollSide(battle, corner) {
     const side = freshSide(battle.map, held, corner, { budget, tier, seed });
     return settleBattle({ ...battle, rolls, sides: { ...battle.sides, [corner]: side } });
   }
-  const side = freshSide(battle.map, held, corner, { men: battle.sides[corner].men.length || CUSTOM_BATTLE.first.men, tier, seed });
+  // (`rollMen`: the size asked for, where the side's mix is not the player's to pick: an army mustered by promotion.)
+  const side = freshSide(battle.map, held, corner, { men: rollMen ?? (battle.sides[corner].men.length || CUSTOM_BATTLE.first.men), tier, seed });
   // (The player's own side, rolled: his, not the game's; its general played if he was playing on it or playing nobody, as
   // after Clear all took his man away.)
   delete side.generated;

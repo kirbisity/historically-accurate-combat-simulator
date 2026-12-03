@@ -255,6 +255,7 @@ const UNIT_NOTES_OPTIMAL = {
   orderPike: { en: 'The load-bearing beam: a proof breast and tassets in dark steel, mail sleeves, the plumed morion, and a pike long enough that the horse does the arithmetic first. He does most of the work and holds the shape of the battle. The men on the Plan stand in front of him.', zh: '资产负债表上的承重梁：暗钢防弹胸甲和腿裙，下衬锁袖，插缨高冠盔，一杆长到让战马先算清账的长枪。活儿大半是他干的，战局的形状也是他撑住的；全军其余的一切都围着他站的位置排期，列入改进计划的人，就站在他前面。' },
   orderShot: { en: 'The other half of the beam: a burgundy brigandine in dark steel, the plumed morion and a matchlock fired from behind the pikes, volley after volley, never short of powder because the quartermasters are the best-paid men in Kirbisity. He ships on time; the Plan is reviewed quarterly.', zh: '承重梁的另一半：暗钢酒红布面甲，插缨高冠盔，在长枪后面一轮接一轮地放火绳枪；火药从不短缺，因为柯比西蒂薪水最高的是军需官。他按时交付；改进计划每季度评审一次。' },
   orderEpsilon: { en: 'A man on the Plan: a small proof breast over a wool doublet, a plumed morion, and a matchlock with a spear point at the muzzle, in the front rank. One shot, amortised in the first volley; then the point is set for horse. A few earn their way back. The rest of the army watches.', zh: '列入改进计划的人：呢子背心外一块小防弹胸甲，插缨高冠盔，一杆枪口装了矛头的火绳枪，站在最前排。一枪，在第一轮齐射里就摊销完了；之后把矛头对准骑兵。少数人能杀回编制。其余全军都看着，站得更直了。' },
+  orderLancer: { en: 'Men on the Plan, given a cheap horse, a lance and one rule: bring down a knight and the Plan is lifted. They ride at plate as if it owed them money. The house promotes by results, not by birth.', zh: '被列入改进计划的人，配一匹便宜马、一杆枪，规则只有一条：放倒一名骑士，计划即刻撤销。他们冲向板甲，就像板甲欠了他们钱。本号论功提拔，不问出身。' },
   kirbis: { en: 'Severin Kirbis, the shadow king and founder: he owns the house, holds everyone\'s equity and answers to no board. Emperors borrow from him; kings pay him interest. Black and gold proof plate, a long sword he seldom draws: the men he would draw it on are usually in his debt.', zh: '塞弗林·柯比斯，影子君王，也是创始人：商号是他的，人人的股份都攥在他手里，上头没有董事会。皇帝向他借钱，国王付他利息；守着他磨坊的那支军队，是他从第一性原理一项项核价买来的。他穿柯比西蒂最贵的一副甲，黑金防弹，佩一把很少出鞘的长剑：要对付的人，通常都欠着他的钱。' },
   'optimal.alpha': 'orderAlpha',
   'optimal.beta': 'orderBeta',
@@ -262,6 +263,7 @@ const UNIT_NOTES_OPTIMAL = {
   'optimal.pike': 'orderPike',
   'optimal.shot': 'orderShot',
   'optimal.epsilon': 'orderEpsilon',
+  'optimal.lancer': 'orderLancer',
 };
 
 /** Every unit's note: { en, zh }, or a key whose note stands for it. */

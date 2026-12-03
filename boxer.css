@@ -1370,6 +1370,10 @@ body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 .setup-tools .muster-formation.on { border-color: var(--gold); color: var(--fg); box-shadow: inset 0 0 0 1px var(--gold); background: rgba(var(--gilt), 0.12); }
 .setup.locked .setup-tools { flex-wrap: wrap; }
 .setup-tools-note { min-width: 0; font: 500 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A side mustered by promotion (Kirbisity): the note and its size in place of the unit cards. */
+.setup-pyramid { display: flex; align-items: center; gap: 8px; padding: 8px 4px; flex-wrap: wrap; }
+.setup-pyramid .setup-tools-note { flex: 1 1 200px; white-space: normal; line-height: 1.35; }
+.setup-pyramid-step { min-width: 32px; min-height: 32px; font: 600 16px var(--mono); }
 /* Random and its tier slider as one group, framed together: the slider sets what the button rolls. The enemy's budget and the saved setups a row below. */
 .setup-tools:has(.setup-roll) { flex-wrap: wrap; row-gap: 4px; }
 .setup-roll { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; border: 1px solid rgba(var(--gilt), 0.35); border-radius: var(--r); background: rgba(var(--gilt), 0.05); }

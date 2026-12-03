@@ -19,6 +19,7 @@ import { kitKindsOf } from './custombattle.js';
 import { PORTRAIT_INDEX } from './portraits-data.js';
 import { portraitFor, printMatches, rankModel } from './portraits.js';
 import { cardByKey } from './roster.js';
+import { musteredByPromotion } from './randomarmy.js';
 import { ARMIES } from './scenarios.js';
 import { getLang, SEP, t, tname } from './i18n.js';
 import { uiIcon } from './uiicons.js';
@@ -145,6 +146,11 @@ export function drawStrip(ctx) {
   const corner = view.corner;
   strip.hidden = ctx.locked;
   if (ctx.locked) return;
+  // A side mustered by promotion (Kirbisity: randomarmy.js musteredByPromotion) has its mix fixed: no cards to place, only its size.
+  if (promotionLocked(ctx, corner)) {
+    drawPyramidStrip(ctx, corner);
+    return;
+  }
   const counts = unitCounts(ctx, corner);
   const general = ctx.generalOf(corner);
   const generalUnit = general ? ctx.unitIdOf(corner, general) : null;
@@ -167,6 +173,38 @@ export function drawStrip(ctx) {
   strip.scrollLeft = scrolled;
   strip.scrollTop = scrolledDown;
 }
+
+/** Whether this side's mix is fixed by promotion (every faction it holds musters so), in a custom battle. */
+function promotionLocked(ctx, corner) {
+  if (!ctx.army) return false;
+  const held = ctx.army.factions?.(corner) ?? [ctx.army.faction(corner)];
+  return held.length > 0 && held.every((faction) => musteredByPromotion(faction));
+}
+
+/** The strip of a side mustered by promotion: the note, and on the player's own side its size, fewer or more men (rolled again). */
+function drawPyramidStrip(ctx, corner) {
+  const { view, strip, army } = ctx;
+  const men = ctx.sides[corner].men.length;
+  const own = corner === ctx.playerCorner();
+  const signature = JSON.stringify(['pyramid', corner, men, own, getLang()]);
+  if (strip.dataset.signature === signature) return;
+  strip.dataset.signature = signature;
+  view.brush[corner] = null;
+  const size = (to) => {
+    ctx.adopt(army.roll(corner, { tier: view.tier, budgetScale: view.budgetScale, rollMen: Math.max(PYRAMID_STEP, to) }));
+    ctx.matched();
+    ctx.refresh();
+  };
+  const step = (sign, icon) => panelEl('button', { type: 'button', className: 'setup-pyramid-step', title: t(sign < 0 ? 'muster.pyramidFewer' : 'muster.pyramidMore'), ariaLabel: t(sign < 0 ? 'muster.pyramidFewer' : 'muster.pyramidMore'), onclick: () => size(men + sign * PYRAMID_STEP) }, panelEl('span', { textContent: icon }));
+  strip.replaceChildren(panelEl('div', { className: 'setup-pyramid' },
+    panelEl('span', { className: 'setup-tools-note', textContent: t('muster.pyramidNote') }),
+    own ? step(-1, '−') : null,
+    own ? panelEl('b', { textContent: t('muster.pyramidMen', { n: men }) }) : null,
+    own ? step(1, '+') : null));
+}
+
+// How many men a press of the pyramid's fewer or more takes away or adds.
+const PYRAMID_STEP = 5;
 
 /** The head of a faction's units in the strip: its emblem and its name (an army of no faction's, its name without its year). */
 function stripFactionHead(group) {
