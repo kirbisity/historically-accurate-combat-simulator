@@ -16,6 +16,7 @@ import { canSetForHorse } from '../src/physics/setpoint.js';
 import { unitNote } from '../src/unitnotes.js';
 import { setLang, tname } from '../src/i18n.js';
 import { orderMan } from '../src/cast.js';
+import { generalsOf } from '../src/randomarmy.js';
 import { seededRandom } from '../src/physics.js';
 
 const CJK = /[一-鿿]/;
@@ -27,14 +28,20 @@ test('Kirbisity (optimal): the faction loads, its five tiers (six ranks) and car
   assert.deepEqual(ranks.map((unit) => unit.rank), ['alpha', 'beta', 'gamma', 'pike', 'shot', 'epsilon']);
   for (const unit of ranks) {
     const man = unit.make(0);
-    assert.equal(outfitOf(man).spec.courage, 0.85, `${unit.id}: the order's steadiness`);
+    // (The men on the Plan, epsilon, steadier still: nothing left to lose but the way back.)
+    assert.equal(outfitOf(man).spec.courage, unit.rank === 'epsilon' ? 0.95 : 0.85, `${unit.id}: the order's steadiness`);
     assert.ok(manCost(man).total > 0, unit.id);
     assert.ok(unitNote(unit.id)?.zh, `${unit.id} note`);
   }
   // The cheapest is the lay brother, the dearest the brother-knight on his barded horse.
   const cost = Object.fromEntries(ranks.map((unit) => [unit.rank, manCost(unit.make(0)).total]));
   assert.ok(cost.epsilon < cost.shot && cost.shot < cost.beta && cost.beta < cost.alpha);
-  assert.equal(cardsOf('optimal').length, 6);
+  // Its six tiers' cards and the shadow king's, who leads its armies (factions.js `named`, randomarmy.js generalsOf).
+  assert.equal(cardsOf('optimal').length, 7);
+  assert.equal(generalsOf('optimal').general, 'kirbis');
+  const king = cardsOf('optimal').find((card) => card.key === 'kirbis');
+  assert.ok(unitNote('kirbis')?.zh && outfitOf(king.inputs).spec.bulletRating === 900, 'the shadow king: his note, the richest proof harness');
+  assert.ok(manCost(king.inputs).total > cost.beta, 'and the dearest man on foot');
   setLang('zh');
   try {
     for (const word of [faction.label, faction.periods[0].label, ...ranks.map((unit) => unit.label), ...cardsOf('optimal').map((card) => card.title), WEAPONS.spearGun.label, STYLES.spearGunPoint.label, outfitOf(ranks[0].make(0)).spec.label, orderMan(seededRandom(3), 'epsilon', 'spearGun').name]) {

@@ -14,7 +14,7 @@ export const NAMES_PEOPLE = {
   'Jousting King': '比武王',
   'Genoese Crossbowman': '热那亚弩手',
   'Hammer Knight': '战锤骑士',
-  'Brother-Knight': '骑士修士', 'Brother-at-Arms': '持械修士', 'Order Light Horse': '修会轻骑', 'Order Pikeman': '修会长枪手', 'Order Arquebusier': '修会火绳枪手', 'Lay Brother': '杂役兄弟',
+  'Brother-Knight': '骑士修士', 'Brother-at-Arms': '持械修士', 'Order Light Horse': '修会轻骑', 'Order Pikeman': '修会长枪手', 'Order Arquebusier': '修会火绳枪手', 'Lay Brother': '杂役兄弟', 'The Shadow King': '影子君王', 'Severin Kirbis': '塞弗林·柯比斯',
   'English Longbowman': '英格兰长弓手',
   'Arquebusier': '火绳枪手',
   // ---- Japan ----

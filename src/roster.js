@@ -122,7 +122,7 @@ export const UNIT_NAMES = {
   bannerGuandao: 'Banner Glaive-Man',
   bannerSpear: 'Banner Spearman',
   arquebus: 'Arquebusier',
-  orderAlpha: 'Brother-Knight', orderBeta: 'Brother-at-Arms', orderGamma: 'Order Light Horse', orderPike: 'Order Pikeman', orderShot: 'Order Arquebusier', orderEpsilon: 'Lay Brother',
+  orderAlpha: 'Brother-Knight', orderBeta: 'Brother-at-Arms', orderGamma: 'Order Light Horse', orderPike: 'Order Pikeman', orderShot: 'Order Arquebusier', orderEpsilon: 'Lay Brother', kirbis: 'The Shadow King',
   footBow: 'English Longbowman',
   ashigaruSpear: 'Ashigaru Spearman',
   ashigaruBow: 'Ashigaru Archer',
@@ -292,7 +292,11 @@ export const WARRIORS = [
   warrior('centurion', 'Marcus Caelius', PRESETS.centurion),
   warrior('peasant', 'Hob Miller', PRESETS.spear),
   warrior('starved', 'Starved Rebel', PRESETS.starved),
-  // The Order of the Plumb Line (factions.js optimal, a hypothetical army): its five tiers as cast.js ORDER_RANKS makes them.
+  // Kirbisity (factions.js optimal, a hypothetical state held by the Order of the Plumb Line): its master, Severin Kirbis (a man
+  // of the game's own invention: the shadow king, who owns no kingdom and lends to emperors), in the army's richest harness
+  // with the long sword, on foot in a duel and on his horse with the lance when he leads; then its five tiers as cast.js
+  // ORDER_RANKS makes them.
+  warrior('kirbis', 'Severin Kirbis', PRESETS.warhammer, { name: 'Severin Kirbis', style: 'longsword', heightCm: 180, age: 44, exercise: 0.85, skill: 0.85, facialHair: 'beard', outfit: { kind: 'knight', design: 7, under: 'mail' }, arms: { second: 'dagger', third: 'flangedMace' }, accessories: [] }),
   warrior('orderAlpha', 'Brother Anselm', PRESETS.warhammer, { name: 'Brother Anselm', style: 'lance', heightCm: 175, exercise: 0.92, skill: 0.8, outfit: { kind: 'knight', design: 5, under: 'mail' }, arms: { second: 'flangedMace', third: 'longsword' }, accessories: [] }),
   warrior('orderBeta', 'Brother Konrad', PRESETS.warhammer, { name: 'Brother Konrad', style: 'warhammer', heightCm: 175, exercise: 0.92, skill: 0.75, outfit: { kind: 'knight', design: 6, under: 'mail' }, accessories: [] }),
   warrior('orderGamma', 'Brother Marek', PRESETS.gaziAlp, { name: 'Brother Marek', style: 'espadaRodela', heightCm: 170, exercise: 0.88, skill: 0.7, outfit: { kind: 'conquistadorPlate', design: 6, horse: 'arabian' }, accessories: [] }),

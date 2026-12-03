@@ -81,6 +81,18 @@ export const OUTFIT_SETS = {
     },
     // The brother on foot's (Kirbisity's beta): the same proof harness, darkened and gilt in arabesque (outfits.js knight design
     // 6, after the concept art), the large breast proved as the knight's (800 J); the gilding a little weight and much money.
+    // Severin Kirbis's (roster.js kirbis; outfits.js knight design 7): the order's richest harness, black and gilt, its breast
+    // the thickest the order buys, proved to 900 J (a matchlock ball past ~9 m, the knight's 800 J past ~19 m) for ~1 kg more.
+    {
+      key: 'lord', designs: [7], name: 'Kirbisity lord\'s harness — black and gold, proof',
+      blurb: { en: 'Black plate gilt in bands and embossed at the helm, the breast proved at a range most men would call point-blank. It was made for a man who owns no kingdom, and fits him better than a crown would.\nThe gold is not decoration. It is collateral, worn where the lenders can see it.\nEvery emperor who has borrowed from him has admired it, and none has asked to try it on.', zh: '黑甲錾金成带，头盔满压金纹，胸甲试枪的距离，多数人会说是贴着打的。它为一个没有王国的人打造，穿在他身上，比王冠还合身。\n金子不是装饰，是抵押品，穿在债主看得见的地方。\n向他借过钱的皇帝都赞叹过这副甲，没有一个开口要试穿。' },
+      patch: {
+        extraMass: 0.335, bulletRating: 900, courage: 0.95,
+        helmet: { mass: 3.2, padding: 0.75, curve: 0.84, face: 'closed' },
+        protection: { regions: { head: { blunt: 0.68, cut: 1, pierce: 0.97, deflects: true } } },
+        gaps: { mail: ['armpit', 'elbow', 'groin'], closed: ['neck'] },
+      },
+    },
     {
       key: 'proofGilt', designs: [6], name: 'Kirbisity harness — gilt proof breast',
       blurb: { en: 'The same shot-proof harness as the brother-knight’s, darkened and covered in gilt arabesques and clouds, because the chapter found that men stand longer in armour they could not afford to lose.\nThe gold weighs nothing and costs a village. The dent from the proving shot is gilded over, so that it shows.\nThe brother is forbidden to sell it, and has worked out to the florin what it would fetch.', zh: '与骑士修士同一副防弹板甲，只是涂暗了，再满錾鎏金的蔓草与云纹：修会发现，人穿着自己赔不起的甲，站得更久。\n金子没什么分量，却值一个村子。试枪留下的凹痕也鎏了金，好让人看得见。\n修士不许把它卖掉；卖得多少钱，他早已算到了个位。' },
@@ -220,7 +232,8 @@ export const OUTFIT_SETS = {
       key: 'orderLay', designs: [7], name: 'Kirbisity lay brother — small proof breast and morion',
       blurb: { en: 'A small breastplate on two straps, proved against a ball at fifty paces and against nothing at all nearer than that, over a wool doublet and a linen shirt.\nThe chapter worked out that the heart is where a lay brother is most expensive to replace, and armoured exactly that much of him.\nThe plume is red so that his sergeant can count him. The sergeant counts twice: before, and after.', zh: '两根皮带吊着一块小胸甲，五十步外挡得住铅弹，近了什么也挡不住；里面是呢子背心和亚麻衬衫。\n修会算过：杂役兄弟身上最贵、最难替换的是心口，于是恰好只给那一块披了甲。\n盔缨是红的，好让军士数得清他。军士数两遍：开打前一遍，打完后一遍。' },
       patch: {
-        extraMass: 0.085, bulletRating: 600, courage: 0.85,
+        // (Courage 0.95: men on the Plan, with nothing left to lose but the way back into the ranks.)
+        extraMass: 0.085, bulletRating: 600, courage: 0.95,
         protection: { regions: {
           UpperArm: { blunt: 0.06, cut: 0.1, pierce: 0.04, worn: true },
           Forearm: { blunt: 0.06, cut: 0.1, pierce: 0.04, worn: true },

@@ -4928,7 +4928,27 @@ function badgeTexture(badge) {
     g.lineWidth = 6;
     g.strokeRect(3, 3, 58, 74);
   }
-  // A plain disc (the Order of the Plumb Line's: armythemes.js optimal).
+  // A plumb bob, its line and bob (Kirbisity's: armythemes.js optimal).
+  if (badge.mark === 'plumb') {
+    g.strokeStyle = badge.color;
+    g.fillStyle = badge.color;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(24, 14);
+    g.lineTo(40, 14);
+    g.moveTo(32, 14);
+    g.lineTo(32, 44);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(32, 40);
+    g.lineTo(22, 52);
+    g.lineTo(32, 68);
+    g.lineTo(42, 52);
+    g.closePath();
+    g.fill();
+    return new THREE.CanvasTexture(canvas);
+  }
+  // A plain disc.
   if (badge.mark === 'disc') {
     g.fillStyle = badge.color;
     g.beginPath();

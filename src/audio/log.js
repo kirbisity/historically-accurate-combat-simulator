@@ -69,7 +69,7 @@ const BARE_BELOW = 0.12;
  */
 export const ARMOUR_COVERING = {
   // (The nanban dō: a European breastplate traded east and laced into a samurai's harness.)
-  plate: 'plate', breastplate: 'plate', cuirass: 'plate', conquistador: 'plate', segmentata: 'plate', toseiDo: 'plate', okegawa: 'plate', robot: 'plate', nanbanDo: 'plate',
+  plate: 'plate', breastplate: 'plate', cuirass: 'plate', conquistador: 'plate', orderVest: 'plate', orderLight: 'plate', segmentata: 'plate', toseiDo: 'plate', okegawa: 'plate', robot: 'plate', nanbanDo: 'plate',
   // (The hamata: the Republic's legionary's mail shirt.)
   hamata: 'mail', templar: 'mail', haubergeon: 'mail', hauberk: 'mail', centurion: 'mail', krug: 'mail', krugDisc: 'mail', bekhter: 'mail', cumanMail: 'mail', mailMirror: 'mail',
   lamellar: 'lamellar', oyoroi: 'lamellar', doMaru: 'lamellar', doMaruSode: 'lamellar', hanLamellar: 'lamellar', mingLamellar: 'lamellar', mingEliteLamellar: 'lamellar',

@@ -55,6 +55,8 @@ const EMBLEM_SHIELD_PATH = 'M12 2.6l8.2 2.7v5.9c0 5-3.4 8.7-8.2 10.6-4.8-1.9-8.2
 const EMBLEM_CHARGES = {
   // St Andrew's saltire, blue on white (the Russian navy's ensign, from Peter the Great): the field white, the cross the colour.
   saltire: (colour) => ({ field: '#efeae0', mark: `<path d="M5 5.4l14 14M19 5.4l-14 14" stroke="${colour}" stroke-width="3.1"/>` }),
+  // Kirbisity's plumb bob (factions.js optimal): a gold line and bob on black, true and straight.
+  plumb: () => ({ field: '#16161a', mark: '<path d="M12 4.2v7.6" stroke="#d4a640" stroke-width="1.3"/><path d="M12 11.2l-3 3.4 3 4.6 3-4.6z" fill="#d4a640"/><path d="M10.2 5.2h3.6" stroke="#d4a640" stroke-width="1.3"/>' }),
   chevron: () => ({ field: null, mark: '<path d="M6 15.5l6-6 6 6" stroke="rgba(255,255,255,0.78)" stroke-width="2.4" stroke-linejoin="round" fill="none"/>' }),
 };
 
