@@ -1299,7 +1299,8 @@ export function bulletHit(world, shooter, hit, dir, event, shot = null, share = 
   (world.underFire ??= {})[victim.corner] = world.time;
   const key = hit.capsule.key;
   const region = hit.throat ? 'head' : bulletRegion(key);
-  const kind = outfitOf(victim.body.inputs).kind;
+  // (His kit as worn: its set's proof where the set has its own, outfitsets.js: the Order of the Plumb Line's proof breast.)
+  const { kind, spec: worn } = outfitOf(victim.body.inputs);
   // What it does to him wounding or not (physics/suppression.js feelHit): his flinch from its energy (a pistol round's, GUN's,
   // by `share`), his guard knocked out of line if it took him on a guarding arm.
   const felt = () => feelHit(world, victim, { joules: shot ? shot.energy : GUN.energy * share, momentum: shot?.impulse ?? GUN.impulse * Math.sqrt(Math.min(1, share)), guard: BLOCKING.has(key) ? key[0] : null, event });
@@ -1307,7 +1308,7 @@ export function bulletHit(world, shooter, hit, dir, event, shot = null, share = 
   // as it is proof against. The throat is covered only by full armour's gorget, as the body.
   const covered = hit.throat ? (gapsOf(victim.body.gear).closed?.includes('neck') ? victim.body.gear.protection.bullet?.torso ?? 0 : 0) : victim.body.gear.protection.bullet?.[region] ?? 0;
   // (The throat under a gorget as the trunk: proved with the breast.)
-  const rating = bulletRatingAt(OUTFITS[kind], hit.throat ? 'torso' : region);
+  const rating = bulletRatingAt(worn, hit.throat ? 'torso' : region);
   const armour = covered * (shot ? bulletProof(rating, shot.energy) : 1);
   // Plate proof against the ball (a plated kit rated at or past its energy: a short-barrelled three-eyed gun's on a harness; over
   // the head and trunk only, the parts proved, bulletRatingAt) is not gone through: the ball dents it, staggers him, and on
