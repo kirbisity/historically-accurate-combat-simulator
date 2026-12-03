@@ -2770,9 +2770,11 @@ Object.assign(ARMIES, {
     // `alphaFrom` men; what is left over goes to the base). Two bases (the user's, 2026-12-03): the epsilon lancer, the design (the
     // least cost that brings down the enemy's most elite man), and the epsilon gunner kept to switch back to. Measured against
     // the enemy panel at equal silver (nine armies, the open field): gunners won 9/9, K:D 6.2, silver lost 2.7:1, the epsilons
-    // 33% of the losses and 1 elite man; lancers won 8/9, K:D 5.1, 2.0:1, the epsilons 55% of the losses and 34 elite men.
+    // 33% of the losses and 1 elite man; lancers (shot 8, lancers 8) won 8/9, K:D 5.1, 2.0:1, the epsilons 55% of the losses
+    // and 34 elite men. Three shot traded for four lancers (the shot were the line's dearest losses): 9/9, K:D 5.3, 2.2:1, the
+    // epsilons 62% of the losses and 44 elite men; one alpha lost in nine battles.
     pyramids: {
-      lancers: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, lancer: 8 }, alphaFrom: 12, top: 'alpha', base: 'lancer' },
+      lancers: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 5, lancer: 12 }, alphaFrom: 12, top: 'alpha', base: 'lancer' },
       gunners: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, epsilon: 8 }, alphaFrom: 12, top: 'alpha', base: 'epsilon' },
     },
     ranks: {
