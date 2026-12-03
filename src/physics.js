@@ -12,7 +12,7 @@ import { armHold, fitStance, freshShare, kickCeiling, stanceAbility } from './st
 import { blowSide, DEFENCES, MOVES, STYLES, strikeTargets } from './moves.js';
 import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions, helmetNameOf, outfitOf } from './outfits.js';
 import { ARMOUR_COVER, COVERED_STUFF, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
-import { BLADES, edgeProofOf, edgeThrough, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
+import { BLADES, edgeProofOf, edgeThrough, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, stoppedBlunt, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
 import { SPACING, WORLD } from './physics/config.js';
 import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt } from './physics/gaps.js';
@@ -10450,7 +10450,7 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
     const lost = (mix.cut + mix.pierce) * (1 - trueEdge);
     mix.cut *= trueEdge;
     mix.pierce *= trueEdge;
-    mix.blunt += lost * WORLD.skill.flatBlunt;
+    mix.blunt = stoppedBlunt(mix.blunt, lost * WORLD.skill.flatBlunt);
   }
   // A dull edge is a wider one: it parts less of what it meets, the rest lands as the flat (physics/wear.js bluntEdge).
   if (!haft) bluntEdge(weapon, mix);
@@ -10565,7 +10565,9 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   // the kit's `deflects`, and an edge stopped on a samurai's kabuto landed as up to a hammer's blow on the brain, 2026-12-02.)
   const turnsEdge = Boolean(protection.deflects) || (capsule.key === 'head' && !capsule.neck && !intoGap && !intoGape && rigidHelmet(body.gear, protection));
   const edgeStopped = !turnsEdge && edgeJoules > 0 ? mix.cut * (Math.min(edgeJoules, edgeProof) / edgeJoules) * BLADES.stopped : 0;
-  const bluntShare = (mix.blunt + pointStopped + edgeStopped) * (1 - (protection.blunt ?? 0) * (1 - (haft ? 0 : spec.hilt === 'cross' ? hiltCrush() : wspec.crush ?? 0)));
+  // (Together no more than a bar's blow, BLADES.stoppedMost: weapons.js stoppedBlunt.)
+  const landsBlunt = stoppedBlunt(mix.blunt, pointStopped + edgeStopped);
+  const bluntShare = landsBlunt * (1 - (protection.blunt ?? 0) * (1 - (haft ? 0 : spec.hilt === 'cross' ? hiltCrush() : wspec.crush ?? 0)));
   // (An edge always glances off plate; a point that bites square does not.)
   const glanced = skids || (turnsEdge && mix.cut + mix.pierce > 0.2 && !(pointLed && mix.pierce > 0));
   // Glass on steel or hard armour chips.
@@ -10618,7 +10620,7 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   // What its head crushes under it (BLADES.crushTrauma), by how its face presses in against the pendulum's (BLADES.crushFace):
   // a blunt weapon's head (bluntHeaded: a mace, a club, a hammer, a bat); a blade's flat or a spear's shaft crushes as before.
   const crushing = blowJoules * bluntShare * BLADES.crushTrauma * (bluntHeaded(wspec) ? contactStress(face, BLADES.crushFace) : 1);
-  const brainHarm = capsule.key === 'head' ? brainShare(mix.blunt + pointStopped + edgeStopped, shelled, haft ? 0 : spec.hilt === 'cross' ? hiltCrush() : wspec.crush ?? 0, body.gear.helmet?.padding ?? 0) : bluntShare;
+  const brainHarm = capsule.key === 'head' ? brainShare(landsBlunt, shelled, haft ? 0 : spec.hilt === 'cross' ? hiltCrush() : wspec.crush ?? 0, body.gear.helmet?.padding ?? 0) : bluntShare;
   bluntConsequences(world, attacker, defender, capsule, event, { impulse: blowImpulse, joules: blowJoules * bluntShare, struckMass: partMass, peakForce, harm: bluntShare, brainHarm, blocked, rotation: wspec.rotation * glance.twist, side: weapon.main, concentration, crushing, face, meets });
   if (glanced) {
     // Off the plate: the blade is turned along it.
