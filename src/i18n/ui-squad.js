@@ -3,8 +3,8 @@
 // (battletally.js). By key: { en, zh } (src/i18n/ui.js).
 export const UI_SQUAD = {
   // ---- The run's strip (lastgateview.js).
-  'squad.stat.wave': { en: 'Wave', zh: '波次' },
-  'squad.stat.waveTip': { en: 'The wave now', zh: '当前波次' },
+  'squad.stat.foes': { en: 'Foes', zh: '敌' },
+  'squad.stat.foesTip': { en: 'Foes on their feet now', zh: '场上还站着的敌人' },
   'squad.stat.time': { en: 'Time', zh: '时间' },
   'squad.stat.timeTip': { en: 'How long the squad has lasted', zh: '小队已经撑了多久' },
   'squad.stat.you': { en: 'You', zh: '你' },
@@ -16,8 +16,6 @@ export const UI_SQUAD = {
   'squad.stat.best': { en: 'Best', zh: '最佳' },
   'squad.stat.bestTip': { en: "This level's best: kills", zh: '本关最佳：斩敌数' },
   'squad.hold': { en: 'Hold the line', zh: '守住阵线' },
-  'squad.waveCome': { en: 'Wave {n}', zh: '第 {n} 波' },
-  'squad.waveCleared': { en: 'Wave {n} cleared', zh: '第 {n} 波，杀退' },
 
   // ---- The run's end.
   'squad.note.download': { en: 'Poster saved; the line is copied.', zh: '海报已保存，战报已复制。' },
@@ -30,9 +28,8 @@ export const UI_SQUAD = {
   'squad.boardClose': { en: '✕ Close', zh: '✕ 关闭' },
   'squad.score.yours': { en: 'yours', zh: '亲手' },
   'squad.score.squad': { en: 'squad', zh: '小队' },
-  'squad.score.wave': { en: 'wave', zh: '波' },
-  'squad.score.waves': { en: 'waves', zh: '波' },
   'squad.score.lasted': { en: 'lasted', zh: '坚持' },
+  'squad.score.toughest': { en: 'toughest foe', zh: '最强敌手' },
   'squad.newBest': { en: '★ New best', zh: '★ 新纪录' },
   'squad.menu': { en: 'Menu', zh: '菜单' },
   'squad.squad': { en: 'Squad', zh: '小队' },
@@ -42,17 +39,34 @@ export const UI_SQUAD = {
   'squad.boardEmpty': { en: 'No runs yet. How long can your squad last?', zh: '还没有战绩。你的小队能撑多久？' },
   'squad.kill': { en: '{n} kill', zh: '斩敌 {n}' },
   'squad.kills': { en: '{n} kills', zh: '斩敌 {n}' },
-  'squad.wave': { en: '{n} wave', zh: '{n} 波' },
-  'squad.waves': { en: '{n} waves', zh: '{n} 波' },
 
   // ---- The share line and the poster (lastgate.js).
-  'squad.shareLine': { en: '{title} as the {label}: {kills} {foes} {felled} ({mine} by my hand), {waves}, {clock}. HACS', zh: '{title}，我是{label}：{felled}{foes}{kills}名（亲手{mine}名），撑过{waves}，坚持{clock}。HACS' },
+  'squad.shareLine': { en: '{title} as the {label}: {kills} {foes} {felled} ({mine} by my hand), {clock}. HACS', zh: '{title}，我是{label}：{felled}{foes}{kills}名（亲手{mine}名），坚持{clock}。HACS' },
   'squad.poster.over': { en: 'THE SQUAD STOOD', zh: '小队死守到底' },
   'squad.poster.fell': { en: '{n} FELL', zh: '斩敌 {n}' },
-  'squad.poster.by': { en: '{mine} BY HIS HAND · {waves}', zh: '亲手 {mine} · {waves}' },
-  'squad.poster.wave': { en: '{n} WAVE', zh: '{n} 波' },
-  'squad.poster.waves': { en: '{n} WAVES', zh: '{n} 波' },
+  'squad.poster.by': { en: '{mine} BY HIS HAND', zh: '亲手 {mine}' },
   'squad.poster.title': { en: 'THE {label} · {weapon}', zh: '{label}，手持{weapon}' },
+
+  // ---- The foes of the ladders, by rung (lastgate.js LAST_GATE_FOES; lastGateFoeName): the toughest a run lived to face.
+  'squad.foe.unarmed': { en: 'Starved, bare-handed', zh: '饥民（赤手）' },
+  'squad.foe.staff': { en: 'Starved, with a staff', zh: '饥民（持棍）' },
+  'squad.foe.ragSpear': { en: 'Starved, with a spear', zh: '饥民（持矛）' },
+  'squad.foe.spear': { en: 'Levy spearman', zh: '民兵矛手' },
+  'squad.foe.ashigaru': { en: 'Ashigaru', zh: '足轻' },
+  'squad.foe.ronin': { en: 'Rōnin', zh: '浪人' },
+  'squad.foe.sohei': { en: 'Sōhei', zh: '僧兵' },
+  'squad.foe.samurai': { en: 'Samurai', zh: '武士' },
+  'squad.foe.peasant': { en: 'Rebel peasant', zh: '造反农民' },
+  'squad.foe.footman': { en: 'Spear footman', zh: '长矛步兵' },
+  'squad.foe.manAtArms': { en: 'Man-at-arms', zh: '重甲兵' },
+  'squad.foe.knight': { en: 'Knight', zh: '骑士' },
+  'squad.foe.hammerKnight': { en: 'Knight with the war hammer', zh: '持战锤的骑士' },
+  'squad.foe.mingGarrison': { en: 'Garrison spearman', zh: '卫所枪兵' },
+  'squad.foe.mingGarrisonDao': { en: 'Garrison man with the dao', zh: '卫所刀手' },
+  'squad.foe.mingBrigandine': { en: 'Brigandine spearman', zh: '布面甲枪兵' },
+  'squad.foe.mingShield': { en: 'Brigandine sword and shield', zh: '布面甲刀盾手' },
+  'squad.foe.mingElite': { en: 'Elite with the guandao', zh: '精锐关刀手' },
+  'squad.foe.android': { en: 'Service android', zh: '服务型仿生人' },
 
   // ---- The squad builder (lastgateview.js lastStandBuilder) and its level (squad.js).
   'squad.lede': { en: 'Level {level} · {region}. Pick your squad: {budget} points, up to {most} men beside you.', zh: '第 {level} 关 · {region}。挑选你的小队：预算 {budget} 点，身边最多带 {most} 人。' },
