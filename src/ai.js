@@ -4712,7 +4712,7 @@ function decide(world, fighter, dt) {
       return;
     }
     // His pod's doctrine (doctrine.js: the alpha's reserve and cycle charge, the gamma's ride round the flank).
-    if (doctrineRide(world, fighter, opponent, STYLES[fighter.style] ?? STYLES.mix, dt, { ride, gunfight, dismount })) return;
+    if (doctrineRide(world, fighter, opponent, STYLES[fighter.style] ?? STYLES.mix, dt, { ride, gunfight })) return;
     // A wing of horse stands on the flank until it is released (formation.js moveWings).
     if (fighter.wing?.held) holdWing(fighter, world.time);
     else ride(world, fighter, opponent, STYLES[fighter.style] ?? STYLES.mix, dt, { gunfight });
