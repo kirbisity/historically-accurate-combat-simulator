@@ -253,6 +253,48 @@ export const NIAOQIANG = { ...MATCHLOCK, spread: 0.03, misfire: 0.15, reloadSeco
 export const PLUMB_ARQUEBUS = { ...MATCHLOCK, spread: 0.009, misfire: 0.04 };
 
 /**
+ * The wheellock pistol (the German horseman's Faustrohr, in use from c. 1520; the reiters' pistol by the 1540s): a ball fired
+ * by a spring-wound steel wheel spinning against pyrites, so it was carried spanned and loaded, ready to fire the moment it was
+ * drawn, with nothing alight. Its load (`WHEELLOCK_LOAD`: estimates within the surviving pieces' range, the black-powder rule
+ * fitted to the matchlock, physics/ballistics.js BALL_GUN): a ~0.4 m barrel (the long horseman's pistols of 1540-1580, 35-50 cm),
+ * a ~15 g ball (~14 mm bore: the pieces' 12-16 mm) on half its weight of powder: ~320 m/s, ~780 J at the muzzle, falling fast
+ * as a round ball does (the Graz armoury's trials of its 16th-17th c. wheellock pistols, Krenn, Kalaus & Hall 1995, gave a few
+ * hundred m/s and several hundred joules to about a kilojoule). Enough to go through a harness proved to a pistol's ~650 J at a
+ * few metres (the knight's, OUTFITS.knight `bulletRating`) and not further off: it is why the reiter rode in to touching distance
+ * (La Noue, *Discours politiques et militaires*, 1587: the pistol "does great execution" only fired close, and is wasted further).
+ * Pointed at arm's length in one hand, with no stock to the cheek and at best a bead: wider than a long gun (`spread` 0.025, an
+ * estimate: a man's chest at ~10 m one deviation either way). A wheel spring or a pyrites that fails now and then (`misfire`
+ * 0.08, the matchlock's). One charge and no reload in a fight (`firesOnce`, `ammo` 1): fired, it is let fall.
+ */
+const WHEELLOCK_LOAD = { barrel: 0.4, kg: 0.015, charge: 0.5 };
+const WHEELLOCK_BALL = { kg: WHEELLOCK_LOAD.kg, velocity: ballGunVelocity(WHEELLOCK_LOAD), curve: 'sphere' };
+export const WHEELLOCK_PISTOL = {
+  projectile: WHEELLOCK_BALL,
+  energy: muzzleEnergy(WHEELLOCK_BALL),
+  // The matchlock's tables a little down, for a ball of the same bore at ~four fifths the energy.
+  lethal: { head: 1, torso: 1.25, limb: 0.42 },
+  bleed: { head: 0.0024, torso: 0.003, limb: 0.0015 },
+  limbBreak: 0.7,
+  // Its momentum (~15 g at ~320 m/s); the kick one-handed: the ball's and the powder gas's.
+  impulse: 4.8,
+  recoil: 7,
+  spread: 0.025,
+  movingSpread: 0.035,
+  misfire: 0.08,
+  rainMisfire: 0.2,
+  reloadSeconds: 0,
+  rounds: 1,
+  ammo: 1,
+};
+// A belt pistol drawn before the blow (physics/beltpistol.js): `draw` s to have it out of the belt hook and up, the hand free
+// (an estimate: a pistol already spanned needs only drawing and pointing), `freeHaft` s more when the hand must first come off a
+// two-handed weapon's haft (and as long after, `regrip`, to take it again), fired at a man within `fireAt` m (between the bodies'
+// middles) and from no closer than `from`, looked for from `lookFrom` m; held up for at most `hold` s waiting for the shot, then
+// put back. `letFall` s after the shot it leaves the hand. Only at a man heavily armoured (heavyArmour): a plated kit whose
+// bullet protection over the trunk is at least `trunk`.
+export const BELT_PISTOL = { draw: 0.7, freeHaft: 0.4, regrip: 0.3, fireAt: 3, from: 0.9, lookFrom: 4.5, hold: 1.2, letFall: 0.25, trunk: 0.5 };
+
+/**
  * The san yan chong (三眼銃, "three-eyed gun"): three short iron barrels in
  * a triangle on the end of a wooden shaft, each with its own touch-hole, lit
  * one after another for a quick volley (`barrels`, `between` s apart). Short
@@ -768,6 +810,17 @@ export const WEAPONS = {
     contactSeconds: 0.004, rotation: 0.6, wrist: { omega: 20, zeta: 0.9 }, threat: 6, grip: 0.15, ranged: true, edgeUp: true,
     muzzle: [0.26, 0.045],
     shot: ADAMS,
+  },
+  // The wheellock pistol (WHEELLOCK_PISTOL): a long iron barrel on a walnut stock ending in a ball pommel, the wheel lock's
+  // plate by the hand. Carried at the belt (`belt`: physics/beltpistol.js) and fired once (`firesOnce`), then let fall. Swung, the pommel clubs.
+  wheellockPistol: {
+    label: 'Wheellock pistol', hands: 'one', length: 0.46, strikeFrom: 0.3, handle: 0.12, mass: 1.4, balance: 0.12, radius: 0.016,
+    harm: { swing: { blunt: 0.8 }, thrust: { blunt: 0.5 } },
+    contactSeconds: 0.004, rotation: 0.6, wrist: { omega: 20, zeta: 0.9 }, threat: 5, grip: 0.15, ranged: true, edgeUp: true,
+    muzzle: [0.46, 0.03],
+    shot: WHEELLOCK_PISTOL,
+    firesOnce: true,
+    belt: true,
   },
   // The whip (WHIP): the handle is what the hand holds and moves; the thong
   // is a rope hung from its end, and only its tip strikes (`rope`). `reach`:

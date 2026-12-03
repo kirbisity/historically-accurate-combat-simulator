@@ -24,6 +24,7 @@ import { castNet } from './physics/net.js';
 import { diveRollOutlook, startDiveRoll, wantsDiveRoll } from './physics/diveroll.js';
 import { STEPOVER } from './physics/stepover.js';
 import { startThrow, throwChoice } from './physics/throwable.js';
+import { pistolChoice, startPistol } from './physics/beltpistol.js';
 import { BRUSH, brushScreens, heldOffAt } from './physics/brush.js';
 import { expectedGap, gapChance, gapsOf, gapUnder, markGap, rigidAt } from './physics/gaps.js';
 import { closestBetween, SPACING, toWorld } from './physics.js';
@@ -4685,6 +4686,8 @@ function decide(world, fighter, dt) {
   // His weapon cannot hurt this man (his blows turned by the plate: harmThrough): he lets it fall and goes to grips with him
   // (physics.js goToGrips, STYLES.ringen), to put him down and finish him on the floor (finisher.js), as the archers did.
   if (goesToGrips(world, fighter, opponent, dt)) goToGrips(world, fighter);
+  // A belt pistol (physics/beltpistol.js): drawn at a heavily armoured man coming on, fired close, let fall.
+  if (pistolChoice(world, fighter, opponent)) startPistol(world, fighter, opponent);
   // On horseback: the charge (riding.js).
   if (fighter.mount) {
     // His horse failing: reined in and got down from, before it falls with him (AI.dismount).

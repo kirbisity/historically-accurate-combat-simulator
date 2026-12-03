@@ -1115,9 +1115,9 @@ export const ORDER_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 
 // strong enough for the gun and no more.
 export const ORDER_RANKS = {
   alpha: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', mounted: true, arms: { second: 'flangedMace', third: 'longsword' }, build: { heightCm: 190, weightKg: 98, exercise: 0.92, skill: 0.8 } },
-  beta: { base: 'warhammer', kind: 'knight', design: 6, under: 'mail', build: { heightCm: 180, weightKg: 92, exercise: 0.92, skill: 0.75 } },
+  beta: { base: 'warhammer', kind: 'knight', design: 6, under: 'mail', pistol: 'wheellockPistol', build: { heightCm: 180, weightKg: 92, exercise: 0.92, skill: 0.75 } },
   gamma: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 6, horse: 'arabian', mounted: true, build: { heightCm: 180, weightKg: 72, exercise: 0.88, skill: 0.7 } },
-  pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, build: { heightCm: 180, weightKg: 82, exercise: 0.86, skill: 0.6 } },
+  pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, pistol: 'wheellockPistol', build: { heightCm: 180, weightKg: 82, exercise: 0.86, skill: 0.6 } },
   shot: { base: 'contender', kind: 'footman', design: 5, build: { heightCm: 180, weightKg: 80, exercise: 0.8, skill: 0.55 } },
   epsilon: { base: 'contender', kind: 'conquistadorPlate', design: 7, build: { heightCm: 180, weightKg: 63, exercise: 0.8, skill: 0.45 } },
 };
@@ -1131,7 +1131,7 @@ export function orderMan(random = Math.random, rank = 'beta', style = 'warhammer
   const name = `${pickOne(ORDER_NAMES[0], random)} ${pickOne(ORDER_NAMES[1], random)}`;
   const outfit = { kind: spec.kind, design: spec.design, ...(spec.under ? { under: spec.under } : {}), ...(spec.horse ? { horse: spec.horse } : {}) };
   const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'tan'], random), facialHair: pickOne(['none', 'stubble', 'beard'], random) };
-  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], makes: { matchlock: 'plumbLine' }, ...(spec.arms ? { arms: spec.arms } : {}) };
+  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], makes: { matchlock: 'plumbLine' }, ...(spec.arms ? { arms: spec.arms } : {}), ...(spec.pistol ? { pistol: spec.pistol } : {}) };
   const built = builtLike(soldier, spec.build, random);
   return spec.mounted ? { ...built, mounted: true } : built;
 }
