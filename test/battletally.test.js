@@ -10,7 +10,7 @@ const say = (world, kind, fighter, extra = {}) => world.events.push({ time: worl
 
 test('a fresh battle: every man standing, nobody killed, wounded or gone', () => {
   const tally = battleTally(battle());
-  for (const corner of ['red', 'blue']) assert.deepEqual(tally[corner], { men: 5, killed: 0, wounded: 0, taken: 0, down: 0, broke: 0, crawled: 0, crawling: 0, fled: 0, rallied: 0, standing: 5 });
+  for (const corner of ['red', 'blue']) assert.deepEqual(tally[corner], { men: 5, killed: 0, wounded: 0, taken: 0, down: 0, broke: 0, crawled: 0, crawling: 0, fled: 0, rallied: 0, standing: 5, lost: 0 });
   assert.deepEqual(tallyRows(tally).map(([field]) => field), ['men', 'standing'], 'only the rows some side has any of');
 });
 
@@ -40,7 +40,7 @@ test('the dead, the knocked cold, the fled and the rallied are each counted once
   assert.equal(tally.red.standing, 1);
   assert.deepEqual([tally.blue.broke, tally.blue.crawled, tally.blue.fled, tally.blue.rallied, tally.blue.standing], [2, 1, 1, 2, 4]);
   assert.equal(tally.blue.killed + tally.blue.down, 0);
-  assert.deepEqual(tallyRows(tally).map(([field]) => field), ['men', 'killed', 'wounded', 'crawled', 'fled', 'rallied', 'standing']);
+  assert.deepEqual(tallyRows(tally).map(([field]) => field), ['men', 'lost', 'killed', 'wounded', 'crawled', 'fled', 'rallied', 'standing']);
 });
 
 test('taken: a man who gave himself up and was spared, still on the field; one refused quarter and cut down is killed', () => {

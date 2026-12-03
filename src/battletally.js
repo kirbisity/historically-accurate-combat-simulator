@@ -100,6 +100,8 @@ export function battleTally(world) {
       rallied: rallies.filter((id) => world.fighters[id].corner === corner).length,
       standing: count(stillStanding),
     };
+    // Lost: every man no longer standing in the fight (killed, wounded, taken, crawled off, fled), the brief's one figure.
+    tally[corner].lost = tally[corner].men - tally[corner].standing;
   }
   return tally;
 }
@@ -117,6 +119,7 @@ export function howBeaten(side) {
 /** The summary's rows, in order: [field, label], each shown only when some side has any (men always); tallyRows gives the label in the language in force (tally.<field>). */
 export const TALLY_ROWS = [
   ['men', 'Men'],
+  ['lost', 'Lost'],
   ['killed', 'Killed'],
   ['wounded', 'Wounded'],
   ['taken', 'Taken'],

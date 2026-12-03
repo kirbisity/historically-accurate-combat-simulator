@@ -114,6 +114,7 @@ export const UI_FIGHT = {
   'fight.brief.killed': { en: 'killed', zh: '阵亡' },
   'fight.brief.wounded': { en: 'wounded', zh: '负伤' },
   'fight.brief.taken': { en: 'taken', zh: '被俘' },
+  'fight.brief.lost': { en: 'lost', zh: '折损' },
   'fight.brief.fled': { en: 'fled', zh: '逃散' },
   'fight.brief.unbroken': { en: 'unbroken', zh: '阵脚未乱' },
   'fight.drawnField': { en: 'A drawn field', zh: '两军不分胜负' },

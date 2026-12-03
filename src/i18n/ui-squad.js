@@ -234,6 +234,7 @@ export const UI_SQUAD = {
 
   // ---- A battle's tally (battletally.js), shown at its end.
   'tally.men': { en: 'Men', zh: '兵力' },
+  'tally.lost': { en: 'Lost', zh: '折损' },
   'tally.killed': { en: 'Killed', zh: '阵亡' },
   'tally.wounded': { en: 'Wounded', zh: '负伤' },
   'tally.taken': { en: 'Taken', zh: '被俘' },

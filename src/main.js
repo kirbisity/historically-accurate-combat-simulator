@@ -1650,12 +1650,13 @@ function showSummary(world, verdict) {
   if (winner) $('#banner-text').replaceChildren(summaryEl('span', `summary-winner ${hue(winner)}`, names[winner]), t('fight.holdField'));
   else $('#banner-text').replaceChildren(t('fight.drawnField'));
   const won = (corner) => (corner === winner ? ' won' : '');
-  // The brief: a line a side, what it lost (a nought left out; nothing lost, "unbroken").
+  // The brief: a line a side, one figure: the men lost (all no longer standing; nothing lost, "unbroken"). How they were
+  // lost (killed, wounded, taken, fled) is the drill-down's, the full tally below.
   const brief = summaryEl('div', 'summary-brief', ['red', 'blue'].map((corner) => {
-    const lost = [['killed', t('fight.brief.killed')], ['wounded', t('fight.brief.wounded')], ['taken', t('fight.brief.taken')], ['fled', t('fight.brief.fled')]].filter(([field]) => tally[corner][field] > 0);
+    const lost = tally[corner].lost;
     return summaryEl('div', 'brief-side', [
       summaryEl('span', `brief-name ${hue(corner)}${won(corner)}`, names[corner]),
-      summaryEl('span', 'brief-figures', lost.length ? lost.map(([field, label]) => `${tally[corner][field]} ${label}`).join(SEP) : t('fight.brief.unbroken')),
+      summaryEl('span', 'brief-figures', lost > 0 ? `${lost} ${t('fight.brief.lost')}` : t('fight.brief.unbroken')),
     ]);
   }));
   // The tally: each side's figures either side of the labels down the middle, the winner's column the brighter, a nought faint.
