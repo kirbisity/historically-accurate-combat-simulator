@@ -579,7 +579,7 @@ export const NAMES_KIT = {
   'Kirbisity proof harness, blued black': '柯比西蒂防弹板甲，烤蓝黑', 'Kirbisity proof harness, gilt arabesque': '柯比西蒂防弹板甲，鎏金蔓草纹', 'Kirbisity brigandine, burgundy': '柯比西蒂布面甲，酒红', 'Kirbisity pikeman, burgundy': '柯比西蒂长枪手，酒红',
   'Kirbisity light horse, mail, brigandine and breast': '柯比西蒂轻骑，锁子甲、布面甲与胸甲', 'Kirbisity lay brother, small breast and morion': '柯比西蒂杂役兄弟，小胸甲与高冠盔',
   'Kirbisity lord\'s harness, black and gold': '柯比西蒂领主甲，黑与金', 'Kirbisity lord\'s harness — black and gold, proof': '柯比西蒂领主甲——黑金防弹',
-  'Spear-gun': '矛铳', 'Spear-gun point': '矛铳刺',
+  'Spear-gun': '矛铳', 'Spear-gun point': '矛铳刺', 'Wheellock pistol': '簧轮手铳',
   'Crossbow': '十字弩',
   'Crossbow (nu)': '弩',
   'AR-15': 'AR-15步枪',

@@ -456,6 +456,27 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       group.add(muzzle);
       break;
     }
+    case 'wheellockPistol': {
+      // The wheellock pistol (+z up, y toward the muzzle): a long round iron barrel on a walnut stock that drops to a ball
+      // pommel behind the hand, the lock plate with its wheel by the hand.
+      const iron = steelMaterial(envMap, { vertexColors: false, color: 0x3a3c40, roughness: 0.45 });
+      const barrel = cylinder(0.009, 0.011, 0.02, spec.length, iron, 8);
+      barrel.position.z = 0.03;
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.026, spec.length * 0.55, 0.03), wood);
+      stock.position.set(0, spec.length * 0.2, 0.018);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.024, spec.handle + 0.04, 0.032), wood);
+      grip.position.set(0, -spec.handle / 2 + 0.02, -0.004);
+      grip.rotation.x = 0.35;
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), wood);
+      pommel.position.set(0, -spec.handle - 0.01, -0.025);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.03), iron);
+      plate.position.set(0.016, 0.03, 0.022);
+      const wheel = cylinder(0.014, 0.014, -0.003, 0.003, brass, 12);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(0.021, 0.03, 0.022);
+      group.add(barrel, stock, grip, pommel, plate, wheel);
+      break;
+    }
     case 'adams': {
       // The Adams revolver of 1851 (+z is up, y toward the muzzle): an
       // octagonal barrel forged with a solid frame and its top strap; the

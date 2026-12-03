@@ -4439,6 +4439,9 @@ export function gearTraits(inputs) {
     saddle: weapons.third,
     // A hand grenade carried with this kit (weapons.js THROWABLES: 'frag', 'flashbang'), thrown once (physics/throwable.js); a man's own (`inputs.throwable`, null for none) before the kit's.
     throwable: inputs.throwable !== undefined ? inputs.throwable : spec.throwable ?? null,
+    // A pistol carried at the belt (a weapon with `belt`: weapons.js wheellockPistol), drawn and fired once at a heavily armoured man
+    // before the blow, then let fall (physics/beltpistol.js); a man's own (`inputs.pistol`, null for none) before the kit's.
+    pistol: inputs.pistol !== undefined ? inputs.pistol : spec.pistol ?? null,
     // Weapons built into the forearms, by side (`mounted`: { r, l }, weapon kinds): one in use at a time, the other drawn on its arm.
     mounted: spec.mounted ?? null,
     // Never takes up a weapon off the floor (a beast).

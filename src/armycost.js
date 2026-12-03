@@ -90,10 +90,12 @@ export const ERA_PRICES = {
   // skill, 0.35), the man-at-arms 12 d (0.75), so `doubling` 0.4. A haubergeon of mail about £1 (~0.9 oz a kilo), a
   // complete Milanese harness about £8 (Blair, *European Armour*, 1958; at METAL_GRADE's hardened steel, 2.9 oz a kilo); a
   // padded jack ~5 s; a bow and a sheaf of arrows ~3 s, a sword ~3 s, a spear or bill ~1 s, a steel crossbow ~10 s, an early
-  // handgun ~7 s; a courser ~£5 (Davis 1989).
+  // handgun ~7 s; a courser ~£5 (Davis 1989). A wheellock pistol (from the 1520s) dearer than a matchlock arquebus for its
+  // clockwork lock (~1.5 times: an estimate; the lock alone was a locksmith's work of days, Blackmore, *Guns and Rifles of the
+  // World*, 1965, as quoted secondhand).
   medieval: {
     grain: 0.003, ration: 3, wage: 0.17, doubling: 0.4, clothes: 0.7, cloth: 0.4, metal: 0.9,
-    weapons: { haft: 0.3, blade: 1, bow: 1, crossbow: 3, gun: 2.5, shield: 0.4 }, horse: 35,
+    weapons: { haft: 0.3, blade: 1, bow: 1, crossbow: 3, gun: 2.5, pistol: 4, shield: 0.4 }, horse: 35,
   },
   // Ming China, Sengoku Japan and the Later Jin, c. 1590. The tael ~37 g (1.2 oz). In grain an ounce bought a little more here
   // than in Western Europe c. 1415 (buyingPower: some 1.15 times, as rice against wheat below), and about as much as in
@@ -206,7 +208,10 @@ function weaponsPrice(inputs, prices) {
   const { spec } = outfitOf(inputs);
   const arms = [style.weapon, style.offWeapon, spec.sidearm].map(weaponKind).filter(Boolean);
   const shield = style.shield ? prices.weapons.shield : 0;
-  return arms.reduce((sum, kind) => sum + prices.weapons[kind], 0) + shield;
+  // A pistol at the belt (outfits.js gearTraits `pistol`: his own or his kit's), at its period's price (`pistol`; else a gun's).
+  const belt = inputs.pistol !== undefined ? inputs.pistol : spec.pistol;
+  const pistol = WEAPONS[belt]?.belt ? prices.weapons.pistol ?? prices.weapons.gun : 0;
+  return arms.reduce((sum, kind) => sum + prices.weapons[kind], 0) + shield + pistol;
 }
 
 /** His horse and its armour, if he rides (a machine's mount is priced with the machine). */

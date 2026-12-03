@@ -22,6 +22,7 @@ import { aimTargets, CYLINDER_LOAD, drawBow, emptied, fire, flyArrows, loadStop,
 import { clinchGrip, countPin, drive, grappleEdge, grapplingOf, holdClinch, holdPin, neckLow, pinnedBy, pinPoints, shootable, shootStep, startPin } from './physics/grappling.js';
 import { flyNets } from './physics/net.js';
 import { carriedThrowable, flyThrown, stepThrow, throwPose } from './physics/throwable.js';
+import { carriedPistol, pistolPose, stepPistol } from './physics/beltpistol.js';
 import { createArtillery, stepArtillery } from './physics/artillery.js';
 import { climbLadder, createLadders, LADDERS, ladderPose, stepLadders } from './physics/ladders.js';
 import { brushKeepsOff, brushTouch, caughtBlade, holdBrushes, pinnedByBrush, tangled } from './physics/brush.js';
@@ -210,7 +211,7 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
     // The player's weapon art banked (weaponarts.js: charged at his blood's height, kept till he makes it).
     artCharged: undefined,
     // A hand grenade carried (physics/throwable.js: { kind, left }, from his kit) and the throw under way ({ kind, hand, t, mark, lit, released }).
-    throwable: undefined, throwing: undefined,
+    throwable: undefined, throwing: undefined, beltPistol: undefined, pistolling: undefined,
     // A gun's crew man (physics/artillery.js: the index of the gun he serves), and how much of him the enemy can get at where
     // he stands (physics/cover.js exposureOf: { at, value }).
     gunCrew: undefined, exposure: undefined,
@@ -290,6 +291,7 @@ export function createFighter(inputs, { id, corner, x, facing, random }) {
   for (const [a, b, key] of BRACES) addConstraint(fighter, a, b, WORLD[key]);
   armFighter(fighter, fighter.style, { random: random ?? Math.random });
   fighter.throwable = carriedThrowable(body.gear);
+  fighter.beltPistol = carriedPistol(body.gear);
   return fighter;
 }
 
@@ -2971,7 +2973,7 @@ export function throwPunch(world, fighter, type, zone = null, { heavy = false, a
   if (spec?.path === 'aim' && (fighter.holdFire || world.time < (world.openingHoldUntil ?? 0)) && !fighter.player) return false;
   // Flinching from a near miss (physics/suppression.js): no blow begun and no shot, until it passes (the man played: his own master).
   if (fighter.flinch > 0 && !fighter.player) return false;
-  if (!spec || spec.kind !== 'strike' || (!target && !at) || fighter.punch || fighter.committed > 0 || fighter.throwing || fighter.state !== 'up' || (fighter.crawling && !fromKnees) || fighter.netted || fighter.pain || (fighter.stamina < drain && !overdraws(fighter)) || (spec.bash && !fighter.shield)) return false;
+  if (!spec || spec.kind !== 'strike' || (!target && !at) || fighter.punch || fighter.committed > 0 || fighter.throwing || fighter.pistolling || fighter.state !== 'up' || (fighter.crawling && !fromKnees) || fighter.netted || fighter.pain || (fighter.stamina < drain && !overdraws(fighter)) || (spec.bash && !fighter.shield)) return false;
   // From the saddle only what is before him (WORLD.mount.arc: inRiderArc): nothing behind, nor square beside him.
   if (fighter.mount && !inRiderArc(fighter, at ?? point(target.x, P.pelvis), spec.limb?.[0])) return false;
   // A blade caught in a wolf-brush's branches strikes nothing until it is free (physics/brush.js).
@@ -3610,6 +3612,8 @@ function updateIntent(world, fighter, dt) {
   }
   // Throwing a grenade: the throwing arm's pin, wind and release (physics/throwable.js).
   if (fighter.throwing) throwPose(fighter, intent);
+  // A belt pistol drawn and pointed (physics/beltpistol.js).
+  if (fighter.pistolling) pistolPose(fighter, intent);
   if (fighter.finisher?.kneeling) finisherPose(fighter, intent);
   if (fighter.lowStrike?.stoop > 0) stoopPose(fighter, intent);
   if (fighter.kneel) kneelPose(fighter, intent);
@@ -6366,6 +6370,8 @@ function updateTimers(world, fighter, dt) {
   reload(world, fighter, dt);
   // A grenade on its way out of his hand (physics/throwable.js).
   if (fighter.throwing) stepThrow(world, fighter, dt);
+  // A belt pistol drawn (physics/beltpistol.js).
+  if (fighter.pistolling) stepPistol(world, fighter, dt);
   bleedOn(world, fighter, dt);
   drainInjury(fighter, dt);
   if (fighter.trauma && fighter.state !== 'out') sufferInjuries(world, fighter);
