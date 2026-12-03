@@ -290,9 +290,9 @@ export const WHEELLOCK_PISTOL = {
 // (an estimate: a pistol already spanned needs only drawing and pointing), `freeHaft` s more when the hand must first come off a
 // two-handed weapon's haft (and as long after, `regrip`, to take it again), fired at a man within `fireAt` m (between the bodies'
 // middles) and from no closer than `from`, looked for from `lookFrom` m; held up for at most `hold` s waiting for the shot, then
-// put back. `letFall` s after the shot it leaves the hand. Only at a man heavily armoured (heavyArmour): a plated kit whose
+// put back, and not drawn again for `rest` s (a man does not fumble it in and out of the belt). `letFall` s after the shot it leaves the hand. Only at a man heavily armoured (heavyArmour): a plated kit whose
 // bullet protection over the trunk is at least `trunk`.
-export const BELT_PISTOL = { draw: 0.7, freeHaft: 0.4, regrip: 0.3, fireAt: 3, from: 0.9, lookFrom: 4.5, hold: 1.2, letFall: 0.25, trunk: 0.5 };
+export const BELT_PISTOL = { draw: 0.7, freeHaft: 0.4, regrip: 0.3, fireAt: 3, from: 0.9, lookFrom: 4, hold: 2, rest: 4, letFall: 0.25, trunk: 0.5 };
 
 /**
  * The san yan chong (三眼銃, "three-eyed gun"): three short iron barrels in

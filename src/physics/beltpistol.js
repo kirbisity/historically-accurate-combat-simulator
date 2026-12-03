@@ -51,7 +51,7 @@ function apartOf(a, b) {
 
 /** Whether he would draw his pistol on `opponent` now (see the head of this file). */
 export function pistolChoice(world, fighter, opponent) {
-  if (!(fighter.beltPistol?.left > 0) || fighter.pistolling || !opponent || opponent.state !== 'up') return false;
+  if (!(fighter.beltPistol?.left > 0) || fighter.pistolling || !opponent || opponent.state !== 'up' || world.time < (fighter.beltPistol.restUntil ?? 0)) return false;
   if (fighter.state !== 'up' || fighter.mount || fighter.punch || fighter.clinch || fighter.crawling || fighter.netted || fighter.pain || fighter.throwing || fighter.pickup || fighter.reloading || fighter.finisher || fighter.panicked) return false;
   if (fighter.weapon?.held && fighter.weapon.spec.ranged) return false;
   if (!pistolHand(fighter) || !heavyArmour(opponent)) return false;
@@ -121,7 +121,10 @@ export function stepPistol(world, fighter, dt) {
       }
     }
     // Not come on (or gone down) in the time he holds it up: back in the belt, unfired.
-    if (pistolling.firedAt === null && (pistolling.t > pistolling.ready + BELT_PISTOL.hold || !target || target.state === 'out')) fighter.pistolling = null;
+    if (pistolling.firedAt === null && (pistolling.t > pistolling.ready + BELT_PISTOL.hold || !target || target.state === 'out')) {
+      fighter.pistolling = null;
+      fighter.beltPistol.restUntil = world.time + BELT_PISTOL.rest;
+    }
     return;
   }
   const since = pistolling.t - pistolling.firedAt;
