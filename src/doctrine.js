@@ -23,6 +23,8 @@
 // - deltaShot: the gunners go for an enemy stuck on the epsilons' or the betas' points, where the lane is clear of their own
 //   men (ai.js laneFouled: the friendly-fire rule); else as they would.
 // - beta, delta: as any drilled men.
+// - the riders (alpha, gamma, epsilon lancer) where there is no room to ride (a village green, a market square: the reserve
+//   drawn in from the ground's edge and the enemy within a run-up of it): they get down and stand behind the pikes.
 
 import { P } from './body.js';
 import { kitLevel } from './armycost.js';
@@ -56,6 +58,11 @@ export const DOCTRINE = {
       // when he rides at the reserve; never at a man with `packed` or more of his own on foot within `packWithin` m (a
       // packed body or a hedge is no place for a horse).
       knightShare: 0.5, packed: 4, packWithin: 3,
+      // No room to ride (the picture's `cramped`): the reserve, kept `edge` m inside the ground, had to be drawn in from where it
+      // belongs (the ground's edge behind it: a village green, a market square) and an enemy stands within `room` m of it, too
+      // close for a run-up. The riders waiting there (no charge on) get down and stand behind the pikes, as horsemen did
+      // on ground that would not take a charge (crampedMove); a rider unhorsed there has no reserve to go back to either.
+      edge: 2, room: 20, respot: 2,
     },
     gamma: {
       // The arc: to a point `wide` m out on the enemy's flank and `deep` m past his target, then in; given up for the strike
@@ -187,7 +194,7 @@ export function keepDoctrine(world) {
     const mid = middle(ours.filter((man) => !man.mount)) ?? middle(ours);
     const foe = middle(theirs);
     if (!mid || !foe) {
-      world.doctrine[corner] = { at: world.time, mid, foe, axis: [1, 0], reserve: mid, prizes: [], pinned: [], shot: [], gun: [], bow: [], horse: [], foot: [], hold: false };
+      world.doctrine[corner] = { at: world.time, mid, foe, axis: [1, 0], reserve: mid, cramped: known?.cramped ?? false, prizes: [], pinned: [], shot: [], gun: [], bow: [], horse: [], foot: [], hold: false };
       continue;
     }
     const length = docApart(mid, foe) || 1;
@@ -197,7 +204,14 @@ export function keepDoctrine(world) {
     let rear = 0;
     for (const man of ours) if (!man.mount) rear = Math.min(rear, (docAt(man)[0] - mid[0]) * axis[0] + (docAt(man)[1] - mid[1]) * axis[1]);
     const back = Math.max(spec.behind, -rear + 6);
-    const reserve = [mid[0] - axis[0] * back, mid[1] - axis[1] * back];
+    const wanted = [mid[0] - axis[0] * back, mid[1] - axis[1] * back];
+    const ground = world.arena && !world.arena.ring && world.arena.halfX ? world.arena : null;
+    const inside = (value, half) => (half ? Math.max(-(half - spec.edge), Math.min(half - spec.edge, value)) : value);
+    const reserve = ground ? [inside(wanted[0], ground.halfX), inside(wanted[1], ground.halfZ)] : wanted;
+    let cramped = known?.cramped ?? false;
+    if (!cramped && docApart(reserve, wanted) > 0.5) {
+      for (const man of theirs) if (docApart(docAt(man), reserve) < spec.room) cramped = true;
+    }
     const ourAt = ours.map(docAt);
     const engagedWith = (man, pods = null) => {
       const at = docAt(man);
@@ -235,7 +249,7 @@ export function keepDoctrine(world) {
     const shooters = ours.filter((man) => podOf(man) === 'deltaShot').map((man) => [man.id, (docAt(man)[0] - mid[0]) * axis[0] + (docAt(man)[1] - mid[1]) * axis[1]]).sort((a, b) => b[1] - a[1]);
     const ranks = Math.max(1, Math.min(DOCTRINE.pods.deltaShot.ranks, shooters.length));
     const shotRank = new Map(shooters.map(([id], index) => [id, Math.floor((index * ranks) / shooters.length)]));
-    world.doctrine[corner] = { at: world.time, mid, foe, axis, reserve, prizes, pinned, shot, gun, bow, horse, foot, gap, hold, shotRank, ranks };
+    world.doctrine[corner] = { at: world.time, mid, foe, axis, reserve, cramped, prizes, pinned, shot, gun, bow, horse, foot, gap, hold, shotRank, ranks };
   }
 }
 
@@ -468,16 +482,36 @@ export function doctrineFocus(world, fighter, chosen, { fouled = null } = {}) {
   return chosen;
 }
 
+/** Whether a rider of a pod is between charges: an alpha or a lancer not charging a man still up, a gamma with no prey. */
+function riderWaiting(world, fighter, pod, state) {
+  const target = state.target === null || state.target === undefined ? null : world.fighters[state.target];
+  if (pod === 'gamma') return !target || !docUp(target);
+  if (pod === 'alpha' || pod === 'epsilonHorse') return state.phase !== 'charge' || !target || !docUp(target);
+  return false;
+}
+
 /**
  * A rider's horse under his pod's doctrine (ai.js decide, before the wing or the riding AI): true when it has set his horse's
- * goal this think. `ride` is riding.js ride with its `gunfight` (handed in: the bundle is one scope, and no import cycle).
+ * goal this think. `ride` is riding.js ride with its `gunfight`, `dismount` physics/mounted.js dismount (handed in: the bundle is
+ * one scope, and no import cycle).
  */
-export function doctrineRide(world, fighter, opponent, style, dt, { ride, gunfight }) {
+export function doctrineRide(world, fighter, opponent, style, dt, { ride, gunfight, dismount = null }) {
   const pod = podNow(world, fighter);
   const picture = pod ? pictureOf(world, fighter) : null;
   if (!picture || !picture.mid || !fighter.mount) return false;
   const state = fighter.pod;
   if (!state) return false;
+  if (picture.cramped && riderWaiting(world, fighter, pod, state)) {
+    // No room to ride: reined in, and got down from as soon as the horse stands.
+    const horse = fighter.mount;
+    horse.goal = { heading: horse.yaw, speed: 0 };
+    horse.goalAt = world.time;
+    fighter.goTo = null;
+    fighter.move = 0;
+    fighter.strafe = 0;
+    if (dismount) dismount(world, fighter);
+    return true;
+  }
   if (pod === 'alpha') return alphaRide(world, fighter, opponent, style, dt, { ride, gunfight, picture, state });
   if (pod === 'gamma') return gammaRide(world, fighter, opponent, style, dt, { ride, gunfight, picture, state });
   if (pod === 'epsilonHorse') {
@@ -613,8 +647,13 @@ function gammaRide(world, fighter, opponent, style, dt, { ride, gunfight, pictur
  */
 const LINE_PODS = new Set(['beta', 'delta', 'deltaShot', 'epsilon']);
 
+// The riders' pods: on foot where there is no room to ride (the picture's `cramped`), they stand behind the pikes (crampedMove).
+const RIDER_PODS = new Set(['alpha', 'gamma', 'epsilonHorse']);
+
 export function doctrineMove(world, fighter, opponent) {
-  if (podNow(world, fighter) === 'epsilonHorse' && !fighter.mount && opponent) return unhorsedMove(world, fighter, opponent);
+  const pod = podNow(world, fighter);
+  if (RIDER_PODS.has(pod) && !fighter.mount && opponent && pictureOf(world, fighter)?.cramped) return crampedMove(world, fighter, opponent);
+  if (pod === 'epsilonHorse' && !fighter.mount && opponent) return unhorsedMove(world, fighter, opponent);
   const order = lineMove(world, fighter, opponent);
   if (order === 'obeyed' || podNow(world, fighter) !== 'deltaShot') return order;
   if (fighter.clinch || fighter.pin || fighter.pickup) return order;
@@ -690,6 +729,49 @@ function fileBehindPikes(world, fighter, opponent) {
   fighter.strafe = 0;
   fighter.running = false;
   return true;
+}
+
+/**
+ * A rider on foot with no room to ride (the picture's `cramped`): no reserve to go back to, and no man for the front of the
+ * line, he stands behind the nearest pikeman as the shot does (DOCTRINE.pods.deltaShot `behind`, `file`), his spot looked for
+ * again every `respot` s as the pikes move, fighting a man come to him.
+ */
+function crampedMove(world, fighter, opponent) {
+  const picture = pictureOf(world, fighter);
+  const state = (fighter.pod ??= { phase: 'free', since: world.time, target: null });
+  if (!picture?.axis || fighter.clinch || fighter.pin || fighter.pickup) return 'fight';
+  const spec = DOCTRINE.pods.deltaShot;
+  const me = docAt(fighter);
+  const reach = (fighter.weapon?.spec.length ?? 1) + (opponent.weapon?.held ? opponent.weapon.spec.length ?? 1 : 1);
+  if (opponent.state === 'up' && docApart(me, docAt(opponent)) < reach + DOCTRINE.line.engage) return 'fight';
+  if (!state.spot || state.phase !== 'afoot' || world.time - (state.spotAt ?? -Infinity) > DOCTRINE.pods.alpha.respot) {
+    let pike = null;
+    let least = Infinity;
+    for (const man of world.fighters) {
+      if (man.corner !== fighter.corner || man.mount || podOf(man) !== 'delta' || !docUp(man)) continue;
+      const apart = docApart(me, docAt(man));
+      if (apart < least) {
+        pike = man;
+        least = apart;
+      }
+    }
+    const at = pike ? docAt(pike) : picture.mid;
+    const left = [-picture.axis[1], picture.axis[0]];
+    const side = fighter.id % 2 ? 1 : -1;
+    state.spot = [at[0] - picture.axis[0] * spec.behind * 2 + left[0] * spec.file * side, at[1] - picture.axis[1] * spec.behind * 2 + left[1] * spec.file * side];
+    state.spotAt = world.time;
+    state.phase = 'afoot';
+  }
+  fighter.running = false;
+  fighter.strafe = 0;
+  if (docApart(me, state.spot) < DOCTRINE.line.arrive) {
+    fighter.goTo = null;
+    fighter.move = 0;
+    return 'obeyed';
+  }
+  fighter.goTo = [state.spot[0], 0, state.spot[1]];
+  fighter.move = 1;
+  return 'obeyed';
 }
 
 /** An epsilon lancer unhorsed: no man for the melee, he goes back behind the line to the reserve, fighting only a man on him. */
@@ -777,5 +859,6 @@ export function doctrineKeepsPlace(world, fighter) {
   const pod = podNow(world, fighter);
   if (!pod || !fighter.pod) return false;
   if (fighter.mount) return pod === 'alpha' || pod === 'gamma' || pod === 'epsilonHorse';
+  if (RIDER_PODS.has(pod) && fighter.pod.phase === 'afoot') return true;
   return (fighter.pod.phase === 'hold' || fighter.pod.phase === 'line') && LINE_PODS.has(pod) && !fighter.slot;
 }

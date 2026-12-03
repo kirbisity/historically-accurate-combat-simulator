@@ -249,3 +249,30 @@ test('delta shot volleys: fire held beyond the gun\'s effective range, then give
   world.time += front.weapon.spec.shot.reloadSeconds / 3;
   assert.equal(doctrineHoldsFire(world, front, foe), false, 'the next volley due');
 });
+
+test('no room to ride: on a ground too small for a reserve behind the line, the riders get down and stand behind the pikes; on open ground they stay mounted', () => {
+  const make = (halfX, halfZ) => {
+    const random = seededRandom(5);
+    const red = ['lancer', 'pike', 'pike', 'pike'].map((rank) => rankMan('optimal', rank, ARMIES.optimal.ranks[rank].styles[0], random));
+    const blue = [['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike']].map(([rank, style]) => rankMan('france1525', rank, style, random));
+    const world = createWorld([...red.map((inputs) => ({ inputs, corner: 'red' })), ...blue.map((inputs) => ({ inputs, corner: 'blue' }))], { seed: 5, arena: { halfX, halfZ } });
+    const [lancer, ...pikes] = side(world, 'red');
+    pikes.forEach((pike, index) => place(pike, -4, index * 1.2 - 1.2));
+    side(world, 'blue').forEach((foe, index) => place(foe, 6, index * 1.2 - 1.2, Math.PI));
+    place(lancer, -9, 0);
+    return { world, lancer, pikes };
+  };
+  const meadow = make(12, 8);
+  keepDoctrine(meadow.world);
+  assert.equal(meadow.world.doctrine.red.cramped, true, 'the reserve drawn in from the ground\'s edge, the enemy close: no room');
+  for (let time = 0; time < 6 && meadow.lancer.mount; time += 0.1) advance(meadow.world, 0.1, (current, dt) => thinkAll(current, dt));
+  assert.ok(!meadow.lancer.mount, 'he got down');
+  for (let time = 0; time < 4; time += 0.1) advance(meadow.world, 0.1, (current, dt) => thinkAll(current, dt));
+  const pikeX = Math.min(...meadow.pikes.map((pike) => at(pike)[0]));
+  assert.ok(at(meadow.lancer)[0] < pikeX, `behind the pikes (${at(meadow.lancer)[0].toFixed(1)} < ${pikeX.toFixed(1)})`);
+  const field = make(45, 30);
+  keepDoctrine(field.world);
+  assert.equal(field.world.doctrine.red.cramped, false, 'room behind the line on open ground');
+  for (let time = 0; time < 3; time += 0.1) advance(field.world, 0.1, (current, dt) => thinkAll(current, dt));
+  assert.ok(field.lancer.mount, 'still mounted');
+});
