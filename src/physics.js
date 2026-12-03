@@ -388,6 +388,9 @@ function shieldMakeFor(kind, inputs) {
 function weaponMakeFor(kind, inputs) {
   const makes = WEAPONS[kind]?.makes;
   if (!makes || !inputs) return null;
+  // (The man's own make first, `inputs.makes` by weapon: cast.js orderMan's Plumb Line arquebus.)
+  const mine = inputs.makes?.[kind];
+  if (mine && makes[mine]) return mine;
   // (A kit's own make first, as a shield's: shieldMakeFor; then his people's.)
   const kit = inputs.outfit?.kind;
   if (kit && makes[kit]) return kit;

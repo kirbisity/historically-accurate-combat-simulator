@@ -1128,7 +1128,7 @@ export function orderMan(random = Math.random, rank = 'beta', style = 'warhammer
   const name = `${pickOne(ORDER_NAMES[0], random)} ${pickOne(ORDER_NAMES[1], random)}`;
   const outfit = { kind: spec.kind, design: spec.design, ...(spec.under ? { under: spec.under } : {}), ...(spec.horse ? { horse: spec.horse } : {}) };
   const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'tan'], random), facialHair: pickOne(['none', 'stubble', 'beard'], random) };
-  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], ...(spec.arms ? { arms: spec.arms } : {}) };
+  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], makes: { matchlock: 'plumbLine' }, ...(spec.arms ? { arms: spec.arms } : {}) };
   const built = builtLike(soldier, spec.build, random);
   return spec.mounted ? { ...built, mounted: true } : built;
 }
