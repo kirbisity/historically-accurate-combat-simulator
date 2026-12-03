@@ -1380,7 +1380,7 @@ export const OUTFITS = {
       // faction's look: the user's concept art and calls of 2026-12-03, black and gold, everything cut close: `fit: 'tight'`).
       (() => {
         const design = footmanDesign('Kirbisity brigandine, black', 'brigandine', '#16161a', '#141416', {});
-        return { ...design, chosen: true, fit: 'tight', armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, bottom: { kind: 'tights', color: '#101012' }, head: { kind: 'morion', color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } };
+        return { ...design, chosen: true, fit: 'tight', armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, head: { kind: 'morion', color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } };
       })(),
     ],
   },
@@ -3005,16 +3005,16 @@ export const OUTFITS = {
       //   black doublet, skin-tight black leather leggings and ankle boots, the etched morion and its black plume.
       (() => {
         const design = conquistadorDesign('Kirbisity pikeman, black', '#16161a', '#101012', 'morion', '#16161a');
-        return { ...design, chosen: true, fit: 'tight', bottom: { kind: 'tights', color: '#101012' }, armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, head: { ...design.head, color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } };
+        return { ...design, chosen: true, fit: 'tight', bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, head: { ...design.head, color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } };
       })(),
       // - The light horseman (gamma; `orderLight`): mail coif, sleeves and chausses; the black studded brigandine over it, its
       //   rivets gilt; the small proof breastplate over that; laminated spaulders, plate knees and greaves over skin-tight
       //   black leather leggings and ankle boots; the sallet and bevor.
-      { label: 'Kirbisity light horse, mail, brigandine and breast', chosen: true, fit: 'tight', top: { kind: 'longsleeve', color: '#16161a' }, bottom: { kind: 'tights', color: '#101012' }, armor: { kind: 'orderLight', color: '#454a53', mail: '#8d9097', cloth: '#16161a', cloth2: '#16161a', steel: '#454a53', leather: '#141416', gold: '#d4a640' }, head: { kind: 'kettleHat', design: 'c', color: '#3a3f48', brim: 1.8, coif: true }, feet: { kind: 'compactBoot', color: '#101012' } },
+      { label: 'Kirbisity light horse, mail, brigandine and breast', chosen: true, fit: 'tight', top: { kind: 'longsleeve', color: '#16161a' }, bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, armor: { kind: 'orderLight', color: '#454a53', mail: '#8d9097', cloth: '#16161a', cloth2: '#16161a', steel: '#454a53', leather: '#141416', gold: '#d4a640' }, head: { kind: 'kettleHat', design: 'c', color: '#3a3f48', brim: 1.8, coif: true }, feet: { kind: 'compactBoot', color: '#101012' } },
       // - The lay brother (epsilon; `orderVest`): the small etched breastplate on black leather straps over a fitted black
       //   wool doublet and the close linen shirt (off-white, as the art has it), skin-tight black leather leggings and ankle
       //   boots, the polished morion with a black plume.
-      { label: 'Kirbisity lay brother, small breast and morion', chosen: true, fit: 'tight', top: { kind: 'longsleeve', color: '#e6dfcf' }, bottom: { kind: 'tights', color: '#101012' }, armor: { kind: 'orderVest', color: '#454a53', cloth: '#16161a', cloth2: '#16161a', leather: '#141416', gold: '#d4a640' }, head: { kind: 'morion', color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } },
+      { label: 'Kirbisity lay brother, small breast and morion', chosen: true, fit: 'tight', top: { kind: 'longsleeve', color: '#e6dfcf' }, bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, armor: { kind: 'orderVest', color: '#454a53', cloth: '#16161a', cloth2: '#16161a', leather: '#141416', gold: '#d4a640' }, head: { kind: 'morion', color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } },
     ],
   },
   // A conquistador in escaupil: the quilted cotton armour taken from the

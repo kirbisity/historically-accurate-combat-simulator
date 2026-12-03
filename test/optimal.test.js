@@ -131,3 +131,20 @@ test('the light horseman rides with the lance and fights on foot with sword and 
   const vest = outfitOf(orderMan(seededRandom(1), 'epsilon', 'spearGun'));
   assert.equal(vest.look.armor.kind, 'orderVest');
 });
+
+test('Kirbisity is cut close: every rank hangs no cloth loose (no swing or wind), black cloth over leather leggings; a landsknecht still sways', async () => {
+  const { buildBody } = await import('../src/body.js');
+  const { buildLoftBody } = await import('../src/loftbody.js');
+  const { ORDER_RANKS } = await import('../src/cast.js');
+  const loose = (mesh) => (mesh.sway ? Array.from(mesh.sway).filter((value) => value > 0.01).length : 0);
+  for (const rank of Object.keys(ORDER_RANKS)) {
+    const man = orderMan(seededRandom(3), rank);
+    const { look } = outfitOf(man);
+    assert.equal(look.fit, 'tight', rank);
+    assert.equal(loose(buildLoftBody(buildBody(man))), 0, rank);
+    if (look.bottom) assert.equal(look.bottom.kind, 'tights', rank);
+    if (look.armor?.cloth) assert.ok(parseInt(look.armor.cloth.slice(1), 16) < 0x202020, `${rank}: black cloth`);
+  }
+  const landsknecht = normaliseInputs({ ...structuredClone(PRESETS.contender), outfit: { kind: 'landsknecht', design: 0 } });
+  assert.ok(loose(buildLoftBody(buildBody(landsknecht))) > 0);
+});
