@@ -306,6 +306,8 @@ function addParticleMass(fighter, index, kg) {
  * hands empty.
  */
 function armFighter(fighter, styleKey, { random = Math.random, shield = true, make = undefined } = {}) {
+  // His people's own spear for the spear (a style's `own`, moves.js), unless he took this one up as it was made (`make`).
+  if (make === undefined) styleKey = ownStyle(styleKey, fighter.body.inputs);
   // Mixed: one of its styles now, switching as he goes.
   if (STYLES[styleKey]?.mix) {
     fighter.mixed = styleKey;
@@ -363,6 +365,15 @@ function armFighter(fighter, styleKey, { random = Math.random, shield = true, ma
 function gripSpec(kind, grip, make = null) {
   const spec = madeSpec(kind, make);
   return grip && grip !== spec.hands ? { ...spec, hands: grip } : spec;
+}
+
+/** The style a man fights a style with: his kit's own (a style's `own`: by his kit, else his faction), else that style. */
+export function ownStyle(key, inputs) {
+  const own = STYLES[key]?.own;
+  if (!own || !inputs) return key;
+  const kit = inputs.outfit?.kind;
+  const pick = (kit && own[kit]) ?? own[factionOf(inputs)];
+  return pick && STYLES[pick] ? pick : key;
 }
 
 /** Whose make of a weapon a man carries: his people's (his kit's faction, a key of the weapon's `makes`), or null for the weapon as listed. */
@@ -806,7 +817,7 @@ export function drawForFinisher(world, fighter, kind) {
   unloadBlade(fighter, fighter.offWeapon);
   fighter.weapon = null;
   fighter.offWeapon = null;
-  armFighter(fighter, styleForWeapon(kind), { random: world.random, shield: false });
+  armFighter(fighter, styleForWeapon(kind), { random: world.random, shield: false, make: null });
   if (fighter.weapon?.held) return keep;
   restoreAfterFinisher(fighter, keep);
   return null;
@@ -2310,7 +2321,7 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   const gunFight = sides.some((side) => missileTroop(STYLES[side.inputs.style]));
   // A fight starts out of reach: a pair at least just beyond the longer weapon's reach (a lance's point does not start in a man's chest).
   const longest = Math.max(0, ...sides.map((side) => {
-    const spec = WEAPONS[STYLES[side.inputs.style]?.weapon];
+    const spec = WEAPONS[STYLES[ownStyle(side.inputs.style, side.inputs)]?.weapon];
     return spec && !spec.ranged ? spec.length + spec.handle * 0.5 : 0;
   }));
   // Mounted (`inputs.mounted`, for a man who rides, or bolted to his mount: horses.js isMounted), they start far enough apart to charge.

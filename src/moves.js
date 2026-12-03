@@ -2283,6 +2283,13 @@ STYLES.dogTurret = {
 
 // The spear's ways with a people's own spear: the ashigaru's yari, the rebel's pitchfork.
 STYLES.yari = { ...STYLES.spear, label: 'Yari', weapon: 'yari' };
+// The spears of a people whose spear was not the war spear's length (weapons.js `qiang`, `qiLongSpear`, `nagaeYari`): the
+// spear's ways with the Chinese qiang; the pike's (held a third of the way up, kept at its full length) with the long
+// spear of Qi Jiguang's squads and the ashigaru's long pole. Taken up for the spear or the yari by the man's kit (a style's
+// `own`: physics.js ownStyle), whoever made him.
+STYLES.qiang = { ...STYLES.spear, label: 'Qiang', weapon: 'qiang', hidden: true, custom: true };
+STYLES.qiLongSpear = { ...STYLES.pike, label: 'Long spear', weapon: 'qiLongSpear', hidden: true, custom: true };
+STYLES.nagaeYari = { ...STYLES.pike, label: 'Nagae-yari', weapon: 'nagaeYari', hidden: true, custom: true };
 // The musketeer of the 18th c.: the matchlock man's ways with the flintlock, a little quicker to the next shot (its cartridge).
 // Its bayonet fixed, a man on him is met with the point, the musket kept (`emptyStyle`: ai.js, as the three-eyed gun is
 // kept to club with): the drill books' bayonet exercise (the British 1805 and the French), the spear's thrusts and jabs with
@@ -2419,9 +2426,9 @@ STYLES.mingLance = { ...STYLES.bayaraLance, label: 'Ming cavalry spear', ratedAs
 // The Han armoured horseman with his long spear (矛, mao; the ji, 戟, the same length with a side blade, fought the same way
 // from the saddle): Wei Qing's and Huo Qubing's heavy horse rode into the Xiongnu with it. Held in both hands and driven home
 // at the gallop with the horse's weight behind it, as the cataphract's kontos was, no stirrups needed for that; kept at the
-// point after; on foot, the war spear's thrusts. The shaft and head the horseman's qiang's (WEAPONS.manchuLance: ~2.9 m);
+// point after; on foot, the war spear's thrusts. Its own mao (WEAPONS.hanMao: ~2.9 m, shorter than the later qiang);
 // losing it, the sword at his side (his kit's sidearm).
-STYLES.hanLance = { ...STYLES.mingLance, label: 'Han cavalry spear' };
+STYLES.hanLance = { ...STYLES.mingLance, label: 'Han cavalry spear', weapon: 'hanMao' };
 // The Han dao-and-shield man (刀盾手): the ring-pommel dao (WEAPONS.huandao) and the tall lacquered shield (SHIELDS.hanShield)
 // held square before him: cut over its rim and behind it, the shield taking what comes. The late Roman's sword-and-oval
 // shield guard (the shield held a little lower and further out than a small round one: it covers shoulder to knee).
@@ -2468,6 +2475,11 @@ STYLES.kontos = { ...STYLES.lance, label: 'Kontos', weapon: 'kontos', hidden: tr
 /** Styles a player can pick (a fallback such as the drawn gladius is not one). */
 export const STYLE_KEYS = Object.keys(STYLES).filter((key) => !STYLES[key].hidden);
 // The styles the custom builder offers: the pickers' and those kept out of them but built to order (`custom`: the flamethrower).
+// Whose spear is whose (set last, so no style made from the spear's above takes it: `own`: his kit's key, else his faction's, to the style he fights with instead): the Ming garrison
+// and brigandine men and the banners' foot and guard the qiang, Qi's southern infantry their long spear, the ashigaru
+// their long pole (the samurai keeps his own yari). The VOC pikeman has the pike (cast.js europeanSoldier).
+STYLES.spear.own = { mingGarrison: 'qiang', mingBrigandine: 'qiang', mingEliteInfantry: 'qiLongSpear', bannerArmour: 'qiang', bayara: 'qiang', ashigaru: 'nagaeYari' };
+STYLES.yari.own = { ashigaru: 'nagaeYari' };
 export const CUSTOM_STYLE_KEYS = Object.keys(STYLES).filter((key) => !STYLES[key].hidden || STYLES[key].custom);
 
 /**

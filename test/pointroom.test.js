@@ -44,7 +44,7 @@ test('a spear choked up on a man inside its head: the hands slid up the shaft, a
   for (let step = 0; step < 30; step += 1) advance(game.world, 1 / 60, (current, dt) => thinkAll(current, dt, new Set([game.man.id])));
   assert.equal(game.spearman.weapon.chokeLead !== undefined, true, 'choked up');
   assert.ok(game.spearman.weapon.spec.length < full - 0.3, `the grip slid up: ${game.spearman.weapon.spec.length.toFixed(2)} m ahead of the hand, of ${full}`);
-  placeFighter(game.man, 3);
+  placeFighter(game.man, 4);
   for (let step = 0; step < 90; step += 1) advance(game.world, 1 / 60, (current, dt) => thinkAll(current, dt, new Set([game.man.id])));
   assert.equal(game.spearman.weapon.chokeLead, undefined, 'let out again');
   assert.equal(game.spearman.weapon.spec.length, full, 'the weapon as listed');

@@ -1051,12 +1051,32 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       group.add(collar, tsuba, ishizuki);
       break;
     }
-    case 'longSpear': {
+    case 'longSpear':
+    case 'qiang':
+    case 'qiLongSpear': {
+      // (The Chinese spears with the red horsehair tassel at the socket's foot, 红缨.)
       const headStart = spec.length - 0.28;
       group.add(cylinder(0.015, 0.017, -spec.handle, headStart + 0.02, wood, 8));
       group.add(bladeMesh(bladeGeometry(headStart, 0.28, 0.055, 0.012, 0.18), polished));
       const socket = cylinder(0.013, 0.018, headStart - 0.07, headStart + 0.01, steel, 8);
       group.add(socket);
+      if (kind !== 'longSpear') {
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.13, 10, 1, true), surface(0xb3161b, { roughness: 0.95 }));
+        tassel.material.side = THREE.DoubleSide;
+        tassel.position.y = headStart - 0.12;
+        group.add(tassel);
+      }
+      break;
+    }
+    case 'nagaeYari': {
+      // The ashigaru's issue pole: a long lacquered shaft, a bound collar and a small straight head (no cross blade).
+      const lacquer = surface(0x2a1612, { roughness: 0.45 });
+      const headStart = spec.strikeFrom;
+      group.add(cylinder(0.014, 0.018, -spec.handle, headStart - 0.05, lacquer, 8));
+      group.add(cylinder(0.019, 0.019, headStart - 0.09, headStart - 0.03, surface(0x8a6a2a, { roughness: 0.6 }), 8));
+      group.add(cylinder(0.012, 0.017, headStart - 0.05, headStart + 0.02, steel, 8));
+      group.add(bladeMesh(bladeGeometry(headStart, spec.length - headStart, 0.03, 0.011, 0.12), polished));
+      group.add(cylinder(0.018, 0.016, -spec.handle - 0.04, -spec.handle + 0.02, steel, 8));
       break;
     }
     case 'pike': {
@@ -1147,7 +1167,8 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       }
       break;
     }
-    case 'manchuLance': {
+    case 'manchuLance':
+    case 'hanMao': {
       // The banners' heavy spear: a pale shaft of white-wax wood, thicker than a foot spear's, an iron butt cap; a long
       // socket and a long narrow head (`spec.head` of iron in all, from `strikeFrom` to the tip), ridged and four-sided to
       // its point; a ring of red horsehair (the tassel, 红缨) hung at the socket's foot, a gilt collar above it.

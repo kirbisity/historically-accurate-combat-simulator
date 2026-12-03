@@ -402,7 +402,8 @@ export function europeanSoldier(random = Math.random, type = 'rodelero') {
     hidalgo: ['conquistadorPlate', 'espada', [0, 1, 2, 4], 'spanish'],
     rodelero: ['conquistadorQuilted', 'espadaRodela', [0, 1, 2, 4], 'spanish'],
     arquebusier: ['conquistadorQuilted', 'matchlock', [0, 1, 2, 4], 'spanish'],
-    pikeman: ['conquistadorPlate', 'spear', [3], 'dutch'],
+    // (The VOC pikeman's pike, ~5 m: the Dutch drill books', de Gheyn's Wapenhandelinghe, 1607; not the war spear.)
+    pikeman: ['conquistadorPlate', 'pike', [3], 'dutch'],
     halberdier: ['conquistadorPlate', 'halberd', [3], 'dutch'],
     musketeer: ['conquistadorQuilted', 'matchlock', [3], 'dutch'],
     officer: ['conquistadorPlate', 'espada', [3], 'dutch'],

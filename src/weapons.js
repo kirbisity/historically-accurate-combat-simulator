@@ -548,17 +548,56 @@ export const WEAPONS = {
     // Its oak haft, oval ~3.5 × 2.8 cm (a round one of ~3.2 cm), not the blade's `radius`: what snaps, physics/wear.js.
     build: { shaftRadius: 0.016 },
   },
-  // The war spear: a stout ash shaft and a long socketed iron head, ~2.3 kg;
-  // its weight behind a narrow point drives the thrust deep.
+  // The war spear: a stout ash shaft and a long socketed iron head, ~2.6 m overall and ~2.5 kg (was 2.25 m: shorter than
+  // any people's war spear); its weight behind a narrow point drives the thrust deep. The European infantry spear of the
+  // 12th-16th c. ran ~2.4-3 m (the Royal Armouries' and the Met's war spears and boar spears, Oakeshott's *European
+  // Weapons and Armour*), the Ottoman azap's the same kind of foot spear (no regulation length survives: taken as the
+  // European's). Other peoples' spears are their own keys below (`qiang`, `qiLongSpear`, `nagaeYari`), each taken up by
+  // a style's `own` (moves.js) by the man's kit.
   // (`pointWidth` 0.04: a leaf-shaped head ~4 cm across; PUNCTURE.)
   longSpear: {
-    pointFrom: 0, label: 'Spear', hands: 'two', length: 1.75, strikeFrom: 1.45, handle: 0.5, spacing: 0.45, leadAhead: true, mass: 2.3, balance: 0.6, radius: 0.018, pointWidth: 0.04,
+    pointFrom: 0, label: 'Spear', hands: 'two', length: 2.0, strikeFrom: 1.7, handle: 0.6, spacing: 0.45, leadAhead: true, mass: 2.5, balance: 0.65, radius: 0.018, pointWidth: 0.04,
     harm: { thrust: { pierce: 1.5, blunt: 0.3, cut: 0.15 }, swing: { blunt: 0.65, cut: 0.2 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 13, zeta: 0.85 }, threat: 3.8, art: 'artSpear', grip: 0.5,
 
     // Set for horse (physics/setpoint.js): the two-handed war spear's butt grounded against a charge, the drill of every spear
     // infantry that stood to horse (the Ming spear squads of the Jixiao xinshu, the Flemish goedendag-and-spear men at Courtrai,
     // the Scots schiltrons, the Manchu foot).
+    setsForHorse: true,
+  },
+  // The Chinese foot spear (槍, qiang) of the Ming garrisons and the Qing banner foot: a shaft of white-wax wood about one
+  // zhang (~3.2 m at the Ming chi of ~0.32 m) and a small socketed head (~0.3 m), ~2.7 kg. The Wubei zhi (1621) and the
+  // drill books give the infantry qiang from about a zhang to the long spear's 1 zhang 5 chi (below); a zhang is the
+  // common figure for the line spear outside Qi's squads (sources vary: 3-4 m). Held further back on the shaft than the
+  // war spear (`handle`), its springy shaft (MATERIALS.waxwood) taking up a blow.
+  qiang: {
+    pointFrom: 0, label: 'Qiang', hands: 'two', length: 2.4, strikeFrom: 2.1, handle: 0.8, spacing: 0.5, leadAhead: true, mass: 2.7, balance: 0.75, radius: 0.017, pointWidth: 0.035,
+    harm: { thrust: { pierce: 1.5, blunt: 0.3, cut: 0.15 }, swing: { blunt: 0.65, cut: 0.2 } },
+    contactSeconds: 0.005, rotation: 0.48, wrist: { omega: 11.5, zeta: 0.86 }, threat: 3.9, art: 'artSpear', grip: 0.5,
+    build: { shaft: 'waxwood' },
+    setsForHorse: true,
+  },
+  // The long spear (長鎗) of Qi Jiguang's mandarin-duck squad: the Jixiao xinshu (1560, 1584) gives it 1 zhang 5 chi
+  // (~4.8 m) of tapering shaft with a light head (the manual: no heavier than 4 liang, ~150 g), the squad's two spears
+  // thrusting past the shields and the wolf-brushes, the brushes' own length (WEAPONS.langxian). ~3 kg: a long, thin,
+  // tapering pole, held a third of the way up as the pike is (`handle`), not choked (AI.chokeUp longest).
+  qiLongSpear: {
+    art: 'artSpear',
+    pointFrom: 0, label: 'Long spear', hands: 'two', length: 3.3, strikeFrom: 3.0, handle: 1.5, spacing: 0.6, leadAhead: true, mass: 3.0, balance: 0.6, radius: 0.016, pointWidth: 0.025,
+    harm: { thrust: { pierce: 1.5, blunt: 0.25, cut: 0.12 }, swing: { blunt: 0.55, cut: 0.12 } },
+    contactSeconds: 0.005, rotation: 0.42, wrist: { omega: 8.5, zeta: 0.9 }, threat: 4, grip: 0.45,
+    build: { shaft: 'waxwood' },
+    setsForHorse: true,
+  },
+  // The ashigaru's long-shafted yari (長柄槍, nagae-yari): the daimyō's issue pole of 2.5-3.5 ken (~4.5-6.4 m; Oda
+  // Nobunaga's 3.5 ken, Takeda's and most others' 3 ken, the Zōhyō monogatari's, 1680s, 2.5-3), a laminated bamboo-and-wood
+  // shaft (uchi-e) and a small head. 3 ken taken: ~5.4 m, ~3.6 kg. Levelled and beaten down in ranks, the pike's way;
+  // knelt with butts grounded against horse (yari fusuma).
+  nagaeYari: {
+    art: 'artSpear',
+    pointFrom: 0, label: 'Nagae-yari', hands: 'two', length: 3.7, strikeFrom: 3.42, handle: 1.7, spacing: 0.6, leadAhead: true, mass: 3.6, balance: 0.75, radius: 0.017, pointWidth: 0.022,
+    harm: { thrust: { pierce: 1.5, blunt: 0.25, cut: 0.15 }, swing: { blunt: 0.65, cut: 0.15 } },
+    contactSeconds: 0.005, rotation: 0.4, wrist: { omega: 7.5, zeta: 0.9 }, threat: 4, grip: 0.45,
     setsForHorse: true,
   },
   // The war lance taken up on foot: an ash shaft of ~3.3 m, swelling at the
@@ -614,7 +653,10 @@ export const WEAPONS = {
   // ~530 J there: a gallop's couched point, 500-2,000 J, not a trot's or anything on foot).
   // (`pointWidth` 0.03: a narrow leaf head ~3 cm; PUNCTURE.)
   manchuLance: {
-    pointFrom: 0, label: 'Heavy spear', hands: 'two', length: 2.05, strikeFrom: 1.6, handle: 0.85, spacing: 0.45, mass: 3.4, balance: 0.5, radius: 0.021, pointWidth: 0.03,
+    // ~3.6 m overall (was 2.9): the Huangchao liqi tushi (皇朝禮器圖式, 1759) gives the banner cavalry's spears about 1
+    // zhang 1-2 chi overall (~3.5-3.8 m at the Qing chi of ~0.32 m); Song and Ming horsemen's qiang of the Wujing zongyao
+    // and the Wubei zhi the same order. ~3.8 kg.
+    pointFrom: 0, label: 'Heavy spear', hands: 'two', length: 2.65, strikeFrom: 2.2, handle: 0.95, spacing: 0.45, mass: 3.8, balance: 0.6, radius: 0.021, pointWidth: 0.03,
     harm: { thrust: { pierce: 1.6, blunt: 0.3, cut: 0.15 }, swing: { blunt: 0.75, cut: 0.25 } },
     contactSeconds: 0.005, rotation: 0.45, wrist: { omega: 10, zeta: 0.88 }, threat: 4, art: 'artSpear', grip: 0.7,
     // The iron head's length along the shaft (m), as drawn (weaponview.js) and struck: `strikeFrom` to the tip.
@@ -624,12 +666,23 @@ export const WEAPONS = {
     // Couched as the lance is, its jar taken up along it (no grip strain).
     heldFast: true,
   },
-  // The yari, as the ashigaru carried it: the war spear's long straight head
-  // with a cross blade (jūmonji) below the point. The side blades cut and
-  // hook a little better; the slimmer head knocks a man about a little less.
+  // The Han horseman's long spear (矛, mao): an iron head on a shaft of ~2.9 m (the old heavy spear's numbers: Han
+  // cavalry mao and ji shafts are not preserved whole; the Qin pits' pi (鈹) of ~3.6 m and the Han tomb models' spears
+  // a little over the rider's two heights give the order; uncertain).
+  hanMao: {
+    pointFrom: 0, label: 'Mao', hands: 'two', length: 2.05, strikeFrom: 1.6, handle: 0.85, spacing: 0.45, mass: 3.4, balance: 0.5, radius: 0.021, pointWidth: 0.03,
+    harm: { thrust: { pierce: 1.6, blunt: 0.3, cut: 0.15 }, swing: { blunt: 0.75, cut: 0.25 } },
+    contactSeconds: 0.005, rotation: 0.45, wrist: { omega: 10, zeta: 0.88 }, threat: 4, art: 'artSpear', grip: 0.7,
+    head: 0.45,
+    heldFast: true,
+  },
+  // The yari as the samurai carried it (持槍, mochi-yari, his own spear, not the ashigaru's issue pole, `nagaeYari`): a
+  // long straight head with a cross blade (jūmonji) below the point on a shaft of 9 shaku to 2 ken (~2.7-3.6 m; the
+  // Tokyo National Museum's and the Met's Edo yari, the sōjutsu schools' spears); ~3 m, ~2.6 kg (was 2.25 m). The side
+  // blades cut and hook a little better; the slimmer head knocks a man about a little less.
   // (`pointWidth` 0.022: the sankaku yari's narrow three-sided head, ~2 cm; PUNCTURE.)
   yari: {
-    pointFrom: 0, label: 'Yari', hands: 'two', length: 1.75, strikeFrom: 1.45, handle: 0.5, spacing: 0.45, leadAhead: true, mass: 2.3, balance: 0.6, radius: 0.018, pointWidth: 0.022,
+    pointFrom: 0, label: 'Yari', hands: 'two', length: 2.35, strikeFrom: 2.05, handle: 0.65, spacing: 0.45, leadAhead: true, mass: 2.6, balance: 0.72, radius: 0.018, pointWidth: 0.022,
     harm: { thrust: { pierce: 1.5, blunt: 0.22, cut: 0.3 }, swing: { blunt: 0.5, cut: 0.4 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 13, zeta: 0.85 }, threat: 3.9, art: 'artSpear', grip: 0.5,
     // Set for horse: the ashigaru yari ranks knelt with points levelled and butts to the ground against a charge (yari
