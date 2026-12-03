@@ -330,14 +330,16 @@ export const POLITIES = {
     blurb: { en: 'Machines, and a man in one: humanoid robots, a combat bot, robot dogs and a powered exoskeleton.', zh: '机器，和机器里的一个人：人形机器人、战斗机器人、机器狗，还有动力外骨骼。' },
     periods: [{ key: 'machines', label: 'Today', years: '2020–', units: ['combatBot', 'humanoid', 'miniHumanoid', 'dogGo2', 'dogSpot', 'dogVision60', 'exoArmoured'] }],
   },
-  // A hypothetical army (the user's, 2026-12-03): not one that fought, but what a rich, dynamic empire of c. 1520-1550 would
-  // field if it chose by effect and cost alone, as no real army could (its politics, its nobles, its purse). Raised as a
-  // militant religious order of the game's own invention, the Order of the Plumb Line, every man of it drilled and steady
+  // A hypothetical state (the user's, 2026-12-03): Kirbisity, an empire of assets rather than land, fielding what a rich state
+  // of c. 1520-1550 would if it chose by effect and cost alone, as no real army could (its politics, its nobles, its purse).
+  // Held by a militant order of the game's own invention, the Order of the Plumb Line, every man of it drilled and steady
   // (scenarios.js ARMIES.optimal `discipline`; outfitsets.js its kits' `courage`). Five tiers: cast.js ORDER_RANKS.
   optimal: {
-    region: 'nonHistorical', label: 'Optimal', glyph: 'target', colour: '#2A2B31', emblem: null, charge: 'chevron', era: 'earlyModern', prices: 'medieval',
-    theme: { main: 'optimal', alt: 'knightsRed' }, standard: '#1c1c20',
-    blurb: { en: 'What if an empire of the 1530s bought only what worked? The Order of the Plumb Line: proof-armoured knights, brothers with the pollaxe, light horse, pike and shot, and lay brothers who fire once and hold.', zh: '假如一五三〇年代的某个帝国只买管用的东西？准绳修会：防弹甲骑士、持长柄战斧的修士、轻骑、长枪与火枪，还有只开一枪便原地死守的杂役兄弟。' },
+    region: 'nonHistorical', label: 'Kirbisity', glyph: 'target', colour: '#6A1C26', emblem: null, charge: 'chevron', era: 'earlyModern', prices: 'medieval',
+    theme: { main: 'optimal', alt: 'knightsRed' }, standard: '#6a1c26',
+    // (The user's lore for it, 2026-12-03: a state built on assets rather than land, its tagline first.)
+    tagline: { en: 'An empire of assets, not acres.', zh: '以资产立国，不以疆土。' },
+    blurb: { en: 'An empire of assets, not acres. Kirbisity holds no ancestral land and owes no king. Its founder asked what a soldier is actually made of — steel by the kilogram, powder by the ounce, bread by the calorie, drill by the hour — priced every part from first principles, and bought only what kills per ounce of silver. The rest went out at interest. Mills, foundries and a press that prints contracts instead of scripture pay for the army; the army guards the mills; the surplus compounds. The Order of the Plumb Line keeps the books and the faith, which here are the same ledger. Its banner carries no saint, only a plumb bob: true, straight, and paid for.', zh: '以资产立国，不以疆土。柯比西蒂没有祖传的疆土，也不向任何君王效忠。它的缔造者从第一性原理出发，追问一个士兵到底由什么构成——钢按公斤，火药按两，口粮按卡路里，操练按时辰——逐项核价，只买每两白银杀伤最多的东西，余下的全部放贷生息。磨坊、铸炮厂，还有一台不印经文、只印契约的印刷机，供养着军队；军队守着磨坊；盈余利滚利。准绳修会既管账，也管信仰——在这里，两者本是同一本账。它的旗上没有圣徒，只有一个铅锤：要直，要正，要付清。' },
     periods: [
       { key: 'plumbLine', label: 'The Order of the Plumb Line', years: '1520–1550', units: ['orderAlpha', 'orderBeta', 'orderGamma', 'orderPike', 'orderShot', 'orderEpsilon'], armies: ['optimal'], general: { army: 'optimal', rank: 'alpha', style: 'lance' }, retainer: { army: 'optimal', rank: 'beta', style: 'warhammer' } },
     ],

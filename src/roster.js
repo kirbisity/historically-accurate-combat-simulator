@@ -294,11 +294,11 @@ export const WARRIORS = [
   warrior('starved', 'Starved Rebel', PRESETS.starved),
   // The Order of the Plumb Line (factions.js optimal, a hypothetical army): its five tiers as cast.js ORDER_RANKS makes them.
   warrior('orderAlpha', 'Brother Anselm', PRESETS.warhammer, { name: 'Brother Anselm', style: 'lance', heightCm: 175, exercise: 0.92, skill: 0.8, outfit: { kind: 'knight', design: 5, under: 'mail' }, arms: { second: 'flangedMace', third: 'longsword' }, accessories: [] }),
-  warrior('orderBeta', 'Brother Konrad', PRESETS.warhammer, { name: 'Brother Konrad', style: 'warhammer', heightCm: 175, exercise: 0.92, skill: 0.75, outfit: { kind: 'knight', design: 5, under: 'mail' }, accessories: [] }),
-  warrior('orderGamma', 'Brother Marek', PRESETS.gaziAlp, { name: 'Brother Marek', style: 'lance', heightCm: 170, exercise: 0.88, skill: 0.7, outfit: { kind: 'gaziAlp', design: 2, horse: 'arabian' }, accessories: [] }),
+  warrior('orderBeta', 'Brother Konrad', PRESETS.warhammer, { name: 'Brother Konrad', style: 'warhammer', heightCm: 175, exercise: 0.92, skill: 0.75, outfit: { kind: 'knight', design: 6, under: 'mail' }, accessories: [] }),
+  warrior('orderGamma', 'Brother Marek', PRESETS.gaziAlp, { name: 'Brother Marek', style: 'espadaRodela', heightCm: 170, exercise: 0.88, skill: 0.7, outfit: { kind: 'conquistadorPlate', design: 6, horse: 'arabian' }, accessories: [] }),
   warrior('orderPike', 'Brother Otmar', PRESETS.contender, { name: 'Brother Otmar', sex: 'male', style: 'pike', heightCm: 172, calories: 3900, exercise: 0.86, skill: 0.6, outfit: { kind: 'conquistadorPlate', design: 5 }, accessories: [] }),
   warrior('orderShot', 'Brother Ivo', PRESETS.contender, { name: 'Brother Ivo', sex: 'male', style: 'matchlock', heightCm: 170, calories: 3700, exercise: 0.8, skill: 0.55, outfit: { kind: 'footman', design: 5 }, accessories: [] }),
-  warrior('orderEpsilon', 'Brother Pell', PRESETS.contender, { name: 'Brother Pell', sex: 'male', style: 'spearGun', heightCm: 168, calories: 2800, exercise: 0.8, skill: 0.45, outfit: { kind: 'archer', design: 4 }, accessories: [] }),
+  warrior('orderEpsilon', 'Brother Pell', PRESETS.contender, { name: 'Brother Pell', sex: 'male', style: 'spearGun', heightCm: 168, calories: 2800, exercise: 0.8, skill: 0.45, outfit: { kind: 'conquistadorPlate', design: 7 }, accessories: [] }),
   // The Napoleonic wars and after: the line infantryman with the flintlock and bayonet (the faction's flagship), the cuirassier.
   { ...warrior('lineInfantry', 'Pte. Joseph Wood', PRESETS.lineInfantry), flagship: true },
   warrior('cuirassier', 'Jean Lefort', PRESETS.cuirassier),

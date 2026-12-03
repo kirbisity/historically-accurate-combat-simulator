@@ -1097,18 +1097,22 @@ export const MALTESE_DESIGNS = [2, 4];
  * - alpha, the brother-knights: the proof harness over mail on the destrier in its plate bard; the couched lance, the flanged
  *   mace (the saddle's crushing arm against plate) when it breaks, the long sword last.
  * - beta, the brothers on foot: the same harness over mail and the pollaxe (the war hammer).
- * - gamma, the light horse: the alp's mail and open helmet on the Arab (the quickest horse the game has), the lance and the
- *   kılıç (the sabre).
- * - pike and shot (delta): breastplate and morion with the pike; the brigandine and kettle hat with the matchlock.
- * - epsilon, the lay brothers: the padded jack and iron cap, lean, the spear-gun (weapons.js spearGun).
+ * - gamma, the light horse: mail, a studded brigandine and a small proof breast (armourkinds.js orderLight) on the Arab (the
+ *   quickest horse the game has); the sword and round shield (espadaRodela) on foot, the kit's lance in the saddle
+ *   (loadout.js ridingInputs), the sword when it breaks.
+ * - pike and shot (delta): proof breastplate, tassets and plumed morion with the pike; the burgundy brigandine and morion
+ *   with the matchlock.
+ * - epsilon, the lay brothers: a small proof breast over a wool doublet (armourkinds.js orderVest), the plumed morion, lean,
+ *   the spear-gun (weapons.js spearGun).
+ * (Each kit drawn after the user's concept art of 2026-12-03: outfits.js, the Kirbisity designs.)
  */
 export const ORDER_RANKS = {
   alpha: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', mounted: true, arms: { second: 'flangedMace', third: 'longsword' }, build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.8 } },
-  beta: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.75 } },
-  gamma: { base: 'gaziAlp', kind: 'gaziAlp', design: 2, horse: 'arabian', mounted: true, build: { heightCm: 170, weightKg: 66, exercise: 0.88, skill: 0.7 } },
+  beta: { base: 'warhammer', kind: 'knight', design: 6, under: 'mail', build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.75 } },
+  gamma: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 6, horse: 'arabian', mounted: true, build: { heightCm: 170, weightKg: 66, exercise: 0.88, skill: 0.7 } },
   pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, build: { heightCm: 172, weightKg: 72, exercise: 0.86, skill: 0.6 } },
   shot: { base: 'contender', kind: 'footman', design: 5, build: { heightCm: 170, weightKg: 68, exercise: 0.8, skill: 0.55 } },
-  epsilon: { base: 'contender', kind: 'archer', design: 4, build: { heightCm: 168, weightKg: 58, exercise: 0.8, skill: 0.45 } },
+  epsilon: { base: 'contender', kind: 'conquistadorPlate', design: 7, build: { heightCm: 168, weightKg: 58, exercise: 0.8, skill: 0.45 } },
 };
 
 const ORDER_NAMES = [['Brother', 'Brother', 'Brother'], ['Anselm', 'Bertil', 'Casimir', 'Dorian', 'Evrard', 'Fulk', 'Gaspard', 'Hilarion', 'Ivo', 'Jorund', 'Konrad', 'Lucan', 'Marek', 'Nestor', 'Otmar', 'Pell', 'Quirin', 'Radim', 'Sever', 'Tobiah']];

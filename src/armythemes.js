@@ -210,15 +210,13 @@ export const ARMY_THEMES = {
     ottomanHeavy: { paint: { top: 'field', bottom: 'deep' } },
     steppeLight: { paint: { top: 'field', 'armor.color': 'field', 'armor.cloth': 'field' } },
   } },
-  // The Order of the Plumb Line (factions.js optimal, a hypothetical army): black cloth under the steel, a plain white disc on
-  // the chest and back (the order's sign is a plumb bob's bob seen from above: nothing of any real faith's).
-  optimal: { label: 'Black, the white disc', field: '#1c1c20', accent: '#ece5d3', sign: '#ece5d3', kinds: {
-    knight: { paint: { top: 'field', bottom: 'deep' } },
+  // Kirbisity (factions.js optimal, a hypothetical state held by the Order of the Plumb Line), after the user's concept art
+  // (2026-12-03): burgundy wool under polished and blackened steel, a gilt sash. No badge on the chest: the art's breastplates
+  // are the sign (etched, gilt, blued), and a tabard would cover them.
+  optimal: { label: 'Burgundy and steel', field: '#6a1c26', accent: '#d4a640', sign: '#d4a640', kinds: {
     footman: { paint: { 'armor.cloth': 'field' } },
-    archer: { paint: { 'armor.cloth2': 'field' } },
-    conquistadorPlate: { paint: { top: 'field', 'armor.cloth': 'field' } },
-    gaziAlp: { paint: { top: 'field' } },
-  }, every: { badge: { field: '#1c1c20', mark: 'disc', color: '#ece5d3', tabard: true } } },
+    conquistadorPlate: { paint: { 'armor.cloth': 'field' } },
+  }, every: { sash: '#d4a640' } },
   knightsRed: { label: 'Red and white', field: '#9e1b1b', accent: THEME_COLOURS.crossWhite, sign: THEME_COLOURS.crossWhite, kinds: {
     knight: { paint: { top: 'field', bottom: 'deep' } },
     footman: { paint: { 'armor.cloth': 'field' } },

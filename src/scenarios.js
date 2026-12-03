@@ -2765,11 +2765,11 @@ Object.assign(ARMIES, {
     discipline: 1,
     ranks: {
       alpha: { label: 'Alpha — brother-knight', kinds: ['knight'], designs: [5], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'alpha', style) },
-      beta: { label: 'Beta — brother on foot', kinds: ['knight'], designs: [5], styles: ['warhammer'], make: (random, style) => orderMan(random, 'beta', style) },
-      gamma: { label: 'Gamma — light horse', kinds: ['gaziAlp'], designs: [2], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'gamma', style) },
+      beta: { label: 'Beta — brother on foot', kinds: ['knight'], designs: [6], styles: ['warhammer'], make: (random, style) => orderMan(random, 'beta', style) },
+      gamma: { label: 'Gamma — light horse', kinds: ['conquistadorPlate'], designs: [6], mounted: true, styles: ['espadaRodela'], make: (random, style) => orderMan(random, 'gamma', style) },
       pike: { label: 'Delta — pikeman', kinds: ['conquistadorPlate'], designs: [5], styles: ['pike'], make: (random, style) => orderMan(random, 'pike', style) },
       shot: { label: 'Delta — arquebusier', kinds: ['footman'], designs: [5], styles: ['matchlock'], make: (random, style) => orderMan(random, 'shot', style) },
-      epsilon: { label: 'Epsilon — lay brother', kinds: ['archer'], designs: [4], styles: ['spearGun'], make: (random, style) => orderMan(random, 'epsilon', style) },
+      epsilon: { label: 'Epsilon — lay brother', kinds: ['conquistadorPlate'], designs: [7], styles: ['spearGun'], make: (random, style) => orderMan(random, 'epsilon', style) },
     },
   },
 });

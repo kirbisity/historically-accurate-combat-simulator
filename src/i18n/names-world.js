@@ -108,7 +108,7 @@ export const NAMES_WORLD = {
   'Modern': '现代',
   'Holy Roman Empire': '神圣罗马帝国',
   'Swiss Confederacy': '瑞士邦联',
-  'Optimal': '最优',
+  'Kirbisity': '柯比西蒂',
   'Genoa': '热那亚',
   'Dutch Republic': '荷兰共和国',
   'Crusader Orders': '十字军骑士团',

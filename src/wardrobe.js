@@ -1147,6 +1147,13 @@ export function buildHeadgear(body, head, colors, steel, cornerHex, { lowDetail 
       holder.position.set(long * Math.cos(MORION.plume.at) * r, (foot + 0.32) * r, (broad + 0.03) * Math.sin(MORION.plume.at) * r);
       holder.rotation.x = -0.25;
       group.add(holder);
+      // A feather plume in the holder where the design has one (`plume`: its colour; Kirbisity's red: outfits.js), standing
+      // tall from the holder and curling back over the comb.
+      if (head.plume) {
+        const [x, z] = [long * Math.cos(MORION.plume.at), (broad + 0.03) * Math.sin(MORION.plume.at)];
+        const spine = [[x, foot + 0.45, z], [x + 0.05, foot + 1.2, z * 0.9], [x - 0.05, foot + 1.9, z * 0.75], [x - 0.35, foot + 2.35, z * 0.6], [x - 0.8, foot + 2.45, z * 0.45]];
+        group.add(hatPlume(r, spine, 0.34, surface(new THREE.Color(head.plume).getHex(), { roughness: 0.9 })));
+      }
       break;
     }
     case 'cabasset': {

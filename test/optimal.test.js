@@ -20,7 +20,7 @@ import { seededRandom } from '../src/physics.js';
 
 const CJK = /[一-鿿]/;
 
-test('Optimal: the faction loads, its five tiers (six ranks) and cards build, each costed by armycost, every word in Chinese too', () => {
+test('Kirbisity (optimal): the faction loads, its five tiers (six ranks) and cards build, each costed by armycost, every word in Chinese too', () => {
   const faction = POLITIES.optimal;
   assert.ok(faction && faction.periods[0].armies.includes('optimal'));
   const ranks = customUnitsOf('optimal').filter((unit) => unit.army === 'optimal');
@@ -45,10 +45,10 @@ test('Optimal: the faction loads, its five tiers (six ranks) and cards build, ea
   }
 });
 
-/** A matchlock ball from `metres` off into `part` of a man in the order's proof harness (cast.js ORDER_RANKS beta). */
-function ballAt(part, metres) {
+/** A matchlock ball from `metres` off into `part` of a man of `rank` (cast.js ORDER_RANKS; the proof harness's beta by default). */
+function ballAt(part, metres, rank = 'beta', style = 'warhammer') {
   const gunner = { ...PRESETS.contender, sex: 'male', style: 'matchlock', outfit: { kind: 'footman', design: 1 }, accessories: [] };
-  const world = createWorld([{ inputs: gunner, corner: 'red' }, { inputs: orderMan(seededRandom(5), 'beta', 'warhammer'), corner: 'blue' }], { seed: 1 });
+  const world = createWorld([{ inputs: gunner, corner: 'red' }, { inputs: orderMan(seededRandom(5), rank, style), corner: 'blue' }], { seed: 1 });
   world.random = () => 1;
   const share = (atRange(MATCHLOCK.projectile, metres).speed / MATCHLOCK.projectile.velocity) ** 2;
   const event = { effects: [] };
@@ -100,4 +100,26 @@ test('a lay brother left to the AI shoots once at a horseman riding at him, then
   assert.ok(shots.length <= 1, 'never a second shot');
   assert.ok(gunner.weapon?.spent || gunner.state !== 'up', 'fired');
   assert.ok(braced || gunner.state !== 'up', 'set for the horse');
+});
+
+test('every armoured tier\'s trunk is proof by its plate (the concept art\'s BULLET-PROOF breasts): the thinner breast stops the ball only further off', () => {
+  // Proof (J) by tier, and the range (m) past which a matchlock ball dents it and short of which it goes through.
+  const PROOF = { alpha: [800, 'lance', 25, 12], beta: [800, 'warhammer', 25, 12], pike: [700, 'pike', 36, 25], gamma: [650, 'espadaRodela', 42, 33], epsilon: [600, 'spearGun', 52, 40] };
+  const dented = (event) => event.effects.some((effect) => effect.includes('dents the plate'));
+  for (const [rank, [rating, style, far, near]] of Object.entries(PROOF)) {
+    assert.equal(outfitOf(orderMan(seededRandom(1), rank, style)).spec.bulletRating, rating, rank);
+    assert.ok(dented(ballAt('trunk', far, rank, style)), `${rank} at ${far} m`);
+    assert.ok(!dented(ballAt('trunk', near, rank, style)), `${rank} at ${near} m: through`);
+  }
+  // The arquebusier's brigandine is not proved.
+  assert.equal(outfitOf(orderMan(seededRandom(1), 'shot', 'matchlock')).spec.bulletRating, undefined);
+});
+
+test('the light horseman rides with the lance and fights on foot with sword and round shield; the lay brother\'s breast leaves his belly in wool', () => {
+  const world = createWorld([{ inputs: orderMan(seededRandom(2), 'gamma', 'espadaRodela'), corner: 'red' }], { seed: 1 });
+  const rider = world.fighters[0];
+  assert.ok(rider.mount && rider.style === 'lance' && rider.body.inputs.footStyle === 'espadaRodela');
+  assert.equal(STYLES.espadaRodela.shield, 'rodela');
+  const vest = outfitOf(orderMan(seededRandom(1), 'epsilon', 'spearGun'));
+  assert.equal(vest.look.armor.kind, 'orderVest');
 });

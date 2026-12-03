@@ -112,11 +112,11 @@ test('every faction with a period army or fighters rolls a random army; the Swis
   assert.ok(Object.keys(ARMIES).length);
 });
 
-test('the regions are the user\'s sheet of 2026-11-30: Gladiators in Europe, one Non-historical region of five factions (six with the hypothetical Optimal, 2026-12-03)', () => {
+test('the regions are the user\'s sheet of 2026-11-30: Gladiators in Europe, one Non-historical region of five factions (six with the hypothetical Kirbisity, 2026-12-03)', () => {
   assert.deepEqual(REGION_KEYS, ['europe', 'eastAsia', 'steppe', 'westAsia', 'americas', 'nonHistorical']);
   assert.equal(FACTION_REGIONS.steppe.label, 'Central Asia');
   assert.deepEqual(politiesIn('nonHistorical'), ['street', 'ring', 'law', 'machines', 'optimal', 'primates']);
-  assert.deepEqual(politiesIn('nonHistorical').map((key) => POLITIES[key].label), ['Civilians', 'Ring sports', 'Modern', 'Machines', 'Optimal', 'Primates']);
+  assert.deepEqual(politiesIn('nonHistorical').map((key) => POLITIES[key].label), ['Civilians', 'Ring sports', 'Modern', 'Machines', 'Kirbisity', 'Primates']);
   assert.equal(POLITIES.frenchEmpire.label, 'Napoleonic France');
   // Old region keys still name a region (a save, a code), and an old faction key its faction.
   for (const old of ['civilian', 'modern', 'wild']) assert.equal(regionKey(old), 'nonHistorical', old);

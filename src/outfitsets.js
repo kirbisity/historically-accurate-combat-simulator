@@ -70,10 +70,22 @@ export const OUTFIT_SETS = {
     // against an arquebus ball at range (`bulletRating` 800 J: a matchlock's ball past ~19 m, physics/ranged.js bulletHit; closer,
     // the ball's share goes through as ever), ~3 kg heavier for it; worn over a mail shirt (`outfit.under`, UNDER_ARMOUR.mail).
     {
-      key: 'proof', designs: [5], name: 'Order harness — proof breast',
+      key: 'proof', designs: [5], name: 'Kirbisity harness — proof breast',
       blurb: { en: 'Blackened plate of the 1530s with a breastplate thick enough to be shot at by the armourer before delivery, the dent left in as a receipt. Mail under it, because the order’s accountants found that the armpit was where the money went.\nIt weighs as much as a small child and costs as much as a large farm. The brothers are told this is the cheapest way to keep a brother alive, and believe it, because it is written down.\nNo one has ever asked the brother whether he wished to run.', zh: '一五三〇年代的黑色板甲，胸甲厚到交货前要先让甲匠开一枪，凹痕留着，权当收据。甲下还衬一层锁子甲，因为修会的账房算过：钱都是从腋下漏掉的。\n全套重如一个孩童，贵如一座大庄园。修士们被告知，这是保住一名修士最便宜的办法；他们信了，因为账上写着。\n从来没人问过修士本人，想不想跑。' },
       patch: {
         extraMass: 0.32, bulletRating: 800, courage: 0.85,
+        helmet: { mass: 3.1, padding: 0.7, curve: 0.82, face: 'closed' },
+        protection: { regions: { head: { blunt: 0.67, cut: 1, pierce: 0.97, deflects: true } } },
+        gaps: { mail: ['armpit', 'elbow', 'groin'], closed: ['neck'] },
+      },
+    },
+    // The brother on foot's (Kirbisity's beta): the same proof harness, darkened and gilt in arabesque (outfits.js knight design
+    // 6, after the concept art), the large breast proved as the knight's (800 J); the gilding a little weight and much money.
+    {
+      key: 'proofGilt', designs: [6], name: 'Kirbisity harness — gilt proof breast',
+      blurb: { en: 'The same shot-proof harness as the brother-knight’s, darkened and covered in gilt arabesques and clouds, because the chapter found that men stand longer in armour they could not afford to lose.\nThe gold weighs nothing and costs a village. The dent from the proving shot is gilded over, so that it shows.\nThe brother is forbidden to sell it, and has worked out to the florin what it would fetch.', zh: '与骑士修士同一副防弹板甲，只是涂暗了，再满錾鎏金的蔓草与云纹：修会发现，人穿着自己赔不起的甲，站得更久。\n金子没什么分量，却值一个村子。试枪留下的凹痕也鎏了金，好让人看得见。\n修士不许把它卖掉；卖得多少钱，他早已算到了个位。' },
+      patch: {
+        extraMass: 0.325, bulletRating: 800, courage: 0.85,
         helmet: { mass: 3.1, padding: 0.7, curve: 0.82, face: 'closed' },
         protection: { regions: { head: { blunt: 0.67, cut: 1, pierce: 0.97, deflects: true } } },
         gaps: { mail: ['armpit', 'elbow', 'groin'], closed: ['neck'] },
@@ -126,10 +138,10 @@ export const OUTFIT_SETS = {
     },
     // The order's arquebusiers (factions.js optimal): the black brigandine, the men steadier than any company's.
     {
-      key: 'order', designs: [5], name: 'Order brigandine and kettle hat',
-      blurb: { en: 'Black brigandine and kettle hat of the order’s shot. Riveted plates in canvas, issued by number and returned by number, the dead man’s coat cleaned and reissued within the week.\nThe chapter calculated that a gunner who stands is worth three who run, and priced his coat at one and a half.\nThe surplus went to the chapel roof.', zh: '修会火枪手的黑布面甲与铁锅盔。帆布里铆着铁片，按编号发放，按编号收回；死者的甲洗净了，一周之内便发给下一个人。\n修会算过：一个站得住的火枪手，抵得上三个会跑的；他这身甲，按一个半人的价钱配。\n省下的钱，修了礼拜堂的屋顶。' },
-      // (The thicker plates the order buys: ~1 kg more than a company's.)
-      patch: { extraMass: 0.135, courage: 0.85 },
+      key: 'order', designs: [5], name: 'Kirbisity brigandine and morion',
+      blurb: { en: 'Burgundy brigandine and plumed morion of the order’s shot. Riveted plates in canvas, issued by number and returned by number, the dead man’s coat cleaned and reissued within the week.\nThe chapter calculated that a gunner who stands is worth three who run, and priced his coat at one and a half.\nThe surplus went to the chapel roof.', zh: '修会火枪手的酒红布面甲与插缨高冠盔。帆布里铆着铁片，按编号发放，按编号收回；死者的甲洗净了，一周之内便发给下一个人。\n修会算过：一个站得住的火枪手，抵得上三个会跑的；他这身甲，按一个半人的价钱配。\n省下的钱，修了礼拜堂的屋顶。' },
+      // (The thicker plates the order buys: ~1 kg more than a company's; the morion's helmet as the conquistador's.)
+      patch: { extraMass: 0.135, courage: 0.85, helmet: { mass: 2.0, padding: 0.4, curve: 0.75, hold: 'open' } },
     },
   ],
   archer: [
@@ -173,10 +185,49 @@ export const OUTFIT_SETS = {
     },
     // The order's pikemen (factions.js optimal): breastplate, mail sleeves and morion.
     {
-      key: 'order', designs: [5], name: 'Order pikeman — breastplate and morion',
-      blurb: { en: 'Breastplate, mail sleeves and morion of the order’s pikemen, black cloth under bright steel. Half a harness: the half a horse can reach.\nThe order bought the other half of every harness it did not buy, and counts the saving every Lent.\nIts pikemen are the only soldiers anywhere who are paid on time, which the order regards as its one true miracle.', zh: '修会长枪手的胸甲、锁袖与高冠盔，亮钢之下一身黑衣。半副盔甲：马够得着的那一半。\n每一副没买的另一半，修会都记在账上，每逢斋期清点一遍省下的钱。\n天下所有军队里，唯有它的长枪手按时领饷，修会认为这是它唯一真正的神迹。' },
+      key: 'order', designs: [5], name: 'Kirbisity pikeman — proof breastplate and morion',
+      blurb: { en: 'Proof breastplate, mail sleeves and plumed morion of the order’s pikemen, burgundy wool under bright etched steel. Half a harness: the half a horse can reach.\nThe order bought the other half of every harness it did not buy, and counts the saving every Lent.\nIts pikemen are the only soldiers anywhere who are paid on time, which the order regards as its one true miracle.', zh: '修会长枪手的防弹胸甲、锁袖与插缨高冠盔，錾花亮钢之下一身酒红呢衣。半副盔甲：马够得着的那一半。\n每一副没买的另一半，修会都记在账上，每逢斋期清点一遍省下的钱。\n天下所有军队里，唯有它的长枪手按时领饷，修会认为这是它唯一真正的神迹。' },
       // (With tassets to mid-thigh, which the conquest's men left off: the half harness of a pikeman of the front rank.)
-      patch: { extraMass: 0.19, courage: 0.85, protection: { regions: { Thigh: { blunt: 0.4, cut: 0.95, pierce: 0.85 } } } },
+      // (With tassets to mid-thigh; the breast thicker than a munition piece, proved to 700 J: a matchlock's ball past ~31 m.
+      // The front rank meets the shot as well as the horse, and stands in it longer than anyone.)
+      patch: { extraMass: 0.2, bulletRating: 700, courage: 0.85, protection: { regions: { Thigh: { blunt: 0.4, cut: 0.95, pierce: 0.85 } } } },
+    },
+    // Kirbisity's light horse (gamma; outfits.js conquistadorPlate design 6, armourkinds.js orderLight): three layers, as the
+    // concept art has them, mail, the studded brigandine over it, the small proof breast over that; plate knees and greaves,
+    // laminated spaulders, the sallet and bevor over a mail coif. The breast smaller and thinner than the knight's: proved to
+    // 650 J (a matchlock ball past ~38 m, the knight's 800 J past ~19 m) for ~2 kg less; ~21 kg in all, heavy for light horse,
+    // and the Arab carries it.
+    {
+      key: 'orderLight', designs: [6], name: 'Kirbisity light horse — mail, brigandine and proof breast',
+      blurb: { en: 'Mail, then a studded brigandine over the mail, then a small proof breastplate over the brigandine: three coats where one would do, because the chapter could not decide which one did, and bought all three.\nThe sallet and bevor leave a slit to see the enemy’s guns through. The guns are what he is paid to ride down.\nHe is called light horse. The horse has opinions.', zh: '先是锁子甲，锁子甲外套一件钉面布面甲，布面甲外再压一块小防弹胸甲：一件就够的地方穿了三件，因为修会定不下哪一件管用，索性全买了。\n深盔与护颏只留一道缝，好看清敌人的火枪。他的饷钱，就是去冲散那些火枪。\n他叫轻骑。马对此另有看法。' },
+      patch: {
+        extraMass: 0.26, bulletRating: 650, courage: 0.85,
+        helmet: { mass: 3.0, padding: 0.6, curve: 0.8, face: 'closed' },
+        protection: { regions: {
+          head: { blunt: 0.6, cut: 0.97, pierce: 0.9, deflects: true },
+          torso: { blunt: 0.65, cut: 1, pierce: 0.95, deflects: true },
+          Thigh: { blunt: 0.3, cut: 0.85, pierce: 0.65 },
+          Shank: { blunt: 0.45, cut: 1, pierce: 0.9, deflects: true },
+        } },
+        gaps: { mail: ['armpit', 'elbow', 'neck', 'groin'] },
+      },
+    },
+    // Kirbisity's lay brother (epsilon; outfits.js conquistadorPlate design 7, armourkinds.js orderVest): the small etched
+    // breastplate over the chest alone (the belly in wool: what is drawn is what guards), the arms in the shirt, the morion.
+    // Thinner than any of the order's other breasts: proved to 600 J (a matchlock ball past ~46 m) for ~4 kg; a thicker one
+    // would stop the ball nearer but would ask more of a man fed to lift his gun and no more.
+    {
+      key: 'orderLay', designs: [7], name: 'Kirbisity lay brother — small proof breast and morion',
+      blurb: { en: 'A small breastplate on two straps, proved against a ball at fifty paces and against nothing at all nearer than that, over a wool doublet and a linen shirt.\nThe chapter worked out that the heart is where a lay brother is most expensive to replace, and armoured exactly that much of him.\nThe plume is red so that his sergeant can count him. The sergeant counts twice: before, and after.', zh: '两根皮带吊着一块小胸甲，五十步外挡得住铅弹，近了什么也挡不住；里面是呢子背心和亚麻衬衫。\n修会算过：杂役兄弟身上最贵、最难替换的是心口，于是恰好只给那一块披了甲。\n盔缨是红的，好让军士数得清他。军士数两遍：开打前一遍，打完后一遍。' },
+      patch: {
+        extraMass: 0.085, bulletRating: 600, courage: 0.85,
+        protection: { regions: {
+          UpperArm: { blunt: 0.06, cut: 0.1, pierce: 0.04, worn: true },
+          Forearm: { blunt: 0.06, cut: 0.1, pierce: 0.04, worn: true },
+          Thigh: { blunt: 0.12, cut: 0.25, pierce: 0.1, worn: true },
+        } },
+        gaps: { mail: [] },
+      },
     },
   ],
   conquistadorQuilted: [

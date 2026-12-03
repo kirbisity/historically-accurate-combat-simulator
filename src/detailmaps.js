@@ -143,6 +143,9 @@ export const ARMOUR_TILES = {
   // the fluted tile's normal map running along every plate (loftbody.js tileKind).
   plateFluted: { steel: 'fluted' },
   conquistador: { 'trunk.steel': 'etched' },
+  // Kirbisity's small proof breastplates (armourkinds.js orderVest, orderLight): etched as the conquistador's.
+  orderVest: { 'trunk.steel': 'etched' },
+  orderLight: { 'trunk.steel': 'etched', steel: 'munitionPlate' },
   // The European foot soldier's brigandine: its own plates and rivet clusters, not the Ming coat's grid of studs; his plate
   // (spaulders, vambraces, knee cops, the fauld's lames) munition plate, its edges turned (ARMOUR_EDGES). His breastplate too.
   brigandine: { studded: 'euroBrigandine', steel: 'munitionPlate' },
@@ -201,7 +204,7 @@ export const ARMOUR_COVERAGE = {
   segmentata: ['segmentata'], centurion: ['mail', 'plate'], hauberk: ['mail'], hamata: ['mail'],
   mongolDeel: null, mongolLamellar: ['lamellae'], mongolIron: ['lamellae', 'plate'], kheshig: ['scale', 'plate'], girdle: null,
   cataphract: ['scale', 'plate'], deel: null, dolama: null, krug: ['krug', 'mail', 'plate'], krugDisc: ['mail', 'plate'], bekhter: ['mail', 'plate'], cumanMail: ['mail', 'plate'], mailMirror: ['mail', 'plate'], kazaghand: ['mail', 'plate'],
-  conquistador: ['etched', 'mail', 'plate'], escaupil: null, ichcahuipilli: null, jaguarSuit: null, featherSuit: null,
+  conquistador: ['etched', 'mail', 'plate'], orderVest: ['etched', 'plate'], orderLight: ['etched', 'mail', 'munitionPlate', 'plate'], escaupil: null, ichcahuipilli: null, jaguarSuit: null, featherSuit: null,
   uncu: null, uncuChecks: null, uncuTocapu: null, uncuRoyal: null, corset: ['corsetSatin', 'plate', 'lace'], overbust: ['corsetSatin', 'plate', 'lace'], overbustSleeved: ['corsetSatin', 'plate', 'lace'],
   silverback: null, robot: ['panels'],
 };
