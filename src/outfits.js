@@ -1160,24 +1160,32 @@ export const OUTFITS = {
       // - The brother-knight's (alpha): blued black plate, the breast laminated and fluted, the close helmet, mail at the gussets,
       //   its borders gilt.
       (() => {
-        const design = plateDesign('Kirbisity proof harness, blued black', '#262a32', 'sprays', false, '#141416', 'closeHelmet');
+        const design = { ...plateDesign('Kirbisity proof harness, blued black', '#262a32', 'sprays', false, '#141416', 'closeHelmet'), fit: 'tight' };
         const edged = { decor: { kind: 'brass', gold: '#d4a640' }, gold: '#d4a640' };
-        return { ...design, chosen: true, armor: { ...design.armor, ...edged }, head: { ...design.head, ...edged }, feet: { ...design.feet, ...edged } };
+        // Its helmet the Plumb Line burgonet (knighthelms.js KNIGHT_DRESSED; the user's art of 2026-12-03) in blackened steel,
+        // its skull drawn up to a point, one great sculpted wing each side in its dark steel, its feathers' rims gilt (the art's
+        // dark wing, kept in the army's gold trim: the user's call of 2026-12-03 for gold wings).
+        const burgonet = { design: 'burgonet', comb: 'peaked', wings: 'great', wingColor: '#4a505c', wingTrim: '#d4a640' };
+        return { ...design, chosen: true, armor: { ...design.armor, ...edged }, head: { ...design.head, ...edged, ...burgonet }, feet: { ...design.feet, ...edged } };
       })(),
       // - The brother on foot's (beta): darkened steel etched and gilt in broad bands of scrolls (the art's gold arabesque
       //   breast; the game lays one decoration on a whole piece, so the pauldrons and tassets share it), the helmet and sabatons
       //   etched in gilt bands, a burgundy arming coat.
       (() => {
-        const design = plateDesign('Kirbisity proof harness, gilt arabesque', '#5c6068', false, false, '#4a1820', 'closeHelmet');
+        const design = { ...plateDesign('Kirbisity proof harness, gilt arabesque', '#5c6068', false, false, '#141416', 'closeHelmet'), fit: 'tight' };
         const gilt = (kind) => ({ decor: { kind, gold: '#d4a640' }, gold: '#d4a640' });
-        return { ...design, chosen: true, armor: { ...design.armor, ...gilt('etched') }, head: { ...design.head, ...gilt('etched') }, feet: { ...design.feet, ...gilt('etched') } };
+        // Its helmet the Plumb Line burgonet in bright steel, etched and gilt, a tall rounded comb and a small pair of gilt wings.
+        const burgonet = { design: 'burgonet', comb: 'crescent', wings: 'small', wingColor: '#d4a640' };
+        return { ...design, chosen: true, armor: { ...design.armor, ...gilt('etched') }, head: { ...design.head, ...gilt('etched'), ...burgonet }, feet: { ...design.feet, ...gilt('etched') } };
       })(),
       // - Severin Kirbis's own (roster.js kirbis, the shadow king; OUTFIT_SETS knight `lord`): the army's richest, black plate
       //   fluted in sprays, embossed and gilt all over, the arming coat burgundy.
       (() => {
-        const design = plateDesign('Kirbisity lord\'s harness, black and gold', '#1c1e24', 'sprays', false, '#4a1820', 'closeHelmet');
+        const design = { ...plateDesign('Kirbisity lord\'s harness, black and gold', '#1c1e24', 'sprays', false, '#141416', 'closeHelmet'), fit: 'tight' };
         const gilt = (kind) => ({ decor: { kind, gold: '#d8ac48' }, gold: '#d8ac48' });
-        return { ...design, chosen: true, armor: { ...design.armor, ...gilt('etched') }, head: { ...design.head, ...gilt('embossed') }, feet: { ...design.feet, ...gilt('etched') } };
+        // The burgonet in black and gold: the peaked comb, the great wings gilt.
+        const burgonet = { design: 'burgonet', comb: 'peaked', wings: 'great', wingColor: '#d8ac48' };
+        return { ...design, chosen: true, armor: { ...design.armor, ...gilt('etched') }, head: { ...design.head, ...gilt('embossed'), ...burgonet }, feet: { ...design.feet, ...gilt('etched') } };
       })(),
     ],
   },
@@ -1367,11 +1375,12 @@ export const OUTFITS = {
       footmanDesign('Mail shirt', 'haubergeon', '#5a4a30', '#b8a888', { design: 'a', brim: 2.0, coif: true }),
       footmanDesign('Breastplate', 'breastplate', '#6a1e22', '#a89070', { design: 'c', brim: 1.8, tall: true }),
       footmanDesign('Brigandine, black', 'brigandine', '#1c1c20', '#8a7a60', { design: 'b', brim: 1.85, tall: true, coif: true }),
-      // Kirbisity's arquebusier (factions.js optimal; OUTFIT_SETS footman `order`): a burgundy brigandine over the linen shirt,
-      // black leather breeches, the polished morion with its red plume (the faction's look: the user's concept art, 2026-12-03).
+      // Kirbisity's arquebusier (factions.js optimal; OUTFIT_SETS footman `order`): a black brigandine, its rivets gilt, over
+      // close black sleeves, skin-tight black leather leggings and ankle boots, the polished morion with its black plume (the
+      // faction's look: the user's concept art and calls of 2026-12-03, black and gold, everything cut close: `fit: 'tight'`).
       (() => {
-        const design = footmanDesign('Kirbisity brigandine, burgundy', 'brigandine', '#6a1c26', '#e6dfcf', {});
-        return { ...design, chosen: true, armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, bottom: { kind: 'pants', color: '#141416' }, head: { kind: 'morion', color: '#3a3f48', plume: '#9a1a22' }, feet: { kind: 'compactBoot', color: '#141416' } };
+        const design = footmanDesign('Kirbisity brigandine, black', 'brigandine', '#16161a', '#141416', {});
+        return { ...design, chosen: true, fit: 'tight', armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, head: { kind: 'morion', color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } };
       })(),
     ],
   },
@@ -2989,20 +2998,23 @@ export const OUTFITS = {
       // The Dutch East India Company's pikemen of the 1660s: breastplate and a pot helmet.
       conquistadorDesign('VOC pikeman', '#3a3a40', '#2a2622', 'potHelmet', '#d06a1a'),
       conquistadorDesign('Russet doublet', '#6a3a22', '#2a2622', 'cabasset'),
-      // Kirbisity's (factions.js optimal; the user's concept art, 2026-12-03: burgundy wool, polished and etched steel, black
-      // leather, the morion's red plume). Only its men wear them (`chosen`).
+      // Kirbisity's (factions.js optimal; the user's concept art and calls, 2026-12-03: black cloth and black leather, polished
+      // and etched steel, gold trim; every garment cut close, `fit: 'tight'`, nothing that flutters). Only its men wear them
+      // (`chosen`).
       // - The pikeman (delta; OUTFIT_SETS conquistadorPlate `order`): the proof breastplate and tassets over mail sleeves and a
-      //   burgundy doublet, black leather breeches, the etched morion and its plume.
+      //   black doublet, skin-tight black leather leggings and ankle boots, the etched morion and its black plume.
       (() => {
-        const design = conquistadorDesign('Kirbisity pikeman, burgundy', '#6a1c26', '#141416', 'morion', '#6a1c26');
-        return { ...design, chosen: true, armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, head: { ...design.head, color: '#3a3f48', plume: '#9a1a22' }, feet: { kind: 'compactBoot', color: '#141416' } };
+        const design = conquistadorDesign('Kirbisity pikeman, black', '#16161a', '#101012', 'morion', '#16161a');
+        return { ...design, chosen: true, fit: 'tight', bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, armor: { ...design.armor, color: '#454a53', gold: '#d4a640' }, head: { ...design.head, color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } };
       })(),
-      // - The light horseman (gamma; `orderLight`): mail coif, sleeves and chausses; the burgundy studded brigandine over it;
-      //   the small proof breastplate over that; laminated spaulders, plate knees and greaves; the sallet and bevor.
-      { label: 'Kirbisity light horse, mail, brigandine and breast', chosen: true, top: { kind: 'longsleeve', color: '#5e1a24' }, bottom: { kind: 'pants', color: '#2a2622' }, armor: { kind: 'orderLight', color: '#454a53', mail: '#8d9097', cloth: '#6a1c26', cloth2: '#6a1c26', steel: '#454a53', leather: '#5a3a22', gold: '#c9a85a' }, head: { kind: 'kettleHat', design: 'c', color: '#3a3f48', brim: 1.8, coif: true }, feet: { kind: 'compactBoot', color: '#2a1d14' } },
-      // - The lay brother (epsilon; `orderVest`): the small etched breastplate on shoulder straps over a burgundy wool doublet
-      //   and the linen shirt, tight black leather breeches and ankle boots, the polished morion with a tall red plume.
-      { label: 'Kirbisity lay brother, small breast and morion', chosen: true, top: { kind: 'longsleeve', color: '#e6dfcf' }, bottom: { kind: 'pants', color: '#141416' }, armor: { kind: 'orderVest', color: '#454a53', cloth: '#6a1c26', cloth2: '#6a1c26', leather: '#4a3020', gold: '#d4a640' }, head: { kind: 'morion', color: '#3a3f48', plume: '#9a1a22' }, feet: { kind: 'compactBoot', color: '#141416' } },
+      // - The light horseman (gamma; `orderLight`): mail coif, sleeves and chausses; the black studded brigandine over it, its
+      //   rivets gilt; the small proof breastplate over that; laminated spaulders, plate knees and greaves over skin-tight
+      //   black leather leggings and ankle boots; the sallet and bevor.
+      { label: 'Kirbisity light horse, mail, brigandine and breast', chosen: true, fit: 'tight', top: { kind: 'longsleeve', color: '#16161a' }, bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, armor: { kind: 'orderLight', color: '#454a53', mail: '#8d9097', cloth: '#16161a', cloth2: '#16161a', steel: '#454a53', leather: '#141416', gold: '#d4a640' }, head: { kind: 'kettleHat', design: 'c', color: '#3a3f48', brim: 1.8, coif: true }, feet: { kind: 'compactBoot', color: '#101012' } },
+      // - The lay brother (epsilon; `orderVest`): the small etched breastplate on black leather straps over a fitted black
+      //   wool doublet and the close linen shirt (off-white, as the art has it), skin-tight black leather leggings and ankle
+      //   boots, the polished morion with a black plume.
+      { label: 'Kirbisity lay brother, small breast and morion', chosen: true, fit: 'tight', top: { kind: 'longsleeve', color: '#e6dfcf' }, bottom: { kind: 'tights', color: '#101012', stuff: 'leather' }, armor: { kind: 'orderVest', color: '#454a53', cloth: '#16161a', cloth2: '#16161a', leather: '#141416', gold: '#d4a640' }, head: { kind: 'morion', color: '#3a3f48', plume: '#121214' }, feet: { kind: 'compactBoot', color: '#101012' } },
     ],
   },
   // A conquistador in escaupil: the quilted cotton armour taken from the

@@ -5260,7 +5260,8 @@ function portrait(key, inputs) {
   return made;
 }
 
-function drawPortrait(inputs, yaw = -0.45) {
+// (`frame`: a camera of its own, { distance, pitch, yaw, height }, for close looks at a kit: tools' comparison renders.)
+function drawPortrait(inputs, yaw = -0.45, frame = null) {
   if (!portraitView) {
     const canvas = document.createElement('canvas');
     canvas.width = 300;
@@ -5292,6 +5293,10 @@ function drawPortrait(inputs, yaw = -0.45) {
   const small = Math.min(1, (fighter.body.heightM ?? 1.75) / 1.75);
   Object.assign(portraitView.orbit, robotDog ? PORTRAIT_ROBOT_DOG.orbit : horse ? PORTRAIT_RIDER.orbit : { distance: 2.35 * Math.max(0.45, small), pitch: 0.08, yaw: 0.15 });
   portraitView.orbit.target.set(0, robotDog ? PORTRAIT_ROBOT_DOG.target * fighter.mount.withers : horse ? PORTRAIT_RIDER.target : 1.0 * small, 0);
+  if (frame) {
+    Object.assign(portraitView.orbit, { distance: frame.distance ?? 2.35, pitch: frame.pitch ?? 0.08, yaw: frame.yaw ?? 0.15 });
+    portraitView.orbit.target.set(0, frame.height ?? 1.0, 0);
+  }
   placeCamera(portraitView, null);
   flattenView(portraitView);
   render(portraitView);
@@ -5836,7 +5841,7 @@ const boxer = window.boxer = {
   // The intro: end it now (true if it was playing), as Skip does; or play it again.
   skipIntro,
   // A fighter's portrait drawn live (never from the sheets), and the man an armour set's portrait shows: tools/portraits.mjs draws the sheets with them.
-  drawPortrait: (inputs) => drawPortrait(inputs),
+  drawPortrait: (inputs, yaw, frame) => drawPortrait(inputs, yaw ?? -0.45, frame ?? null),
   setModel,
   playIntro: () => playIntro(introStage, () => goHome()),
   // Cheaper scenery (scenerylod.js) on or off, to compare in the same page; no argument: whether it is on. `sceneryLodStats` says what was swapped in the place shown.

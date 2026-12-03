@@ -467,7 +467,7 @@ ${shader.fragmentShader}`
 // how much of the embossed field is left steel (the scroll's level under which it shows; its relief drawn a little larger
 // than the etching, the hammer's work, and shaded by it), `hollow` how dark that ground lies in the relief's hollows.
 export const ARMOUR_DECOR_SHADER = { pitch: 0.2, band: 0.34, scroll: [110, 85], ground: 0.45, hollow: 0.55 };
-const DECOR_KINDS = { etched: 1, embossed: 2, brass: 3 };
+const DECOR_KINDS = { etched: 1, embossed: 2, brass: 3, arabesque: 4 };
 
 export function armourDecorMaterial(material, { kind, gold }, { space = 'tile', tile = 0.2, edge = false } = {}) {
   const mode = DECOR_KINDS[kind];
@@ -479,7 +479,7 @@ export function armourDecorMaterial(material, { kind, gold }, { space = 'tile', 
   };
   const before = material.onBeforeCompile;
   const keyBefore = material.customProgramCacheKey?.bind(material);
-  const local = space === 'local';
+  const local = space === 'local' || mode === 4;
   material.onBeforeCompile = (shader, renderer) => {
     if (before) before.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -490,9 +490,18 @@ export function armourDecorMaterial(material, { kind, gold }, { space = 'tile', 
     const where = local
       ? `vec2 at = vec2(vDecorPos.z / ${spec.pitch.toFixed(3)} * 2.2 + 0.5, (vDecorPos.x + vDecorPos.y) * 0.7);`
       : `vec2 at = vec2(vUv.x * uDecorTile, vUv.y * uDecorTile * ${spec.pitch.toFixed(3)});`;
+    // The arabesque (a helmet's, `local` only): gilt lines of scrolling vine over the whole, a few centimetres across.
+    const arabesque = `vec2 ag = vec2(vDecorPos.z, vDecorPos.y + 0.6 * vDecorPos.x) * 26.0;
+  ag.x += 0.5 * floor(ag.y);
+  vec2 ac = fract(ag) - 0.5;
+  float aturn = mod(floor(ag.x) + floor(ag.y), 2.0) * 2.0 - 1.0;
+  float ar = length(ac);
+  float aspin = sin(aturn * atan(ac.y, ac.x) + ar * 28.0);
+  float astem = abs(sin((ag.x + 0.25 * sin(ag.y * 6.283)) * 3.1416));
+  float decor = max((1.0 - smoothstep(0.18, 0.42, abs(aspin))) * (1.0 - smoothstep(0.38, 0.46, ar)) * smoothstep(0.02, 0.06, ar), (1.0 - smoothstep(0.03, 0.08, astem)) * 0.8) * 0.9;`;
     const pattern = edge
       ? 'float decor = 1.0;'
-      : `${where}
+      : mode === 4 ? arabesque : `${where}
   float across = abs(fract(at.x) - 0.5);
   ${mode === 2 ? 'at *= vec2(0.8, 0.8);' : ''}
   float scroll = sin(at.y * ${spec.scroll[0].toFixed(1)} + sin(fract(at.x) * 18.0) * 2.2) * sin(fract(at.x) * 31.0 + at.y * ${spec.scroll[1].toFixed(1)});

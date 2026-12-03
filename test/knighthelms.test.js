@@ -4,8 +4,8 @@ import { buildBody, PRESETS } from '../src/body.js';
 import { HELM_MAP_DATA } from '../src/helmmaps-data.js';
 import { HELM_STYLE, helmStyleFrom, setHelmStyle } from '../src/helmstyle.js';
 import { formCuts, formPoint, HELM_HEAD, headRadiusAt } from '../src/helmforms.js';
-import { KNIGHT_FORMS, KNIGHT_HELM_CHOICES, KNIGHT_HELM_KINDS, knightFormOf, knightGrid, knightPoint, knightTriangles } from '../src/knighthelms.js';
-import { OUTFITS } from '../src/outfits.js';
+import { KNIGHT_DRESSED, KNIGHT_FORMS, KNIGHT_HELM_CHOICES, KNIGHT_HELM_KINDS, knightDressOf, knightFormOf, knightGrid, knightPoint, knightTriangles, KNIGHT_DRESSED_SHAPES, WING_STYLES } from '../src/knighthelms.js';
+import { gearTraits, OUTFITS } from '../src/outfits.js';
 
 // The head's radius (cm) as drawn, and the drawn head's scale over the body's head radius (render.js).
 const R_CM = 11.5;
@@ -77,12 +77,12 @@ test('every knight wears his harness\'s helmet: the hounskull, the sallet and be
   assert.deepEqual(KNIGHT_HELM_CHOICES, { 2: 'hounskull', 5: 'sallet', 6: 'closeHelmet' });
   // The knight's harnesses each name one; the three spread across the designs in play.
   const knight = OUTFITS.knight;
-  // (Kirbisity's harnesses, `chosen`, all the close helmet.)
-  assert.ok(knight.designs.filter((design) => design.chosen).every((design) => design.head.design === 'closeHelmet'));
+  // (Kirbisity's harnesses, `chosen`, all the Plumb Line burgonet: the close helmet's plates dressed, KNIGHT_DRESSED.)
+  assert.ok(knight.designs.filter((design) => design.chosen).every((design) => design.head.design === 'burgonet'));
   const worn = Object.fromEntries(knight.designs.filter((design) => !design.chosen).map((design) => [design.label, design.head.design]));
   assert.deepEqual(worn, { 'Gothic plate': 'sallet', Milanese: 'hounskull', Blackened: 'sallet', 'Bright, wine arming coat': 'closeHelmet', Russeted: 'hounskull' });
   assert.deepEqual(new Set(knight.picked.map((index) => knight.designs[index].head.design)), new Set(['sallet', 'hounskull', 'closeHelmet']));
-  for (const design of knight.designs) assert.equal(knightFormOf(design.head.kind, 'own', design.head.design), KNIGHT_FORMS[design.head.design], design.label);
+  for (const design of knight.designs) assert.equal(knightFormOf(design.head.kind, 'own', design.head.design), KNIGHT_FORMS[KNIGHT_DRESSED[design.head.design]?.base ?? design.head.design], design.label);
   // The Templars (c. 1180-1300) keep their great helm; Joan of Arc goes bareheaded; the jousters keep the Stechhelm.
   for (const design of OUTFITS.templar.designs) assert.equal(knightFormOf(design.head.kind, 'own', design.head.design), null);
   assert.ok(OUTFITS.joan.designs.every((design) => !design.head));
@@ -245,4 +245,26 @@ test('each kind\'s silhouette: the hounskull\'s apex over the back and its snout
   const comb = Math.max(...points(closeHelmet, closeHelmet.parts.comb, 24).map((p) => p[1]));
   assert.ok(comb - apex(closeHelmet)[1] > 0.3, 'a tall comb');
   assert.ok(Math.max(...points(closeHelmet, closeHelmet.parts.visor).map((p) => p[0])) > 1.6, 'the beak');
+});
+
+test('the Plumb Line burgonet: the close helmet\'s plates under a comb, brims and wings; guards the head as the close helmet does', () => {
+  const dress = KNIGHT_DRESSED.burgonet;
+  assert.equal(knightFormOf('bascinet', 'own', 'burgonet'), KNIGHT_FORMS.closeHelmet);
+  assert.equal(knightDressOf('bascinet', 'own', 'burgonet'), dress);
+  // Compared in another form (#knighthelm=5), or drawn as before, it is not dressed.
+  assert.equal(knightDressOf('bascinet', '5', 'burgonet'), null);
+  assert.equal(knightDressOf('kettleHat', 'own', 'burgonet'), null);
+  assert.deepEqual(dress.drop, ['shell', 'comb', 'visor', 'bevor', 'liner']);
+  for (const shape of Object.values(KNIGHT_DRESSED_SHAPES)) assert.ok(shape.skull.high > 1 && shape.brim.front > shape.brim.side, 'a tall skull, a brim drawn forward in a prow');
+  for (const style of Object.values(WING_STYLES)) assert.ok(style.layers.every(([scale, count]) => count > 0 && scale > 0 && scale <= 1));
+  // Alpha, beta and the shadow king: the close helmet's figures, weight and closed face (outfitsets.js), the burgonet drawn.
+  const close = gearTraits({ outfit: { kind: 'knight', design: 3 } });
+  for (const design of [5, 6, 7]) {
+    assert.equal(OUTFITS.knight.designs[design].head.design, 'burgonet');
+    const worn = gearTraits({ outfit: { kind: 'knight', design } });
+    assert.equal(worn.helmFace, 'closed');
+    assert.ok(worn.protection.regions.head.cut >= close.protection.regions.head.cut);
+    assert.ok(worn.protection.regions.head.pierce >= close.protection.regions.head.pierce);
+  }
+  assert.deepEqual(new Set([5, 6, 7].map((design) => OUTFITS.knight.designs[design].head.wings)), new Set(['great', 'small']));
 });
