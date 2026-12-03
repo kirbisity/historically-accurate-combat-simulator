@@ -1,12 +1,12 @@
 // Last Stand Squad on the page (lastgate.js is the run, squad.js the squad's reckoning): before a run, the squad builder (the
 // hero, and the men bought out of the budget, − / + a kind, each with his stars and his price) whose squad musterview.js
-// then places before the gate; in the run, the strip at the top (the wave, the time lasted, the hero's kills and the
-// squad's, the men still up, the level's best) and a word in the middle when a wave comes or is cleared; at the end a
-// poster of the run (the hero drawn large before the gate in the mist, how long the squad lasted and how many fell to it, to
+// then places before the gate; in the run, the strip at the top (the foes on their feet, the time lasted, the hero's kills
+// and the squad's, the men still up, the level's best) and a word in the middle as it begins (no banners after it: the foes
+// come in a stream, not in waves); at the end a poster of the run (the hero drawn large before the gate in the mist, how long the squad lasted and how many fell to it, to
 // share as an image), the score under it (a new best called), Play again, the squad, Menu, and this browser's best runs one
 // tap away. DOM and 2D canvas only (the hero's figure is drawn by main.js).
 
-import { LAST_GATE, LAST_GATE_MODES, lastGateClock, lastGatePosterWords, lastGateShareText } from './lastgate.js';
+import { LAST_GATE, LAST_GATE_MODES, lastGateClock, lastGateFoeName, lastGatePosterWords, lastGateShareText } from './lastgate.js';
 import { POLITIES, FACTION_REGIONS, REGION_KEYS, politiesIn, polityKey } from './factions.js';
 import { factionEmblem, regionEmblem } from './emblems.js';
 import { readSquad, SQUAD, squadCanAdd, squadSpent, squadStep, squadUnits, writeSquad } from './squad.js';
@@ -33,7 +33,7 @@ const lgStars = (count) => `${'★'.repeat(count)}${'☆'.repeat(Math.max(0, 5 -
 
 /** Put the run's strip, its words and its end poster on the page (under `root`); returns its controls. */
 export function createLastGateView(root) {
-  const wave = lgEl('b', { className: 'lg-wave', textContent: '1' });
+  const foes = lgEl('b', { className: 'lg-foes', textContent: '0' });
   const time = lgEl('b', { className: 'lg-time', textContent: '0:00' });
   const kills = lgEl('b', { className: 'lg-kills', textContent: '0' });
   const squadKills = lgEl('b', { className: 'lg-squad-kills', textContent: '0' });
@@ -51,7 +51,7 @@ export function createLastGateView(root) {
     return node;
   };
   const hud = lgEl('div', { className: 'lg-hud', hidden: true, ariaLive: 'off' },
-    stat('wave', wave),
+    stat('foes', foes),
     stat('time', time),
     stat('you', kills),
     stat('squad', squadKills),
@@ -94,17 +94,12 @@ export function createLastGateView(root) {
     /** Each frame: the strip as the run stands (`up`/`all`: the squad's men on their feet, and in all; `best`: the level's best run or null). */
     update(run, { up = 0, all = 0, best: record = null } = {}) {
       if (!run) return;
-      put(wave, 'wave', String(run.wave));
+      put(foes, 'foes', String(run.foesUp ?? 0));
       put(time, 'time', lastGateClock(Math.floor(run.over?.time ?? run.time)));
       put(kills, 'kills', String(run.kills.hero));
       put(squadKills, 'squad', String(run.kills.squad));
       put(men, 'men', `${up}/${all}`);
       put(best, 'best', record ? String(record.kills) : '–');
-    },
-    /** The run's news: a wave come, a wave cleared. */
-    news(item) {
-      if (item.kind === 'wave') say(t('squad.waveCome', { n: item.wave }), 'lg-wave-word');
-      else if (item.kind === 'cleared') say(t('squad.waveCleared', { n: item.wave }), 'lg-cleared');
     },
     /**
      * The end: the run's poster (`result`: lastgate.js lastGateResult; `hero`: his fighter drawn alone, a canvas clear round
@@ -135,12 +130,12 @@ export function createLastGateView(root) {
         board.hidden = !board.hidden;
         boardButton.textContent = board.hidden ? t('squad.board') : t('squad.boardClose');
       } });
-      const figure = (value, label) => lgEl('span', { className: 'lg-score-figure' }, lgEl('b', { textContent: value }), lgEl('span', { textContent: label }));
+      const figure = (value, label, kind = '') => lgEl('span', { className: `lg-score-figure ${kind}` }, lgEl('b', { textContent: value }), lgEl('span', { textContent: label }));
       const score = lgEl('div', { className: 'lg-score' },
         figure(String(result.heroKills), t('squad.score.yours')),
         figure(String(result.squadKills), t('squad.score.squad')),
-        figure(String(result.waves), t(result.waves === 1 ? 'squad.score.wave' : 'squad.score.waves')),
         figure(lastGateClock(result.seconds), t('squad.score.lasted')),
+        lgToughest(result) ? figure(lastGateFoeName(lgToughest(result)), t('squad.score.toughest'), 'lg-score-foe') : null,
         ranked?.rank === 1 ? lgEl('em', { className: 'lg-new-best', textContent: t('squad.newBest') }) : null);
       card.replaceChildren(lgEl('div', { className: 'lg-end-stack' },
         lgEl('div', { className: 'lg-poster-frame' }, poster, board),
@@ -165,6 +160,15 @@ export function createLastGateView(root) {
   };
 }
 
+/**
+ * The toughest foe a run lived to face (its result's or its board entry's `toughest`), or null: none, a run saved before it was
+ * kept, or a level with one kind of foe only (the androids: no climb to tell).
+ */
+function lgToughest(run) {
+  const rungs = LAST_GATE_MODES[run?.hero]?.ladder.rungs;
+  return rungs && rungs.length > 1 && rungs.includes(run.toughest) ? run.toughest : null;
+}
+
 /** The best runs, as a short ranked list (`mark`: this run's place, lit). Also the menu's. */
 export function lastGateBoardList(runs, mark = null) {
   if (!runs.length) return lgEl('p', { className: 'lg-board-empty', textContent: t('squad.boardEmpty') });
@@ -175,7 +179,7 @@ export function lastGateBoardList(runs, mark = null) {
   return lgEl('ol', { className: 'lg-board' }, ...runs.map((run, index) => lgEl('li', { className: index + 1 === mark ? 'mine' : '' },
     lgEl('span', { className: 'lg-board-rank', textContent: String(index + 1) }),
     lgEl('b', { textContent: t(run.kills === 1 ? 'squad.kill' : 'squad.kills', { n: run.kills }) }),
-    lgEl('span', { className: 'lg-board-waves', textContent: t(run.waves === 1 ? 'squad.wave' : 'squad.waves', { n: run.waves ?? 0 }) }),
+    lgEl('span', { className: 'lg-board-foe', textContent: lastGateFoeName(lgToughest(run)) ?? '' }),
     lgEl('span', { textContent: lastGateClock(run.seconds) }),
     lgEl('span', { className: 'lg-board-date', textContent: day(run.date) }))));
 }

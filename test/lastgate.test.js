@@ -1,6 +1,6 @@
 // Last Stand Squad (lastgate.js; was The Last Gate): the four levels (their heroes and kit, the men they bring when no squad
 // is given), a squad given and placed, each level's ladder (its own faction's men from the starved rebel up, never a bow, a
-// crossbow or a gun), the waves (a banner, the wave's few men, cleared, a breather, the next; counts growing slowly), the run's
+// crossbow or a gun), the stream (no waves: after the opening moment one man after another, the pressure rising with time), the run's
 // end (the hero falls), the kills credited (the hero's, the squad's), the Formation order (back to the places set), the
 // androids, the lance kept, the horse archer's arrows that never run out, the pool that never grows however long the run,
 // the boards of best runs (a best per level, kept in storage or not), the line to share, and the field's puddles.
@@ -14,7 +14,7 @@ import { factionOf } from '../src/outfits.js';
 import { deriveStats } from '../src/physiology.js';
 import { advance, createWorld, placeOnFloor, seededRandom } from '../src/physics.js';
 import { ammoCarried } from '../src/physics/ranged.js';
-import { createLastGate, createLastGateBoard, drainLastGate, intoLastGateZone, LAST_GATE, LAST_GATE_BOARD, LAST_GATE_FOES, LAST_GATE_MODE_KEYS, LAST_GATE_MODES, lastGateBoardKey, lastGateDefaultPlaces, lastGateFoe, lastGateRank, lastGateRebel, lastGateRebelKind, lastGateResult, lastGateRung, lastGateShareText, lastGateWaveSize, lastGateWaveValue, lastGateZone, stepLastGate } from '../src/lastgate.js';
+import { createLastGate, createLastGateBoard, drainLastGate, intoLastGateZone, LAST_GATE, LAST_GATE_BOARD, LAST_GATE_FOES, LAST_GATE_MODE_KEYS, LAST_GATE_MODES, lastGateBoardKey, lastGateDefaultPlaces, lastGateFoe, lastGateAlive, lastGateFoeName, lastGatePressure, lastGateRank, lastGateRebel, lastGateRebelKind, lastGateResult, lastGateRung, lastGateShareText, lastGateStreamValue, lastGateZone, stepLastGate } from '../src/lastgate.js';
 
 const think = (world, dt) => {
   stepLastGate(world, dt);
@@ -112,22 +112,24 @@ test('each level climbs its own faction\'s ladder from the starved rebel; no foe
         }
       }
     }
-    // The waves climb it: the first all from the bottom rungs (the starved), never down, to the top by wave ten.
-    const kinds = (wave) => {
+    // The pressure climbs it: at first all from the bottom rungs (the starved), never down, to the top by pressure ten.
+    const kinds = (pressure) => {
       const counts = {};
       for (let k = 0; k < 1000; k += 1) {
-        const kind = lastGateRebelKind(wave, (k + 0.5) / 1000, mode);
+        const kind = lastGateRebelKind(pressure, (k + 0.5) / 1000, mode);
         counts[kind] = (counts[kind] ?? 0) + 1;
       }
       return counts;
     };
-    assert.ok(Object.keys(kinds(1)).every((kind) => !want.kits[kind] || kind === 'peasant'), `${mode} wave 1: ${JSON.stringify(kinds(1))}`);
+    assert.ok(Object.keys(kinds(1)).every((kind) => !want.kits[kind] || kind === 'peasant'), `${mode} pressure 1: ${JSON.stringify(kinds(1))}`);
     assert.ok(kinds(1).unarmed >= 500, `${mode}: ${JSON.stringify(kinds(1))}`);
-    for (let wave = 2; wave <= 14; wave += 1) assert.ok(lastGateRung(wave, mode) >= lastGateRung(wave - 1, mode), `${mode} climbs`);
+    for (let pressure = 1.25; pressure <= 14; pressure += 0.25) assert.ok(lastGateRung(pressure, mode) >= lastGateRung(pressure - 0.25, mode), `${mode} climbs`);
     const top = want.rungs[want.rungs.length - 1];
-    assert.deepEqual(kinds(10), { [top]: 1000 }, `${mode} at the top by wave 10`);
-    // The best rung only at the end: none of it before wave 8.
-    for (let wave = 1; wave < 8; wave += 1) assert.ok(!kinds(wave)[top], `${mode}: ${top} in wave ${wave}`);
+    assert.deepEqual(kinds(10), { [top]: 1000 }, `${mode} at the top by pressure 10`);
+    // The best rung only at the end: none of it before pressure 8.
+    for (let pressure = 1; pressure < 8; pressure += 0.5) assert.ok(!kinds(pressure)[top], `${mode}: ${top} at pressure ${pressure}`);
+    // Each rung has its name, for the end card and the board.
+    for (const kind of want.rungs) assert.doesNotMatch(lastGateFoeName(kind), /^squad\./, kind);
   }
   // A starved man of the land's: a Japanese name and black hair in the Rice Riot, his spear a yari.
   const ikki = lastGateRebel(seededRandom(3), 'ragSpear', LAST_GATE_MODES.samurai.people);
@@ -142,40 +144,46 @@ test('each level climbs its own faction\'s ladder from the starved rebel; no foe
   }
 });
 
-test('waves: a breather, the "Wave N" banner, the wave\'s few men (more each wave, slowly), cleared, a breather, the next', () => {
+test('a stream, not waves: after the opening moment one man after another, the field topped up to the pressure\'s number, no banner, no breather', () => {
+  // The pressure: 1 through the opening moment, then one step every LAST_GATE.stream.secondsPerStep s, never back.
+  assert.equal(lastGatePressure(0), 1);
+  assert.equal(lastGatePressure(LAST_GATE.opening), 1);
+  assert.equal(lastGatePressure(LAST_GATE.opening + LAST_GATE.stream.secondsPerStep), 2);
   for (const key of LAST_GATE_MODE_KEYS) {
+    assert.equal(LAST_GATE_MODES[key].stream.count, undefined, `${key}: no count in a stream`);
     let last = null;
-    for (let wave = 1; wave <= 12; wave += 1) {
-      const size = lastGateWaveSize(key, wave);
-      assert.ok(size.alive >= 1 && size.alive <= size.count && size.alive <= LAST_GATE.liveCap, `${key} ${wave}: ${JSON.stringify(size)}`);
-      if (last) assert.ok(size.count >= last.count && size.count - last.count <= 3 && size.alive - last.alive <= 1, `${key} wave ${wave}: ${last.count} → ${size.count}`);
-      last = size;
+    for (let pressure = 1; pressure <= 12; pressure += 0.25) {
+      const alive = lastGateAlive(key, pressure);
+      assert.ok(alive >= 1 && alive <= LAST_GATE.liveCap, `${key} ${pressure}: ${alive}`);
+      // Growing slowly with the pressure, never back.
+      if (last !== null) assert.ok(alive >= last && alive - last <= 1, `${key} at ${pressure}: ${last} → ${alive}`);
+      last = alive;
+      assert.ok(lastGateStreamValue(key, 'every', pressure) > 0);
     }
     // Few at first, and few on the field at once (fewer but tougher: the ladder makes them harder).
-    assert.ok(lastGateWaveSize(key, 1).count <= 3 && lastGateWaveSize(key, 1).alive <= 3, key);
-    if (key !== 'police') assert.ok(lastGateWaveSize(key, 12).alive <= 9, key);
-    assert.ok(lastGateWaveValue(key, 'pace', 20) <= 1 && lastGateWaveValue(key, 'run', 30) <= 1);
+    assert.ok(lastGateAlive(key, 1) <= 3, key);
+    if (key !== 'police') assert.ok(lastGateAlive(key, 12) <= 9, key);
+    assert.ok(lastGateStreamValue(key, 'pace', 20) <= 1 && lastGateStreamValue(key, 'run', 30) <= 1);
   }
-  // The androids learn (their skill by the wave); a man's skill is his own (his rung's).
-  assert.ok(lastGateWaveValue('police', 'skill', 6) > lastGateWaveValue('police', 'skill', 4));
-  for (const key of ['samurai', 'knight', 'mongol']) assert.equal(lastGateWaveValue(key, 'skill', 6), null);
+  // The androids learn (their skill by the pressure); a man's skill is his own (his rung's).
+  assert.ok(lastGateStreamValue('police', 'skill', 6) > lastGateStreamValue('police', 'skill', 4));
+  for (const key of ['samurai', 'knight', 'mongol']) assert.equal(lastGateStreamValue(key, 'skill', 6), null);
   const world = createLastGate('samurai', { companions: 2, seed: 5 });
   const run = world.lastGate;
   const step = (seconds) => {
     for (let t = 0; t < seconds; t += 1 / 30) stepLastGate(world, 1 / 30);
   };
-  // Before the first wave: nobody out of the mist.
+  // Before the opening moment ends: nobody out of the mist.
   step(LAST_GATE.opening - 0.5);
-  assert.equal(run.phase, 'breather');
   assert.equal(foesUp(world).length, 0);
   step(1);
-  assert.equal(run.phase, 'fight');
-  assert.deepEqual(drainLastGate(world).news, [{ kind: 'wave', wave: 1 }]);
-  const { count } = lastGateWaveSize('samurai', 1);
+  assert.equal(foesUp(world).length, 1, 'the first walks out as the opening ends');
+  // Then the field filled up to the pressure's number, one every `every` s, and held there.
   step(20);
-  assert.equal(run.spawned, count, 'the whole wave out');
-  assert.ok(foesUp(world).length <= lastGateWaveSize('samurai', 1).alive);
-  // All of it down (one by the hero, the rest by his men): the wave cleared, its kills credited.
+  assert.equal(foesUp(world).length, lastGateAlive('samurai', run.pressure));
+  assert.equal(run.woken, foesUp(world).length);
+  // All of them down (one by the hero, the rest by his men): the kills credited, and the next walks out straight after,
+  // with no banner and no breather.
   const down = foesUp(world);
   down.forEach((foe, index) => {
     run.lastHitBy.set(foe.id, index === 0 ? run.heroId : 1);
@@ -183,22 +191,21 @@ test('waves: a breather, the "Wave N" banner, the wave\'s few men (more each wav
   });
   step(0.1);
   assert.deepEqual(run.kills, { hero: 1, squad: down.length - 1, total: down.length });
-  assert.equal(run.cleared, 1);
-  assert.equal(run.wave, 2);
-  assert.equal(run.phase, 'breather');
-  assert.deepEqual(drainLastGate(world).news, [{ kind: 'cleared', wave: 1 }]);
-  step(LAST_GATE.breather - 0.5);
-  assert.equal(run.phase, 'breather', 'a breather between waves');
-  step(1);
-  assert.equal(run.phase, 'fight');
-  assert.deepEqual(drainLastGate(world).news, [{ kind: 'wave', wave: 2 }]);
-  // The result: the kills (all, the hero's, the squad's), the waves cleared, the wave it stood in.
+  step(lastGateStreamValue('samurai', 'every', run.pressure) + 0.1);
+  assert.ok(foesUp(world).length >= 1, 'the stream goes on');
+  assert.ok(!drainLastGate(world).news.some((item) => ['wave', 'cleared'].includes(item.kind)), 'no wave news');
+  // Over time the pressure rises, and with it the field's number and the ladder's rung.
+  const early = run.pressure;
+  step(LAST_GATE.stream.secondsPerStep);
+  assert.ok(run.pressure > early + 0.9, `${early} → ${run.pressure}`);
+  // The result: the kills (all, the hero's, the squad's), the time, the pressure and the toughest foe that came; no waves.
   const result = lastGateResult(world);
   assert.equal(result.kills, down.length);
   assert.equal(result.heroKills, 1);
   assert.equal(result.squadKills, down.length - 1);
-  assert.equal(result.waves, 1);
-  assert.equal(result.wave, 2);
+  assert.equal(result.waves, undefined);
+  assert.equal(result.pressure, Math.round(lastGatePressure(run.time) * 10) / 10);
+  assert.ok(LAST_GATE_MODES.samurai.ladder.rungs.includes(result.toughest), result.toughest);
   assert.equal(result.how, null);
   assert.equal(result.hero, 'samurai');
 });
@@ -255,10 +262,10 @@ test('Night Shift\'s horde: service androids (the humanoid robot, not the combat
     assert.ok(android.body.gear.machine, 'a machine');
     assert.equal(android.weapon ?? null, null, 'no weapon in its hands: not the combat bot\'s forearm guns');
   }
-  assert.ok(androids.every((android) => android.dormant), 'none out of the mist before the first wave');
+  assert.ok(androids.every((android) => android.dormant), 'none out of the mist before the opening moment ends');
   advance(world, LAST_GATE.opening + 0.5, think);
   const awake = androids.find((android) => !android.dormant);
-  assert.ok(awake, 'the first wave out of the mist');
+  assert.ok(awake, 'the first out of the mist');
   awake.concussion = 1e9;
   assert.equal(fearTarget(world, awake, -1, world.fighters[0]), 0);
 });
@@ -298,7 +305,7 @@ test('the Mongol shoots from the saddle and never runs out of arrows: the bow st
 });
 
 
-test('the pool never grows however long the run, and never more foes on their feet than the wave allows', () => {
+test('the pool never grows however long the run, and never more foes on their feet than the pressure allows', () => {
   const world = createLastGate('police', { companions: 5, seed: 7 });
   const count = world.fighters.length;
   assert.equal(count, 6 + LAST_GATE.pool);
@@ -307,20 +314,20 @@ test('the pool never grows however long the run, and never more foes on their fe
     advance(world, 0.5, think);
     const live = foesUp(world).length;
     most = Math.max(most, live);
-    assert.ok(live <= Math.max(lastGateWaveSize('police', world.lastGate.wave).alive, lastGateWaveSize('police', Math.max(1, world.lastGate.wave - 1)).alive), `${live} on their feet at ${t} s`);
+    assert.ok(live <= lastGateAlive('police', world.lastGate.pressure), `${live} on their feet at ${t} s`);
     assert.equal(world.fighters.length, count);
   }
   assert.ok(most >= 2, `the horde came: ${most}`);
   assert.ok(world.lastGate.kills.total > 0, 'foes fell');
 });
 
-test('the best runs, a board for each level, ten long, best first (kills, then waves, then time), kept in storage or without it', () => {
+test('the best runs, a board for each level, ten long, best first (kills, then time), kept in storage or without it; runs saved with waves still read', () => {
   const store = new Map();
   const storage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
   const board = createLastGateBoard(storage);
   assert.equal(board.best('samurai'), null);
   const random = seededRandom(9);
-  for (let k = 0; k < 14; k += 1) board.add({ hero: 'samurai', kills: Math.floor(random() * 40), heroKills: 3, squad: 6, seconds: Math.floor(random() * 400), waves: Math.floor(random() * 8), date: `2026-10-${String(k + 1).padStart(2, '0')}` });
+  for (let k = 0; k < 14; k += 1) board.add({ hero: 'samurai', kills: Math.floor(random() * 40), heroKills: 3, squad: 6, seconds: Math.floor(random() * 400), toughest: 'ronin', date: `2026-10-${String(k + 1).padStart(2, '0')}` });
   const runs = board.list('samurai');
   assert.equal(runs.length, LAST_GATE_BOARD.keep);
   for (let k = 1; k < runs.length; k += 1) assert.ok(runs[k - 1].kills >= runs[k].kills);
@@ -330,27 +337,35 @@ test('the best runs, a board for each level, ten long, best first (kills, then w
   // A new page reads the same best back.
   assert.deepEqual(createLastGateBoard(storage).best('samurai'), runs[0]);
   // Each level its own board.
-  assert.equal(board.add({ hero: 'knight', kills: 1, heroKills: 1, seconds: 10, waves: 0 }).rank, 1);
+  assert.equal(board.add({ hero: 'knight', kills: 1, heroKills: 1, seconds: 10 }).rank, 1);
   assert.equal(board.list('knight').length, 1);
   assert.equal(board.list('police').length, 0);
   assert.equal(new Set(LAST_GATE_MODE_KEYS.map(lastGateBoardKey)).size, 4);
-  assert.equal(board.add({ hero: 'samurai', kills: 999, heroKills: 1, seconds: 1, waves: 1 }).rank, 1);
+  assert.equal(board.add({ hero: 'samurai', kills: 999, heroKills: 1, seconds: 1 }).rank, 1);
   assert.equal(board.best('samurai').kills, 999);
-  assert.equal(board.add({ hero: 'samurai', kills: -1, seconds: 0, waves: 0 }).rank, null);
-  // Ties on kills go to more waves, then to the longer stand.
-  assert.equal(lastGateRank([{ kills: 5, waves: 2, seconds: 300, date: 'a' }], { kills: 5, waves: 3, seconds: 100, date: 'b' }).rank, 1);
-  assert.equal(lastGateRank([{ kills: 5, waves: 3, seconds: 100, date: 'a' }], { kills: 5, waves: 3, seconds: 200, date: 'b' }).rank, 1);
+  assert.equal(board.add({ hero: 'samurai', kills: -1, seconds: 0 }).rank, null);
+  // Ties on kills go to the longer stand (a run saved with waves ranked by its kills and time as any other).
+  assert.equal(lastGateRank([{ kills: 5, waves: 9, seconds: 100, date: 'a' }], { kills: 5, seconds: 200, date: 'b' }).rank, 1);
+  assert.equal(lastGateRank([{ kills: 5, seconds: 300, date: 'a' }], { kills: 5, seconds: 200, date: 'b' }).rank, 2);
+  // A board saved in the waves' days (each run with its `waves`, none with `toughest`) reads back and takes new runs.
+  const old = new Map([[lastGateBoardKey('mongol'), JSON.stringify([{ hero: 'mongol', kills: 30, heroKills: 9, seconds: 400, waves: 6, squad: 7, date: '2026-11-01' }, { hero: 'mongol', kills: 12, heroKills: 4, seconds: 200, waves: 3, squad: 7, date: '2026-11-02' }])]]);
+  const oldBoard = createLastGateBoard({ getItem: (key) => old.get(key) ?? null, setItem: (key, value) => old.set(key, value) });
+  assert.equal(oldBoard.best('mongol').kills, 30);
+  assert.equal(oldBoard.add({ hero: 'mongol', kills: 20, heroKills: 5, seconds: 300, toughest: 'mingShield' }).rank, 2);
+  assert.deepEqual(oldBoard.list('mongol').map((entry) => entry.kills), [30, 20, 12]);
   // Storage that throws (a sandboxed page): the board still works for the page's life.
   const denied = createLastGateBoard({ getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } });
-  assert.equal(denied.add({ hero: 'mongol', kills: 3, seconds: 60, waves: 2 }).rank, 1);
+  assert.equal(denied.add({ hero: 'mongol', kills: 3, seconds: 60 }).rank, 1);
   assert.equal(denied.best('mongol').kills, 3);
   assert.equal(createLastGateBoard(null).list('samurai').length, 0);
 });
 
 test('the line to share', () => {
-  assert.equal(lastGateShareText({ hero: 'samurai', seconds: 222, kills: 57, heroKills: 21, waves: 8 }), 'Last Stand Squad as the Samurai: 57 rebels cut down (21 by my hand), 8 waves, 3:42. HACS');
-  assert.equal(lastGateShareText({ hero: 'knight', seconds: 61, kills: 1, heroKills: 1, waves: 1 }), 'Last Stand Squad as the Knight: 1 rebel ridden down (1 by my hand), 1 wave, 1:01. HACS');
-  assert.equal(lastGateShareText({ hero: 'police', seconds: 185, kills: 40, heroKills: 30, waves: 6 }), 'Last Stand Squad as the SWAT officer: 40 androids taken down (30 by my hand), 6 waves, 3:05. HACS');
+  assert.equal(lastGateShareText({ hero: 'samurai', seconds: 222, kills: 57, heroKills: 21 }), 'Last Stand Squad as the Samurai: 57 rebels cut down (21 by my hand), 3:42. HACS');
+  assert.equal(lastGateShareText({ hero: 'knight', seconds: 61, kills: 1, heroKills: 1 }), 'Last Stand Squad as the Knight: 1 rebel ridden down (1 by my hand), 1:01. HACS');
+  assert.equal(lastGateShareText({ hero: 'police', seconds: 185, kills: 40, heroKills: 30 }), 'Last Stand Squad as the SWAT officer: 40 androids taken down (30 by my hand), 3:05. HACS');
+  // An old run's result with its waves: they are not said.
+  assert.equal(lastGateShareText({ hero: 'samurai', seconds: 222, kills: 57, heroKills: 21, waves: 8 }), 'Last Stand Squad as the Samurai: 57 rebels cut down (21 by my hand), 3:42. HACS');
 });
 
 test('the field\'s puddles: shallow water in ellipses, splashed and heard as water over mud, drawn as the castle\'s water, and blood clouds in them', async () => {

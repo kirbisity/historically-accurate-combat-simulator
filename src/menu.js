@@ -39,7 +39,7 @@ import { STAGE_LIST } from './levelmode/story.js';
 import { audioMixer } from './audio/controls.js';
 import { hitFeelPanel } from './hitfeelview.js';
 import { getLang, LANG_NAMES, LANGS, onLangChange, pick, SEP, setLang, t, tname } from './i18n.js';
-import { LAST_GATE, LAST_GATE_MODES, LAST_GATE_MODE_KEYS } from './lastgate.js';
+import { LAST_GATE, LAST_GATE_MODES, LAST_GATE_MODE_KEYS, lastGateClock } from './lastgate.js';
 import { lastGateBoardList, lastStandBuilder } from './lastgateview.js';
 import { lastStandLevel } from './squad.js';
 import { uiIcon, withIcon } from './uiicons.js';
@@ -305,7 +305,7 @@ export function installMenus(game) {
           el('em', { textContent: `${tname(spec.label)} · ${tname(spec.weapon)}` }),
           el('span', { textContent: pick(spec.strength) }),
           el('small', { textContent: pick(spec.blurb) }),
-          best ? el('i', { className: 'lg-hero-best', textContent: t('menu.gate.best', { kills: best.kills, waves: best.waves ?? 0 }) }) : null));
+          best ? el('i', { className: 'lg-hero-best', textContent: t('menu.gate.best', { kills: best.kills, clock: lastGateClock(best.seconds) }) }) : null));
     }));
     const board = el('div', { className: 'lg-menu-board', hidden: true }, el('h2', { textContent: t('menu.gate.board') }),
       ...LAST_GATE_MODE_KEYS.map((mode) => el('section', { className: 'lg-menu-board-mode' },
