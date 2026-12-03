@@ -97,6 +97,9 @@ export const DOCTRINE = {
       // Pike and shot: the enemy within `retire` m of a shooter standing at or before the pikes, he files back between them, to
       // `behind` m behind the nearest pikeman within `pikeWithin` m and `file` m to his side, and fires from there.
       retire: 9, behind: 1.2, file: 0.55, pikeWithin: 8,
+      // A horse closes a run-up in a breath: an enemy rider within `retireHorse` m of him (any, not only his own man), and he
+      // files back behind the pikes already.
+      retireHorse: 22,
     },
   },
 };
@@ -660,7 +663,8 @@ function fileBehindPikes(world, fighter, opponent) {
   const state = fighter.pod;
   if (!picture?.axis || !state || !opponent) return false;
   const me = docAt(fighter);
-  if (!state.filed && docApart(me, docAt(opponent)) < spec.retire) {
+  const riderNear = () => world.fighters.some((man) => man.mount && man.corner !== fighter.corner && man.corner !== 'grey' && docUp(man) && docApart(me, docAt(man)) < spec.retireHorse);
+  if (!state.filed && (docApart(me, docAt(opponent)) < spec.retire || riderNear())) {
     let pike = null;
     let least = spec.pikeWithin;
     for (const man of world.fighters) {
@@ -680,7 +684,8 @@ function fileBehindPikes(world, fighter, opponent) {
       state.spot = [at[0] - picture.axis[0] * spec.behind + left[0] * spec.file * side, at[1] - picture.axis[1] * spec.behind + left[1] * spec.file * side];
       state.phase = 'line';
     }
-    state.filed = true;
+    // (A rider seen far off with no pikeman near him: looked at again; his own man close, settled either way.)
+    if (pike || docApart(me, docAt(opponent)) < spec.retire) state.filed = true;
   }
   if (!state.filed || !state.spot) return false;
   const away = docApart(me, state.spot);

@@ -249,3 +249,23 @@ test('delta shot volleys: fire held beyond the gun\'s effective range, then give
   world.time += front.weapon.spec.shot.reloadSeconds / 3;
   assert.equal(doctrineHoldsFire(world, front, foe), false, 'the next volley due');
 });
+
+test('delta shot: an enemy rider within a run-up (not only his own man close) and he files back behind the nearest pikeman', () => {
+  const world = battle(['shot', 'pike', 'pike'], [['swiss', 'pike'], ['gendarme', 'lance']], 3);
+  const [shot, pikeA, pikeB] = side(world, 'red');
+  const [foot, rider] = side(world, 'blue');
+  place(shot, 1, 0);
+  place(pikeA, 0, -1);
+  place(pikeB, 0, 1);
+  shot.weapon.loaded = true;
+  place(foot, 18, 0, Math.PI);
+  place(rider, 60, 20, Math.PI);
+  keepDoctrine(world);
+  doctrineMove(world, shot, foot);
+  assert.ok(!shot.pod?.spot || shot.pod.spot[0] > 0.5, 'no rider near, his man not close: he stays before the pikes');
+  place(rider, DOCTRINE.pods.deltaShot.retireHorse - 6, 6, Math.PI);
+  world.time += 1;
+  keepDoctrine(world);
+  assert.equal(doctrineMove(world, shot, foot), 'obeyed');
+  assert.ok(shot.pod.spot[0] < 0, 'behind the pikes');
+});
