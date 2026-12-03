@@ -213,7 +213,7 @@ export const ARMY_THEMES = {
   // Kirbisity (factions.js optimal, a hypothetical state held by the Order of the Plumb Line): dark steel and gold, the user's
   // call (2026-12-03) after the concept art; the burgundy wool of the kits stays as they are drawn. A small gold plumb bob on
   // black on the chest (the faction's sign: emblems.js `plumb`), a gilt sash; no tabard, which would cover the etched breasts.
-  optimal: { label: 'Black and gold', field: '#16161a', accent: '#d4a640', sign: '#d4a640', kinds: {}, every: { sash: '#d4a640', badge: { field: '#16161a', mark: 'plumb', color: '#d4a640' } } },
+  optimal: { label: 'Plumb Line black and gold', field: '#16161a', accent: '#d4a640', sign: '#d4a640', kinds: {}, every: { sash: '#d4a640', badge: { field: '#16161a', mark: 'plumb', color: '#d4a640' } } },
   knightsRed: { label: 'Red and white', field: '#9e1b1b', accent: THEME_COLOURS.crossWhite, sign: THEME_COLOURS.crossWhite, kinds: {
     knight: { paint: { top: 'field', bottom: 'deep' } },
     footman: { paint: { 'armor.cloth': 'field' } },
