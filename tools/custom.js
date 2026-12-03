@@ -356,7 +356,9 @@ export const createStageWorld = ${missing('a stage to walk')};
 export const interiorAt = () => false;
 export const mechanismsOf = () => [];
 export const pullLever = () => false;
+export const regionContains = () => false;
 export const setMechanism = () => false;
+export const stagePlayer = (world) => world.fighters[0];
 export const updateStage = () => {};
 `,
   'levelmode/stagelooks': `
