@@ -99,9 +99,9 @@ test('the ambience follows the place: surf on the cliffs, a crowd in the arena, 
 });
 
 test('music only at its moments', () => {
-  // (The menus are silent: the home screen and the screens opened from it.)
-  assert.equal(musicMoment({ menu: true, game: 'home', worldId: 1, worldAge: 3 }).moment, null);
-  assert.equal(musicMoment({ menu: true, game: 'level', worldId: 2, worldAge: 5 }).moment, null);
+  // (The menus have the main background piece, one key across them: the home screen and the screens opened from it.)
+  assert.equal(musicMoment({ menu: true, game: 'home', worldId: 1, worldAge: 3 }).moment, 'menu');
+  assert.equal(musicMoment({ menu: true, game: 'level', worldId: 2, worldAge: 5 }).key, musicMoment({ menu: true, game: 'home', worldId: 1 }).key);
   assert.equal(musicMoment({ game: 'level', worldId: 2, worldAge: 5 }).moment, 'opening');
   // (A battle's piece plays on, faint, the whole battle.)
   assert.equal(musicMoment({ game: 'level', worldId: 2, worldAge: 900 }).moment, 'opening');

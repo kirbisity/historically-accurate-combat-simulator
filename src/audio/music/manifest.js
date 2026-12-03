@@ -52,6 +52,9 @@ export const MUSIC_CUES = {
   unknownJourney: piece('unknown-journey', 'The unknown journey', 1.29, 210.01, 0.977),
   // The Old Drain under the castle: a full horror score, atonal and dissonant. Measured -16.6 LUFS.
   deathDestiny: piece('death-destiny', 'The death destiny', 0.48, 109.61, 0.851),
+  // The menus' piece, the game's main background (the user's call, 2026-12-03): a quiet requiem for the common soldier, solo cello,
+  // soft organ, a distant bell, a fiddle and hurdy-gurdy from the fields. Played at its own level, looped, as long as a menu is shown. Measured -16.3 LUFS.
+  menu: piece('requiem-soldier', 'Requiem for the Soldier', 0.15, 194.01, 0.822),
   // A triumphant fanfare: bronze horns, pipe organ, timpani (D major). Measured -16.7 LUFS.
   victory: { data: MUSIC_DATA_VICTORY, title: 'Victory Fanfare', mime: 'audio/mpeg', loop: false, loopStart: 0, loopEnd: 12.8, gain: 0.861 },
   // A lament: solo horn, low strings, organ, a timpani roll (D minor). Measured -13.6 LUFS.
@@ -143,7 +146,7 @@ export const BOSS_MUSIC = { dunnottar: 'bossChoir' };
  * else the 'boss' cue). `place`: the scene's place the player is in (PLACE_MUSIC), whose cue is the opening's there.
  */
 export function cueFor(scene, moment, place = null) {
-  if (moment === 'victory' || moment === 'defeat') return moment;
+  if (moment === 'victory' || moment === 'defeat' || moment === 'menu') return moment;
   if (moment === 'opening') return (place && PLACE_MUSIC[scene]?.[place]) || (SCENE_MUSIC[scene] ?? null);
   if (moment === 'boss') return BOSS_MUSIC[scene] ?? 'boss';
   return null;
