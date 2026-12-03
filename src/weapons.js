@@ -2190,7 +2190,21 @@ export const BLADES = {
     // and the iliac wings alike. So 3.7 / 5.5 of a limb's figure (the cortical areas from memory of anatomical CT figures,
     // unverified). It was a limb's figure: a level waist was all but out of reach of any blow in the game.
     cortical: 0.65,
-    spine: 0.45, ribs: 0.35, ribsPer: 0.3, cage: [0.4, 0.95], girdle: 0.35, girdleFrom: 0.82, pelvis: 0.7, pelvisTo: 0.22,
+    // `cracks`: the trunk's bones are thin shells and plates held fast in the body (the ribs in their cage, the spine's arch,
+    // the iliac wing, the clavicle on its ligaments), loaded across the edge as it drives on through the trunk on its legs: one
+    // notched `limbCut.splits` of the way fails across the rest as a crack, not a wedge. A crack runs across cortical bone for
+    // ~31 kJ/m2 (Koester, Ager & Ritchie 2008, read: `tissueCut` above) against the wedge's ~280 kJ/m2, 0.11 of it. So the edge
+    // pays the wedge's work over the notch and the crack's over the rest, about half of cutting it all through: the ribs
+    // snap ahead of a heavy cut as a notched long bone breaks under its limb's own load (limbCut `splits`). (It paid the
+    // wedge's work across every bone in the section: a level cut at the belly took ~200 J, through the chest ~300, shoulder to
+    // hip 600-850, beyond any blow in the game.) A limb's bone, knocked aside by the blow, is not so held: limbCut.
+    cracks: 0.11,
+    // `pelvisFull`: an iliac wing is a thin plate under a thick rim, the crest convex upwards: a section just under the crest
+    // meets the rim at its front and back only, lower down the plate along its whole arc, and lowest the thick body of the ilium
+    // over the hip joint. So a wing's share grows from nothing at the crest (`pelvisTo`) to all of it at `pelvisFull` (~4 cm over
+    // the hip joint). (It was all of it wherever the section came under the crest: a level cut aimed at the waist that fell 4 cm
+    // took twice the bone, as if through the hip joint.)
+    spine: 0.45, ribs: 0.35, ribsPer: 0.3, cage: [0.4, 0.95], girdle: 0.35, girdleFrom: 0.82, pelvis: 0.7, pelvisTo: 0.22, pelvisFull: 0.08,
     steepest: 0.45, from: 0.1, to: 0.92, edge: 1,
     // `carry`: the share of the blade's own momentum that goes on into the part it cut free. `bleedSeconds`: the aorta and
     // the vena cava cut across empty a man past collapse in a few heartbeats (a cardiac output of ~5 l a minute at rest,
@@ -2714,6 +2728,23 @@ export function edgeProofOf(cut, roll = 0.5) {
   const share = Math.min(EDGE_PROOF.most, Math.max(0, cut ?? 0));
   if (share <= 0) return 0;
   return EDGE_PROOF.joules * (punctureOdds(share) / punctureOdds(EDGE_PROOF.at)) ** EDGE_PROOF.power * (1 + EDGE_PROOF.spread * (2 * roll - 1));
+}
+
+/**
+ * Of an edge's `past` J brought past armour's proof (edgeProofOf), what goes on through it into the man (J). Hard armour
+ * (mail, lamellar, scale, plate: `cut` from BLADES.slice `hardFrom`, as the slide's own rule) lets through its (1 - cut)
+ * share of all of it: rings and plates are not parted but spread the blow, however hard. A soft layer (cloth, quilting,
+ * leather) is parted fibre by fibre: it takes its `cut` share only of the first EDGE_PROOF `joules` past its proof (the
+ * ordinary sword cut the shares were set on, 60-190 J), the work of parting that much of it; once parted it holds nothing
+ * more, and the rest of a harder blow goes on whole. (It took its share of any blow however hard: a padded jack (0.6)
+ * took ~250 J of a 400 J ōdachi cut, more than the man's waist itself takes; quilted cloth is cut through by a heavy
+ * two-handed blow and the cut goes on into him. Tested quilted jacks stop light cuts and are cut by heavy ones.)
+ */
+export function edgeThrough(cut, past) {
+  const share = Math.min(1, Math.max(0, cut ?? 0));
+  if (!(past > 0)) return 0;
+  if (share >= BLADES.slice.hardFrom) return past * (1 - share);
+  return past - share * Math.min(past, EDGE_PROOF.joules);
 }
 
 /** The `pierce` whose puncture (punctureOf, a point `width` m across) is `joules`: two layers worn one over the other (outfits.js layeredProtection) as one of their summed punctures. */

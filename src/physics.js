@@ -12,7 +12,7 @@ import { armHold, fitStance, freshShare, kickCeiling, stanceAbility } from './st
 import { blowSide, DEFENCES, MOVES, STYLES, strikeTargets } from './moves.js';
 import { factionOf, FACTIONS, gearTraits, glovedFists, HEADGEAR, headgearOptions, helmetNameOf, outfitOf } from './outfits.js';
 import { ARMOUR_COVER, COVERED_STUFF, coverageKnown, coverageOf, coveredShare, piecesAt } from './coverage.js';
-import { BLADES, edgeProofOf, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
+import { BLADES, edgeProofOf, edgeThrough, bleedRate, bleedToLose, bulletRegion, SHIELDS, WEAPONS, bladeTargets, contactShare, slerpDir, createWeapon, effectiveMassAt, guardTargets, pointFirst, handShares, harmMix, pointThrough, pointWidthOf, cuttingWidth, freeShaft, PUNCTURE, sliceGain, levelCut, LEAD_GRIP, offHandAlong, behindShield, shieldContact, shieldReach, NET } from './weapons.js';
 import { desiredPose, lockedHead, POSE, restArmAngle, restPose, twoBoneIK, unleaned, vec, yawCos, yawRotate, yawSin } from './pose.js';
 import { SPACING, WORLD } from './physics/config.js';
 import { gapChance, gapExposure, gapsOf, gapUnder, gapZoneAt, hungOff, rigidAt } from './physics/gaps.js';
@@ -9888,11 +9888,14 @@ export function trunkResistance(defender, section) {
   const [cageFrom, cageTo] = spec.cage;
   const crossed = Math.max(0, Math.min(section.hi, cageTo) - Math.max(section.lo, cageFrom));
   const inCage = section.along >= cageFrom && section.along <= cageTo ? 1 : 0;
+  // (An iliac wing by how far below its crest the section meets it: BLADES.trunkCut `pelvisFull`.)
+  const wing = (height) => Math.min(1, Math.max(0, (spec.pelvisTo - height) / (spec.pelvisTo - spec.pelvisFull)));
   const share = spec.spine / section.cos
     + (inCage || crossed > 0 ? spec.ribs * (inCage + crossed / spec.ribsPer) : 0)
     + spec.girdle * ((section.hi > spec.girdleFrom ? 1 : 0) + (section.lo > spec.girdleFrom ? 1 : 0))
-    + spec.pelvis * ((section.lo < spec.pelvisTo ? 1 : 0) + (section.hi < spec.pelvisTo ? 1 : 0));
-  const boneWhole = tissue.bone * share * spec.cortical;
+    + spec.pelvis * (wing(section.lo) + wing(section.hi));
+  // (Notched `splits` of the way, the rest cracks across: BLADES.trunkCut `cracks`.)
+  const boneWhole = tissue.bone * share * spec.cortical * (BLADES.limbCut.splits + (1 - BLADES.limbCut.splits) * spec.cracks);
   const done = defender.limbCuts?.[trunkCutKey(section)];
   const notched = Math.min(1, BLADES.limbCut.reopen * (done?.bone ?? 0));
   return { flesh: Math.max(0, fleshWhole - BLADES.limbCut.reopen * (done?.flesh ?? 0)), bone: boneWhole * (1 - notched), boneWhole, notched, broken: false };
@@ -10381,7 +10384,8 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   // A sweep carries on through what it cuts, but not through a shield or a blade that stopped it.
   // (Any edge that has just cut through a part of him, a hand or an arm at a joint, goes on into what of him is behind it, his
   // trunk under the arm, with what the parting left it: `punch.through`, below. It went on through him as through air.)
-  const onThrough = !haft && punch.through?.id === defender.id;
+  // (Out through a man's trunk or neck, `clear`, it goes on into the next man it meets as it would into his own trunk.)
+  const onThrough = !haft && Boolean(punch.through) && (punch.through.id === defender.id || (punch.through.clear && !struck.has(defender.id)));
   if (punch.stopped || (!onThrough && (struck.has(defender.id) || (punch.landed && !spec.sweep)))) return false;
   // (The stump of the limb it parted, its cut end on the blade's own plane, is passed, not met again: STUMP_OF.)
   if (onThrough && capsule.key === punch.through.past) return true;
@@ -10529,7 +10533,7 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   const edgeJoules = goes * mix.cut * (driven || haft ? 1 : edgeAlongPart(defender, capsule, relative, weapon.dir, normal));
   const edgeProof = edgeJoules > 0 ? edgeProofOf(protection.cut, edgeDraw) : 0;
   const edgePast = Math.max(0, edgeJoules - edgeProof);
-  const cut = edgePast * (1 - (protection.cut ?? 0)) * sharp * slice;
+  const cut = edgeThrough(protection.cut, edgePast) * sharp * slice;
   // The point goes through only what it brings past the armour's puncture (weapons.js PUNCTURE, pointThrough): a hand thrust
   // stops on a breastplate, a lance at the gallop goes through it. Stopped, it lands only as its blow (its blunt share, spread
   // as the armour spreads any blow, and its impulse): the shove of a thrust on plate, the jolt of a lance that unhorses.
@@ -10753,12 +10757,20 @@ function registerWeaponImpact(world, attacker, defender, striker, closest, capsu
   if (sectionLeft && !broke && lodgeBlade(world, attacker, defender, weapon, capsule, closest.t, contactPoint, { left: sectionLeft, cleaving, pierce, distance, travel: relative, event, force: executed })) punch.stopped = true;
   // (Broken on its point, it went where it bowed: breakWeapon's `at` null.)
   if (broke) breakWeapon(world, attacker, weapon, broke.part, broke.reason, broke.driven ? null : contactPoint);
-  // Cut through, the blade goes on into him (above) at the speed its energy less the work of the parting (`needs`) leaves it:
-  // ½·m·v² of the blade's effective mass at the contact, so much less, the speed by its root.
+  // Cut through, the blade goes on into him (above) at the speed its energy less the work of the parting (`needs`) and of the
+  // armour it cut on the way in leaves it: of the edge's energy as it came (`edgeFull`, what it would have cut with in bare
+  // flesh), the share still unspent (cleaving - needs), the speed by its root. (It was the parting's work against the
+  // collision's energy alone, without the edge's own gains, edgeAlongPart and the draw, that `cleaving` and `needs` are
+  // counted with: a cut that took an arm off at the shoulder with three quarters of its edge to spare went on into the
+  // trunk with a quarter of its speed.) Through the trunk or the neck it is out of him on the far side (`clear`): it goes on
+  // along its way into whatever is next there, another man, as through a limb into the trunk behind it (the Edo testers'
+  // futatsu-dō and mitsu-dō, two and three bodies at a cut).
   if (!haft) {
+    const edgeFull = edgeJoules * sharp * slice * (wspec.cleave ?? 1);
     punch.through = through ? {
-      id: defender.id, keep: Math.sqrt(Math.max(0, 1 - needs / Math.max(1e-6, 0.5 * strikeMass * goingIn * goingIn))) * (onThrough ? punch.through.keep : 1),
+      id: defender.id, keep: Math.sqrt(Math.min(1, Math.max(0, cleaving - needs) / Math.max(1e-6, edgeFull))) * (onThrough ? punch.through.keep : 1),
       past: STUMP_OF[joint.joint] ? `${joint.side}${STUMP_OF[joint.joint]}` : undefined,
+      clear: joint.along !== undefined || joint.joint === 'neck',
     } : undefined;
   }
   if (world.ear) {

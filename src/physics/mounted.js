@@ -17,7 +17,7 @@ import { BODY, P } from '../body.js';
 import { BARDING, bardingAt, breedOf, HORSE_LOAD, mountOf } from '../horses.js';
 import { DOG_JUMP } from '../robotdogs.js';
 import { tiltToward, vec, yawRotate, twoBoneIK } from '../pose.js';
-import { BLADES, bleedRate, bleedToLose, contactShare, edgeProofOf, harmMix, pointThrough, pointWidthOf, PUNCTURE, cuttingWidth, shieldContact, sliceGain } from '../weapons.js';
+import { BLADES, bleedRate, bleedToLose, contactShare, edgeProofOf, edgeThrough, harmMix, pointThrough, pointWidthOf, PUNCTURE, cuttingWidth, shieldContact, sliceGain } from '../weapons.js';
 import { armourHardness, bluntEdge, drivePoint, dullEdge, stopIn } from './wear.js';
 import { afoot, knockOut, bladeFor, bladeStrike, breakWeapon, closestBetween, crashBetween, crashHardness, crashHarm, crashOf, fall, fighterParty, placeFighter, groundBrace, handVelocityOf, heldBlades, point, poiseOf, shakenLoose, shieldDisc, shieldHarm, shieldParty, stagger, strainGrip, strikeLiveUntil, strokeOf, wholeVelocity } from '../physics.js';
 import { SPACING, WORLD } from './config.js';
@@ -1426,7 +1426,7 @@ function setPointOnHorses(world, man, horses) {
 export function barded(protection, energy, mix, { pointShare = mix.pierce, sharp = 1, slice = 1, width = PUNCTURE.width, edgeDraw = 0.5, pointDraw = 0.5, crush = 0 } = {}) {
   const edgeJoules = energy * mix.cut;
   const edgeProof = edgeJoules > 0 ? edgeProofOf(protection.cut, edgeDraw) : 0;
-  const cut = Math.max(0, edgeJoules - edgeProof) * (1 - (protection.cut ?? 0)) * sharp * slice;
+  const cut = edgeThrough(protection.cut, Math.max(0, edgeJoules - edgeProof)) * sharp * slice;
   const pointGoes = mix.pierce > 0 ? pointThrough(energy, protection.pierce, pointDraw, width) : 0;
   const pierce = energy * mix.pierce * sharp * pointGoes;
   const pointStopped = pointShare * (1 - pointGoes) * BLADES.stopped;

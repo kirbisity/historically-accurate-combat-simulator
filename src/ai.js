@@ -17,7 +17,7 @@ import { MAIMING, maimFear } from './maiming.js';
 import { parryWilling, timedParryAt } from './parrykeen.js';
 import { aimPoint, armGone, openVessel, inRiderArc, bladeFor, blockFor, bodyHarm, chinNow, couchedGap, crawlingAway, dazedShare, dropShield, dropWeapon, fightTier, guardReading, holdGuard, hostile, fillGrid, floorGrid, gridAround, inFight, legGone, legShare, limbGone, longPoint, nearestOpponent, perform, point, protectionAt, reachOf, goToGrips, shedStandard, sightAngle, staggerShare, startCrawl, startPickup, strikeThreat, throwPunch, toLocal, useMounted, WORLD, undeflectable, guardOverrun } from './physics.js';
 import { vec, yawRotate } from './pose.js';
-import { BLADES, cuttingWidth, edgeProofOf, GUN, offHandAlong, pointThrough, pointWidthOf, WEAPONS } from './weapons.js';
+import { BLADES, cuttingWidth, edgeProofOf, edgeThrough, GUN, offHandAlong, pointThrough, pointWidthOf, WEAPONS } from './weapons.js';
 import { FACTIONS, factionOf } from './outfits.js';
 import { castNet } from './physics/net.js';
 import { diveRollOutlook, startDiveRoll, wantsDiveRoll } from './physics/diveroll.js';
@@ -5194,7 +5194,7 @@ function blowThrough(mix, on, crush, joules, width) {
     if (mix.cut > 0) {
       const edgeJoules = joules * mix.cut;
       const proof = edgeProofOf(on.cut ?? 0, draw);
-      edge += (mix.cut * Math.max(0, edgeJoules - proof) / edgeJoules) * (1 - (on.cut ?? 0));
+      edge += (mix.cut * edgeThrough(on.cut, Math.max(0, edgeJoules - proof))) / edgeJoules;
       if (!on.deflects) stopped += mix.cut * (Math.min(edgeJoules, proof) / edgeJoules) * BLADES.stopped;
     }
     if (mix.pierce > 0) {
