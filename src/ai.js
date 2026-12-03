@@ -320,7 +320,10 @@ export const AI = {
   // is; less reach, the lunge planted (AI.pointRoom lungeFrom). Slid back out once the man is `room` m beyond the long
   // grip's line again. (The spearman shortening his grip on a man who has passed the point: Japanese sōjutsu and the
   // European half-staff alike.)
-  chokeUp: { keep: 0.35, longest: 3, inside: 0.1, room: 0.05 },
+  // Only for a style that fights mostly with the point (`thrusts` of its head blows' weights or more: the spear, the yari, the
+  // halberd; not the naginata or the guandao, cutting weapons whose sweeps a short grip only cramps: naginata v katana
+  // 11–9 before, 4–16 choked).
+  chokeUp: { keep: 0.35, longest: 3, inside: 0.1, room: 0.05, thrusts: 0.5 },
   // Giving ground with the longer weapon (holdTheRange, makeRoom; open ground only, not from a place in the ranks): back
   // and off the line, at `offLine` of his footwork sideways (× his skill, 0.5 + it), the side kept while he gives; with
   // the edge of the floor or a wall within `wallProbe` m behind him, along it to whichever side is clear for `sideProbe`
@@ -2861,9 +2864,12 @@ function makeRoom(world, fighter, opponent) {
 export function chokedLead(spec, style) {
   const choke = AI.chokeUp;
   if (!spec || spec.slides || spec.ranged || spec.longGun || spec.hands === 'one' || spec.strikeFrom < POINT_ROOM.deadFrom || spec.length + spec.handle > choke.longest) return null;
-  if (!Object.keys(style?.attacks ?? {}).some((name) => MOVES[name]?.mode === 'thrust' && strikesWithHead(name))) return null;
-  const head = spec.length - spec.strikeFrom;
-  return Math.min(spec.length, head + Math.max(choke.keep * spec.strikeFrom, (spec.spacing ?? 0) + WORLD.grip.headClear));
+  const head = Object.entries(style?.attacks ?? {}).filter(([name]) => strikesWithHead(name));
+  const all = head.reduce((sum, [, weight]) => sum + weight, 0);
+  const thrust = head.reduce((sum, [name, weight]) => sum + (MOVES[name].mode === 'thrust' ? weight : 0), 0);
+  if (!(all > 0) || thrust / all < choke.thrusts) return null;
+  const point = spec.length - spec.strikeFrom;
+  return Math.min(spec.length, point + Math.max(choke.keep * spec.strikeFrom, (spec.spacing ?? 0) + WORLD.grip.headClear));
 }
 
 /** His hands slid up the shaft on a man inside its head, and back out when he is clear again (AI.chokeUp). */
