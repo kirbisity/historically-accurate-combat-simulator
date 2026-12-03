@@ -9,7 +9,7 @@ import { ARMIES } from '../src/scenarios.js';
 import { armGenerals } from '../src/battlegeneral.js';
 import { canCommand, giveFinalCharge, giveFireOrder, giveOrder, ordersBarred, standingHold } from '../src/command.js';
 import { judgeBattle } from '../src/battleend.js';
-import { DOCTRINE, doctrineFocus, doctrineHoldsFire, doctrineMove, keepDoctrine, podOf, sideDoctrine } from '../src/doctrine.js';
+import { DOCTRINE, doctrineFocus, doctrineHoldsFire, doctrineMove, doctrineRide, keepDoctrine, podOf, sideDoctrine } from '../src/doctrine.js';
 
 const at = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -170,24 +170,69 @@ test('delta shot: a man pinned on the epsilons\' points before a nearer free one
   assert.equal(doctrineFocus(world, shot, free, { fouled: () => false }), free);
 });
 
-test('the line: with no general to form on it goes forward as one (not back to the alpha in reserve), then halts short and holds', () => {
-  const world = battle(['alpha', 'pike', 'pike', 'pike', 'shot', 'shot', 'epsilon', 'epsilon'], [['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike']], 2);
+test('the line: with no general to form on it goes forward as one (not back to the alpha in reserve), never halts, and goes in to contact', () => {
+  const world = battle(['alpha', 'pike', 'pike', 'pike', 'beta', 'beta'], [['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike']], 2);
   const red = side(world, 'red');
   const foes = side(world, 'blue');
   red.forEach((man, index) => place(man, man.mount ? -40 : -20, index * 1.5 - 6));
   foes.forEach((foe, index) => place(foe, 40, index * 1.5 - 3, Math.PI));
-  // The Swiss stand where they are (a standing Hold): the doctrine side must come on to them.
+  // (No epsilons, who hold the spot they fired from; no shot, who hold their fire out of range.) The Swiss stand where they are (a standing Hold): the doctrine side must come on to them.
   standingHold(world, 'blue');
   const footX = () => {
     const foot = red.filter((man) => !man.mount && man.state === 'up');
     return foot.reduce((sum, man) => sum + at(man)[0], 0) / foot.length;
   };
   const from = footX();
-  for (let time = 0; time < 60; time += 0.5) advance(world, 0.5, (current, dt) => thinkAll(current, dt));
-  assert.ok(footX() - from > 20, `went forward: ${from.toFixed(1)} -> ${footX().toFixed(1)}`);
-  assert.equal(world.doctrine.red.hold, true, `halted (gap ${world.doctrine.red.gap.toFixed(1)} m)`);
-  assert.ok(world.doctrine.red.gap > DOCTRINE.line.halt - 8, `short of the Swiss: ${world.doctrine.red.gap.toFixed(1)} m`);
-  assert.ok(red.some((man) => podOf(man) === 'epsilon' && man.weapon?.spent), 'an epsilon fired');
+  let charged = null;
+  let held = false;
+  let closest = Infinity;
+  for (let time = 0; time < 90; time += 0.5) {
+    advance(world, 0.5, (current, dt) => thinkAll(current, dt));
+    const picture = world.doctrine?.red;
+    held ||= Boolean(picture?.hold);
+    if (picture?.charge && charged === null) charged = { time, gap: picture.gap, x: footX() };
+    if (charged) closest = Math.min(closest, picture.gap);
+  }
+  assert.equal(held, false, 'never halted');
+  assert.ok(charged, 'went in');
+  assert.ok(charged.x - from > 20, `went forward: ${from.toFixed(1)} -> ${charged.x.toFixed(1)}`);
+  assert.ok(closest < DOCTRINE.engaged, `into contact: closest ${closest.toFixed(1)} m`);
+});
+
+test('the push: within `halt` m the line goes in; the pikes stay set while an enemy rider is loose near; a beta swarmed falls back on the pikes', () => {
+  const world = battle(['beta', 'pike', 'pike', 'shot', 'shot'], [['swiss', 'pike'], ['swiss', 'pike'], ['gendarme', 'lance'], ['swiss', 'pike'], ['swiss', 'pike']], 3);
+  const red = side(world, 'red');
+  const [s1, s2, horse, s3, s4] = side(world, 'blue');
+  red.forEach((man, index) => place(man, 0, index * 1.5 - 3));
+  place(s1, 18, 0, Math.PI);
+  place(s2, 18, 2, Math.PI);
+  place(s3, 60, -30, Math.PI);
+  place(s4, 60, -32, Math.PI);
+  place(horse, 70, 30, Math.PI);
+  world.time = 10;
+  keepDoctrine(world);
+  assert.equal(world.doctrine.red.hold, false, 'no halt');
+  assert.equal(world.doctrine.red.charge, true, 'in');
+  assert.equal(world.doctrine.red.horseLoose, false);
+  const [beta, pike] = red;
+  assert.equal(doctrineMove(world, beta, s1), null, 'the beta fights as he would: forward to his man');
+  assert.equal(doctrineMove(world, pike, s1), null, 'the pike too');
+  // A gendarme loose within a run-up of the foot: the pikes hold their spot, the beta goes on.
+  place(horse, 20, 20, Math.PI);
+  world.time += DOCTRINE.every;
+  keepDoctrine(world);
+  assert.equal(world.doctrine.red.horseLoose, true);
+  assert.equal(doctrineMove(world, pike, s1), 'obeyed', 'the pike stays set');
+  assert.equal(doctrineMove(world, beta, s1), null);
+  // The beta alone among three Swiss: he falls back behind the pikes.
+  place(beta, 10, 10);
+  place(s1, 11, 10, Math.PI);
+  place(s3, 10, 11.5, Math.PI);
+  place(s4, 11, 9, Math.PI);
+  world.time += DOCTRINE.every;
+  keepDoctrine(world);
+  assert.equal(doctrineMove(world, beta, s1), 'obeyed', 'swarmed: back on the pikes');
+  assert.ok(beta.goTo[0] < 1, `behind the pikes: ${beta.goTo[0].toFixed(1)}`);
 });
 
 test('epsilon lancer: the enemy\'s dearest-kitted rider first, though his foot is nearer; with no rider left, his dearest man on foot. The alpha leaves knights to him', () => {
@@ -268,4 +313,42 @@ test('delta shot: an enemy rider within a run-up (not only his own man close) an
   keepDoctrine(world);
   assert.equal(doctrineMove(world, shot, foot), 'obeyed');
   assert.ok(shot.pod.spot[0] < 0, 'behind the pikes');
+});
+
+test('gamma: never into a body of foot; in among enemy foot past `stuck` s, he rides out to the reserve, then to his next prey', () => {
+  const world = battle(['gamma', 'beta', 'beta'], [['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike'], ['swiss', 'pike']], 6);
+  const [gamma, ...betas] = side(world, 'red');
+  betas.forEach((beta, index) => place(beta, -20, index * 2));
+  const [lone, ...body] = side(world, 'blue');
+  place(gamma, 0, 0);
+  place(lone, 30, -25, Math.PI);
+  body.forEach((man, index) => place(man, 10 + (index % 2), (index >> 1) * 1.5, Math.PI));
+  keepDoctrine(world);
+  // The packed Swiss are the line's; the straggler is his.
+  assert.equal(doctrineFocus(world, gamma, body[0]), lone, 'the straggler, not the packed body');
+  // In among the body (his prey elsewhere): out after `stuck` s.
+  place(gamma, 11, 1);
+  const spec = DOCTRINE.pods.gamma;
+  gamma.pod.phase = 'strike';
+  const rode = [];
+  const ride = () => rode.push(world.time);
+  let out = null;
+  for (let step = 0; step < 20; step += 1) {
+    world.time += 0.5;
+    doctrineRide(world, gamma, body[0], {}, 0.5, { ride, gunfight: null });
+    if (gamma.pod.phase === 'withdraw') {
+      out = world.time;
+      break;
+    }
+  }
+  assert.ok(out !== null, 'rode out');
+  assert.ok(out - rode[0] >= spec.stuck && out - rode[0] <= spec.stuck + 1.5, `after about ${spec.stuck} s: ${out - rode[0]}`);
+  // Home at the reserve: re-formed, and on for his next prey.
+  const home = world.doctrine.red.reserve;
+  place(gamma, home[0], home[1]);
+  for (let step = 0; step < 3; step += 1) {
+    world.time += 0.5;
+    doctrineRide(world, gamma, lone, {}, 0.5, { ride, gunfight: null });
+  }
+  assert.notEqual(gamma.pod.phase, 'withdraw', 're-formed and on again');
 });
