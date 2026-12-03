@@ -1110,13 +1110,16 @@ export const MALTESE_DESIGNS = [2, 4];
 // delta, told apart as 'delta' and 'deltaShot').
 export const ORDER_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 'delta', shot: 'deltaShot', epsilon: 'epsilon' };
 
+// Builds (the user's, 2026-12-03): the alpha a head taller (190 cm), the rest 180 cm, as roles and promotions; weight by
+// role: the beta heaviest, the delta next, the gamma light (a rider need not be heavy for a charge), the epsilon lightest,
+// strong enough for the gun and no more.
 export const ORDER_RANKS = {
-  alpha: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', mounted: true, arms: { second: 'flangedMace', third: 'longsword' }, build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.8 } },
-  beta: { base: 'warhammer', kind: 'knight', design: 6, under: 'mail', build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.75 } },
-  gamma: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 6, horse: 'arabian', mounted: true, build: { heightCm: 170, weightKg: 66, exercise: 0.88, skill: 0.7 } },
-  pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, build: { heightCm: 172, weightKg: 72, exercise: 0.86, skill: 0.6 } },
-  shot: { base: 'contender', kind: 'footman', design: 5, build: { heightCm: 170, weightKg: 68, exercise: 0.8, skill: 0.55 } },
-  epsilon: { base: 'contender', kind: 'conquistadorPlate', design: 7, build: { heightCm: 168, weightKg: 58, exercise: 0.8, skill: 0.45 } },
+  alpha: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', mounted: true, arms: { second: 'flangedMace', third: 'longsword' }, build: { heightCm: 190, weightKg: 98, exercise: 0.92, skill: 0.8 } },
+  beta: { base: 'warhammer', kind: 'knight', design: 6, under: 'mail', build: { heightCm: 180, weightKg: 92, exercise: 0.92, skill: 0.75 } },
+  gamma: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 6, horse: 'arabian', mounted: true, build: { heightCm: 180, weightKg: 72, exercise: 0.88, skill: 0.7 } },
+  pike: { base: 'contender', kind: 'conquistadorPlate', design: 5, build: { heightCm: 180, weightKg: 82, exercise: 0.86, skill: 0.6 } },
+  shot: { base: 'contender', kind: 'footman', design: 5, build: { heightCm: 180, weightKg: 80, exercise: 0.8, skill: 0.55 } },
+  epsilon: { base: 'contender', kind: 'conquistadorPlate', design: 7, build: { heightCm: 180, weightKg: 63, exercise: 0.8, skill: 0.45 } },
 };
 
 const ORDER_NAMES = [['Brother', 'Brother', 'Brother'], ['Anselm', 'Bertil', 'Casimir', 'Dorian', 'Evrard', 'Fulk', 'Gaspard', 'Hilarion', 'Ivo', 'Jorund', 'Konrad', 'Lucan', 'Marek', 'Nestor', 'Otmar', 'Pell', 'Quirin', 'Radim', 'Sever', 'Tobiah']];
