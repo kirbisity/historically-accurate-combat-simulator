@@ -565,13 +565,15 @@ export const WEAPONS = {
     // the Scots schiltrons, the Manchu foot).
     setsForHorse: true,
   },
-  // The Chinese foot spear (槍, qiang) of the Ming garrisons and the Qing banner foot: a shaft of white-wax wood about one
-  // zhang (~3.2 m at the Ming chi of ~0.32 m) and a small socketed head (~0.3 m), ~2.7 kg. The Wubei zhi (1621) and the
-  // drill books give the infantry qiang from about a zhang to the long spear's 1 zhang 5 chi (below); a zhang is the
-  // common figure for the line spear outside Qi's squads (sources vary: 3-4 m). Held further back on the shaft than the
+  // The Chinese foot spear (槍, qiang) of the Ming garrisons and the Qing banner foot: a shaft of white-wax wood of nine
+  // chi to a zhang (~2.9-3.2 m at the Ming chi of ~0.32 m) and a small socketed head (~0.3 m), ~2.6 kg. The Wubei zhi
+  // (1621) and the drill books give the qiang from about a zhang up to the squad long spear's 1 zhang 5 chi (below);
+  // sources vary (~3-4 m). A man who fights on his own or in a loose line keeps the shorter end (~2.9 m): a long
+  // spear is slow to bring round and a man inside its point is the sword's (handling.js inertia; the long spear's
+  // squads paired it with shields and brushes for that). Length by role, not the longest attested. Held further back on the shaft than the
   // war spear (`handle`), its springy shaft (MATERIALS.waxwood) taking up a blow.
   qiang: {
-    pointFrom: 0, label: 'Qiang', hands: 'two', length: 2.4, strikeFrom: 2.1, handle: 0.8, spacing: 0.5, leadAhead: true, mass: 2.7, balance: 0.75, radius: 0.017, pointWidth: 0.035,
+    pointFrom: 0, label: 'Qiang', hands: 'two', length: 2.2, strikeFrom: 1.9, handle: 0.7, spacing: 0.5, leadAhead: true, mass: 2.6, balance: 0.7, radius: 0.017, pointWidth: 0.035,
     harm: { thrust: { pierce: 1.5, blunt: 0.3, cut: 0.15 }, swing: { blunt: 0.65, cut: 0.2 } },
     contactSeconds: 0.005, rotation: 0.48, wrist: { omega: 11.5, zeta: 0.86 }, threat: 3.9, art: 'artSpear', grip: 0.5,
     build: { shaft: 'waxwood' },
@@ -678,11 +680,12 @@ export const WEAPONS = {
   },
   // The yari as the samurai carried it (持槍, mochi-yari, his own spear, not the ashigaru's issue pole, `nagaeYari`): a
   // long straight head with a cross blade (jūmonji) below the point on a shaft of 9 shaku to 2 ken (~2.7-3.6 m; the
-  // Tokyo National Museum's and the Met's Edo yari, the sōjutsu schools' spears); ~3 m, ~2.6 kg (was 2.25 m). The side
+  // Tokyo National Museum's and the Met's Edo yari, the sōjutsu schools' spears); the shorter end for a man who fights
+  // alone or from the saddle: ~2.7 m (9 shaku), ~2.4 kg (was 2.25 m). The side
   // blades cut and hook a little better; the slimmer head knocks a man about a little less.
   // (`pointWidth` 0.022: the sankaku yari's narrow three-sided head, ~2 cm; PUNCTURE.)
   yari: {
-    pointFrom: 0, label: 'Yari', hands: 'two', length: 2.35, strikeFrom: 2.05, handle: 0.65, spacing: 0.45, leadAhead: true, mass: 2.6, balance: 0.72, radius: 0.018, pointWidth: 0.022,
+    pointFrom: 0, label: 'Yari', hands: 'two', length: 2.1, strikeFrom: 1.8, handle: 0.6, spacing: 0.45, leadAhead: true, mass: 2.4, balance: 0.65, radius: 0.018, pointWidth: 0.022,
     harm: { thrust: { pierce: 1.5, blunt: 0.22, cut: 0.3 }, swing: { blunt: 0.5, cut: 0.4 } },
     contactSeconds: 0.005, rotation: 0.5, wrist: { omega: 13, zeta: 0.85 }, threat: 3.9, art: 'artSpear', grip: 0.5,
     // Set for horse: the ashigaru yari ranks knelt with points levelled and butts to the ground against a charge (yari

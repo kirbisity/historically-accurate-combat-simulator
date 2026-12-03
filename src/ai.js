@@ -323,7 +323,7 @@ export const AI = {
   // Only for a style that fights mostly with the point (`thrusts` of its head blows' weights or more: the spear, the yari, the
   // halberd; not the naginata or the guandao, cutting weapons whose sweeps a short grip only cramps: naginata v katana
   // 11–9 before, 4–16 choked).
-  // (`longest` 3.65: the war spear's 2.6 m, the yari's 3, the qiang's 3.2 and the horseman's qiang's 3.6 are choked; Qi's
+  // (`longest` 3.65: the war spear's 2.6 m, the yari's 2.7, the qiang's 2.9 and the horseman's qiang's 3.6 are choked; Qi's
   // long spear's 4.8, the ashigaru's long pole's 5.4 and the pike's 5, held a third of the way up, are not: a man inside
   // them is the files' to meet.)
   chokeUp: { keep: 0.35, longest: 3.65, inside: 0.1, room: 0.05, thrusts: 0.5 },
