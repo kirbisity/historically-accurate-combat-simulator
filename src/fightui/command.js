@@ -8,10 +8,12 @@
 // (Formation, while a shape stands). Shown only in a fight his side is big enough for orders. A new order is called for
 // a moment under the bar, however it was given (a tap, or its key). In Battle Mode, played as a man who is not his side's
 // general (woken as another after the general fell, or an ordinary fighter chosen), the bar is greyed, its presses doing
-// nothing, with a line saying why under it.
+// nothing, with a line saying why under it. On a side that fights by doctrine (doctrine.js) the buttons are gone and only
+// that line is shown, saying so.
 
 import { canCommand, canFinalCharge, chosenGroup, COMMAND_GROUPS, COMMAND_ORDERS, FINAL_CHARGE_KEY, FIRE_ORDER_KEY, groupsFor, hasShot, holdingFire, orderOver, ordersBarred, ordersFor, ORDER_SHAPES, standingOrder } from '../command.js';
 import { fightUiElement } from './kit.js';
+import { byDoctrine } from '../doctrine.js';
 import { onLangChange, t } from '../i18n.js';
 
 export const FIGHT_UI_COMMAND = {
@@ -150,8 +152,10 @@ export function fightUiCommandBar(root, hooks) {
     const world = hooks.world();
     const me = hooks.player();
     const on = canCommand(world, me);
-    const line = on || !ordersBarred(world, me) ? null : hooks.barredLine?.() ?? 'fight.onlyGeneral';
+    const doctrine = byDoctrine(world, me);
+    const line = on || !ordersBarred(world, me) ? null : doctrine ? 'fight.byDoctrine' : hooks.barredLine?.() ?? 'fight.onlyGeneral';
     barred = Boolean(line);
+    bar.classList.toggle('fu-orders-doctrine', doctrine);
     bar.hidden = !on && !barred;
     bar.classList.toggle('fu-orders-off', barred);
     why.hidden = !barred;

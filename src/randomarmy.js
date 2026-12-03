@@ -128,7 +128,9 @@ export const rankUnitId = (army, rank, style) => `${army}.${rank}.${style}`;
 
 /** A man of a rank in a style, tagged with his unit (`rankUnit`), made with this random. */
 export function rankMan(army, rank, style, random) {
-  return { ...ARMIES[army].ranks[rank].make(random, style), rankUnit: rankUnitId(army, rank, style) };
+  // (An army that fights by doctrine, doctrine.js, stamps it on each man: his side takes no orders and has no general.)
+  const doctrine = ARMIES[army].doctrine;
+  return { ...ARMIES[army].ranks[rank].make(random, style), rankUnit: rankUnitId(army, rank, style), ...(doctrine ? { doctrine } : {}) };
 }
 
 /** A card's man (a named fighter, in his faction's look where it has one), tagged with its key (custombattle.js customUnitsOf's `rosterKey`). */

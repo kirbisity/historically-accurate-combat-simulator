@@ -16,6 +16,7 @@ import { handling } from './handling.js';
 import { isMounted } from './horses.js';
 import { inFight, joinWorld } from './physics.js';
 import { mountFootprint } from './physics/mounted.js';
+import { sideDoctrine } from './doctrine.js';
 
 export const BATTLE_GENERAL = {
   // The commander's bump: his skill × `skill` (capped at 1), his muscles' forces × `strength`.
@@ -196,6 +197,8 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
   world.commanders = { red: null, blue: null };
   for (const corner of ['red', 'blue']) {
     const side = world.fighters.filter((fighter) => fighter.corner === corner);
+    // (A side that fights by doctrine has no general on the field, doctrine.js: no commander, no bump, no guards.)
+    if (sideDoctrine(world, corner)) continue;
     const general = corner === playerCorner ? side[playerIndex] ?? side[0] : world.fighters[world.standards?.[corner]?.leader];
     if (!general) continue;
     world.commanders[corner] = general.id;
@@ -220,7 +223,7 @@ export function armGenerals(world, { playerCorner = null, playerIndex = 0, custo
  * player has that side's standard leader in command here, and is made again for the side taken. Not in Battle Mode: true.
  */
 export function armedFor(world, corner, index = 0) {
-  if (!world.battleMode) return true;
+  if (!world.battleMode || sideDoctrine(world, corner)) return true;
   const side = world.fighters.filter((fighter) => fighter.corner === corner);
   return world.commanders?.[corner] === (side[index] ?? side[0])?.id;
 }

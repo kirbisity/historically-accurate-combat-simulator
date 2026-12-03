@@ -78,6 +78,7 @@ import { reachOf, SPACING, throwPunch, WORLD } from './physics.js';
 import { walkingDistance } from './physics/fieldworks.js';
 import { groundOpen, groundPlanOf } from './physics/groundplan.js';
 import { finalChargeMade } from './finalcharge.js';
+import { byDoctrine } from './doctrine.js';
 
 export const COMMAND = {
   // A side this big (the player among them) takes orders: as many as have a standard, so a few men round him.
@@ -253,12 +254,15 @@ export function canCommand(world, fighter) {
  * an ordinary fighter chosen at setup). His order bar is shown greyed, saying why, rather than not at all (fightui/command.js).
  */
 export function ordersBarred(world, fighter) {
+  if (byDoctrine(world, fighter) && fighter.state !== 'out') return true;
   return Boolean(world?.battleMode) && sideTakesOrders(world, fighter) && !isCommander(world, fighter);
 }
 
 /** Whether this man's side is one orders could be given to: enough men for it, and he not out of the fight. */
 function sideTakesOrders(world, fighter) {
   if (!world || !fighter || fighter.state === 'out') return false;
+  // A side that fights by doctrine (doctrine.js: Kirbisity's pods) takes no orders at all.
+  if (byDoctrine(world, fighter)) return false;
   // (A squad with places of its own takes orders however small: two men are enough to be told back to them.)
   const least = world.formPlaces?.[fighter.corner] ? 2 : COMMAND.minSide;
   const heard = world.commandMen?.[fighter.corner];
@@ -307,8 +311,9 @@ function rally(world, by) {
 export function giveOrder(world, by, kind, { dir = null, group = 'all' } = {}) {
   world.commands ??= {};
   world.groupCommands ??= {};
-  // Only his side's commander gives it orders (Battle Mode: not the ordinary soldier the player plays once his general has fallen).
-  if (!isCommander(world, by)) return null;
+  // Only his side's commander gives it orders (Battle Mode: not the ordinary soldier the player plays once his general has fallen);
+  // nobody gives a side that fights by doctrine any (doctrine.js).
+  if (!isCommander(world, by) || byDoctrine(world, by)) return null;
   // (The last charge made, the men are past hearing another order.)
   if (finalChargeMade(world, by.corner)) return null;
   if (kind === 'form' && !world.formPlaces?.[by.corner]) return null;
@@ -609,6 +614,7 @@ function startPlaces(world, by, way, men) {
  * and its giver (`world.fireBy`) for the call heard as the shot is let go (audio/firecall.js).
  */
 export function giveFireOrder(world, by, hold) {
+  if (byDoctrine(world, by)) return holdingFire(world, by.corner);
   rally(world, by);
   world.holdFire ??= {};
   world.holdFire[by.corner] = Boolean(hold);
@@ -631,6 +637,8 @@ export function giveFireOrder(world, by, hold) {
  */
 export function giveFinalCharge(world, corner, { by = null, auto = false } = {}) {
   if (finalChargeMade(world, corner)) return null;
+  // (A side that fights by doctrine makes no last charge, given or of itself: doctrine.js.)
+  if (byDoctrine(world, { corner })) return null;
   if (by && (by.corner !== corner || !isCommander(world, by))) return null;
   if (by) rally(world, by);
   world.orderCount = (world.orderCount ?? 0) + 1;

@@ -9,6 +9,7 @@ import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
 import { aheadOfSlot, DRILL, fallIn, fromSlot, moveFormations, moveWings, volleyCalled, volleyDue, walkToSlot, WINGS } from './formation.js';
 import { keepOrders, obeyOrder, orderedFocus, orderKeepsPlace } from './command.js';
+import { doctrineFocus, doctrineKeepsPlace, doctrineMove, doctrineRide, keepDoctrine, sideDoctrine } from './doctrine.js';
 import { finalChargeNerve } from './finalcharge.js';
 import { BATTLE_GENERAL, guardSlot, isCommander, keepCommanders } from './battlegeneral.js';
 import { P } from './body.js';
@@ -994,6 +995,8 @@ function thinkEachMan(world, dt, playerIds) {
   moveWings(world, dt);
   // The player's orders to his side (command.js).
   keepOrders(world, dt);
+  // A side that fights by doctrine: its picture of the field, for its pods (doctrine.js).
+  keepDoctrine(world);
   // In a big fight, a fighter with nothing happening near him thinks ten
   // times a second (each on his own beat) rather than every step; and one the player cannot see deciding, less (AI.perceive).
   const staggered = fightTier(world) >= 3;
@@ -1178,7 +1181,8 @@ function keepLeaders(world) {
     const going = lying && able.find((fighter) => fighter.id === standard.taker);
     const taker = lying ? going ?? nearestTo(able, at) : null;
     standard.taker = taker?.id;
-    const shaken = Boolean(lying) || world.time - (standard.lostAt ?? -Infinity) < AI.panic.leaderLostFor;
+    // (A side that fights by doctrine never looked to a leader: his fall shakes nobody, doctrine.js.)
+    const shaken = Boolean(lying) || (!sideDoctrine(world, corner) && world.time - (standard.lostAt ?? -Infinity) < AI.panic.leaderLostFor);
     world.leaders[corner] = { leader: bearer, general, at: [at[0], at[2]], standing: side.length, lying, taker, shaken };
   }
 }
@@ -1228,6 +1232,8 @@ function keepGenerals(world, playerIds) {
   keepCommanders(world);
   const passed = world.battleMode ? playerIds : null;
   for (const corner of Object.keys(world.standards ?? {})) {
+    // (A side that fights by doctrine has no general on the field: doctrine.js.)
+    if (sideDoctrine(world, corner)) continue;
     if ((world.sides?.[corner]?.men ?? world.fighters.filter((fighter) => fighter.corner === corner).length) < spec.minSide) continue;
     const generals = (world.generals ??= {});
     // (In Battle Mode the side's commander leads it from the start, played or watched: battlegeneral.js armGenerals.)
@@ -1356,6 +1362,8 @@ function keepPlace(world, fighter) {
   if (keepByGeneral(world, fighter)) return;
   // Under an order (command.js), the order says where he stands; at his gun, his post there (physics/artillery.js).
   if (orderKeepsPlace(world, fighter)) return;
+  // Or his pod's doctrine (doctrine.js).
+  if (doctrineKeepsPlace(world, fighter)) return;
   if (fighter.gunCrew !== undefined && !fighter.panicked && atGun(world, fighter)) return;
   const formation = fighter.slot ? world.formations?.[fighter.formation] : null;
   if (!formation) {
@@ -4654,7 +4662,8 @@ function decide(world, fighter, dt) {
     if (prey && startFinisher(world, fighter, prey, { spare }) && updateFinisher(world, fighter, dt)) return;
   }
   // His own choice, or the man the player's order sends him at (command.js); in a rage, the man who cut his comrade down (AI.rage).
-  const chosen = orderedFocus(world, fighter, chooseFocus(world, fighter));
+  // (Or, on a side that fights by doctrine, the man his pod goes for: doctrine.js.)
+  const chosen = doctrineFocus(world, fighter, orderedFocus(world, fighter, chooseFocus(world, fighter)), { fouled: laneFouled });
   const avenging = rageTarget(world, fighter);
   if (avenging) fighter.focus = avenging.id;
   const opponent = avenging ?? chosen;
@@ -4685,6 +4694,8 @@ function decide(world, fighter, dt) {
       if (dismountReady(fighter)) dismount(world, fighter);
       return;
     }
+    // His pod's doctrine (doctrine.js: the alpha's reserve and cycle charge, the gamma's ride round the flank).
+    if (doctrineRide(world, fighter, opponent, STYLES[fighter.style] ?? STYLES.mix, dt, { ride, gunfight })) return;
     // A wing of horse stands on the flank until it is released (formation.js moveWings).
     if (fighter.wing?.held) holdWing(fighter, world.time);
     else ride(world, fighter, opponent, STYLES[fighter.style] ?? STYLES.mix, dt, { gunfight });
@@ -4734,7 +4745,7 @@ function decide(world, fighter, dt) {
   // A man held in his wolf-brush: kept there, not struck at (holdWithBrush).
   if (holdWithBrush(world, fighter, opponent)) return;
   // The player's order (command.js): to him, a charge, a hold; over his place in the ranks.
-  const order = obeyOrder(world, fighter, opponent, style, dt);
+  const order = obeyOrder(world, fighter, opponent, style, dt) ?? doctrineMove(world, fighter, opponent);
   if (order === 'obeyed') return;
   // Come up to a wall his man stands on (physics/ladders.js ladderApproach): to his place in a ladder's order at its foot,
   // not at the stone. A shooter shoots up at the walk instead.
