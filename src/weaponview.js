@@ -2296,8 +2296,14 @@ export function updateArms(view, fighterView, time = 0) {
   drawHeld(view, fighterView, arms, weapon, time);
   // A second blade in the off hand (two blades): drawn the same way, in its own hand.
   if (fighter.offWeapon?.held || arms.second?.weapon) drawHeld(view, fighterView, arms.second ??= { weapon: null, kind: null }, fighter.offWeapon, time);
+  // A belt pistol drawn (physics/beltpistol.js): the pistol's own drawing in the hand that holds it, pointed as it is held.
+  const pistolling = fighter.pistolling;
+  const pistol = pistolling && !pistolling.dropped && pistolling.dir ? { held: true, kind: pistolling.kind, spec: PISTOL_HELD, main: pistolling.hand, dir: pistolling.dir } : null;
+  if (pistol || arms.pistol?.weapon) drawHeld(view, fighterView, arms.pistol ??= { weapon: null, kind: null }, pistol, time);
   drawMounted(view, fighterView, arms, weapon, showing);
 }
+// (Drawn sights up, as a gun is; nothing of a reload to show.)
+const PISTOL_HELD = { edgeUp: true };
 
 /**
  * A weapon held in the hand (`slot`: its drawing, kept between frames: the

@@ -5,7 +5,11 @@
 // When (pistolChoice): only at a man heavily armoured (heavyArmour: a plated kit whose bullet protection over the trunk is
 // BELT_PISTOL.trunk or more), coming within BELT_PISTOL.lookFrom m before him; an unarmoured man is met with the weapon alone (the
 // ball would do no more than the blade, and the draw costs the moment). Not with a shield on the arm or a second blade in the off
-// hand (no hand free), nor in the saddle (the off hand on the reins), nor by a man whose own weapon shoots.
+// hand (no hand free), nor by a man whose own weapon shoots. A weapon that reaches past the pistol's range (a pike: its point
+// beyond BELT_PISTOL.fireAt from the hand) keeps the enemy out, and the pistol stays in the belt until he is inside where its head
+// begins (`strikeFrom`: the pike choked or overrun). In the saddle (the reiter's way): with the reins hand, the reins let go for the
+// shot, by a rider holding a one-handed weapon or none; a lance or another two-handed or saddle-only weapon in hand, no (the
+// lance spent, broken or let fall, the sidearm drawn: then he may).
 //
 // How (stepPistol): BELT_PISTOL.draw s to have it out and up, longer by `freeHaft` when the off hand must first come off a
 // two-handed haft (a pollaxe, a pike: held in the one hand meanwhile); fired when the man is within `fireAt` m (physics/ranged.js
@@ -37,6 +41,8 @@ export function pistolHand(fighter) {
   if (fighter.shield || fighter.offWeapon?.held) return null;
   const weapon = fighter.weapon;
   if (weapon?.held && weapon.spec.mounted) return null;
+  // In the saddle only beside a one-handed weapon (or none): the reins hand takes it.
+  if (fighter.mount && weapon?.held && (weapon.twoHanded || weapon.spec.saddleOnly)) return null;
   return weapon?.held ? weapon.off ?? 'l' : 'r';
 }
 
@@ -52,11 +58,14 @@ function apartOf(a, b) {
 /** Whether he would draw his pistol on `opponent` now (see the head of this file). */
 export function pistolChoice(world, fighter, opponent) {
   if (!(fighter.beltPistol?.left > 0) || fighter.pistolling || !opponent || opponent.state !== 'up' || world.time < (fighter.beltPistol.restUntil ?? 0)) return false;
-  if (fighter.state !== 'up' || fighter.mount || fighter.punch || fighter.clinch || fighter.crawling || fighter.netted || fighter.pain || fighter.throwing || fighter.pickup || fighter.reloading || fighter.finisher || fighter.panicked) return false;
+  if (fighter.state !== 'up' || fighter.punch || fighter.clinch || fighter.crawling || fighter.netted || fighter.pain || fighter.throwing || fighter.pickup || fighter.reloading || fighter.finisher || fighter.panicked) return false;
   if (fighter.weapon?.held && fighter.weapon.spec.ranged) return false;
   if (!pistolHand(fighter) || !heavyArmour(opponent)) return false;
   const apart = apartOf(fighter, opponent);
   if (apart < BELT_PISTOL.from || apart > BELT_PISTOL.lookFrom) return false;
+  // A long weapon still keeping him out (his point past the pistol's range, he not yet inside where its head begins): no draw.
+  const spec = fighter.weapon?.held ? fighter.weapon.spec : null;
+  if (spec && spec.length > BELT_PISTOL.fireAt && apart > spec.strikeFrom) return false;
   // Before him (within ~60° of his facing).
   const local = toLocal(fighter, point(opponent.x, P.pelvis));
   return local[0] > 0 && Math.abs(local[2]) < local[0] * 1.8;
@@ -102,11 +111,18 @@ export function stepPistol(world, fighter, dt) {
   const pistolling = fighter.pistolling;
   pistolling.t += dt;
   // Down, held, netted: it falls from his hand (unfired, it is lost with him).
-  if (fighter.state !== 'up' || fighter.netted || fighter.pain || fighter.crawling || fighter.clinch || fighter.mount) {
+  if (fighter.state !== 'up' || fighter.netted || fighter.pain || fighter.crawling || fighter.clinch) {
     if (!pistolling.dropped) letFall(world, fighter, pistolling);
     fighter.pistolling = null;
     return;
   }
+  // Which way the pistol in his hand points (its drawing, weaponview.js): down at his side as it comes out, up at the man's chest
+  // as it is raised.
+  const aimed = world.fighters[pistolling.target];
+  const from = point(fighter.x, P[`${pistolling.hand}Hand`]);
+  const aim = aimed ? vec.normalize(vec.sub(chestOf(aimed), from)) : [Math.cos(fighter.yaw), 0, -Math.sin(fighter.yaw)];
+  const raised = pistolling.dropped ? 0 : Math.min(1, pistolling.t / Math.max(0.05, pistolling.ready));
+  pistolling.dir = vec.normalize(vec.lerp([aim[0] * 0.3, -1, aim[2] * 0.3], aim, raised));
   if (pistolling.firedAt === null) {
     if (pistolling.t < pistolling.ready) return;
     const target = world.fighters[pistolling.target];

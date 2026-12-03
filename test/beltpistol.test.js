@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS } from '../src/body.js';
 import { orderMan } from '../src/cast.js';
-import { advance, createWorld, placeFighter, seededRandom } from '../src/physics.js';
+import { advance, createWorld, dropWeapon, placeFighter, seededRandom } from '../src/physics.js';
 import { BELT_PISTOL, WEAPONS, WHEELLOCK_PISTOL } from '../src/weapons.js';
 import { atRange } from '../src/physics/ballistics.js';
 import { manCost } from '../src/armycost.js';
-import { carriedPistol, heavyArmour, pistolChoice, pistolShot } from '../src/physics/beltpistol.js';
+import { carriedPistol, heavyArmour, pistolChoice, pistolHand, pistolShot } from '../src/physics/beltpistol.js';
 import { think } from '../src/ai.js';
 
 const ARENA = { halfX: 40, halfZ: 40 };
@@ -93,6 +93,31 @@ test('belt pistol: a beta closing on a plate knight draws, fires once within rea
     assert.equal(me.weapon?.kind, 'warhammer', 'his own weapon still in hand');
   }
   assert.ok(fired > 0, 'he fired in one of four tries');
+});
+
+test('belt pistol: a pike keeping the knight out stays the hand; once he is inside its head the pikeman may draw', () => {
+  const pike = (at) => {
+    const world = field([{ inputs: orderMan(seededRandom(2), 'pike', 'pike'), corner: 'red', at: [0, 0] }, { inputs: knight(), corner: 'blue', at: [at, 0] }]);
+    advance(world, 0.2, () => {});
+    return pistolChoice(world, world.fighters[0], world.fighters[1]);
+  };
+  assert.equal(pike(3.6), false, 'the pike\'s point keeps him out');
+  assert.equal(pike(2.4), true, 'inside the pike\'s head');
+});
+
+test('belt pistol: from the saddle with the reins hand once the lance is gone, never with the lance in hand', () => {
+  const lancer = { ...orderMan(seededRandom(3), 'gamma', 'lance'), mounted: true, pistol: 'wheellockPistol' };
+  const world = field([{ inputs: lancer, corner: 'red', at: [0, 0] }, { inputs: { ...knight(), mounted: true }, corner: 'blue', at: [2.6, 0] }]);
+  advance(world, 0.2, () => {});
+  const [me, him] = world.fighters;
+  assert.ok(me.mount, 'mounted');
+  assert.equal(me.weapon.kind, 'lance');
+  assert.equal(pistolHand(me), null, 'a lance in hand: no hand for it');
+  assert.equal(pistolChoice(world, me, him), false);
+  dropWeapon(world, me, 'dropped');
+  assert.ok(me.weapon?.held && !me.weapon.twoHanded, `his sidearm drawn (${me.weapon?.kind})`);
+  assert.equal(pistolHand(me), me.weapon.off ?? 'l', 'the pistol in the reins hand');
+  // (Riders stand where createWorld put them, placeFighter moves the man and not his horse: the shot itself is the battle tool's.)
 });
 
 test('belt pistol: never drawn on an unarmoured man', () => {
