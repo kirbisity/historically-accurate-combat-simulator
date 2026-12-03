@@ -2767,8 +2767,14 @@ Object.assign(ARMIES, {
     doctrine: 'pods',
     // It musters by promotion, not by the roll (randomarmy.js pyramidCounts): a man rises a tier by results, so its tiers stand
     // in a fixed pyramid, these shares of its men (scaled to the silver or the men asked; the alpha one at least in an army of
-    // `alphaFrom` men; what is left over goes to the base). Shares tuned against the enemy panel at equal silver (2026-12-03).
-    pyramid: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, epsilon: 8 }, alphaFrom: 12, top: 'alpha', base: 'epsilon' },
+    // `alphaFrom` men; what is left over goes to the base). Two bases (the user's, 2026-12-03): the epsilon lancer, the design (the
+    // least cost that brings down the enemy's most elite man), and the epsilon gunner kept to switch back to. Measured against
+    // the enemy panel at equal silver (nine armies, the open field): gunners won 9/9, K:D 6.2, silver lost 2.7:1, the epsilons
+    // 33% of the losses and 1 elite man; lancers won 8/9, K:D 5.1, 2.0:1, the epsilons 55% of the losses and 34 elite men.
+    pyramids: {
+      lancers: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, lancer: 8 }, alphaFrom: 12, top: 'alpha', base: 'lancer' },
+      gunners: { shares: { alpha: 1, beta: 4, gamma: 4, pike: 10, shot: 8, epsilon: 8 }, alphaFrom: 12, top: 'alpha', base: 'epsilon' },
+    },
     ranks: {
       alpha: { label: 'Alpha — brother-knight', kinds: ['knight'], designs: [5], mounted: true, styles: ['lance'], make: (random, style) => orderMan(random, 'alpha', style) },
       beta: { label: 'Beta — brother on foot', kinds: ['knight'], designs: [6], styles: ['warhammer'], make: (random, style) => orderMan(random, 'beta', style) },
@@ -2780,3 +2786,5 @@ Object.assign(ARMIES, {
     },
   },
 });
+// The pyramid it musters by: the lancers (the design); ARMIES.optimal.pyramids.gunners to switch back.
+ARMIES.optimal.pyramid = ARMIES.optimal.pyramids.lancers;
