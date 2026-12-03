@@ -1122,8 +1122,8 @@ export const ORDER_RANKS = {
   epsilon: { base: 'contender', kind: 'conquistadorPlate', design: 7, build: { heightCm: 180, weightKg: 63, exercise: 0.8, skill: 0.45 } },
   // The epsilon on a horse (the user's, 2026-12-03: a man on the Plan can ride too): the lay brother's small proof breast and wool,
   // lean, on the cheapest horse that still brings a plate knight down head-on (tools sweep: see DOCTRINE.pods.epsilonHorse),
-  // the lance, then the sword.
-  lancer: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 7, horse: 'manchu', mounted: true, arms: { second: 'armingSword' }, build: { heightCm: 180, weightKg: 55, exercise: 0.8, skill: 0.5 } },
+  // the lance, then the wheellock at point-blank (physics/beltpistol.js), then the sword.
+  lancer: { base: 'gaziAlp', kind: 'conquistadorPlate', design: 7, horse: 'manchu', mounted: true, arms: { second: 'armingSword' }, pistol: 'wheellockPistol', build: { heightCm: 180, weightKg: 55, exercise: 0.8, skill: 0.5 } },
 };
 
 const ORDER_NAMES = [['Brother', 'Brother', 'Brother'], ['Anselm', 'Bertil', 'Casimir', 'Dorian', 'Evrard', 'Fulk', 'Gaspard', 'Hilarion', 'Ivo', 'Jorund', 'Konrad', 'Lucan', 'Marek', 'Nestor', 'Otmar', 'Pell', 'Quirin', 'Radim', 'Sever', 'Tobiah']];
