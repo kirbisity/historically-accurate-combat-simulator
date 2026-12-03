@@ -825,11 +825,10 @@ function* newLastGateRunSteps() {
   lastGateView.start();
 }
 
-/** Each frame of a run: men woken drawn afresh, the run's news, the strip; at its end the card (and the run on the board). */
+/** Each frame of a run: men woken drawn afresh, the strip; at its end the card (and the run on the board). */
 function lastGateFrame(world) {
-  const { rebuilds, news } = drainLastGate(world);
+  const { rebuilds } = drainLastGate(world);
   for (const id of rebuilds) rebuildFighterView(id);
-  for (const item of news) lastGateView.news(item);
   const squad = world.fighters.filter((fighter) => fighter.corner === 'red');
   lastGateView.update(world.lastGate, { up: squad.filter((fighter) => fighter.state !== 'out' && !fighter.fled).length, all: squad.length, best: lastGateBoard.best(world.lastGate.mode) });
   if (!world.lastGate.over || state.finishedAt !== null) return;
