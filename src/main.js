@@ -34,7 +34,7 @@ import { nextScreenFrame, screenBox } from './screenbox.js';
 import { armedFor, handOffTarget, isCommander } from './battlegeneral.js';
 import { battleCounts } from './battlebar.js';
 import { installBattleBar } from './battlebarview.js';
-import { canCommand, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FIRE_ORDER_KEY, giveFireOrder, giveOrder, hasShot, holdingFire } from './command.js';
+import { canCommand, canFinalCharge, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FINAL_CHARGE_KEY, FIRE_ORDER_KEY, giveFireOrder, giveOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
 import { fightUiWireToggle } from './fightui/toggle.js';
@@ -378,6 +378,7 @@ const fightControls = installFightControls($('#fight-ui'), {
   order: (kind) => orderSide(kind),
   group: (step) => chooseOrderGroup(step),
   fire: () => toggleFire(),
+  finalCharge: () => orderFinalCharge(),
   // Why the man played has no orders, shown on the greyed bar (command.js ordersBarred): his general has fallen (so after a
   // hand-off from him), or he lives and is someone else (an ordinary fighter chosen, or woken as after one).
   barredLine: () => (state.world?.commanders?.[state.playSide] == null ? 'fight.generalFallen' : 'fight.onlyGeneral'),
@@ -458,6 +459,13 @@ function toggleFire() {
   const me = player();
   if (state.mode !== 'play' || !canCommand(state.world, me) || !hasShot(state.world, me)) return;
   act({ kind: 'fire', fighter: me.id, hold: !holdingFire(state.world, me.corner) });
+}
+
+/** The last charge: every man of his side at the enemy, once a battle (command.js giveFinalCharge; its button, or '). */
+function orderFinalCharge() {
+  const me = player();
+  if (state.mode !== 'play' || !canFinalCharge(state.world, me)) return;
+  act({ kind: 'finalCharge', fighter: me.id });
 }
 
 /** The charge's arrow, fading out. */
@@ -3107,6 +3115,9 @@ window.addEventListener('keydown', (press) => {
   } else if (key === FIRE_ORDER_KEY) {
     press.preventDefault();
     toggleFire();
+  } else if (key === FINAL_CHARGE_KEY && canFinalCharge(state.world, player())) {
+    press.preventDefault();
+    orderFinalCharge();
   } else if (ORDER_KEYS[key]) {
     press.preventDefault();
     orderSide(ORDER_KEYS[key]);

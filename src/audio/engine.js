@@ -34,6 +34,7 @@ import { FACE_EXPRESSION, noteVoice } from '../faceexpr.js';
 import { CHARGE, chargeOf } from './charge.js';
 import { FIRE_CALL, createFireCallWatcher, fireCallDin, fireCallDinAdd, fireCallDinEase, fireCallMasked, fireCallRank, fireCallStanding } from './firecall.js';
 import { createFlameSound } from './flamesound.js';
+import { CHARGE_CRY, chargeCryAnswerLevel, createChargeCryWatcher } from './chargecry.js';
 import { createWake } from './wake.js';
 import { playUi, uiParams } from './sfx/ui.js';
 import { playThump, thumpParams } from './sfx/thump.js';
@@ -139,6 +140,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     // (`calledAt`: when each side was last heard calling, by the context's clock: a level rebuilt in its first moments is a new world
     // to the watcher, and its side's opening must not be called twice.)
     fireCall: createFireCallWatcher(), fireCalls: [], din: 0, dinBefore: -Infinity, calledAt: {},
+    // A people's charge cry (chargecry.js): the sides' charges watched, and the cries heard (for tools: status().chargeCries).
+    chargeCry: createChargeCryWatcher(), chargeCries: [],
     // The flamethrower's roar and what burns (flamesound.js).
     flame: createFlameSound(),
     bench: { room: null, ambience: null, far: null, open: false },
@@ -570,6 +573,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       const scene = { ...info.ambience, room: state.room, ear: [listener.x, listener.y, listener.z], excitement: state.excitement, duck: Math.max(0, (state.loud - 78) / 20), ...state.bench.ambience };
       state.ambience.update(ambienceTargets(scene), scene, now, step);
       charges(world, now);
+      for (const cry of state.chargeCry.tick(world, state.charge.sides ?? chargeOf(world.fighters ?? [], listener, null, world.time ?? null))) chargeCry(cry, info);
     }
     if (state.bench.open) state.music.maintain(now);
     else {
@@ -730,6 +734,34 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     const round = (value, places = 100) => Math.round(value * places) / places;
     state.fireCalls.push({ t: round(now), worldTime: round(info.world.time ?? 0), why: call.why, corner: call.corner, by: call.by.id, outfit: call.by.body?.inputs?.outfit?.kind, language: call.language, set, female: set.endsWith('-f'), at: call.at.map((v) => round(v)), distance: round(seen.distance), atEar: Math.round(atEar), rank: Math.round(rank), din: Math.round(state.dinBefore), loud: Math.round(state.loud), walled, masked, ...standing, voices: state.active.length, byLevel, played: ends !== null });
     if (state.fireCalls.length > 24) state.fireCalls.shift();
+  }
+
+  /**
+   * A people's charge cry (chargecry.js): the lead's take from the man who leads the side, the crowd's from the middle of the
+   * line `answerAt` of the way through the lead; each a voice at its level at the ear, ranked up by CHARGE_CRY.priority.
+   */
+  function chargeCry(cry, info) {
+    const now = state.ctx.currentTime;
+    const spec = CHARGE_CRY;
+    const lead = state.samples?.pick(cry.cry.lead);
+    const leadSeconds = lead ? lead.buffer.duration - lead.offset : spec.leadSeconds;
+    const parts = [
+      { set: cry.cry.lead, at: cry.leadAt, level: spec.level.lead, delay: 0, nearest: 0.3 },
+      { set: cry.cry.answer, at: cry.answerAt, level: chargeCryAnswerLevel(cry.men), delay: leadSeconds * spec.answerAt, nearest: spec.level.nearest },
+    ];
+    const heard = [];
+    for (const part of parts) {
+      const seen = earDirection(listener, part.at[0], part.at[1], part.at[2]);
+      const atEar = levelAtEar(part.level, Math.max(part.nearest, seen.distance)) - (blocked(part.at) ? EAR.blockedLoss : 0);
+      const voice = placeVoice(part.at, 'voices', { atEar: atEar + spec.priority, direction: seen });
+      const ends = voice ? playPlan(state.samples, voice, { set: part.set, trim: 1, rate: 1, seconds: null, fade: 0.06, skip: 0, synth: null, synthGain: 0 }, now + 0.01 + part.delay + seen.distance / 343, gainOfLevel(atEar)) : null;
+      if (voice && ends !== null) voice.chain.ends = ends;
+      else voice?.done();
+      heard.push({ set: part.set, atEar: Math.round(atEar), played: ends !== null });
+    }
+    state.chargeCries.push({ t: Math.round(now * 100) / 100, worldTime: Math.round((info.world.time ?? 0) * 100) / 100, corner: cry.corner, why: cry.why, by: cry.by?.id ?? null, men: cry.men, heard });
+    if (state.chargeCries.length > 8) state.chargeCries.shift();
+    if (cry.by) noteVoice(cry.by, 'call', info.world.time ?? 0, FACE_EXPRESSION.voice.callSeconds);
   }
 
   /** Arrows and bolts in the air: one going past within a few metres of the head whizzes, once, as it comes by. */
@@ -955,7 +987,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       return () => listeners.delete(callback);
     },
     /** What is going on (the bench, tests): the context's state, voices playing, the room, the far field's sums. */
-    status: () => ({ running: state.ctx?.state === 'running', voices: state.active.length, budget: budget(), room: { ...state.room }, sectors, mode: speakers() ? 'stereo' : 'hrtf', music: state.music?.status() ?? null, samples: state.samples?.count() ?? 0, fireCalls: state.fireCalls.slice(), loops: Object.keys(state.ambience?.recorded ?? {}) }),
+    status: () => ({ running: state.ctx?.state === 'running', voices: state.active.length, budget: budget(), room: { ...state.room }, sectors, mode: speakers() ? 'stereo' : 'hrtf', music: state.music?.status() ?? null, samples: state.samples?.count() ?? 0, fireCalls: state.fireCalls.slice(), chargeCries: state.chargeCries.slice(), loops: Object.keys(state.ambience?.recorded ?? {}) }),
     context: () => state.ctx,
     /** Be told each tick what was heard (`fn({ now, events, candidates, voices, budget })`, a candidate `played` if it got a voice); null to stop. */
     trace(fn) {

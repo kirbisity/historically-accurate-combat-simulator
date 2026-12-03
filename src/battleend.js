@@ -49,6 +49,12 @@
 // battles by the final verdict, so their measurements and the game agree; world.verdictLog counts the defeats set,
 // cleared and reversed.
 //
+// The last charge (finalcharge.js): a side of a people with the tradition (the Japanese), all but beaten, throws every man
+// it has at the enemy once, of itself (lastChargeDue): once the lines have met, when a defeat is called against it, when it
+// is collapsing by the lines above (before the defeat's `holdFor`), or when it is past the lines loosened by `rally` (the
+// lines a defeat stands by) with the momentum against it past `against`: all but lost, not lost. Never for a side the man
+// played commands (he gives it himself, its button: command.js giveFinalCharge).
+//
 // 4. The chase (chaseOver): after the verdict the winners go after the runners as far as their wind and their horses
 // carry them (ai.js AI.pursuit chaseReach) and the beaten stream away, give themselves up or are cut down (AI.rout beaten,
 // AI.yield). It is over when no man of the winners has been after a man of the beaten still on his feet and in the
@@ -57,6 +63,8 @@
 
 import { AI, pastFighting, stillFighting, strengthOf } from './ai.js';
 import { boutWinner } from './physics.js';
+import { canCommand, giveFinalCharge } from './command.js';
+import { finalChargeMade, finalChargeTradition } from './finalcharge.js';
 import { P } from './body.js';
 
 export const BATTLE_END = {
@@ -236,6 +244,7 @@ export function judgeBattle(world) {
       pending = world.verdictPending = { winner: foeCorner(lost), loser: lost, how: 'collapsed', time: world.time };
     }
   }
+  for (const corner of BATTLE_CORNERS) if (lastChargeDue(world, corner, sides)) giveFinalCharge(world, corner, { auto: true });
   const howOf = (winner) => (boutWinner(world) === winner ? 'last' : 'collapsed');
   if (pending && world.time - pending.time >= spec.confirmFor) return settleVerdict(world, { winner: pending.winner, how: howOf(pending.winner), since: pending.time });
   if (world.time >= battleTimeLimit(world)) {
@@ -245,6 +254,20 @@ export function judgeBattle(world) {
     return settleVerdict(world, { winner: even ? null : red > 0 ? 'red' : 'blue', how: 'time', since: world.time });
   }
   return null;
+}
+
+/**
+ * Whether `corner` gives its last charge of itself now (the head of this file): of a people with the tradition, not made yet,
+ * the lines met, not commanded by the man played, and all but beaten. `sides` from sideFighting, or reckoned now.
+ */
+export function lastChargeDue(world, corner, sides = null) {
+  // (`world.finalChargeAuto[corner]` false: never of itself, the tools' switch: tools/battlesim.js --noauto.)
+  if (world.verdict || world.contactAt == null || world.finalChargeAuto?.[corner] === false || finalChargeMade(world, corner) || !finalChargeTradition(world, corner)) return false;
+  if (world.fighters.some((fighter) => fighter.player && fighter.corner === corner && canCommand(world, fighter))) return false;
+  if (world.verdictPending?.loser === corner || world.collapseSince?.[corner] != null) return true;
+  const other = foeCorner(corner);
+  sides ??= { [corner]: sideFighting(world, corner), [other]: sideFighting(world, other) };
+  return sideCollapsed(sides[corner], sides[other], BATTLE_END.rally) && momentumOf(world, corner, sides) < -BATTLE_END.against;
 }
 
 /**

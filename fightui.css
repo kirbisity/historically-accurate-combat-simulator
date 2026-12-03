@@ -134,6 +134,7 @@ body:not(.playing) .fu-pick { display: none; }
 .fu-order { position: relative; display: flex; align-items: center; gap: 6px; height: 36px; min-width: 88px; padding: 0 12px 0 10px; border-radius: var(--r-plate); pointer-events: auto; touch-action: none; border: 1px solid rgba(var(--ink), 0.3); background: rgba(var(--pit), 0.55); color: var(--fg); font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 2px rgba(var(--pit), 0.8); box-shadow: 0 1px 6px rgba(var(--pit), 0.35); cursor: pointer; }
 .fu-order:active { background: rgba(var(--gilt), 0.35); }
 .fu-order.on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); text-shadow: none; }
+.fu-order.fu-spent { opacity: 0.4; cursor: default; }
 .fu-order-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fu-order kbd { display: none; margin-left: auto; padding-left: 6px; font: 600 10px var(--mono); color: var(--muted); }
 .fu-order.on kbd { color: rgba(25, 19, 0, 0.6); }

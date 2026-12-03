@@ -31,7 +31,7 @@ import { largeBattleOf, tableOn } from './tableduel.js';
 import { armGenerals } from './battlegeneral.js';
 import { CUSTOM_BATTLE, customLevel } from './custombattle.js';
 import { breakRun, directFighter, keyStick, playerCrawl, swingAt, toggleCrawl } from './control.js';
-import { chooseGroup, clearOrders, giveFireOrder, giveOrder, standingHold } from './command.js';
+import { chooseGroup, clearOrders, giveFinalCharge, giveFireOrder, giveOrder, standingHold } from './command.js';
 import { stepLastGate } from './lastgate.js';
 import { holdPlayer } from './levelmode/items.js';
 import { interact, levelBusy, levelThink, respawnPlayer, useItem } from './levelmode/level.js';
@@ -313,6 +313,8 @@ export const SIM_ACTIONS = {
   order: (world, { fighter, order, dir, group }) => giveOrder(world, world.fighters[fighter], order, { dir, group }),
   // Hold fire, or fire at will (command.js giveFireOrder).
   fire: (world, { fighter, hold }) => giveFireOrder(world, world.fighters[fighter], hold),
+  // The last charge, every man at the enemy, once a battle (command.js giveFinalCharge: its button).
+  finalCharge: (world, { fighter }) => giveFinalCharge(world, world.fighters[fighter].corner, { by: world.fighters[fighter] }),
   // The arm the orders go to (command.js chooseGroup).
   group: (world, { fighter, step: by }) => chooseGroup(world, world.fighters[fighter], by),
   // Orders given while playing taken back (watching again).

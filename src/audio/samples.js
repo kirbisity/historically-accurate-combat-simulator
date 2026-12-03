@@ -4,7 +4,7 @@
 // hard floor, a blow on a helmet, a blow on a wooden shield, punches and the fist's whoosh before them, thunder; a bow and a crossbow, a
 // portcullis, a sword on mail and into leather (and variants derived from the takes: a fist on plate, lamellar, a blade's swing); a man's and a woman's
 // cries (hurt, scream, moan, fear, dying), an army's charge; a robot's short (an electric shock), a heavy chain run and shaken, a man's and a
-// woman's breath (in and out), a menu's tap and its chime; a bow's creak as it is drawn. And three ambience loops, the places' beds
+// woman's breath (in and out), a menu's tap and its chime; a bow's creak as it is drawn; the banzai, one voice and a crowd. And three ambience loops, the places' beds
 // (ambience.js): rain, wind, a town's market; and a fire's crackle, looped at each fire near the ear (ambience.js FIRE_SOUND).
 // Each set is a few takes of one sound; a take is picked at random each time.
 //
@@ -109,6 +109,10 @@ export const SAMPLE_SETS = {
   'firecall-zh-f': ['firecall-zh-f-1'],
   'firecall-ja-f': ['firecall-ja-f-1'],
   'firecall-en-f': ['firecall-en-f-1'],
+  // The banzai (the user's clips of 2026-12-02, supplied by the user: samples/README.md): one man's shout and a crowd's, a
+  // Japanese side's charge cry (audio/chargecry.js), the one first, the crowd from halfway through it.
+  'banzai-solo': ['banzai-solo-1'],
+  'banzai-group': ['banzai-group-1'],
   // An army's charge roared: one loop (engine.js plays it under a large side running at the enemy: audio/charge.js).
   charge: ['charge-1'],
   // Explosions (cut from the user's grenade and big-explosion recordings of 10-31): a frag's blast (three), a flashbang's

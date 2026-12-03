@@ -441,3 +441,21 @@ sped up; set to -13 LUFS under a limiter at -1 dBFS. MP3 32 kHz mono 40 kb/s. 12
 | firecall-en-2.mp3 | ScreenRecording_11-28-2026_03-37-57_1.mov | 0.168-1.000 | (US flag) 美国 | 0.012 | 4680 | derived: take 1 drawn out (atempo x0.909, the pitch kept) |
 | firecall-en-3.mp3 | ScreenRecording_11-28-2026_03-37-57_1.mov | 0.168-1.000 | (US flag) 美国 | 0.012 | 4140 | derived: take 1 clipped (atempo x1.11, the pitch kept) |
 | firecall-en-f-1.mp3 | ScreenRecording_11-28-2026_03-37-57_1.mov | 0.168-1.000 | (US flag) 美国 | 0.012 | 4500 | derived: take 1 raised to a woman's shout (pitch +6 semitones, formants +2.6); the call of a woman commanding |
+
+## The eleventh batch (2026-12-02): the banzai
+
+Supplied by the user, 2026-12-02: two short screen recordings of the Japanese war cry, one captioned "Banzai sound", the other
+"BANZAI! BANZAI! BANZAI!". Which is the one voice and which the crowd was read from the sound, not the captions: the first
+(ff5adfea) is one clean stack of harmonics, evenly spaced and unbroken from start to end, rising and falling together (one throat
+holding "banzaaai", its pitch steady at ~405 Hz); the second (efbca12f) is smeared, its harmonics short fragments at several pitches
+over one another in a broadband wash, in two bursts (a crowd shouting, no two men on one pitch). Each trimmed from just before it
+rises within 25 dB of its loudest 10 ms (the one voice's first 0.26 s a room's noise at -45 dBFS; the crowd's opening 0.27 s digital
+silence) to where it last stays within 38 dB plus 30 ms (the crowd's runs to its recording's end: a 250 ms fade out given it; the one
+voice's 80 ms), an 8 ms fade in, a light FFT denoise (8 dB) for the noise floor; set to -13 LUFS like the cries and the word to fire,
+under a limiter at -1 dBFS. MP3 32 kHz mono 40 kb/s. Played by audio/chargecry.js: the one voice first, the crowd taking it up
+halfway through, once when a Japanese side first charges and once when it makes its last charge (finalcharge.js). 2 files, 26 KB.
+
+| File | Source recording | Time (s) | On-screen label | Trim (s) | Bytes | Used for |
+|---|---|---|---|---|---|---|
+| banzai-solo-1.mp3 | ff5adfea (2026-12-02) | 0.262-2.270 | Banzai sound | 0.262 | 10260 | the charge cry's lead: one man (the commander) shouting "banzai" as a Japanese side charges (chargecry.js CHARGE_CRY) |
+| banzai-group-1.mp3 | efbca12f (2026-12-02) | 0.272-3.412 | BANZAI! BANZAI! BANZAI! | 0.272 | 16020 | the charge cry's answer: the line taking it up, from halfway through the lead |

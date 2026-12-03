@@ -1,6 +1,7 @@
 // The player's orders to his side on screen (command.js): a bar of buttons all one size along the top left, in two rows,
 // out of the fight's way (the status is low on the left, the Guard, Lock and special buttons down the right). The first
-// row: To me, Advance, Fall back, Charge, Hold, Free, Formation, and Hold fire / Fire at will (where his side has shot). The second: the
+// row: To me, Advance, Fall back, Charge, Hold, Free, Formation, Hold fire / Fire at will (where his side has shot), and Final
+// charge (once a battle: greyed once made, command.js giveFinalCharge). The second: the
 // arms, where his side has more than one (All, Foot, Shot, Horse; keys [ and ]: the orders go to the arm lit); or, while
 // Formation is open, the shapes (Line, Wedge, Square, Original, the formation the side began in, and Places, back to the places set before the fight, where the side
 // has them), one press giving the order and closing them. The order standing is lit gold, as a choice is in the footer
@@ -9,7 +10,7 @@
 // general (woken as another after the general fell, or an ordinary fighter chosen), the bar is greyed, its presses doing
 // nothing, with a line saying why under it.
 
-import { canCommand, chosenGroup, COMMAND_GROUPS, COMMAND_ORDERS, FIRE_ORDER_KEY, groupsFor, hasShot, holdingFire, orderOver, ordersBarred, ordersFor, ORDER_SHAPES, standingOrder } from '../command.js';
+import { canCommand, canFinalCharge, chosenGroup, COMMAND_GROUPS, COMMAND_ORDERS, FINAL_CHARGE_KEY, FIRE_ORDER_KEY, groupsFor, hasShot, holdingFire, orderOver, ordersBarred, ordersFor, ORDER_SHAPES, standingOrder } from '../command.js';
 import { fightUiElement } from './kit.js';
 import { onLangChange, t } from '../i18n.js';
 
@@ -44,6 +45,8 @@ const FIGHT_UI_COMMAND_ICONS = {
   // A bow drawn (Fire at will) and the same with a bar through it (Hold fire).
   fire: '<path d="M4 2c5 2 5 10 0 12M4 2v12M4 8h9m-2-2l2 2-2 2"/>',
   holdFire: '<path d="M4 2c5 2 5 10 0 12M4 2v12M4 8h9"/><path d="M2 14L14 2"/>',
+  // The last charge: on, at a run, three times over (nothing held back).
+  finalCharge: '<path d="M1 3l4 5-4 5M6 3l4 5-4 5M11 3l4 5-4 5"/>',
   // The Formation button (opening the shapes): ranks under a frame.
   formation: '<rect x="2" y="2" width="12" height="12" rx="1.5"/><g fill="currentColor" stroke="none"><circle cx="5.5" cy="6.5" r="1.1"/><circle cx="8" cy="6.5" r="1.1"/><circle cx="10.5" cy="6.5" r="1.1"/><circle cx="5.5" cy="10" r="1.1"/><circle cx="8" cy="10" r="1.1"/><circle cx="10.5" cy="10" r="1.1"/></g>',
   form: '<circle cx="4" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1.2" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 15v-4m-2 2l2-2 2 2"/>',
@@ -115,6 +118,10 @@ export function fightUiCommandBar(root, hooks) {
   const fire = barButton('fu-fire', '', '', 'H', () => hooks.fire?.());
   top.append(fire);
   let fireShown = null;
+  // The last charge: one press, once a battle; greyed (and its presses nothing) once made.
+  const final = barButton('fu-final', FIGHT_UI_COMMAND_ICONS.finalCharge, t('order.finalCharge'), FINAL_CHARGE_KEY, () => hooks.finalCharge?.());
+  final.title = t('order.finalChargeTitle');
+  top.append(final);
   // A switch of language (src/i18n.js) relabels the buttons and the bar.
   onLangChange(() => {
     bar.setAttribute('aria-label', t('fightui.orders'));
@@ -124,6 +131,8 @@ export function fightUiCommandBar(root, hooks) {
       button.title = `${t(`order.call.${entry.kind}`)} (${entry.key.toUpperCase()})`;
     }
     formation.querySelector('span').textContent = t('order.formation');
+    final.querySelector('span').textContent = t('order.finalCharge');
+    final.title = t('order.finalChargeTitle');
     for (const button of armButtons) button.textContent = t(`order.group.${button.dataset.group}`);
     fireShown = null;
   });
@@ -180,6 +189,10 @@ export function fightUiCommandBar(root, hooks) {
       fire.querySelector('span').textContent = t(holding ? 'order.holdFire' : 'order.fireAtWill');
       fire.title = `${t(holding ? 'order.call.fireAtWill' : 'order.call.holdFire')} (H)`;
     }
+    // The last charge: offered while it is his to give, spent (greyed) after.
+    const spent = !canFinalCharge(world, me);
+    final.disabled = spent || barred;
+    final.classList.toggle('fu-spent', spent);
     const kind = standingOrder(world, me.corner, group);
     if (`${group}:${kind}` !== shown) {
       shown = `${group}:${kind}`;

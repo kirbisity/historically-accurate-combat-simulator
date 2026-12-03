@@ -51,6 +51,11 @@
 //     (`world.formPlaces[corner]`: Last Stand Squad's, placed before the
 //     run): every man back to his place, at a run from afar, and held
 //     there, fighting only a man who comes within reach of him.
+//   Final charge (giveFinalCharge, finalcharge.js): every man of the side, its shot with
+//     them (the bow or the gun let fall, the sidearm drawn) and its horse let go, runs at
+//     the nearest enemy, whichever way he is; fear forgotten for a while. Once a battle, never
+//     taken back: no order after it holds (the men are past hearing one). The side's people
+//     may give it of itself (battleend.js).
 // A man broken (panicked), crawling away, fled, on horseback or down hears
 // nothing; once up he obeys whatever order stands. The giver out of the
 // fight, his order lapses.
@@ -72,6 +77,7 @@ import { slotAt } from './formation.js';
 import { reachOf, SPACING, throwPunch, WORLD } from './physics.js';
 import { walkingDistance } from './physics/fieldworks.js';
 import { groundOpen, groundPlanOf } from './physics/groundplan.js';
+import { finalChargeMade } from './finalcharge.js';
 
 export const COMMAND = {
   // A side this big (the player among them) takes orders: as many as have a standard, so a few men round him.
@@ -188,6 +194,9 @@ export const MARCH_ORDERS = ['advance', 'fallback'];
 // Hold fire / Fire at will: its own button (one press each way), key H.
 export const FIRE_ORDER_KEY = 'h';
 
+// The last charge (giveFinalCharge): its own button, one press, once a battle; key ' (the letters are all moves or orders).
+export const FINAL_CHARGE_KEY = "'";
+
 /** The orders this side (or one arm of it, `group`) may be given: all but Formation where it has no places of its own, and the horse's own few. */
 export function ordersFor(world, corner, group = 'all') {
   const allowed = COMMAND_GROUPS.find((entry) => entry.key === group)?.orders;
@@ -300,6 +309,8 @@ export function giveOrder(world, by, kind, { dir = null, group = 'all' } = {}) {
   world.groupCommands ??= {};
   // Only his side's commander gives it orders (Battle Mode: not the ordinary soldier the player plays once his general has fallen).
   if (!isCommander(world, by)) return null;
+  // (The last charge made, the men are past hearing another order.)
+  if (finalChargeMade(world, by.corner)) return null;
   if (kind === 'form' && !world.formPlaces?.[by.corner]) return null;
   if (!ordersFor(world, by.corner, group).some((entry) => entry.kind === kind)) return null;
   rally(world, by);
@@ -611,6 +622,46 @@ export function giveFireOrder(world, by, hold) {
   return world.holdFire[by.corner];
 }
 
+/**
+ * The last charge (finalcharge.js): every man of `corner` at the nearest enemy, the horse let go, the shot let loose (a side
+ * told to hold fire is not: the shooters run in), given by `by` (its commander: the button, one press) or of itself (`by`
+ * null, `auto`: battleend.js). Once a battle: null if made already, or `by` is not its commander. Kept as a standing charge
+ * nobody can take back (`by` null on the order, so its giver falling does not end it, and `final`: everyone hears it, and
+ * every enemy is in its way). Returns the record (`world.finalCharge[corner]`: { at, by, auto, serial }).
+ */
+export function giveFinalCharge(world, corner, { by = null, auto = false } = {}) {
+  if (finalChargeMade(world, corner)) return null;
+  if (by && (by.corner !== corner || !isCommander(world, by))) return null;
+  if (by) rally(world, by);
+  world.orderCount = (world.orderCount ?? 0) + 1;
+  const men = world.fighters.filter((fighter) => fighter.corner === corner && fighter.state !== 'out');
+  const at = meanOf(men.map(commandAt)) ?? [0, 0];
+  const dir = wayToEnemy(world, corner, at) ?? [1, 0];
+  world.commands ??= {};
+  world.groupCommands ??= {};
+  world.commands[corner] = { kind: 'charge', final: true, by: null, giver: by?.id ?? null, at, dir, since: world.time, serial: world.orderCount, group: 'all' };
+  world.groupCommands[corner] = {};
+  world.holdFire ??= {};
+  world.holdFire[corner] = false;
+  for (const fighter of world.fighters) {
+    if (fighter.corner !== corner) continue;
+    fighter.holdFire = false;
+    if (fighter.mount && fighter.wing) {
+      fighter.wing.held = false;
+      fighter.wing.byOrder = false;
+    }
+  }
+  world.finalCharge ??= {};
+  world.finalCharge[corner] = { at: world.time, by: by?.id ?? null, auto, serial: world.orderCount };
+  world.events?.push({ time: world.time, kind: 'finalCharge', corner, fighter: by?.id ?? null, effects: [auto ? 'the last charge: every man at the enemy' : 'orders the last charge'] });
+  return world.finalCharge[corner];
+}
+
+/** Whether the man played may order his side's last charge now: he commands it and it has not been made. */
+export function canFinalCharge(world, by) {
+  return Boolean(world && by) && canCommand(world, by) && !finalChargeMade(world, by.corner);
+}
+
 /** Whether his side's shot is told to hold its fire. */
 export function holdingFire(world, corner) {
   return Boolean(world?.holdFire?.[corner]);
@@ -881,7 +932,7 @@ function shutBehind(world, place, heading) {
 /** The order this man is to obey now, or null: none, or he is in no state to hear it. His own record of it is fresh for a new order. */
 function orderFor(world, fighter) {
   const command = commandOf(world, fighter);
-  if (!command || command.by === fighter.id || !hearsOrders(world, fighter)) return null;
+  if (!command || command.by === fighter.id || (!command.final && !hearsOrders(world, fighter))) return null;
   if (!inStateToHear(fighter)) return null;
   if (fighter.order?.serial !== command.serial) {
     const formation = fighter.slot ? world.formations?.[fighter.formation] : null;
@@ -958,6 +1009,8 @@ function withinReach(fighter, other, engage = COMMAND.engage) {
 
 /** Whether an enemy stands in the way a charge was given. */
 function inTheWay(command, other) {
+  // (The last charge: at whoever is nearest, every way.)
+  if (command.final) return true;
   const spec = COMMAND.charge;
   const offset = [other.x[P.pelvis * 3] - command.at[0], other.x[P.pelvis * 3 + 2] - command.at[1]];
   const along = offset[0] * command.dir[0] + offset[1] * command.dir[1];
@@ -1021,6 +1074,9 @@ export function obeyOrder(world, fighter, opponent, style, dt) {
   if (command.kind === 'charge' && !record.halted) {
     // A loaded shooter shoots his way in (the ordinary gunfight); anyone else runs at his man, then fights him.
     const weapon = fighter.weapon;
+    // The last charge: the bow or the gun is done with (spent: ai.js castAside lets it fall and the sidearm is drawn), and
+    // he runs in with the rest; a mounted man's piece stays his (it cannot be let go).
+    if (command.final && style.ranged && weapon?.held && weapon.spec.ranged && !weapon.spec.mounted) weapon.spent = true;
     if (style.ranged && weapon?.held && weapon.spec.ranged && !weapon.spent) return 'fight';
     const apart = commandApart(commandAt(fighter), commandAt(opponent));
     if (opponent.state !== 'up' || apart < reachOf(fighter) + reachOf(opponent) + COMMAND.charge.runFrom) return 'fight';

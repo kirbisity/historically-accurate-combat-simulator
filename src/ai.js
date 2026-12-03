@@ -9,6 +9,7 @@ import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
 import { aheadOfSlot, DRILL, fallIn, fromSlot, moveFormations, moveWings, volleyCalled, volleyDue, walkToSlot, WINGS } from './formation.js';
 import { keepOrders, obeyOrder, orderedFocus, orderKeepsPlace } from './command.js';
+import { finalChargeNerve } from './finalcharge.js';
 import { BATTLE_GENERAL, guardSlot, isCommander, keepCommanders } from './battlegeneral.js';
 import { P } from './body.js';
 import { MOVES, pointRoomOf, STRATEGIES, STYLES, moveRange } from './moves.js';
@@ -3829,9 +3830,22 @@ function feelFear(world, fighter, nerve, dt, opponent = null) {
     crawlOnBrokenLimb(world, fighter, dt);
     return;
   }
+  // His side's last charge (finalcharge.js): for its first seconds no fear, and the broken still on the field turn and go in
+  // with the rest; then it comes back, a share of it at a time (finalChargeNerve).
+  const lastCharge = finalChargeNerve(world, fighter.corner);
+  if (lastCharge === 0 && !fighter.fled) {
+    fighter.fear = 0;
+    if (fighter.panicked) {
+      fighter.panicked = false;
+      fighter.calmFor = 0;
+      world.events.push({ time: world.time, kind: 'rally', fighter: fighter.id, effects: ['turns back for the last charge'] });
+    }
+    crawlOnBrokenLimb(world, fighter, dt);
+    return;
+  }
   // Come back from a rout, he has talked himself into it: for a while he feels it the less (AI.rout rally).
   const steadied = world.time < (fighter.steadyUntil ?? -Infinity) ? 1 - AI.rout.rally.steadied : 1;
-  const target = fearTarget(world, fighter, nerve, opponent) * steadied;
+  const target = fearTarget(world, fighter, nerve, opponent) * steadied * lastCharge;
   fighter.fear = (fighter.fear ?? 0) + (target - (fighter.fear ?? 0)) * Math.min(1, dt / spec.settle);
   // The shock of a limb lost (maiming.js) is felt at once, not over `settle` s: whether he breaks is decided in the first moments.
   if (fighter.maimShockAt !== undefined && fighter.maimFeltAt !== fighter.maimShockAt) {

@@ -257,6 +257,9 @@ export const UI_FIGHT = {
   'order.original': { en: 'Original', zh: '原阵' },
   'order.holdFire': { en: 'Hold fire', zh: '停止射击' },
   'order.fireAtWill': { en: 'Fire at will', zh: '自由射击' },
+  // The last charge (command.js giveFinalCharge): every man at the enemy, once a battle.
+  'order.finalCharge': { en: 'Final charge', zh: '决死冲锋' },
+  'order.finalChargeTitle': { en: "Final charge: every man, archers and gunners too, at the enemy; no fear for a while. Once a battle (')", zh: "决死冲锋：全军出击，弓手铳手一并冲上，一时无惧。每战一次（'）" },
   'order.call.rally': { en: 'To me!', zh: '向我靠拢！' },
   'order.call.advance': { en: 'Advance!', zh: '全军前进！' },
   'order.call.fallback': { en: 'Fall back!', zh: '稳步后撤！' },

@@ -1,7 +1,7 @@
 // A historical battle (scenarios.js, by key) fought headless over seeds, every man AI-driven: who won, each side's dead
 // (and of a kit's men, `--kit`), the exchange (the other side's dead per one of this side's), and when it was decided (the
 // final verdict, battleend.js: a defeat that stood; the defeats called before it and cleared or reversed are counted too).
-// Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds] [--kit=ironMan] [--foot] [--detail] [--horses] (`--horses`: each side's horses down, why, and what struck them; `--foot`: the
+// Usage: node tools/battlesim.js <key, e.g. nanjing> [seeds=10] [seconds] [--kit=ironMan] [--foot] [--detail] [--horses] [--noauto] (`--noauto`: no side makes its last charge of itself; `--horses`: each side's horses down, why, and what struck them; `--foot`: the
 // battle's line alone, without its wings of horse). Without `seconds`, each battle runs as the game runs it: to its verdict
 // (at the latest its time limit, battleend.js battleTimeLimit, counted from first contact) and the chase after it, until it
 // ends of itself (battleend.js chaseOver: nobody of the winners still after a man of the beaten). Each side's killed, wounded
@@ -15,11 +15,13 @@ import { battleOf, SCENARIOS } from '../src/scenarios.js';
 const DEATHS = new Set(['killed', 'bledOut', 'died', 'drowned']);
 
 /** One battle at a seed: { seed, seconds, winner, sides: { corner: { men, dead, kit: { men, dead } } } }. */
-export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit = null, foot = false } = {}) {
+export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit = null, foot = false, noAuto = false } = {}) {
   const scenario = foot ? { ...battleOf(key), ...SCENARIOS[key] } : battleOf(key);
   const cast = scenario.cast(seededRandom(seed));
   const fighters = Object.entries(cast).flatMap(([corner, side]) => side.map((inputs) => ({ inputs, corner })));
   const world = createWorld(fighters, { seed, arena: scenario.arena, rules: scenario.rules, formation: scenario.formation, place: scenario.scene, climate: scenario.climate });
+  // (`--noauto`: no side makes its last charge of itself, finalcharge.js: to see what it changes.)
+  if (noAuto) world.finalChargeAuto = { red: false, blue: false };
   let time = 0;
   let decided = null;
   while (time < seconds && !(decided !== null && chaseOver(world))) {
@@ -92,7 +94,7 @@ export function fightBattle(key, { seed = 1, seconds = Infinity, step = 0.1, kit
       side.why[why] = (side.why[why] ?? 0) + 1;
     }
   }
-  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits, horses, crashes: crashBones(world) };
+  return { seed, seconds: Number(time.toFixed(1)), decided: decided === null ? null : Number(decided.toFixed(1)), winner: world.verdict?.winner ?? null, provisional: { set, cleared, reversed }, sides, kits, horses, crashes: crashBones(world), lastCharge: Object.entries(world.finalCharge ?? {}).map(([corner, made]) => `${corner} at ${made.at.toFixed(0)} s`).join(', ') };
 }
 
 /**
@@ -121,12 +123,12 @@ if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv
   const [key, seeds = '10', seconds = 'Infinity'] = args.filter((arg) => !arg.startsWith('--'));
   const results = [];
   for (let seed = 1; seed <= Number(seeds); seed += 1) {
-    const result = fightBattle(key, { seed, seconds: Number(seconds), kit: flags.kit ?? null, foot: Boolean(flags.foot) });
+    const result = fightBattle(key, { seed, seconds: Number(seconds), kit: flags.kit ?? null, foot: Boolean(flags.foot), noAuto: Boolean(flags.noauto) });
     results.push(result);
     const line = ['red', 'blue'].map((corner) => `${corner} ${result.sides[corner].dead}/${result.sides[corner].men} (wounded ${result.sides[corner].wounded}, taken ${result.sides[corner].taken})${flags.kit && result.sides[corner].kit.men ? ` (${flags.kit} ${result.sides[corner].kit.dead}/${result.sides[corner].kit.men})` : ''}`).join(' · ');
     const defeats = result.provisional.set ? ` · defeats ${result.provisional.set} (cleared ${result.provisional.cleared}, reversed ${result.provisional.reversed})` : '';
     const chase = result.decided === null ? '' : ` · chase ${(result.seconds - result.decided).toFixed(0)} s`;
-    console.log(`seed ${seed}: ${result.winner ?? 'none'} won at ${result.decided ?? '-'} s${chase} · ${line}${defeats}`);
+    console.log(`seed ${seed}: ${result.winner ?? 'none'} won at ${result.decided ?? '-'} s${chase} · ${line}${defeats}${result.lastCharge ? ` · last charge ${result.lastCharge}` : ''}`);
   }
   if (flags.detail) {
     const total = {};
