@@ -1295,7 +1295,7 @@ const frameErrors = new Set();
 
 // One object, filled again each frame (audio/engine.js reads it): where the ear is, how the camera faces, the place and its weather, the moment for the music.
 const audioState = { head: [0, 1.6, 0], outcome: null, waters: { def: null, list: [] } };
-const audioInfo = { world: null, camera: null, head: audioState.head, player: null, terrain: null, room: null, place: null, strike: null, ambience: {}, music: {} };
+const audioInfo = { world: null, camera: null, head: audioState.head, watching: false, player: null, terrain: null, room: null, place: null, strike: null, ambience: {}, music: {} };
 
 /** The moment the music marks in a stage (levelmode/level.js's messages): his death, the ending; for that world, and a while (he wakes at a rest and goes on). */
 function audioOutcome(world, outcome) {
@@ -1312,7 +1312,8 @@ function audioScene() {
     head[1] = me.x[P.head * 3 + 1];
     head[2] = me.x[P.head * 3 + 2];
   } else {
-    // Nobody played (a battle watched, a duel spectated): what the camera looks at, at a man's height.
+    // Nobody played (a battle watched, a duel spectated): what the camera looks at, at a man's height, is the circle's centre (what
+    // is heard); the camera itself is the listener (how it sounds: audio/ear.js).
     const target = scene.orbit.target;
     head[0] = target.x;
     head[1] = Math.max(target.y, (world.stage ? target.y : 0) + 1.6);
@@ -1324,7 +1325,7 @@ function audioScene() {
   const look = dunnottar ? STAGE_LOOKS[stormLook()] : null;
   if (stage && audioState.waters.def !== stage.def) audioState.waters = { def: stage.def, list: stageWaters(stage.def) };
   Object.assign(audioInfo, {
-    world, camera: scene.camera.matrixWorld.elements, head, player: me,
+    world, camera: scene.camera.matrixWorld.elements, head, watching: !me, player: me,
     terrain: stage ? cameraTerrain(world) : null,
     room: stage ? null : cameraWalls,
     place: scene.place,

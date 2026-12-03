@@ -5,7 +5,7 @@
 //
 // Pure: `flameSources(world, listener)`, what of the fire is heard now.
 
-import { distanceGain, earDirection } from './ear.js';
+import { earDirection, heardGain } from './ear.js';
 import { gainOfLevel } from './synth.js';
 
 export const FLAME_SOUND = {
@@ -27,7 +27,7 @@ export function flameSources(world, listener) {
   const out = [];
   if (flame) for (const [id, valve] of flame.valves) if (valve.open) out.push({ key: `roar:${id}:${valve.burst}`, kind: 'roar', at: valve.at, level: FLAME_SOUND.roar.level });
   const burnings = [];
-  const heard = (source) => source.level + 20 * Math.log10(distanceGain(Math.hypot(source.at[0] - listener.x, source.at[1] - listener.y, source.at[2] - listener.z)));
+  const heard = (source) => source.level + 20 * Math.log10(heardGain(Math.hypot(source.at[0] - listener.x, source.at[1] - listener.y, source.at[2] - listener.z), listener.makeup ?? 1));
   for (const fighter of world.fighters ?? []) {
     if (!fighter.burning || fighter.dormant) continue;
     const at = [fighter.x[3], fighter.x[4], fighter.x[5]];
@@ -97,7 +97,7 @@ export function createFlameSound() {
         }
         const seen = earDirection(listener, source.at[0], source.at[1], source.at[2]);
         bed.pan.pan.setTargetAtTime(Math.sin(seen.azimuth), now, 0.05);
-        bed.gain.gain.setTargetAtTime(gainOfLevel(source.level + 20 * Math.log10(distanceGain(seen.distance))), now, FLAME_SOUND.ease);
+        bed.gain.gain.setTargetAtTime(gainOfLevel(source.level + 20 * Math.log10(heardGain(seen.distance, listener.makeup ?? 1))), now, FLAME_SOUND.ease);
       }
       for (const [key, bed] of beds) {
         if (live.has(key)) continue;
