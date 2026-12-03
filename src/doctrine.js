@@ -384,8 +384,9 @@ function alphaRide(world, fighter, opponent, style, dt, { ride, gunfight, pictur
   };
   if (state.phase === 'reserve') {
     const rested = (horse.tire ?? 0) <= spec.tired && world.time - (state.lastCharge ?? -Infinity) >= spec.rest;
-    // An enemy riding at him where he waits: he meets him (a horse standing is a horse ridden down), then rides off as from any charge.
-    const threat = opponent && opponent.mount && docUp(opponent) && docApart(docAt(fighter), docAt(opponent)) < spec.meet ? opponent : null;
+    // An enemy riding at him where he waits: he meets him (a horse standing is a horse ridden down), then rides off as from
+    // any charge; not again before `rest` s, so he does not wheel to and fro at a rider hanging about the reserve.
+    const threat = world.time - (state.lastCharge ?? -Infinity) >= spec.rest && opponent && opponent.mount && docUp(opponent) && docApart(docAt(fighter), docAt(opponent)) < spec.meet ? opponent : null;
     const prize = threat ?? (rested ? alphaPrize(world, fighter, picture) : null);
     if (prize) {
       toPhase('charge');
