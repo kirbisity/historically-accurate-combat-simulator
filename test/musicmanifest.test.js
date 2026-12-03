@@ -28,8 +28,9 @@ test('every cue decodes to a real MP3 or MP4 file', () => {
 test('the loops run 30-60 s and the stings 8-15 s', () => {
   for (const [id, cue] of Object.entries(MUSIC_CUES)) {
     const seconds = cue.loopEnd - cue.loopStart;
-    // (A whole piece looped, every supplied one, runs its length: 2 to 4 and a half minutes.)
-    if (id === 'bossChoir' || cue.file) assert.ok(seconds >= 120 && seconds <= 270, `${id}: a ${seconds} s piece`);
+    // (A whole piece looped, every supplied one, runs its length: 1 and a half to 4 and a half minutes; the Old Drain's, The death
+    // destiny, is the shortest at 1:50.)
+    if (id === 'bossChoir' || cue.file) assert.ok(seconds >= 90 && seconds <= 270, `${id}: a ${seconds} s piece`);
     else if (cue.loop) assert.ok(seconds >= 30 && seconds <= 60, `${id}: a ${seconds} s loop`);
     else assert.ok(seconds >= 8 && seconds <= 15, `${id}: a ${seconds} s sting`);
   }
