@@ -1106,6 +1106,10 @@ export const MALTESE_DESIGNS = [2, 4];
  *   the spear-gun (weapons.js spearGun).
  * (Each kit drawn after the user's concept art of 2026-12-03: outfits.js, the Kirbisity designs.)
  */
+// Each rank's pod (inputs `pod`): the tag Kirbisity's battle doctrine reads to know a man's tier (the pike and the shot both
+// delta, told apart as 'delta' and 'deltaShot').
+export const ORDER_PODS = { alpha: 'alpha', beta: 'beta', gamma: 'gamma', pike: 'delta', shot: 'deltaShot', epsilon: 'epsilon' };
+
 export const ORDER_RANKS = {
   alpha: { base: 'warhammer', kind: 'knight', design: 5, under: 'mail', mounted: true, arms: { second: 'flangedMace', third: 'longsword' }, build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.8 } },
   beta: { base: 'warhammer', kind: 'knight', design: 6, under: 'mail', build: { heightCm: 175, weightKg: 79, exercise: 0.92, skill: 0.75 } },
@@ -1124,7 +1128,7 @@ export function orderMan(random = Math.random, rank = 'beta', style = 'warhammer
   const name = `${pickOne(ORDER_NAMES[0], random)} ${pickOne(ORDER_NAMES[1], random)}`;
   const outfit = { kind: spec.kind, design: spec.design, ...(spec.under ? { under: spec.under } : {}), ...(spec.horse ? { horse: spec.horse } : {}) };
   const look = { ...base.look, skinTone: pickOne(['light', 'lightTan', 'tan'], random), facialHair: pickOne(['none', 'stubble', 'beard'], random) };
-  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, ...(spec.arms ? { arms: spec.arms } : {}) };
+  const soldier = { ...base, sex: 'male', name, style, outfit, accessories: [], look, pod: ORDER_PODS[rank], ...(spec.arms ? { arms: spec.arms } : {}) };
   const built = builtLike(soldier, spec.build, random);
   return spec.mounted ? { ...built, mounted: true } : built;
 }

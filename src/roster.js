@@ -294,15 +294,16 @@ export const WARRIORS = [
   warrior('starved', 'Starved Rebel', PRESETS.starved),
   // Kirbisity (factions.js optimal, a hypothetical state held by the Order of the Plumb Line): its master, Severin Kirbis (a man
   // of the game's own invention: the shadow king, who owns no kingdom and lends to emperors), in the army's richest harness
-  // with the long sword, on foot in a duel and on his horse with the lance when he leads; then its five tiers as cast.js
-  // ORDER_RANKS makes them.
+  // with the long sword. He is never on Kirbisity's field (the user's call, 2026-12-03: its pods fight without him, the lord
+  // in the shadow): a fighter and a unit, not its general. Then its five tiers as cast.js ORDER_RANKS makes them, each with
+  // its pod (cast.js ORDER_PODS).
   warrior('kirbis', 'Severin Kirbis', PRESETS.warhammer, { name: 'Severin Kirbis', style: 'longsword', heightCm: 180, age: 44, exercise: 0.85, skill: 0.85, facialHair: 'beard', outfit: { kind: 'knight', design: 7, under: 'mail' }, arms: { second: 'dagger', third: 'flangedMace' }, accessories: [] }),
-  warrior('orderAlpha', 'Brother Anselm', PRESETS.warhammer, { name: 'Brother Anselm', style: 'lance', heightCm: 175, exercise: 0.92, skill: 0.8, outfit: { kind: 'knight', design: 5, under: 'mail' }, arms: { second: 'flangedMace', third: 'longsword' }, accessories: [] }),
-  warrior('orderBeta', 'Brother Konrad', PRESETS.warhammer, { name: 'Brother Konrad', style: 'warhammer', heightCm: 175, exercise: 0.92, skill: 0.75, outfit: { kind: 'knight', design: 6, under: 'mail' }, accessories: [] }),
-  warrior('orderGamma', 'Brother Marek', PRESETS.gaziAlp, { name: 'Brother Marek', style: 'espadaRodela', heightCm: 170, exercise: 0.88, skill: 0.7, outfit: { kind: 'conquistadorPlate', design: 6, horse: 'arabian' }, accessories: [] }),
-  warrior('orderPike', 'Brother Otmar', PRESETS.contender, { name: 'Brother Otmar', sex: 'male', style: 'pike', heightCm: 172, calories: 3900, exercise: 0.86, skill: 0.6, outfit: { kind: 'conquistadorPlate', design: 5 }, accessories: [] }),
-  warrior('orderShot', 'Brother Ivo', PRESETS.contender, { name: 'Brother Ivo', sex: 'male', style: 'matchlock', heightCm: 170, calories: 3700, exercise: 0.8, skill: 0.55, outfit: { kind: 'footman', design: 5 }, accessories: [] }),
-  warrior('orderEpsilon', 'Brother Pell', PRESETS.contender, { name: 'Brother Pell', sex: 'male', style: 'spearGun', heightCm: 168, calories: 2800, exercise: 0.8, skill: 0.45, outfit: { kind: 'conquistadorPlate', design: 7 }, accessories: [] }),
+  warrior('orderAlpha', 'Brother Anselm', PRESETS.warhammer, { name: 'Brother Anselm', style: 'lance', heightCm: 175, exercise: 0.92, skill: 0.8, outfit: { kind: 'knight', design: 5, under: 'mail' }, arms: { second: 'flangedMace', third: 'longsword' }, accessories: [], pod: 'alpha' }),
+  warrior('orderBeta', 'Brother Konrad', PRESETS.warhammer, { name: 'Brother Konrad', style: 'warhammer', heightCm: 175, exercise: 0.92, skill: 0.75, outfit: { kind: 'knight', design: 6, under: 'mail' }, accessories: [], pod: 'beta' }),
+  warrior('orderGamma', 'Brother Marek', PRESETS.gaziAlp, { name: 'Brother Marek', style: 'espadaRodela', heightCm: 170, exercise: 0.88, skill: 0.7, outfit: { kind: 'conquistadorPlate', design: 6, horse: 'arabian' }, accessories: [], pod: 'gamma' }),
+  warrior('orderPike', 'Brother Otmar', PRESETS.contender, { name: 'Brother Otmar', sex: 'male', style: 'pike', heightCm: 172, calories: 3900, exercise: 0.86, skill: 0.6, outfit: { kind: 'conquistadorPlate', design: 5 }, accessories: [], pod: 'delta' }),
+  warrior('orderShot', 'Brother Ivo', PRESETS.contender, { name: 'Brother Ivo', sex: 'male', style: 'matchlock', heightCm: 170, calories: 3700, exercise: 0.8, skill: 0.55, outfit: { kind: 'footman', design: 5 }, accessories: [], pod: 'deltaShot' }),
+  warrior('orderEpsilon', 'Brother Pell', PRESETS.contender, { name: 'Brother Pell', sex: 'male', style: 'spearGun', heightCm: 168, calories: 2800, exercise: 0.8, skill: 0.45, outfit: { kind: 'conquistadorPlate', design: 7 }, accessories: [], pod: 'epsilon' }),
   // The Napoleonic wars and after: the line infantryman with the flintlock and bayonet (the faction's flagship), the cuirassier.
   { ...warrior('lineInfantry', 'Pte. Joseph Wood', PRESETS.lineInfantry), flagship: true },
   warrior('cuirassier', 'Jean Lefort', PRESETS.cuirassier),

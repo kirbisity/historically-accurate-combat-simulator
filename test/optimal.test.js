@@ -36,9 +36,10 @@ test('Kirbisity (optimal): the faction loads, its five tiers (six ranks) and car
   // The cheapest is the lay brother, the dearest the brother-knight on his barded horse.
   const cost = Object.fromEntries(ranks.map((unit) => [unit.rank, manCost(unit.make(0)).total]));
   assert.ok(cost.epsilon < cost.shot && cost.shot < cost.beta && cost.beta < cost.alpha);
-  // Its six tiers' cards and the shadow king's, who leads its armies (factions.js `named`, randomarmy.js generalsOf).
+  // Its six tiers' cards and the shadow king's, who never takes the field: its general is a brother-knight. Each man's pod.
   assert.equal(cardsOf('optimal').length, 7);
-  assert.equal(generalsOf('optimal').general, 'kirbis');
+  assert.equal(generalsOf('optimal').general.rank, 'alpha');
+  assert.deepEqual(ranks.map((unit) => unit.make(0).pod), ['alpha', 'beta', 'gamma', 'delta', 'deltaShot', 'epsilon']);
   const king = cardsOf('optimal').find((card) => card.key === 'kirbis');
   assert.ok(unitNote('kirbis')?.zh && outfitOf(king.inputs).spec.bulletRating === 900, 'the shadow king: his note, the richest proof harness');
   assert.ok(manCost(king.inputs).total > cost.beta, 'and the dearest man on foot');
