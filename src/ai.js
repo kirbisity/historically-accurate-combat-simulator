@@ -296,7 +296,21 @@ export const AI = {
   // with the haft alone 53 of 112 before, 10 of 67 after; pierce a thrust 5.1 J to 9.5. In the ranks he gives at most
   // `rankGive` m behind his place (formation.js; files ~1.2 m apart: into the room of the rank behind, not through it), then
   // stands and strikes from there.
-  pointRoom: { pace: 1.4, room: 0.15, patience: 2, forget: 0.25, lungeFrom: 0.5, rankGive: 0.5 },
+  pointRoom: { pace: 1.4, room: 0.15, patience: 2, deep: 0.7, deepPatience: 0.5, forget: 0.25, lungeFrom: 0.5, rankGive: 0.5 },
+  // Point in line (stopThrust): a man whose weapon outreaches his man's (by more than blade.outreachedBy) and whose style
+  // thrusts with its head, his man coming in on him at `closing` m/s or more, thrusts to meet him: thrown when the gap
+  // they will have closed to as it comes out (closing speed × its extendUntil) lies between where its striking part
+  // begins (pointRoomOf; his hand for a short weapon) and its reach, his step with it included. Thrown whatever his rest
+  // after his last blow (the point held in line is no effort), while he has `wind` of his stamina. Each man coming in is read in time once (for `memory` s) as often
+  // as readingOf × `read`: a levy throws too soon or too late, a master meets him on the point. Spear v sword, the sword
+  // man surging in from outside the spear's reach: met at the point, not let in to stand inside it.
+  stopThrust: { closing: 0.6, wind: 0.15, read: 1.1, memory: 0.6 },
+  // Giving ground with the longer weapon (holdTheRange, makeRoom; open ground only, not from a place in the ranks): back
+  // and off the line, at `offLine` of his footwork sideways (× his skill, 0.5 + it), the side kept while he gives; with
+  // the edge of the floor or a wall within `wallProbe` m behind him, along it to whichever side is clear for `sideProbe`
+  // m, backing no more than `alongBack` of his footwork. (Straight back, a spearman in a 6 m ring was in its corner
+  // inside two of a sword man's surges, and stood there under the sword.)
+  giveGround: { offLine: 0.8, wallProbe: 1.2, sideProbe: 1.4, alongBack: 0.2 },
   // Picking a weapon up: as far as he will go for one (m); it must be this
   // much nearer him than any of them (unless it is at his feet), and not
   // with a blow coming at him; he stoops for it this near (hips to weapon, m), and
@@ -2682,6 +2696,8 @@ function holdTheRange(world, fighter, opponent, distance, cadence, dt) {
   else if (distance > hold + AI.blade.slack) fighter.move = 0.8;
   else fighter.move *= Math.exp(-dt * 4);
   fighter.strafe = Math.max(-1, Math.min(1, fighter.strafe + ((fighter.id % 2 ? 1 : -1) + uphillStrafe(fighter, opponent)) * cadence.mobility * 0.5));
+  // Backing: off the line, and along a wall rather than into it (AI.giveGround).
+  if (distance < hold - AI.blade.slack) giveGround(world, fighter, opponent);
   // Coming in: the moment to strike, and to keep striking.
   const closing = (fighter.aiLastGap ?? distance) - distance;
   fighter.aiLastGap = distance;
@@ -2720,6 +2736,43 @@ function pointGap(fighter, opponent) {
  * the line from his man, a step out along it to whichever side is clear (toward the man and open ground), going forward as he does, so that he
  * is never pinned in a corner.
  */
+/** Whether the way from `at` (his hips) `far` m along (dx, dz) runs into a wall, the edge of his pen or of the floor. */
+function wayBlocked(world, fighter, at, dx, dz, far) {
+  const to = [at[0] + dx * far, at[2] + dz * far];
+  const terrain = world.arena.terrain;
+  if (terrain && rayBlocked(terrain, [at[0], at[2]], to, (fighter.lift ?? 0) + 0.6)) return true;
+  const pen = fighter.spawn?.pen;
+  if (pen && (Math.abs(to[0] - pen.at[0]) > pen.size[0] / 2 || Math.abs(to[1] - pen.at[1]) > pen.size[1] / 2)) return true;
+  const { halfX, halfZ, open } = world.arena;
+  return !open && (Math.abs(to[0]) > halfX || Math.abs(to[1]) > halfZ);
+}
+
+/**
+ * Giving ground with the longer weapon (AI.giveGround): back and off his man's line, the same side while he gives; his back
+ * to a wall or the floor's edge, along it to the open side. Open ground only: a man in the ranks gives straight back (makeRoom).
+ */
+function giveGround(world, fighter, opponent) {
+  const spec = AI.giveGround;
+  if (fighter.slot || fighter.clinch || fighter.move >= 0) return;
+  const at = point(fighter.x, P.pelvis);
+  const away = [at[0] - opponent.x[P.pelvis * 3], at[2] - opponent.x[P.pelvis * 3 + 2]];
+  const length = Math.hypot(away[0], away[1]) || 1;
+  const back = [away[0] / length, away[1] / length];
+  const left = yawRotate([0, 0, 1], fighter.yaw);
+  const recent = fighter.aiGive && world.time - fighter.aiGive.seen < 0.5 ? fighter.aiGive : null;
+  let sign = recent?.sign ?? (fighter.id % 2 ? 1 : -1);
+  const offLine = spec.offLine * (0.5 + (fighter.body.skill ?? 0.5));
+  if (wayBlocked(world, fighter, at, back[0], back[1], spec.wallProbe)) {
+    const clear = [sign, -sign].filter((side) => !wayBlocked(world, fighter, at, left[0] * side, left[2] * side, spec.sideProbe));
+    if (clear.length) sign = clear[0];
+    fighter.move = Math.max(fighter.move, -spec.alongBack);
+    fighter.strafe = sign;
+  } else {
+    fighter.strafe = Math.max(-1, Math.min(1, sign * offLine));
+  }
+  fighter.aiGive = { sign, seen: world.time };
+}
+
 function pressOn(world, fighter, opponent) {
   const spec = AI.relentless;
   if (fighter.move < 0) fighter.move = 0;
@@ -2729,15 +2782,7 @@ function pressOn(world, fighter, opponent) {
   const away = [at[0] - opponent.x[P.pelvis * 3], at[2] - opponent.x[P.pelvis * 3 + 2]];
   const length = Math.hypot(away[0], away[1]) || 1;
   const back = [away[0] / length, away[1] / length];
-  const blocked = (dx, dz, far) => {
-    const to = [at[0] + dx * far, at[2] + dz * far];
-    const terrain = world.arena.terrain;
-    if (terrain && rayBlocked(terrain, [at[0], at[2]], to, (fighter.lift ?? 0) + 0.6)) return true;
-    const pen = fighter.spawn?.pen;
-    if (pen && (Math.abs(to[0] - pen.at[0]) > pen.size[0] / 2 || Math.abs(to[1] - pen.at[1]) > pen.size[1] / 2)) return true;
-    const { halfX, halfZ, open } = world.arena;
-    return !open && (Math.abs(to[0]) > halfX || Math.abs(to[1]) > halfZ);
-  };
+  const blocked = (dx, dz, far) => wayBlocked(world, fighter, at, dx, dz, far);
   if (!blocked(back[0], back[1], spec.wallProbe)) return;
   // His left, as he faces (physics.js strafe: + to the left).
   const left = yawRotate([0, 0, 1], fighter.yaw);
@@ -2770,7 +2815,8 @@ function makeRoom(world, fighter, opponent) {
   if (formation && -aheadOfSlot(fighter, formation) >= spec.rankGive) return false;
   fighter.move = Math.min(fighter.move, -spec.pace);
   fighter.running = false;
-  return world.time - fighter.aiRoom.since < spec.patience;
+  giveGround(world, fighter, opponent);
+  return world.time - fighter.aiRoom.since < (gap < -spec.deep ? spec.deepPatience : spec.patience);
 }
 
 /** Whether a move strikes with the weapon's head: one a man inside the head meets only the haft of. */
@@ -4948,6 +4994,8 @@ function decide(world, fighter, dt) {
     fighter.aiPunished = opened;
     fighter.cooldown = Math.min(fighter.cooldown, AI.press.punish);
   }
+  // His man coming in on his longer point: met on it (AI.stopThrust).
+  if (!half && stopThrust(world, fighter, opponent, { style, plan, cadence, distance, cramped })) return;
   if (fighter.cooldown > 0) return;
   // (At the half-sword: not till his left hand has the blade, physics.js updateWeapon.)
   if (half && !halfGripTaken(fighter.weapon)) return;
@@ -5047,6 +5095,42 @@ function decide(world, fighter, dt) {
     fighter.aiComboZone = zone;
     fighter.cooldown = combo ? 0 : nextGap(world, fighter, style, plan, cadence);
   }
+}
+
+/**
+ * Point in line (AI.stopThrust): his weapon the longer, his man coming in on him fast, a thrust of its head thrown to meet
+ * him where the point will be when it is out. Returns whether it was thrown.
+ */
+function stopThrust(world, fighter, opponent, { style, plan, cadence, distance, cramped }) {
+  const spec = AI.stopThrust;
+  if (cramped || fighter.clinch || fighter.stamina < spec.wind || opponent.state !== 'up' || !fighter.weapon?.held) return false;
+  if (reachOf(fighter) - reachOf(opponent) <= AI.blade.outreachedBy) return false;
+  const closing = closingSpeed(fighter, opponent, distance);
+  if (closing < spec.closing) return false;
+  const weapon = fighter.weapon.spec;
+  const near = pointRoomOf(fighter, opponent) ?? 0;
+  let best = null;
+  for (const [name, weight] of Object.entries(style.attacks)) {
+    const move = MOVES[name];
+    if (move?.mode !== 'thrust' || move.reach !== 'weapon' || move.path !== 'blade' || limbGone(fighter, move.limb)) continue;
+    const reach = moveRange(move, fighter.body, weapon) + opponent.body.lengths.headRadius + lungeReach(move);
+    const meets = distance - closing * move.extendUntil;
+    if (meets < near || meets > reach) continue;
+    if (swingFouled(world, fighter, move, opponent) || strikeFouled(world, fighter, move, opponent)) continue;
+    if (!best || weight > best.weight) best = { name, weight, move };
+  }
+  if (!best) return false;
+  // (Read in time or not, once for each time he comes in.)
+  if (!fighter.aiStop || world.time - fighter.aiStop.seen > spec.memory) fighter.aiStop = { met: world.random() < readingOf(fighter) * spec.read };
+  fighter.aiStop.seen = world.time;
+  if (!fighter.aiStop.met) return false;
+  const zone = best.move.zones ? aimZone(fighter, opponent, best.move, world.random) : null;
+  if (!throwPunch(world, fighter, best.name, zone, { gap: aimsForGap(fighter, opponent, best.move, zone, world.random) })) return false;
+  plantNearPoint(fighter, opponent);
+  fighter.aiCombo = null;
+  fighter.aiStop.met = false;
+  fighter.cooldown = nextGap(world, fighter, style, plan, cadence);
+  return true;
 }
 
 /** How fast (m/s) the two close on each other, hips to hips (0 when they part). */
