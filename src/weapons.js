@@ -638,7 +638,7 @@ export const WEAPONS = {
   // The banners' heavy spear (长枪, the Qing's qiang; the Bayara's, Nurhaci's guard's at Sarhu, 1619), between the war spear
   // (`longSpear`) and the knight's lance: a horseman's spear fought as well on foot. A shaft of white-wax wood (白蜡杆,
   // Chinese ash grown slow and straight, the wood the Chinese preferred for spear shafts because it bends far and springs
-  // back where a stiffer ash snaps) ~2.9 m overall, thicker than a foot spear's, with an iron butt cap; on it a long
+  // back where a stiffer ash snaps) ~3.6 m overall, thicker than a foot spear's, with an iron butt cap; on it a long
   // narrow iron head on a long socket, ~0.45 m of iron in all (a foot spear's leaf and socket ~0.25; the Qing
   // regulations' cavalry spear heads, and those of the Shenyang palace collection, a chi and more), a tuft of red horsehair
   // at its foot. ~3.4 kg: a kilo over the war spear's 2.3, under the lance's 5.2 (no vamplate, a shaft not swelled for the
