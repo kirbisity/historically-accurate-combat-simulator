@@ -505,6 +505,9 @@ export const CLOTH_GARMENTS = {
     hauberk: { '*': 'wool', armor: 'none' },
     plate: { '*': 'wool', armor: 'none', pad: 'quiltedFine' },
     conquistador: { '*': 'wool', armor: 'none' },
+    // Kirbisity's (armourkinds.js orderVest, orderLight): the wool doublet, the brigandine's wool facing.
+    orderVest: { '*': 'wool', armor: 'none' },
+    orderLight: { '*': 'wool', armor: 'none', pad: 'quiltedFine' },
     // The Landsknecht's slashed clothes: wool broadcloth, the lining showing through the slits woven alike (one material for
     // both colours: a slit is a vertex or two wide, and two materials across one face would smear the tile between them).
     landsknecht: { '*': 'broadcloth', armor: 'none' },

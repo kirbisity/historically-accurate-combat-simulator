@@ -77,7 +77,9 @@ test('every knight wears his harness\'s helmet: the hounskull, the sallet and be
   assert.deepEqual(KNIGHT_HELM_CHOICES, { 2: 'hounskull', 5: 'sallet', 6: 'closeHelmet' });
   // The knight's harnesses each name one; the three spread across the designs in play.
   const knight = OUTFITS.knight;
-  const worn = Object.fromEntries(knight.designs.map((design) => [design.label, design.head.design]));
+  // (Kirbisity's harnesses, `chosen`, all the close helmet.)
+  assert.ok(knight.designs.filter((design) => design.chosen).every((design) => design.head.design === 'closeHelmet'));
+  const worn = Object.fromEntries(knight.designs.filter((design) => !design.chosen).map((design) => [design.label, design.head.design]));
   assert.deepEqual(worn, { 'Gothic plate': 'sallet', Milanese: 'hounskull', Blackened: 'sallet', 'Bright, wine arming coat': 'closeHelmet', Russeted: 'hounskull' });
   assert.deepEqual(new Set(knight.picked.map((index) => knight.designs[index].head.design)), new Set(['sallet', 'hounskull', 'closeHelmet']));
   for (const design of knight.designs) assert.equal(knightFormOf(design.head.kind, 'own', design.head.design), KNIGHT_FORMS[design.head.design], design.label);

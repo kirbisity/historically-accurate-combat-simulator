@@ -86,7 +86,8 @@ test('each wearer draws his own design unless the address asks for one; #kettle=
 });
 
 test('the foot soldier\'s five designs wear the kettle hats a, b and c; every kettle hat and cabasset worn names its design', () => {
-  const footman = OUTFITS.footman.designs.map((design) => design.head.design);
+  // (Kirbisity's own design, `chosen`, wears its plumed morion: outfits.js.)
+  const footman = OUTFITS.footman.designs.filter((design) => !design.chosen).map((design) => design.head.design);
   assert.deepEqual(footman, ['a', 'c', 'a', 'c', 'b']);
   for (const { kind, design } of allDesigns()) {
     const head = design.head;
