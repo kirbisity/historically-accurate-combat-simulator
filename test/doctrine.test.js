@@ -9,7 +9,7 @@ import { ARMIES } from '../src/scenarios.js';
 import { armGenerals } from '../src/battlegeneral.js';
 import { canCommand, giveFinalCharge, giveFireOrder, giveOrder, ordersBarred, standingHold } from '../src/command.js';
 import { judgeBattle } from '../src/battleend.js';
-import { DOCTRINE, doctrineFocus, doctrineMove, keepDoctrine, podOf, sideDoctrine } from '../src/doctrine.js';
+import { DOCTRINE, doctrineFocus, doctrineHoldsFire, doctrineMove, keepDoctrine, podOf, sideDoctrine } from '../src/doctrine.js';
 
 const at = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]];
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -101,7 +101,7 @@ test('alpha: waits in reserve, charges a prize stuck in a melee, breaks off with
   assert.deepEqual(phases.slice(0, 4), ['reserve', 'charge', 'withdraw', 'reserve']);
 });
 
-test('gamma: the enemy\'s shot first, though his foot is nearer; then his horse before his foot', () => {
+test('gamma: the enemy\'s shot first, though his foot is nearer; then his horse before his foot, but never a knight', () => {
   const world = battle(['gamma', 'beta', 'beta', 'beta'], [['swiss', 'pike'], ['blackBand', 'pike'], ['gendarme', 'lance'], ['swiss', 'pike']], 4);
   const [gamma, ...betas] = side(world, 'red');
   betas.forEach((beta, index) => place(beta, -5, index * 2));
@@ -120,7 +120,15 @@ test('gamma: the enemy\'s shot first, though his foot is nearer; then his horse 
   world.doctrine = null;
   gamma.pod.retargetAt = 0;
   keepDoctrine(world);
-  assert.equal(doctrineFocus(world, gamma, near), horse, 'then the horse');
+  // The gendarme outclasses him (DOCTRINE.pods.gamma outclass): the lancer's, not his.
+  const next = doctrineFocus(world, gamma, near);
+  assert.ok(next && next !== horse && !next.mount, 'his foot, not the knight');
+  // A light rider of the enemy's: his.
+  horse.docWorth = 0.1;
+  world.doctrine = null;
+  gamma.pod.retargetAt = 0;
+  keepDoctrine(world);
+  assert.equal(doctrineFocus(world, gamma, near), horse, 'then a horse not a knight before his foot');
 });
 
 test('epsilon: fires once, then holds his spot, fighting only a man come to him', () => {
@@ -193,6 +201,11 @@ test('epsilon lancer: the enemy\'s dearest-kitted rider first, though his foot i
   place(black, 2, 2, Math.PI);
   place(gendarme, 40, 10, Math.PI);
   keepDoctrine(world);
+  doctrineFocus(world, lancer, swiss);
+  assert.equal(lancer.pod.target, null, 'never head-on at a knight riding free, nor the pike not in a fight');
+  // The knight riding at our pikes (mid-charge at the line): his, from the side.
+  gendarme.focus = side(world, 'red')[2].id;
+  lancer.pod.retargetAt = 0;
   assert.equal(doctrineFocus(world, lancer, swiss)?.id, gendarme.id, 'the knight, not the nearer pike');
   // The alpha's prize is never a knight (DOCTRINE.pods.alpha knightShare), even stuck in a fight.
   place(gendarme, -17, 4.5, Math.PI);
@@ -204,6 +217,35 @@ test('epsilon lancer: the enemy\'s dearest-kitted rider first, though his foot i
   assert.notEqual(alpha.pod.target, gendarme.id, 'the alpha does not charge the knight');
   gendarme.state = 'out';
   lancer.pod.retargetAt = 0;
-  const next = doctrineFocus(world, lancer, swiss);
-  assert.ok(next && !next.mount && next.corner === 'blue', 'then the dearest man on foot');
+  lancer.pod.target = null;
+  world.doctrine = null;
+  keepDoctrine(world);
+  assert.equal(doctrineFocus(world, lancer, null), null, 'a man on foot not stuck in a fight is not his: he waits');
+  place(swiss, -16.5, 4, Math.PI);
+  world.doctrine = null;
+  keepDoctrine(world);
+  lancer.pod.retargetAt = 0;
+  assert.equal(doctrineFocus(world, lancer, null)?.id, swiss.id, 'then the dearest man on foot stuck on the line');
+});
+
+test('delta shot volleys: fire held beyond the gun\'s effective range, then given by ranks (one rank in its window, the next a reload over the ranks later)', () => {
+  const world = battle(['shot', 'shot', 'shot', 'pike', 'pike'], [['swiss', 'pike']], 3);
+  const [front, middle, rear] = side(world, 'red');
+  const [foe] = side(world, 'blue');
+  place(front, 0, 0);
+  place(middle, -1.5, 0);
+  place(rear, -3, 0);
+  side(world, 'red').slice(3).forEach((man, index) => place(man, -2, index * 2 - 1));
+  for (const man of [front, middle, rear]) man.weapon.loaded = true;
+  place(foe, 40, 0, Math.PI);
+  keepDoctrine(world);
+  assert.deepEqual([front, middle, rear].map((man) => world.doctrine.red.shotRank.get(man.id)), [0, 1, 2]);
+  assert.equal(doctrineHoldsFire(world, front, foe), true, 'held at 40 m');
+  place(foe, 12, 0, Math.PI);
+  assert.equal(doctrineHoldsFire(world, middle, foe), false, 'in range: the first ready opens his rank\'s volley');
+  assert.equal(doctrineHoldsFire(world, rear, foe), true, 'another rank waits in the window');
+  world.time += DOCTRINE.pods.deltaShot.window + 0.1;
+  assert.equal(doctrineHoldsFire(world, front, foe), true, 'not due yet: a reload over the ranks');
+  world.time += front.weapon.spec.shot.reloadSeconds / 3;
+  assert.equal(doctrineHoldsFire(world, front, foe), false, 'the next volley due');
 });
