@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { thinkAll } from '../src/ai.js';
 import { P } from '../src/body.js';
 import { directFighter, newOrders, toggleCrawl } from '../src/control.js';
+import { lightAt } from '../src/levelmode/awareness.js';
 import { createLevelWorld, levelThink } from '../src/levelmode/level.js';
 import { levelPreset } from '../src/levelmode/presets.js';
 import { updateStage } from '../src/levelmode/stage.js';
@@ -176,4 +177,17 @@ test('the night: a torch-bearer who sees the civilian runs him down, presses the
   assert.equal(me.burning.by, bearer.id);
   assert.ok(screamed, 'he screamed in flight');
   assert.ok(FLAME.man.cryEvery > 0);
+});
+
+test('a torch-bearer carries its light: the watch reads a man near him as lit (awareness.js lightAt), and none once it is out', () => {
+  const { world, bearer, step } = night('father', 9);
+  advance(world, STEP, step);
+  assert.deepEqual(bearer.carriesLight, { kind: 'torch', hand: 'lHand' });
+  const [x, y, z] = [bearer.x[P.lHand * 3], bearer.x[P.lHand * 3 + 1], bearer.x[P.lHand * 3 + 2]];
+  assert.ok(lightAt(world, x + 4, y - 0.5, z) > 0.4, 'lit 4 m off');
+  assert.equal(lightAt(world, x + 9, y, z), 0, 'dark 9 m off');
+  litTorch(bearer, true).lit = false;
+  advance(world, STEP, step);
+  assert.equal(bearer.carriesLight, undefined);
+  assert.equal(lightAt(world, x + 1, y, z), 0);
 });

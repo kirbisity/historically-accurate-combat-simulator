@@ -21,7 +21,8 @@
 // A torch carried lit (a weapon with `torch`, weapons.js: in either hand) is fire too: its flames touching a man (any man, its bearer
 // as well) heat what he wears there, each part apart, as long as they touch and cooling between (`searClothes`, FLAME.torch); cloth
 // that comes to its ignition catches, as clothes catch from a patch underfoot (igniteMan, no fuel on him), and he burns by all the
-// above. A blow with the torch is a blow (physics.js); only the touch sets anything alight.
+// above. A blow with the torch is a blow (physics.js); only the touch sets anything alight. Its bearer carries its light
+// (`carriesLight`, read by a stage's watch: levelmode/awareness.js lightAt).
 
 import { soundVoice } from '../audio/log.js';
 import { surfaceAt } from '../audio/surface.js';
@@ -178,7 +179,10 @@ export function stepFlame(world, dt) {
   }
   if (flame.blobs.length) flyFuel(world, flame, dt);
   if (flame.patches.length) burnFirePatches(world, flame, dt);
-  if (flame.torches) searClothes(world, dt);
+  if (flame.torches) {
+    carryTorchLight(world);
+    searClothes(world, dt);
+  }
   for (const fighter of world.fighters) {
     if (fighter.burning?.machine || fighter.heatC > 0) burnOnMachine(world, fighter, dt);
     else if (fighter.burning) burnOnMan(world, fighter, dt);
@@ -386,6 +390,23 @@ export function kindleTorches(world) {
 
 // Scratch (nothing allocated a step): a torch's fire.
 const TORCH_FIRE = { base: [0, 0, 0], tip: [0, 0, 0], top: [0, 0, 0] };
+
+/**
+ * Each step: a man with a torch alight in his hand carries its light (`fighter.carriesLight`, a torch's, at that hand: read by the watch,
+ * levelmode/awareness.js lightAt, so a man near him is made out the farther); one whose torch is gone or out, no longer.
+ */
+function carryTorchLight(world) {
+  for (const fighter of world.fighters) {
+    const torch = litTorch(fighter) ?? litTorch(fighter, true);
+    const carried = fighter.carriesLight;
+    if (!torch) {
+      if (carried?.kind === 'torch') fighter.carriesLight = undefined;
+      continue;
+    }
+    const hand = `${torch.main}Hand`;
+    if (carried?.kind !== 'torch' || carried.hand !== hand) fighter.carriesLight = { kind: 'torch', hand };
+  }
+}
 
 /**
  * The torches' touch, each step (FLAME.torch): each part of each man that a lit torch's flames touch heats as a thin sheet in the
