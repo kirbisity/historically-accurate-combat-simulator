@@ -2925,6 +2925,11 @@ function detailedView(view, fighter, simple) {
     fighter, group, layers, bones, built, skinMesh, skinOutline, muscle: null, skeleton, skeletonBuilt: false, attachments, shells, slosh: skin.slosh,
     baseColors, vertexSegment, damageVersion: -1, headProps, dangles, swings: headgear?.swings ?? [], steelMesh, steelOutline: skin.steelOutline, detailMeshes: skin.detailMeshes, detailOutlines: skin.detailOutlines,
     ...physicsLayer, head: headView, layer: 'skin', frames: built.bindFrames, lacquer, rigid, machine, bodyStyle,
+    // (Never posed yet: his first pose is taken whole, not turned from the bind pose by at most RIG.maxTurnPerFrame a bone,
+    // coherentFrames. A man built facing well away from the bind pose's front, a portrait from behind or a fighter placed
+    // facing back, had his trunk's bones held near the bind pose's heading while his limbs took the pose: his chest and
+    // shorts drawn inside out, torn across where the trunk's skin met the limbs'.)
+    stale: true,
     // The helmet as worn (lifted off and thrown when a blow knocks it off: updateProps), and whether it hid the face.
     helmetWorn: headgear?.group ?? null, headTuck, faceHidden, armourBack, armourShell,
     // (For a crowd template: what its baked helmet does to the head under it, faceCrowdMan.)
