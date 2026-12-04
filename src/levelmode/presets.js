@@ -220,16 +220,16 @@ export const LEVEL_PRESETS = {
   // of the strength gone with the fat: aging.js starvation), not a number on what they do. Each always the same face
   // (`faceId`, of the Korean set: of its four, the father's the most worn, the daughter's the softest; the set has no
   // child's face, so hers is a young woman's).
-  // - The father: a yangban who kept the county's grain books (the story's), never a soldier. His body the user's call,
-  //   2026-12-04: 173 cm, a medium frame, 49, `exercise` 0.34 (a scholar who walked his county), 1910 kcal a day (a man
-  //   that size going hungry). His topknot (sangtu) loosened (hairmass.js sangtuLoose), greying (photoface.js greys the hair
+  // - The father: a yangban who kept the county's grain books (the story's), never a soldier. His body
+  //   (the user's call, 2026-12-04): 173 cm, a medium frame, 49, `exercise` 0.34 (a scholar who walked his county), 1910 kcal
+  //   a day (a man that size going hungry). His topknot (sangtu) loosened (hairmass.js sangtuLoose), greying (photoface.js greys the hair
   //   from 42), a thin beard.
   pyFather: {
     name: 'The father', style: 'unskilled', sex: 'male', heightCm: 173, frame: 'medium', age: 49, exercise: 0.34, calories: 1910,
     outfit: { kind: 'joseonCivilian', design: 0 }, accessories: [],
     look: { skinTone: 'lightTan', hairStyle: 'sangtuLoose', hairColor: '#1a1512', facialHair: 'goatee', eyeColor: 'brown', faceId: 'korean-m1' },
   },
-  // - The daughter: unmarried (the single braid, hairmass.js daenggi). Her body the user's call, 2026-12-04: 22, 160 cm, a
+  // - The daughter: unmarried (the single braid, hairmass.js daenggi). Her body (the user's call, 2026-12-04): 22, 160 cm, a
   //   small frame, `exercise` 0.33 (a household's work), 1120 kcal a day (starving: the least of the three).
   pyDaughter: {
     name: 'The daughter', style: 'unskilled', sex: 'female', heightCm: 160, frame: 'small', age: 22, exercise: 0.33, calories: 1120,

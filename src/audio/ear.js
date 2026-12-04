@@ -43,6 +43,10 @@ export const EAR = {
   phoneBudget: 14,
   // A new sound takes a playing voice only if it is this much louder (dB) than the quietest one.
   stealMargin: 3,
+  // A held voice (a scream in flight: engine.js holdVoices) is heard by the inverse distance against where it began, so a man
+  // coming nearer grows louder; at most this many times (+12 dB). Its level was set where it began (gainOfLevel), so a scream begun
+  // 20 or 30 m off and run up to the ear would otherwise come 20 or 30 times louder (+26 to +30 dB) and clip the mix.
+  heldNearer: 4,
   // A wall between: what gets round it (diffraction carries the lows) is this much quieter (dB) and low-passed to `blockedCutoff` Hz.
   blockedLoss: 12,
   blockedCutoff: 900,

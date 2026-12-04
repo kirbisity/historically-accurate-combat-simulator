@@ -28,7 +28,7 @@ test('the cast: every preset builds, in a known style and kit, with a weapon tha
     if (style.weapon) assert.ok(WEAPONS[style.weapon], `${key}: weapon ${style.weapon}`);
     if (style.shield) assert.ok(SHIELDS[style.shield], `${key}: shield`);
     const body = buildBody(inputs);
-    // (From 25 kg: Pyongyang's starving daughter, 160 cm at 1120 kcal a day, is ~29.7: the user's call, 2026-12-04.)
+    // (From 25 kg: Pyongyang's starving daughter, 160 cm at 1120 kcal a day, is ~29.7 (the user's call, 2026-12-04).)
     assert.ok(body.massKg > 25 && body.massKg < 300, `${key}: ${body.massKg}`);
   }
 });
@@ -37,7 +37,7 @@ test('Pyongyang\'s last night: the black samurai is the odachi samurai\'s kit on
   const demon = levelPreset('demonOdachi');
   const odachi = normaliseInputs(structuredClone(PRESETS.odachi));
   for (const key of ['style', 'skill']) assert.equal(demon[key], odachi[key], key);
-  // (His body is the user's ōdachi champion, 2026-12-04: 197 cm, 6370 kcal.)
+  // (His body is an ōdachi champion's: 197 cm, 6370 kcal (the user's call, 2026-12-04).)
   assert.ok(demon.heightCm === 197 && demon.calories === 6370);
   assert.equal(demon.outfit.kind, odachi.outfit.kind, 'the same tōsei gusoku, so the same protection');
   const look = OUTFITS.samuraiTosei.designs[demon.outfit.design];

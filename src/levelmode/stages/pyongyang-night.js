@@ -239,7 +239,8 @@ export const PYONGYANG_NIGHT = {
   restText: 'You hide, and get your breath back. Outside, the rounds go on.',
   // The screen of a man with nothing to fight with (levelmode/hud.js LEVEL_HUD.parts): no fighting controls (unarmed and starved, he
   // cannot win a fight, only keep out of one), no run clock (the night is crept through, not raced), no item row (nothing to use: `start`
-  // above). What is left: the stick, Crawl, the hiding place's prompt, the menu bar and his bars (the user's call, 2026-12-04).
+  // above). What is left: the stick, Crawl, the hiding place's prompt, the menu bar and his bars. Buttons he can never use would only
+  // tell him a fight is on offer, and cover the dark he has to read.
   hud: { combat: false, timer: false, items: false },
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,

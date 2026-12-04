@@ -497,7 +497,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
       if (chain.panner.pan) chain.panner.pan.setTargetAtTime(Math.sin(seen.azimuth) * Math.cos(seen.elevation), now, 0.03);
       else setPosition(chain.panner, chain.at);
       const loss = chain.blocked ? 10 ** (-EAR.blockedLoss / 20) : 1;
-      chain.occlusion.gain.setTargetAtTime(loss * Math.min(4, chain.from / Math.max(1, chain.distance)), now, 0.03);
+      chain.occlusion.gain.setTargetAtTime(loss * Math.min(EAR.heldNearer, chain.from / Math.max(1, chain.distance)), now, 0.03);
       chain.filter.frequency.setTargetAtTime(cutoffFor(chain), now, 0.05);
       chain.send.gain.setTargetAtTime(reverbSend(state.room, chain.distance), now, 0.1);
       chain.tail.gain.setTargetAtTime(openAirSend(state.room, chain.distance), now, 0.1);
