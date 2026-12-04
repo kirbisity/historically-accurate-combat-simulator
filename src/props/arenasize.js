@@ -34,6 +34,8 @@ export const PLACE_ARENAS = {
   field: { halfX: 45, halfZ: 30 },
   coastFort: { halfX: 12, halfZ: 8 },
   coastVillage: { halfX: 12, halfZ: 8 },
+  // The ditch at the foot of the breach in the Order's walls (Rhodes, Malta: their levels' floors; render.js buildHospitallerFort).
+  hospitallerFort: { halfX: 15, halfZ: 10 },
   // The square between the shops and the canal: room for the wokou raid's formations.
   jiangnan: { halfX: 14, halfZ: 9 },
   // (`own`: one built copy whatever the arena, setPlace.)
@@ -45,6 +47,8 @@ export const PLACE_ARENAS = {
   pyongyangtown: { halfX: 26, halfZ: 15, own: true },
   // The square of Cajamarca between its long halls (props/cajamarca.js CAJAMARCA_PLAN).
   cajamarca: { halfX: 16, halfZ: 11 },
+  // Kira's mansion's yard between the hall and the row-houses, the gates at either end (props/edomansion.js EDO_MANSION_PLAN).
+  edoMansion: { halfX: 18, halfZ: 10 },
   // The battlefields of 1415 and 1503, their floors as their levels have them (scenarios.js AGINCOURT, CERIGNOLA).
   agincourt: { halfX: 50, halfZ: 11.5 },
   cerignola: { halfX: 32, halfZ: 11 },
