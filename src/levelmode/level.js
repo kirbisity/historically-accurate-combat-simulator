@@ -90,9 +90,12 @@ export function startLevel(world, { settle = true } = {}) {
   return level;
 }
 
-/** A stage's world with its run: the player, the men, and what he carries. */
+/**
+ * A stage's world with its run: the player, the men, and what he carries. A stage with a night of its own (`stage.seed`: the Last Night's
+ * rounds) is made from it whatever `options.seed` the page asks for: the same night every time.
+ */
 export function createLevelWorld(stage, playerInputs, options = {}) {
-  const world = createStageWorld(stage, playerInputs, options);
+  const world = createStageWorld(stage, playerInputs, { ...options, seed: stage.seed ?? options.seed });
   startLevel(world, options);
   return world;
 }

@@ -5103,8 +5103,8 @@ function* enterStageSteps(key, { opening = false, sandbox = null, ghost: asGhost
   state.seed += 1;
   yield 'world';
   // The operative (a fixed preset), in his combat stance: the stick within the run threshold fights, past it runs (control.js).
-  // (A stage with a night of its own, `stage.seed`, is the same night every time: the Last Night's rounds.)
-  state.world = createLevelWorld(stage, player ? heroClean(player) : levelPreset('forger'), { seed: stage.seed ?? state.seed });
+  // (A stage with a night of its own, `stage.seed`, is the same night every time, whatever the running seed: levelmode/level.js createLevelWorld.)
+  state.world = createLevelWorld(stage, player ? heroClean(player) : levelPreset('forger'), { seed: state.seed });
   // The sandbox (levelmode/sandbox.js): 'ghost' walk (the garrison never notices him, every door open: levelmode/awareness.js) or the 'real' run with his own character.
   if (sandbox) applySandbox(state.world, sandbox);
   const ghost = sandbox === 'ghost';

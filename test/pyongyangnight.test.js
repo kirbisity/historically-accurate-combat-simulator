@@ -8,6 +8,7 @@ import { P } from '../src/body.js';
 import { createLevelWorld, levelThink } from '../src/levelmode/level.js';
 import { levelPreset } from '../src/levelmode/presets.js';
 import { checkStage, regionContains, updateStage } from '../src/levelmode/stage.js';
+import { mindState } from '../src/levelmode/awareness.js';
 import { STAGES } from '../src/levelmode/stages.js';
 import { NIGHT_CAST, NIGHT_GAP, NIGHT_GOAL, NIGHT_ROUTE, PYONGYANG_NIGHT } from '../src/levelmode/stages/pyongyang-night.js';
 import { advance, placeOnFloor } from '../src/physics.js';
@@ -100,31 +101,59 @@ function thinking(world, dt) {
   thinkAll(world, dt, new Set([0]));
 }
 
-test('the same night every time: the rounds walk alike from the stage\'s seed', () => {
-  const where = () => {
-    const world = createLevelWorld(stage, levelPreset(NIGHT_CAST.father), { seed: stage.seed });
+test('the same night every time: the rounds walk alike whatever seed the page asks for, the stage\'s own (stage.seed) being its night', () => {
+  // (As main.js builds it: createLevelWorld with the page's running seed, which a stage with a night of its own does not take.)
+  const where = (seed) => {
+    const world = createLevelWorld(stage, levelPreset(NIGHT_CAST.father), { seed });
     advance(world, 12, thinking);
     return world.fighters.filter((fighter) => fighter.spawn?.role === 'enemy' && !fighter.dormant).map((fighter) => hips(fighter).map((v) => v.toFixed(3)).join());
   };
-  const first = where();
+  const first = where(1);
   assert.ok(first.length >= 2, 'the first stretch\'s rounds are awake');
-  assert.deepEqual(where(), first);
+  assert.deepEqual(where(99), first);
+  assert.deepEqual(where(stage.seed), first);
 });
 
-test('a samurai who sees the civilian walking at him comes on and kills him', () => {
-  const world = createLevelWorld(stage, levelPreset(NIGHT_CAST.daughter), { seed: stage.seed });
+/**
+ * The civilian walking east along the broad street toward the round from 44 m (past any stance's distance), and once a round has him,
+ * turning and running back west, as a player would. `stage` the night, or the night with a switch off. Where he was made out (m from the
+ * man who did), whether he screamed, when he died.
+ */
+function caughtWalking(night) {
+  const world = createLevelWorld(night, levelPreset(NIGHT_CAST.father), { seed: night.seed });
   const me = world.fighters[0];
-  const samurai = world.fighters.find((fighter) => fighter.spawn?.id === 'broad');
-  // (Put in the broad street before him as he walks his round west, 6 m off: within any of the night's sight ranges.)
-  const [sx, sz] = hips(samurai);
-  placeOnFloor(me, sx - 6, sz, 0, 0);
+  placeOnFloor(me, 40, 2, floorAt(world.arena.terrain, 40, 2, 2), 0);
   updateStage(world, true);
+  const rounds = world.fighters.filter((fighter) => fighter.spawn?.role === 'enemy');
+  let noticed = null;
+  let screamed = false;
+  const think = (current, dt) => {
+    thinking(current, dt);
+    if (!noticed) {
+      const round = rounds.find((each) => !each.dormant && ['aggro', 'charge'].includes(mindState(current, each.id)));
+      if (round) noticed = Math.hypot(hips(round)[0] - hips(me)[0], hips(round)[1] - hips(me)[1]);
+    }
+    const [x] = hips(me);
+    me.walking = true;
+    Object.assign(me, noticed === null ? { goTo: [x + 3, 0, 2], move: 0.5, running: false, runMode: false } : { goTo: [x - 3, 0, 2], move: 1, running: true, runMode: true });
+    if (me.screaming) screamed = true;
+  };
   let out = null;
-  for (let t = 0; t < 90 && out === null; t += 0.5) {
-    advance(world, 0.5, thinking);
+  for (let t = 0; t < 120 && out === null; t += 0.5) {
+    advance(world, 0.5, think);
     if (me.state === 'out') out = world.time;
   }
-  assert.notEqual(out, null, 'the civilian is killed within 90 s');
+  return { noticed, screamed, out };
+}
+
+test('a civilian walking at a round in the dark is made out at the walk\'s distance, runs, screams, and is run down and killed', () => {
+  // (Each of the night's three mechanics is asked for: sight by stance, the scream in flight, the chase. With sight by stance off he is
+  // made out at the smoke's 16 m; with the scream off he runs silent; with the chase off the samurai walks and he gets away.)
+  const { noticed, screamed, out } = caughtWalking(stage);
+  const { walk, still } = stage.aware.sightByStance;
+  assert.ok(noticed !== null && noticed <= walk + 0.5 && noticed > still, `made out at ${noticed?.toFixed(1)} m`);
+  assert.equal(screamed, true, 'he screams as he runs');
+  assert.notEqual(out, null, 'run down and killed within two minutes');
 });
 
 test('the night\'s words in Chinese: the hiding places\' button is to hide (躲藏), not the kit\'s animal hide; their names and what is said there', () => {
