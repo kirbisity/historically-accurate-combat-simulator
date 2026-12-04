@@ -999,8 +999,10 @@ export const PYONGYANG_WEATHER = {
   // (The same snow under the hazier sky the gate views had before: the open air's 'siegesnowhazy'.)
   hazy: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog },
   // (The last night of the occupation, under a young moon, PY_NIGHT: the open air's 'siegenight'. `lit`: the share of the place's own
-  // fires and lanterns alight; `smoulder`: how much its burnt ruins still glow and smoke, townkit/stir.js.)
-  night: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog, lit: 0, smoulder: 1 },
+  // fires and lanterns alight; `smoulder`: how much its burnt ruins still glow and smoke, townkit/stir.js; `rime`:
+  // the night's hoar frost on bare ice, townkit/weather.js TK_WEATHER.rime: the river's wind-swept lanes go matte
+  // and grey under it, where bare and glossy they mirrored the moon and the far bank and read as open water.)
+  night: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog, lit: 0, smoulder: 1, rime: 1 },
   // (The same ground without its snow: for looking at the stone and the earth.)
   bare: { wet: 0.15, pool: 0, rain: 0, snow: 0, mist: [0.001, 0, 0.5], fog: PYONGYANG_PLACE.fog },
 };
@@ -1028,8 +1030,23 @@ export const PYONGYANG_WEATHER = {
 //               is): moonlight reads cold to a dark-adapted eye;
 //   cover, deck thin broken cloud in slabs, short of a lid (0.7): the gaps are what let the light down in rays;
 //   gloom       the cloud at its darkest: the sky must not outshine the snow under it;
-//   glare       [strength, half-width in degrees]: the moon's glow in the smoke round its place, small and tight,
-//               so it is found in the sky as a pale patch and no more;
+//   glare       [strength, half-width in degrees, side]: the moon's glow in the smoke round its place, a pale
+//               patch in the sky some 25 degrees across and no more; and `side`, the share of it the moonlit smoke
+//               throws to every side (the open air's own measure, env/config.js: wood smoke is fine and throws its
+//               light wide). The side share is what shows where the moon is on the smoke from any side: the air
+//               over the roofs' shade and in the open streets a little paler than the air in the shade, so the
+//               shade of a wall or a house stands in the smoke as a darker body with an edge, and the walls' tops
+//               and the eaves are drawn against it. At 0.75 of 0.8 the whole town was a grey fog and the night
+//               gone; at none (round 2) nothing of the moon was seen in play but toward the moon itself;
+//   gapShafts   the moon's shafts through the gaps in the yard walls, onto the streets (pyGapOpenings: the open
+//               air's `openings`, a box of lit air behind each): `gap` m, the narrowest and widest gap taken (a
+//               yard's gate is 2.2 or 3.3, a lane's mouth 4.5, the market street's under 16); `least` m of a gap
+//               the light must reach; `at`, the share of the gap's height the light is tried at; `eaves` m and
+//               `roof` (of a house's depth) the houses' plans and heights as the light meets them, approximate;
+//               `step` m between tries; `gain`, times the open air's own beam: its beam is worked for daylight in
+//               dust, and through this smoke the moon's came out at a fifth of the haze before it, unseen; at 4 a
+//               shaft is a pale bar of light across a lane, cold and faint, seen from 10 m, and a man who walks
+//               into it shows dark against it for as long as he is in it; at 6 its sunward end was white;
 //   shafts      the camera's shafts a little over the open air's own (1 is its day's): faint, where the moon is
 //               in the picture;
 //   visibility  m of sight through the smoke hanging in the streets (the Koschmieder range: contrast down to a
@@ -1037,8 +1054,11 @@ export const PYONGYANG_WEATHER = {
 //               about three quarters of the range). 16 m loses a man at about 12 m and leaves him a third of his
 //               contrast at 5 m and a half at 3 m; it was 32 m, which lost him near 25 m;
 //   hazeHeight  m the smoke thins by 1/e: it lies low in still cold air (an inversion over snow holds smoke
-//               down), over the house roofs but thin enough upward that the low moon still comes down through
-//               it; at 12 m none of the moon reached the ground, at 4 m a gate tower stood clear of the smoke;
+//               down), about the height of the house roofs' ridges, so the streets are as thick with it as
+//               before (the sight at a man's height is the visibility's) while the ridges, the eaves and the
+//               walls' tops stand in thinner smoke with the moon on their snow and the town's shape is read by
+//               them; at 12 m none of the moon reached the ground, at 6 m the town in play was grey slabs on dark
+//               ground, at 4 m a gate tower stood clear of the smoke;
 //   tint        the smoke's own colour, which the haze takes: wood smoke with soot in it throws back far less than
 //               snow does, so the distance closes to a dark the snow nearby stands out from, not to a grey wall;
 //               cold, a little lighter than black, so the smoke itself shows faintly where the moon is on it;
@@ -1055,16 +1075,114 @@ export const PYONGYANG_WEATHER = {
 // card, the drawing alone, ms a frame over 200 frames, twice): on the high tier 11.1 to 11.9 against the day
 // snow's 10.0 to 11.3, the moon's shadow map and the shade in the air being the day's own; on the low tier 8.9
 // against 9.5. The low tier draws no shade in the air and no shafts: its smoke is evenly moonlit, a little greyer.
+// With the gaps' shafts and the glare's side share (2026-12-04; the stage in play at two spots, a lane with a shaft
+// and the market street's gate, 844 x 390, the same card shared with other work, three runs of 200 frames): on the
+// high tier 10.4 to 11.4 against 8.9 to 13.0 before, on the low tier 7.4 to 10.0 against 7.2 to 10.2: nothing the
+// measure can tell apart. The shafts are 69 boxes of which the open air draws the few the smoke does not hide
+// (ENV.beams.least): 3 to 5 more draws a frame. They are drawn on every tier, so the low tier, which still has no
+// shade in its air, has the shafts through the gaps and its smoke paler by the glare's side share everywhere.
 export const PY_NIGHT = {
   moon: { bearing: 70, elevation: 16 },
-  sun: 0.45, beam: [0.55, 0.75, 1], cover: 0.62, deck: 0.8, gloom: 1, glare: [0.5, 5], shafts: 1.2,
-  visibility: 16, hazeHeight: 6, tint: 0x10151e, fine: 0, wind: 0.2, gust: 0,
+  gapShafts: { gap: [1.2, 16], least: 1, at: 0.5, eaves: 1, roof: 0.3, step: 0.25, gain: 4 },
+  sun: 0.45, beam: [0.55, 0.75, 1], cover: 0.62, deck: 0.8, gloom: 1, glare: [0.6, 12, 0.4], shafts: 1.2,
+  visibility: 16, hazeHeight: 4.5, tint: 0x10151e, fine: 0, wind: 0.2, gust: 0,
   fall: { kind: 'ash', share: 1, colours: [0x5a5855, 0x3c3a38] },
   grade: { contrast: 1.5, saturation: 0.62, warmth: -0.25, ev: -3.3 },
 };
 // (The weather's own values: all of PY_NIGHT but where the moon stands, which is the place's day for it.)
-const { moon: pyNightMoon, ...pyNightWeather } = PY_NIGHT;
+const { moon: pyNightMoon, gapShafts: pyNightGaps, ...pyNightWeather } = PY_NIGHT;
 const pyMoon = ({ bearing, elevation }) => ({ azimuth: Math.PI / 2 + ((bearing - PY_DAY.turn) * Math.PI) / 180, elevation });
+// (The unit way to it, as the open air has its sun's: env/air.js envSunWay.)
+const pyMoonWay = (moon) => {
+  const { azimuth, elevation } = pyMoon(moon);
+  const up = (elevation * Math.PI) / 180;
+  return [Math.cos(azimuth) * Math.cos(up), Math.sin(up), Math.sin(azimuth) * Math.cos(up)];
+};
+
+/**
+ * Where the moon comes through the town's yard walls onto its streets (the open air's `openings`, env/config.js: a
+ * slanted box of lit air behind each, env/particles.js envBuildBeams): every gap in a line of the town's yard walls
+ * (a yard's gate, a lane's mouth between two blocks) that the light reaches, `way` the unit way to it. The light
+ * over a wall's top is everywhere above the streets; what comes through a gap under it is a shaft with shade
+ * either side, as high as the wall and as wide as the gap, lying down the light's way across the lane. A gap the
+ * light does not reach is left out: sight lines toward the light from points across it, at `at` of its height,
+ * are tried against the houses and halls (their plans to `eaves` m out, as high as their walls and `roof` of
+ * their depth), the yard walls and the ramparts; the widest stretch of it that is clear, if `least` m or more,
+ * is the opening. `gap` m: the narrowest and the widest gap taken (under it the joint between two yards, over
+ * it open ground and no shaft). PY_NIGHT.shafts' figures.
+ */
+export function pyGapOpenings(plan, way, { gap, least, at, eaves, roof, step, gain }) {
+  const city = plan.city;
+  const flat = Math.hypot(way[0], way[2]);
+  const [ux, uz, rise] = [way[0] / flat, way[2] / flat, way[1] / flat];
+  // What stands in the light's way: plans with a top, and lines with a top.
+  const blocks = [...city.houses, ...city.halls].map((h) => {
+    const turned = Math.abs(Math.sin(h.yaw ?? 0)) > 0.5;
+    const high = (h.heights ? h.heights.reduce((sum, v) => sum + v, 0) : h.high + (h.terrace ?? 0)) + h.depth * roof;
+    return { x: h.at[0], z: h.at[1], hx: (turned ? h.depth : h.width) / 2 + eaves, hz: (turned ? h.width : h.depth) / 2 + eaves, top: (h.base ?? 0) + high };
+  });
+  const lines = city.walls.map((w) => ({ a: w.run[0], b: w.run[1], top: w.base + w.high }));
+  for (const run of [...plan.runs, ...pySouthWallRuns()]) for (let k = 0; k + 1 < run.length; k += 1) lines.push({ a: run[k], b: run[k + 1], top: Math.max(run[k][3], run[k + 1][3]) + plan.wall.parapet });
+  const lit = (x, y, z) => {
+    for (const line of lines) {
+      // (Where the sight line crosses the wall's line, and how high it is there.)
+      const [ex, ez] = [line.b[0] - line.a[0], line.b[1] - line.a[1]];
+      const cross = ux * ez - uz * ex;
+      if (Math.abs(cross) < 1e-9) continue;
+      const along = ((line.a[0] - x) * ez - (line.a[1] - z) * ex) / cross;
+      const on = ((line.a[0] - x) * uz - (line.a[1] - z) * ux) / cross;
+      if (along > 0.05 && on >= 0 && on <= 1 && y + rise * along < line.top) return false;
+    }
+    for (const block of blocks) {
+      // (Only what could reach up to the line at all.)
+      const reach = (block.top - y) / rise;
+      if (reach <= 0 || Math.hypot(block.x - x, block.z - z) > reach + block.hx + block.hz) continue;
+      for (let along = step; along < reach; along += step) if (Math.abs(x + ux * along - block.x) < block.hx && Math.abs(z + uz * along - block.z) < block.hz) return false;
+    }
+    return true;
+  };
+  // The walls by the line each stands on, and the gaps between one and the next along it.
+  const rows = new Map();
+  for (const wall of city.walls) {
+    const [a, b] = wall.run;
+    const alongX = Math.abs(a[1] - b[1]) < 0.01;
+    if (!alongX && Math.abs(a[0] - b[0]) >= 0.01) continue;
+    const key = `${alongX ? 'z' : 'x'}${(alongX ? a[1] : a[0]).toFixed(1)}`;
+    const span = alongX ? [a[0], b[0]] : [a[1], b[1]];
+    if (!rows.has(key)) rows.set(key, { alongX, on: alongX ? a[1] : a[0], walls: [] });
+    rows.get(key).walls.push({ from: Math.min(...span), to: Math.max(...span), base: wall.base, high: wall.high });
+  }
+  const openings = [];
+  for (const row of rows.values()) {
+    row.walls.sort((p, q) => p.from - q.from);
+    for (let k = 0; k + 1 < row.walls.length; k += 1) {
+      const [left, right] = [row.walls[k], row.walls[k + 1]];
+      const wide = right.from - left.to;
+      if (wide < gap[0] || wide > gap[1]) continue;
+      const base = Math.max(left.base, right.base);
+      const high = Math.min(left.base + left.high, right.base + right.high) - base;
+      // The widest clear stretch of the gap.
+      let best = null;
+      let from = null;
+      for (let s = left.to; s <= right.from + 1e-6; s += step) {
+        const open = lit(row.alongX ? s : row.on, base + high * at, row.alongX ? row.on : s);
+        if (open && from === null) from = s;
+        if ((!open || s + step > right.from + 1e-6) && from !== null) {
+          const to = open ? s : s - step;
+          if (!best || to - from > best[1] - best[0]) best = [from, to];
+          from = null;
+        }
+      }
+      if (!best || best[1] - best[0] < least) continue;
+      // (The light passes the way of a x b, env/particles.js: the edge along the wall is laid from the end that makes it so.)
+      const through = row.alongX ? -uz : -ux;
+      const forward = row.alongX ? through > 0 : through < 0;
+      const [start, run] = forward ? [best[0], best[1] - best[0]] : [best[1], best[0] - best[1]];
+      openings.push({ at: row.alongX ? [start, base, row.on] : [row.on, base, start], a: row.alongX ? [run, 0, 0] : [0, 0, run], b: [0, high, 0], floor: base, dust: 0, gain });
+    }
+  }
+  return openings;
+}
 
 // What still burns in the town that night (townkit/stir.js `smoulder`, `pall`; drawn only under a weather with
 // `smoulder`, PYONGYANG_WEATHER.night). Places on the town's plan (places/pyongyang-city.js PY_CITY), [x, z]:
@@ -2191,7 +2309,8 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
         siegemorning: { sun: pySunAt({ ...PY_DAY, hour: PY_HOURS.morning }) },
         siegelate: { sun: pySunAt({ ...PY_DAY, hour: PY_HOURS.late }) },
         // (The night's light is the moon: PY_NIGHT.moon.)
-        siegenight: { sun: pyMoon(pyNightMoon) },
+        // And its shafts through the yard walls' gaps onto the streets (pyGapOpenings), with the day's own opening.
+        siegenight: { sun: pyMoon(pyNightMoon), openings: [{ at: [mouth, 0, t.gate.z - t.gate.way / 2], a: [0, t.gate.spring + t.gate.rise * 0.6, 0], b: [0, 0, t.gate.way], floor: 0, dust: 0.2 }, ...pyGapOpenings(plan, pyMoonWay(pyNightMoon), pyNightGaps)] },
       },
     },
     // 'siegesnow', over the open air's snow showers ('flurries'), set for this ground and this sun: a pale winter sky
@@ -2264,7 +2383,8 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
   };
   // (Moved (`shift`): what the open air and the snow's lie are told in the world's frame, moved with the place.)
   if (dx || dz) {
-    const { height, openings, litAt } = air.description;
+    const { height, openings, litAt, days } = air.description;
+    days.siegenight.openings = days.siegenight.openings.map((opening) => ({ ...opening, at: [opening.at[0] + dx, opening.at[1], opening.at[2] + dz] }));
     Object.assign(air.description, {
       height: (x, z) => height(x - dx, z - dz),
       openings: openings.map((opening) => ({ ...opening, at: [opening.at[0] + dx, opening.at[1], opening.at[2] + dz] })),

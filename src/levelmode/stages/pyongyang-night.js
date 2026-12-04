@@ -33,7 +33,8 @@
 import { PRESETS } from '../../body.js';
 import { WORLD } from '../../physics/config.js';
 import { wallLine } from '../../physics/terrain.js';
-import { PY_NIGHT, PYONGYANG_WEATHER, pyongyangSolids } from '../../places/pyongyang.js';
+import { PY_NIGHT, PY_NIGHT_FIRES, PYONGYANG_WEATHER, pyongyangPlan, pyongyangSolids } from '../../places/pyongyang.js';
+import { pySlaughterFloor, pySlaughterSolids } from '../../places/pyongyang-slaughter.js';
 import { LEVEL_PRESETS } from '../presets.js';
 
 /**
@@ -49,9 +50,6 @@ const NIGHT_CAST_WANTED = {
 };
 const pnKnown = (key) => Boolean(PRESETS[key] || LEVEL_PRESETS[key]);
 export const NIGHT_CAST = Object.fromEntries(Object.entries(NIGHT_CAST_WANTED).map(([who, keys]) => [who, keys.find(pnKnown) ?? keys.at(-1)]));
-
-/** The other one of the two (the one who drew the patrol off). */
-export const nightOther = (who) => (who === 'father' ? 'daughter' : 'father');
 
 /** The night's air: the night's own climate (physics/config.js, branch night-mechanics), else the storming's day at Pyongyang (-4 C). */
 const NIGHT_CLIMATE = WORLD.heat.climates.pyongyangNight ? 'pyongyangNight' : 'pyongyang';
@@ -81,6 +79,9 @@ function pnSolids() {
     if (x0 < NIGHT_GAP.x[0]) out.push(wallLine([x0, z], [NIGHT_GAP.x[0], z], solid.size[1], solid.bottom, solid.top));
     if (x1 > NIGHT_GAP.x[1]) out.push(wallLine([NIGHT_GAP.x[1], z], [x1, z], solid.size[1], solid.bottom, solid.top));
   }
+  // The burnt houses' posts still up, their stubs of wall and their roofs come down (places/pyongyang-slaughter.js pySlaughterSolids):
+  // cover from the rounds' sight and in the way, as the town's walls are, the night's dressing being shown; the dead are not solids.
+  out.push(...pySlaughterSolids(pyongyangPlan(), PY_NIGHT_FIRES));
   return out;
 }
 
@@ -122,14 +123,18 @@ const PN_SOUTH = -Math.PI / 2;
 export const NIGHT_START = { at: [24.3, 0, 21], facing: PN_NORTH };
 
 /**
- * The other one's flight, heard and not seen (story/interlude.js plays it over a dark screen): from beside him out through the gate and east
- * along the broad street through the barricade's open gateway (x 87) into the governor's quarter, the way the patrol at the door is drawn.
- * `path` [x, z], 110 m; `speed` m/s, a starving body's run for its life (a fit man sprints 6 to 7, a jog is 2.5 to 3); a scream in flight
- * the whole way (levelmode/awareness.js startScream: the take for the voice's sex, held at the head and heard across the town, fainter as
- * it goes and more of it the open air's echo), `breath` s between two (the flight scream's own, AWARE.flee.breath); `silence` s of nothing
- * once it is out of the path before the dark lifts. Held out of the world before and after (`hold`): never seen.
+ * The other one's flight, heard and not seen (story/interlude.js plays it over a dark screen; level.js startFlight runs it in the step):
+ * out of the gate and east along the broad street through the barricade's open gateway (x 87) into the governor's quarter, the way the
+ * patrol at the door is drawn. Heard first in the street 16 m east of the gate (x 40, 23 m from the player in the yard), not in the yard
+ * itself: every scream is a noise the rounds go to look at (awareness.js screamNoises), and one at his side would bring them to where he
+ * stands in the dark; from the street they come at it from the east and follow it east, away from the yard. (Out of the door and the
+ * first strides down the street are unseen and unheard in the dark: placed, not walked.) `path` [x, z], 94 m; `speed` m/s, a starving
+ * body's run for its life (a fit man sprints 6 to 7, a jog is 2.5 to 3); a scream in flight the whole way (levelmode/awareness.js
+ * startScream: the take for the voice's sex, held at the head and heard across the town, fainter as it goes and more of it the open air's
+ * echo), `breath` s between two (the flight scream's own, AWARE.flee.breath); `silence` s of nothing once it is out of the path before the
+ * dark lifts. Held out of the world before and after (`hold`): never seen.
  */
-export const NIGHT_DECOY = { path: [[24.3, 18], [24.3, 10], [30, 6], [50, 4], [70, 3], [86, 2], [110, 2], [134, 2]], speed: 4, breath: 0.8, hold: 'decoy', silence: 5 };
+export const NIGHT_DECOY = { path: [[40, 4], [50, 4], [70, 3], [86, 2], [110, 2], [134, 2]], speed: 4, breath: 0.8, hold: 'decoy', silence: 5 };
 
 // A hiding place's button: to hide, in both languages (its English alone is the kit's 'Hide', an animal's skin, in the names table).
 const NIGHT_HIDE = { en: 'Hide', zh: '躲藏' };
@@ -217,6 +222,16 @@ const PN_TOWN = {
   spawns: [],
 };
 
+/**
+ * The night's fires as lights (levelmode/awareness.js lightAt: a man in one is made out farther than in the dark): each burnt house's coals
+ * (`smoulder`) or, where it still burns, its flames (`blaze`), by the ruin's size; the light from half a metre over the ground there, the
+ * coals' glow in the smoke over the bed (townkit/stir.js TK_STIR.smoulder) and a man's middle as he stands or crawls.
+ */
+const NIGHT_LIGHTS = (() => {
+  const floor = pySlaughterFloor(pyongyangPlan());
+  return PY_NIGHT_FIRES.ruins.map((ruin) => ({ at: [ruin.at[0], floor(ruin.at[0], ruin.at[1]) + 0.5, ruin.at[1]], kind: ruin.burning ? 'blaze' : 'smoulder', scale: ruin.scale ?? 1 }));
+})();
+
 /** Where the night ends: the far bank (the ice gives out at z 525 and the ground rises out of it to the reeds: places/pyongyang.js river). */
 export const NIGHT_GOAL = { area: { at: [-45, 582], size: [210, 114] }, name: 'the far bank' };
 
@@ -254,6 +269,8 @@ export const PYONGYANG_NIGHT = {
   // running, 10 walking, 5 standing still, 2 crawling (the owner's numbers, the running one the lead's); a sprint is seen as any run is.
   // A samurai who has him in sight runs him down (AWARE.chase: at his own body's run, against a starved man's): seen in the open is death.
   aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true },
+  // In a burnt house's glow he is seen farther than in the dark (NIGHT_LIGHTS: the stance's distance up to the smoke's, as he is lit).
+  lights: NIGHT_LIGHTS,
   // Chased and running, he screams (the night-mechanics' flight scream): his voice the player's sex's.
   fleeScream: true,
   // A hiding place reached (a rest: levelmode/checkpoints.js): what is said. Out of the cold a while, the rounds walking on; he is whole
@@ -264,6 +281,10 @@ export const PYONGYANG_NIGHT = {
   // above). What is left: the stick, Crawl, the hiding place's prompt, the menu bar and his bars. Buttons he can never use would only
   // tell him a fight is on offer, and cover the dark he has to read.
   hud: { combat: false, timer: false, items: false },
+  // The hiding places' markers (levelmode/markers.js markerLook): the rest's warm glow kept at the ground and faint, a dim
+  // patch on the snow at the place's foot. At its own height and strength (1.6 m up, 1.1 m across) it was a lit ball
+  // hanging in the dark, the brightest thing in the frame beside the coals. By eye: found from 4 or 5 m, not from across a yard.
+  markers: { rest: { lift: 0.06, size: 0.9, dim: 0.5 } },
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,
   sections: [PN_BURNT, PN_MARKET, PN_RIVER, PN_TOWN],

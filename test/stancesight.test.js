@@ -1,11 +1,13 @@
 // Level mode, sight by stance (src/levelmode/awareness.js AWARE.sightByStance, sightStanceOf): a stage's own distances for a man running,
-// walking, standing still or crawling, in place of the light's range; and a stage with none behaves as before.
+// walking, standing still or crawling, in place of the light's range, lengthened in a light (lightAt: a fire's glow, a torch carried near
+// him); and a stage with none behaves as before.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS } from '../src/body.js';
 import { slabOf } from '../src/physics/terrain.js';
-import { AWARE, mindState, sightStanceOf, updateAwareness } from '../src/levelmode/awareness.js';
+import { AWARE, lightAt, mindState, sightStanceOf, updateAwareness } from '../src/levelmode/awareness.js';
+import { placeOnFloor } from '../src/physics.js';
 import { createStageWorld } from '../src/levelmode/stage.js';
 
 const NIGHT = { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false };
@@ -86,4 +88,41 @@ test('a stage with no watch settings is as before: the light\'s range, the crawl
   assert.equal(watched(field(25, Math.PI), 'still'), 'aggro');
   assert.equal(watched(field(14, Math.PI), 'crawl'), 'aggro');
   assert.notEqual(watched(field(16, Math.PI), 'crawl'), 'aggro', 'crawling past half the range');
+});
+
+/** The field with a fixed light (`lights`) and men besides the guard (`more` spawns). */
+function litField(x, { lights = [], more = [] } = {}) {
+  const spawns = [{ id: 'g', preset: 'knight', role: 'enemy', tier: 1, post: [x, 0, 0], facing: Math.PI }, ...more];
+  const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [200, 200] }], terrain: [slabOf([0, 0], [200, 200], 0, { id: 'floor' })], portals: [], spawns, items: [], levers: [], gates: [], ladders: [] };
+  const stage = { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 }, sections: [section], lights, aware: { ...NIGHT, chase: false } };
+  return createStageWorld(stage, structuredClone(PRESETS.knight), { seed: 7 });
+}
+
+test('light: standing still in a burning house\'s glow he is made out at 12 m, past the dark\'s 5; out of it, not', () => {
+  const blaze = [{ at: [0, 0.5, 0], kind: 'blaze' }];
+  assert.equal(watched(litField(12, { lights: blaze }), 'still'), 'aggro', 'lit: seen');
+  assert.notEqual(watched(litField(12), 'still'), 'aggro', 'dark: not');
+  // (A smouldering ruin's dull glow lengthens it less: half lit at its heart.)
+  const world = litField(12, { lights: [{ at: [0, 0.5, 0], kind: 'smoulder' }] });
+  const me = world.fighters[0];
+  const lit = lightAt(world, me.x[0], me.x[1], me.x[2]);
+  assert.ok(lit > 0 && lit <= AWARE.light.smoulder.strength, `${lit}`);
+  assert.equal(lightAt(litField(12, { lights: blaze }), 30, 1, 30), 0, 'out of its reach: dark');
+});
+
+test('light: a man carrying a torch lights whoever is near him, wherever he goes (a moving light)', () => {
+  // (A torch-bearer, neutral, beside the player; the guard 12 m off watches the player standing still.)
+  const bearer = { id: 't', preset: 'unskilled', role: 'civilian', post: [0, 0, 2], facing: 0 };
+  const world = litField(12, { more: [bearer] });
+  const torch = world.fighters.find((fighter) => fighter.spawn?.id === 't');
+  torch.carriesLight = { kind: 'torch' };
+  assert.equal(watched(world, 'still'), 'aggro', 'by his torch: seen');
+  // Carried off 20 m: the same man in the same place is in the dark again.
+  const again = litField(12, { more: [bearer] });
+  const off = again.fighters.find((fighter) => fighter.spawn?.id === 't');
+  off.carriesLight = { kind: 'torch' };
+  placeOnFloor(off, 0, 20, 0, 0);
+  assert.notEqual(watched(again, 'still'), 'aggro', 'the torch gone by: not');
+  const me = world.fighters[0];
+  assert.ok(lightAt(world, me.x[0], me.x[1], me.x[2]) > 0.5);
 });

@@ -22,6 +22,7 @@
 //   team { fallen: Set of spawn ids, gateTold }   the comrades said to have fallen (a death brings back those a rest recorded), and whether the gate has been spoken of (team.js)
 //   rebuild Set  fighter ids whose drawing is out of date (their bodies were remade)
 //   spawns { id: { def, section } }   spawnInputs { fighterId: inputs }   what the stage made them from
+//   flights []   held men let out to run a way in the dark, screaming (startFlight: a story interlude's other one), run in the step
 //
 // Stage data this reads, beyond stage.js's:
 //   stage.start.items        { bandage, tonic }: the start counts (default LEVEL_CONFIG.start)
@@ -38,12 +39,13 @@
 
 import { hurtShare } from '../ai.js';
 import { P } from '../body.js';
-import { advance, boutWinner, knockOut, opponentFor, reclothe } from '../physics.js';
+import { advance, boutWinner, knockOut, opponentFor, placeOnFloor, reclothe } from '../physics.js';
+import { startScream } from './awareness.js';
 import { LEVEL_CONFIG } from './config.js';
 import { levelOf, updateAction, updateTonics } from './items.js';
 import { noteDeath, playerStands, respawnPlayer, setCheckpoint, spawnDefinitions } from './checkpoints.js';
 import { levelAware, levelRoused } from './adapter.js';
-import { createStageWorld, regionContains, SEAL, sealedFight } from './stage.js';
+import { createStageWorld, regionContains, releaseHeld, SEAL, sealedFight } from './stage.js';
 import { endingBusy, endingFinal, endingRelease, endingRespawn, finishEpilogue, watchEnding } from './ending.js';
 import { watchTeam } from './team.js';
 import { beginAttempt } from './attempts.js';
@@ -63,6 +65,7 @@ export function startLevel(world, { settle = true } = {}) {
     taken: new Set(), notes: new Set(), keys: new Set(), pulled: new Set(), opened: new Set(), freed: new Set(),
     action: null, tonics: [], checkpoint: null, boss: null, dying: false, deaths: 0, rests: 0, attempts: [], attempt: null,
     ui: [], rebuild: new Set(), spawns, spawnInputs: {}, team: { fallen: new Set(), gateTold: false }, ending: stage.ending ? { phase: 'locked' } : null,
+    flights: [],
   };
   world.stage.level = level;
   // The operative fights from his guard (the stick within the run threshold); the walk mode's guardless stance is for exploring. A stage
@@ -87,9 +90,12 @@ export function startLevel(world, { settle = true } = {}) {
   return level;
 }
 
-/** A stage's world with its run: the player, the men, and what he carries. */
+/**
+ * A stage's world with its run: the player, the men, and what he carries. A stage with a night of its own (`stage.seed`: the Last Night's
+ * rounds) is made from it whatever `options.seed` the page asks for: the same night every time.
+ */
 export function createLevelWorld(stage, playerInputs, options = {}) {
-  const world = createStageWorld(stage, playerInputs, options);
+  const world = createStageWorld(stage, playerInputs, { ...options, seed: stage.seed ?? options.seed });
   startLevel(world, options);
   return world;
 }
@@ -125,6 +131,7 @@ export function levelOpponent(world, me) {
 export function levelThink(world, dt) {
   const level = levelOf(world);
   const me = world.fighters[0];
+  stepFlights(world, dt);
   watchTeam(world);
   dropHelmets(world);
   giveTemper(world);
@@ -143,6 +150,69 @@ export function levelThink(world, dt) {
   watchSeals(world);
   watchEnding(world);
   watchGoal(world);
+}
+
+// ---- A flight in the dark ----------------------------------------------------------------------------------------
+
+/** The point `along` m down a path of [x, z] points, and the way it goes there (yaw); past its end, its end (`done`). */
+function pathAlong(path, along) {
+  let left = along;
+  for (let k = 1; k < path.length; k += 1) {
+    const [ax, az] = path[k - 1];
+    const [bx, bz] = path[k];
+    const length = Math.hypot(bx - ax, bz - az);
+    const yaw = Math.atan2(-(bz - az), bx - ax);
+    if (left <= length || k === path.length - 1) {
+      const share = length > 0 ? Math.min(1, left / length) : 1;
+      return { at: [ax + (bx - ax) * share, az + (bz - az) * share], yaw, done: left >= length && k === path.length - 1 };
+    }
+    left -= length;
+  }
+  return { at: path[0], yaw: 0, done: true };
+}
+
+/**
+ * A held man of the stage (spawn.hold) let out at `startAt` (world s) to run `spec.path` ([x, z] points) at `spec.speed` m/s, heard and
+ * not seen: carried along it (placed, not walked), screaming a scream in flight with `spec.breath` s between (awareness.js startScream:
+ * each a noise the rounds near it go to look for), and `spec.silence` s after the path's end held out of the world again (`spec.hold`).
+ * Run in the step (levelThink), never by the frame, so the same night plays out the same at any frame rate. Returns the flight; its
+ * `done` is the time he was gone, null till then.
+ */
+export function startFlight(world, fighter, spec, startAt = world.time) {
+  const flight = { id: fighter.id, spec, startAt, along: 0, nextAt: -Infinity, endAt: Infinity, done: null };
+  levelOf(world).flights.push(flight);
+  return flight;
+}
+
+/** Each step: every flight under way carried on (startFlight). */
+function stepFlights(world, dt) {
+  for (const flight of levelOf(world).flights) {
+    if (flight.done !== null || world.time < flight.startAt) continue;
+    const { spec } = flight;
+    const fighter = world.fighters[flight.id];
+    if (flight.endAt === Infinity) {
+      // (The first step of it places him at the start of his way; then on at his speed.)
+      if (!fighter.spawn.held) flight.along += spec.speed * dt;
+      const { at, yaw, done } = pathAlong(spec.path, flight.along);
+      const y = floorAt(world.arena.terrain, at[0], at[1], 3);
+      if (fighter.spawn.held) releaseHeld(world, fighter, { at: [at[0], y, at[1]], yaw, section: fighter.spawn.section });
+      else placeOnFloor(fighter, at[0], at[1], y, yaw);
+      // A scream in flight, a breath between: his take played whole, then the next.
+      if (fighter.screaming && world.time >= fighter.screaming.until) {
+        fighter.screaming = null;
+        flight.nextAt = world.time + spec.breath;
+      }
+      if (!fighter.screaming && !done && world.time >= flight.nextAt) startScream(world, fighter);
+      if (done && !fighter.screaming) flight.endAt = world.time + spec.silence;
+    }
+    if (world.time >= flight.endAt) {
+      // Gone: held out of the world again, never seen.
+      fighter.screaming = null;
+      fighter.spawn.held = spec.hold;
+      fighter.dormant = true;
+      flight.done = world.time;
+    }
+  }
 }
 
 /** A stage with a way out (`stage.goal`): the man on his feet in its area has got out. Said once. */

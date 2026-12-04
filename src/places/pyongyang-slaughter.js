@@ -7,9 +7,11 @@
 // blood frozen into the snow under them; and what was dropped in the running: an overturned cart, jars tipped over and
 // broken, straw shoes come off, bundles let fall.
 //
-// Drawing only, all of it still, laid with the town kit's makers into a few meshes of its own (one a material), shown
-// only while the night is (pySlaughterShown: the weather's `smoulder`, the switch the ruins' glow is shown by, or a
-// stage's own switch), so the day's town is drawn as it was. None of it is a solid: a walker passes through it, and
+// Laid with the town kit's makers into a few meshes of its own (one a material), shown only while the night is
+// (pySlaughterShown: the weather's `smoulder`, the switch the ruins' glow is shown by, or a stage's own switch), so the
+// day's town is drawn as it was. The ruins' standing stubs and posts and the slabs of roof come down are solids where
+// the night is played (pySlaughterSolids: a stage laid on the night's town takes them, levelmode/stages/pyongyang-night.js),
+// cover from sight and in the way, as the town's other walls; the rest is drawing only: a walker passes through it, and
 // a man crawling goes over the dead (the user's call, 2026-12-04: they may want the player to crawl among them; kept
 // low). Placed by hand on the town's plan (places/pyongyang-city.js PY_CITY): in its streets' and lanes' open ground,
 // thickest by the market street, where the stage's flight goes (the burnt district, the market street, the south
@@ -25,6 +27,7 @@ import { tkMeshes } from '../townkit/place.js';
 import { TK_STIR } from '../townkit/stir.js';
 import { tkWeather } from '../townkit/weather.js';
 import { TK_THINGS, tkCart, tkSacks } from '../townkit/things.js';
+import { wallLine, wallOf } from '../physics/terrain.js';
 
 // What the dressing is drawn with (the kit's materials, townkit/weather.js TK_MATERIALS, added to the place's): each
 // holds no snow (`snow` 0), as nothing hot or newly fallen does: the fire melted what lay on the ruins, and the night
@@ -259,9 +262,10 @@ function pysKindAt(plan, x, z) {
 /**
  * A burnt house at a fire of the night (PY_NIGHT_FIRES.ruins: `at`, `scale`), laid into `builder`; `floor` (x, z) the
  * floor's height. Its kind (tiled or thatched) as the house nearest. Its plan square to the town's (the houses round
- * it face north or south), racked a little by the fire.
+ * it face north or south), racked a little by the fire. `solids` (a list, or null): what of it still stands pushed as
+ * walls (physics/terrain.js wallLine): each post up, each stub of mud wall, a tiled roof's slab, as drawn.
  */
-export function pySlaughterRuin(builder, plan, floor, ruin, index) {
+export function pySlaughterRuin(builder, plan, floor, ruin, index, solids = null) {
   const spec = PY_SLAUGHTER.ruin;
   const colours = PY_SLAUGHTER.colours;
   const random = tkRandom(PY_SLAUGHTER.seed + 101 * (index + 1));
@@ -300,6 +304,8 @@ export function pySlaughterRuin(builder, plan, floor, ruin, index) {
       const post = pysTilted(at[0], at[1], at[2], yaw, (random() - 0.5) * 2 * spec.lean, (random() - 0.5) * 2 * spec.lean);
       builder.round('char', post, 0, 0, 0, high, spec.post / 2, spec.post * 0.3, { sides: 6, colour: pysTone(colours.char, 0.8 + 0.4 * random()) });
       standing.push(post(0, high, 0));
+      // (A post as a square of its foot's width, upright to its burnt head: its lean is a few centimetres.)
+      if (solids) solids.push(wallOf([at[0], at[2]], [spec.post, spec.post], at[1] - 0.11, at[1] + high, { yaw }));
     }
   }
   // The mud walls' stubs along the back and the two ends (the front was doors and lattice: nothing of it stands): each
@@ -319,6 +325,12 @@ export function pySlaughterRuin(builder, plan, floor, ruin, index) {
       const p0 = [a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0];
       const p1 = [a[0] + (b[0] - a[0]) * u1, a[1] + (b[1] - a[1]) * u1];
       pysStub(builder, frame, p0, p1, [floorAt(...p0) - 0.05, floorAt(...p1) - 0.05], [high, next], spec.wall, pysTone(colours.plaster, 0.75 + 0.35 * random()));
+      // (A stub as a wall from end to end, its top the mean of its slant: it hides a man crawling or lying behind it where it is
+      // higher than his eye.)
+      if (solids) {
+        const [w0, w1] = [frame(p0[0], 0, p0[1]), frame(p1[0], 0, p1[1])];
+        solids.push(wallLine([w0[0], w0[2]], [w1[0], w1[2]], spec.wall, ground + Math.min(floorAt(...p0), floorAt(...p1)) - 0.05, ground + (floorAt(...p0) + floorAt(...p1)) / 2 - 0.05 + (high + next) / 2));
+      }
       stubs.push(frame((p0[0] + p1[0]) / 2, (floorAt(...p0) + Math.max(high, next) * 0.8), (p0[1] + p1[1]) / 2));
       high = next;
     }
@@ -353,6 +365,17 @@ export function pySlaughterRuin(builder, plan, floor, ruin, index) {
     const back = local((random() - 0.5) * 0.8, -d / 2 - sd * 0.42);
     const slab = pysTilted(back[0], floor(back[0], back[2]) + 0.42, back[2], yaw + (random() - 0.5) * 0.3, -0.42 - 0.2 * random(), (random() - 0.5) * 0.2);
     builder.box('burntTile', slab, -sw / 2, sw / 2, -0.06, 0.06, -sd / 2, sd / 2, { colour: pysTone(colours.tile, 0.8 + 0.3 * random()) });
+    // (The slab as a wall the width of it along its foot, as deep as it lies over the ground and as high as its raised edge.)
+    if (solids) {
+      const corners = [[-sw / 2, -sd / 2], [sw / 2, -sd / 2], [-sw / 2, sd / 2], [sw / 2, sd / 2]].map(([u, v]) => slab(u, 0, v));
+      const tops = corners.map((corner) => corner[1]);
+      const [a, b, middle] = [slab(-sw / 2, 0, 0), slab(sw / 2, 0, 0), slab(0, 0, 0)];
+      const along = [b[0] - a[0], b[2] - a[2]];
+      const long = Math.hypot(...along);
+      // (Its depth over the ground: its corners' reach across its length, both ways.)
+      const deep = 2 * Math.max(...corners.map((corner) => Math.abs(((corner[0] - middle[0]) * -along[1] + (corner[2] - middle[2]) * along[0]) / long)));
+      solids.push(wallOf([middle[0], middle[2]], [long, deep], Math.min(...tops) - 0.06, Math.max(...tops) + 0.06, { yaw: Math.atan2(-along[1], along[0]) }));
+    }
     for (let k = 0; k < spec.shards; k += 1) {
       const angle = random() * Math.PI * 2;
       const out = coals + 0.2 + random() * (thaw - coals);
@@ -491,6 +514,23 @@ export function pySlaughterDraw(builder, plan, fires, tier = 'high') {
   }
   for (const jar of spec.things.jars) pysJar(builder, floor, jar.at[0], jar.at[1], random() * Math.PI * 2, jar, pysTone(colours.jar, 0.8 + 0.4 * random()), random);
   return { ruins, dead, shoes, bundles };
+}
+
+// A builder that lays nothing: the ruins' solids are worked out by the same seeded hand as their drawing (pySlaughterRuin), so they stand
+// where the drawn ones do, with no geometry made.
+const PYS_NOTHING = new Proxy({}, { get: () => () => undefined });
+
+/**
+ * The solids of the night's ruins (pySlaughterRuin's `solids`: posts up, stubs of wall, roof slabs) at the night's fires, on the town's
+ * floor (`plan`: places/pyongyang.js pyongyangPlan()). For a stage laid on the night's town: none while the dressing is switched off
+ * (PY_SLAUGHTER_SWITCH.on false), as none is drawn. The dead are not among them: walked through, crawled over.
+ */
+export function pySlaughterSolids(plan, fires) {
+  if (PY_SLAUGHTER_SWITCH.on === false) return [];
+  const floor = pySlaughterFloor(plan);
+  const solids = [];
+  fires.ruins.forEach((ruin, index) => pySlaughterRuin(PYS_NOTHING, plan, floor, ruin, index, solids));
+  return solids;
 }
 
 /** The dead drawn at `tier` (PY_SLAUGHTER.dead: on the low tier the first `low` of them). */

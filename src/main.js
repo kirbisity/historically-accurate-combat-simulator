@@ -4053,6 +4053,8 @@ function setGame(game, next = null) {
   }
   if (game !== 'lastgate') lastGateView.hide();
   if (state.game === 'story' && game !== 'story') story.leave();
+  // (Out of level mode, however he left it: a story interlude on its stage is over, and the story goes on: story/interlude.js stop.)
+  if (state.game === 'level' && game !== 'level') interlude.stop();
   state.game = game;
   state.next = next;
   state.bench = null;
@@ -5091,6 +5093,8 @@ function* enterStageSteps(key, { opening = false, sandbox = null, ghost: asGhost
   if (asGhost && !sandbox) sandbox = 'ghost';
   const stage = STAGES[key];
   if (!stage) throw new Error(`no stage called ${key}`);
+  // (Into another stage: a story interlude on the one left is over; its own stage, or a retry of it, leaves it be.)
+  interlude.stop(key);
   leaveStage();
   const run = (stageRun += 1);
   setGame('level', { text: t('fight.retry'), textKey: 'fight.retry', retry: true, run: () => enterStage(key, { sandbox, player }) });
@@ -5099,8 +5103,8 @@ function* enterStageSteps(key, { opening = false, sandbox = null, ghost: asGhost
   state.seed += 1;
   yield 'world';
   // The operative (a fixed preset), in his combat stance: the stick within the run threshold fights, past it runs (control.js).
-  // (A stage with a night of its own, `stage.seed`, is the same night every time: the Last Night's rounds.)
-  state.world = createLevelWorld(stage, player ? heroClean(player) : levelPreset('forger'), { seed: stage.seed ?? state.seed });
+  // (A stage with a night of its own, `stage.seed`, is the same night every time, whatever the running seed: levelmode/level.js createLevelWorld.)
+  state.world = createLevelWorld(stage, player ? heroClean(player) : levelPreset('forger'), { seed: state.seed });
   // The sandbox (levelmode/sandbox.js): 'ghost' walk (the garrison never notices him, every door open: levelmode/awareness.js) or the 'real' run with his own character.
   if (sandbox) applySandbox(state.world, sandbox);
   const ghost = sandbox === 'ghost';

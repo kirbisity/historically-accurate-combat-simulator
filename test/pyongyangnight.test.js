@@ -8,11 +8,14 @@ import { P } from '../src/body.js';
 import { createLevelWorld, levelThink } from '../src/levelmode/level.js';
 import { levelPreset } from '../src/levelmode/presets.js';
 import { checkStage, regionContains, updateStage } from '../src/levelmode/stage.js';
+import { mindState } from '../src/levelmode/awareness.js';
 import { STAGES } from '../src/levelmode/stages.js';
 import { NIGHT_CAST, NIGHT_GAP, NIGHT_GOAL, NIGHT_ROUTE, PYONGYANG_NIGHT } from '../src/levelmode/stages/pyongyang-night.js';
 import { advance, placeOnFloor } from '../src/physics.js';
 import { createTerrain, floorAt, rayBlocked } from '../src/physics/terrain.js';
 import { setLangNow, tname } from '../src/i18n/words.js';
+import { PY_NIGHT_FIRES, pyongyangPlan } from '../src/places/pyongyang.js';
+import { PY_SLAUGHTER, PY_SLAUGHTER_SWITCH, pySlaughterSolids } from '../src/places/pyongyang-slaughter.js';
 
 const stage = PYONGYANG_NIGHT;
 const terrain = createTerrain(stage.sections.flatMap((section) => section.terrain ?? []));
@@ -102,31 +105,59 @@ function thinking(world, dt) {
   thinkAll(world, dt, new Set([0]));
 }
 
-test('the same night every time: the rounds walk alike from the stage\'s seed', () => {
-  const where = () => {
-    const world = createLevelWorld(stage, levelPreset(NIGHT_CAST.father), { seed: stage.seed });
+test('the same night every time: the rounds walk alike whatever seed the page asks for, the stage\'s own (stage.seed) being its night', () => {
+  // (As main.js builds it: createLevelWorld with the page's running seed, which a stage with a night of its own does not take.)
+  const where = (seed) => {
+    const world = createLevelWorld(stage, levelPreset(NIGHT_CAST.father), { seed });
     advance(world, 12, thinking);
     return world.fighters.filter((fighter) => fighter.spawn?.role === 'enemy' && !fighter.dormant).map((fighter) => hips(fighter).map((v) => v.toFixed(3)).join());
   };
-  const first = where();
+  const first = where(1);
   assert.ok(first.length >= 2, 'the first stretch\'s rounds are awake');
-  assert.deepEqual(where(), first);
+  assert.deepEqual(where(99), first);
+  assert.deepEqual(where(stage.seed), first);
 });
 
-test('a samurai who sees the civilian walking at him comes on and kills him', () => {
-  const world = createLevelWorld(stage, levelPreset(NIGHT_CAST.daughter), { seed: stage.seed });
+/**
+ * The civilian walking east along the broad street toward the round from 44 m (past any stance's distance), and once a round has him,
+ * turning and running back west, as a player would. `stage` the night, or the night with a switch off. Where he was made out (m from the
+ * man who did), whether he screamed, when he died.
+ */
+function caughtWalking(night) {
+  const world = createLevelWorld(night, levelPreset(NIGHT_CAST.father), { seed: night.seed });
   const me = world.fighters[0];
-  const samurai = world.fighters.find((fighter) => fighter.spawn?.id === 'broad');
-  // (Put in the broad street before him as he walks his round west, 6 m off: within any of the night's sight ranges.)
-  const [sx, sz] = hips(samurai);
-  placeOnFloor(me, sx - 6, sz, 0, 0);
+  placeOnFloor(me, 40, 2, floorAt(world.arena.terrain, 40, 2, 2), 0);
   updateStage(world, true);
+  const rounds = world.fighters.filter((fighter) => fighter.spawn?.role === 'enemy');
+  let noticed = null;
+  let screamed = false;
+  const think = (current, dt) => {
+    thinking(current, dt);
+    if (!noticed) {
+      const round = rounds.find((each) => !each.dormant && ['aggro', 'charge'].includes(mindState(current, each.id)));
+      if (round) noticed = Math.hypot(hips(round)[0] - hips(me)[0], hips(round)[1] - hips(me)[1]);
+    }
+    const [x] = hips(me);
+    me.walking = true;
+    Object.assign(me, noticed === null ? { goTo: [x + 3, 0, 2], move: 0.5, running: false, runMode: false } : { goTo: [x - 3, 0, 2], move: 1, running: true, runMode: true });
+    if (me.screaming) screamed = true;
+  };
   let out = null;
-  for (let t = 0; t < 90 && out === null; t += 0.5) {
-    advance(world, 0.5, thinking);
+  for (let t = 0; t < 120 && out === null; t += 0.5) {
+    advance(world, 0.5, think);
     if (me.state === 'out') out = world.time;
   }
-  assert.notEqual(out, null, 'the civilian is killed within 90 s');
+  return { noticed, screamed, out };
+}
+
+test('a civilian walking at a round in the dark is made out at the walk\'s distance, runs, screams, and is run down and killed', () => {
+  // (Each of the night's three mechanics is asked for: sight by stance, the scream in flight, the chase. With sight by stance off he is
+  // made out at the smoke's 16 m; with the scream off he runs silent; with the chase off the samurai walks and he gets away.)
+  const { noticed, screamed, out } = caughtWalking(stage);
+  const { walk, still } = stage.aware.sightByStance;
+  assert.ok(noticed !== null && noticed <= walk + 0.5 && noticed > still, `made out at ${noticed?.toFixed(1)} m`);
+  assert.equal(screamed, true, 'he screams as he runs');
+  assert.notEqual(out, null, 'run down and killed within two minutes');
 });
 
 test('the night\'s words in Chinese: the hiding places\' button is to hide (躲藏), not the kit\'s animal hide; their names and what is said there', () => {
@@ -145,4 +176,56 @@ test('the night\'s words in Chinese: the hiding places\' button is to hide (躲�
     setLangNow('en');
   }
   assert.equal(tname(rests[0].label), 'Hide');
+});
+
+test('the ruins are cover: their stubs, posts and roof slabs are the stage\'s solids, hiding a man low behind them; the dead are walked through', () => {
+  const ruins = pySlaughterSolids(pyongyangPlan(), PY_NIGHT_FIRES);
+  assert.ok(ruins.length > 7 * 4, `${ruins.length} solids`);
+  const town = stage.sections.find((section) => section.id === 'town').terrain;
+  for (const solid of ruins) assert.ok(town.some((each) => each.at[0] === solid.at[0] && each.at[1] === solid.at[1] && each.top === solid.top), 'in the town\'s terrain');
+  // A roof slab come down (the highest of the low solids): a line across it at a crawling man's eye is blocked, a standing man's is not.
+  const slab = ruins.filter((solid) => solid.size[0] > 2).sort((a, b) => b.top - a.top)[0];
+  const [x, z] = slab.at;
+  const across = [Math.sin(slab.yaw), Math.cos(slab.yaw)].map((value) => value * 4);
+  const from = [x - across[0], z - across[1]];
+  const to = [x + across[0], z + across[1]];
+  const floor = floorAt(terrain, x, z, 2);
+  assert.equal(rayBlocked(terrain, from, to, floor + 0.4, floor + 0.4), true, 'low behind the slab: hidden');
+  assert.equal(rayBlocked(terrain, from, to, floor + 1.6, floor + 1.6), false, 'standing: seen over it');
+  // (The dead: no solid where any of them lies.)
+  for (const one of PY_SLAUGHTER.dead) assert.ok(!ruins.some((solid) => Math.hypot(solid.at[0] - one.at[0], solid.at[1] - one.at[1]) < 0.3), 'a body is no solid');
+  // Switched off, the dressing is not drawn and nothing of it stands.
+  PY_SLAUGHTER_SWITCH.on = false;
+  try {
+    assert.deepEqual(pySlaughterSolids(pyongyangPlan(), PY_NIGHT_FIRES), []);
+  } finally {
+    PY_SLAUGHTER_SWITCH.on = null;
+  }
+});
+
+test('the moon\'s shafts: every opening is a gap of a yard wall the light passes, the same each time', async () => {
+  const { PY_NIGHT, pyGapOpenings, pyongyangPlan } = await import('../src/places/pyongyang.js');
+  // (The way to the moon as the place has it: 70 degrees west of south less the town's turn of 25, 16 degrees up.)
+  const [turn, up] = [((90 + PY_NIGHT.moon.bearing - 25) * Math.PI) / 180, (PY_NIGHT.moon.elevation * Math.PI) / 180];
+  const way = [Math.cos(turn) * Math.cos(up), Math.sin(up), Math.sin(turn) * Math.cos(up)];
+  const openings = pyGapOpenings(pyongyangPlan(), way, PY_NIGHT.gapShafts);
+  assert.ok(openings.length > 20, `${openings.length} openings`);
+  assert.deepEqual(pyGapOpenings(pyongyangPlan(), way, PY_NIGHT.gapShafts), openings);
+  for (const { a, b, gain, dust } of openings) {
+    // (The light passes the way of a x b: env/particles.js envBuildBeams makes no beam the other way.)
+    const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    assert.ok(-(cross[0] * way[0] + cross[1] * way[1] + cross[2] * way[2]) > 0);
+    const wide = Math.hypot(a[0], a[2]);
+    assert.ok(wide >= PY_NIGHT.gapShafts.least - 1e-6 && wide <= PY_NIGHT.gapShafts.gap[1] + 1e-6, `${wide} m wide`);
+    assert.equal(gain, PY_NIGHT.gapShafts.gain);
+    assert.equal(dust, 0);
+  }
+});
+
+test('the hiding places\' markers are low and faint on this stage, and a stage that says nothing keeps the rest\'s own', async () => {
+  const { MARKERS, markerLook } = await import('../src/levelmode/markers.js');
+  const night = markerLook({ def: PYONGYANG_NIGHT }, 'rest');
+  assert.ok(night.lift < 0.3 && night.dim < 1);
+  assert.deepEqual(markerLook({ def: {} }, 'rest'), { size: MARKERS.size.rest, lift: MARKERS.lift.rest, dim: 1 });
+  assert.deepEqual(markerLook({ def: PYONGYANG_NIGHT }, 'work'), { size: MARKERS.size.work, lift: MARKERS.lift.work, dim: 1 });
 });
