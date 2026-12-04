@@ -19,10 +19,10 @@ import { slaughterFigures } from './slaughter.js';
 
 /**
  * `place`: the place they lie in (render.js view.places' key). `frost` (cm of the open air's settled snow, env/air.js
- * envDress: a few millimetres speckle cloth, ENV_SETTLED): the hoar a body takes lying out a winter night and a day,
+ * envDress: a few millimetres speckle cloth, ENV_SETTLED; at 0.3 it lay in white patches): the hoar a body takes lying out a winter night and a day,
  * dead and cold through (no warm skin left bare), with the ash coming down on it. By eye, approximate.
  */
-export const SLAUGHTER_VIEW = { place: 'pyongyang', frost: 0.3 };
+export const SLAUGHTER_VIEW = { place: 'pyongyang', frost: 0.12 };
 
 /** A crowd man's far body shown in place of his near one (render.js crowdView: the same bones), for the low tier. */
 function farOnly(fighterView) {

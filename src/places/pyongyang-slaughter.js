@@ -52,7 +52,8 @@ export const PY_SLAUGHTER_MATERIALS = {
  *              ash. Of its posts (one at each corner and between) `standing` of them still up, burnt down to
  *              `postHigh` m and leaning by up to `lean` rad, `post` m across at the foot and thinner at the head,
  *              each on its footing stone; the rest lie as beams. Its mud walls stand in stubs `stub` m high, `wall`
- *              m thick; `beams` purlins and the ridge (`beam` m square) fallen across it from the posts and stubs.
+ *              m thick, broken off at a slant; `beams` purlins and the ridge (`beam` m square) fallen along it from
+ *              the posts and stubs, and `pieces` burnt lengths of rafter and post (`piece` m long) about the coals.
  *              Nothing taller than the coals' own sheet (`flat` m: stir.js's bed lies 5 cm over the ground) stands
  *              within the coals (TK_STIR.bed: `coals` of its `size`, at the ruin's scale), so they glow as they did;
  *              round them `heaps` heaps of ash `heap` [least, most] m across and `heapHigh` m high. The snow melted
@@ -70,8 +71,9 @@ export const PY_SLAUGHTER_MATERIALS = {
  *              a body's), `who`, `joint`, `side`.
  *   blood      what each of them left on the snow, frozen: a pool under the trunk `pool` m across [least, most]
  *              (a litre or two soaked into snow: a litre wets the top centimetre of a third of a square metre,
- *              bloodview.js BLOOD_VIEW.spread.soak, so some 0.7 to 1.1 m across), set `chest` m from the hips
- *              toward the head; `drops` [least, most] spots within `scatter` m, each `drop` m across; under a
+ *              bloodview.js BLOOD_VIEW.spread.soak, so some 0.7 to 1.1 m across, and more where it ran), set
+ *              `chest` m from the hips toward the head (the neck and the chest are where the cuts were: it shows
+ *              out round his shoulders, the body over the rest); `drops` [least, most] spots within `scatter` m, each `drop` m across; under a
  *              limb, a pool `limbPool` m across at its cut end; `colour`: blood sunk into the ground and dried
  *              (bloodview.js bloodTone, soaked and dry: the same blood the fights leave). `lift` m over the ground
  *              (over the melted ground's `thaw.lift`, under nothing else).
@@ -88,7 +90,7 @@ export const PY_SLAUGHTER_MATERIALS = {
 export const PY_SLAUGHTER = {
   ruin: {
     plan: [4.6, 3.4], standing: 0.55, postHigh: [0.7, 2.4], lean: 0.12, post: 0.22, stub: [0.2, 1.1], wall: 0.2,
-    beams: 4, beam: 0.18, flat: 0.04, heaps: 5, heap: [1.0, 2.2], heapHigh: [0.12, 0.38], thaw: 3.6, ragged: 0.22,
+    beams: 3, beam: 0.18, pieces: 9, piece: [0.5, 1.4], flat: 0.04, heaps: 5, heap: [1.0, 2.2], heapHigh: [0.12, 0.38], thaw: 3.6, ragged: 0.22,
     slab: [2.8, 1.7], shards: 20, pot: 0.62, lift: 0.02,
   },
   dead: [
@@ -116,7 +118,7 @@ export const PY_SLAUGHTER = {
     { at: [63.0, 15.8], head: 0.9, who: 'man', joint: 'shoulder', side: 'l' },
     { at: [52.4, 6.6], head: -2.2, who: 'man', joint: 'knee', side: 'r' },
   ],
-  blood: { pool: [0.7, 1.1], chest: 0.35, drops: [3, 7], scatter: 1.6, drop: [0.04, 0.12], limbPool: [0.3, 0.45], colour: [0.2, 0.024, 0.02], lift: 0.035 },
+  blood: { pool: [0.9, 1.3], chest: 0.6, drops: [3, 7], scatter: 1.6, drop: [0.04, 0.12], limbPool: [0.3, 0.45], colour: [0.2, 0.024, 0.02], lift: 0.035 },
   dropped: { shoes: [0, 2], shoeReach: [0.8, 2.6], bundleShare: 0.4, bundle: 0.4, bundleReach: 1.4, shoe: [0.26, 0.09, 0.05] },
   things: {
     carts: [{ at: [62.6, 26.6], yaw: 0.45 }],
@@ -136,6 +138,10 @@ export const PY_SLAUGHTER_SWITCH = { on: null };
 
 /** Whether the slaughter's dressing is shown now. */
 export const pySlaughterShown = () => PY_SLAUGHTER_SWITCH.on ?? (tkWeather.uTkFire.value?.y ?? 0) > 0;
+
+// A handcart on its side rests on the hub of its lower wheel: the bed's width (things.js tkCart's own) and how far the
+// wheel's nave stands out from the bed's side.
+const PYS_CART = { wide: 0.95, hub: 0.14 };
 
 // The paving's height over the ground at its middle (places/pyongyang-city.js pyCityDraw lays every paved street a
 // level sheet that much over the ground under its middle).
@@ -217,6 +223,25 @@ export function pysPatch(builder, material, cx, cz, floor, { radius, high = 0, l
   }
 }
 
+/**
+ * A stub of wall in `frame` from local floor point `p0` to `p1` ([x, z]), its foot at `foot` [y0, y1] and its broken top
+ * `high` [h0, h1] m over the foot at each end, `thick` m: a slab whose top runs at a slant.
+ */
+function pysStub(builder, frame, p0, p1, foot, high, thick, colour) {
+  const along = [p1[0] - p0[0], p1[1] - p0[1]];
+  const long = Math.hypot(...along) || 1;
+  const across = [(-along[1] / long) * (thick / 2), (along[0] / long) * (thick / 2)];
+  const at = (p, side, y) => frame(p[0] + across[0] * side, y, p[1] + across[1] * side);
+  const [a0, a1, b0, b1] = [at(p0, 1, foot[0]), at(p0, -1, foot[0]), at(p1, 1, foot[1]), at(p1, -1, foot[1])];
+  const [ta0, ta1, tb0, tb1] = [at(p0, 1, foot[0] + high[0]), at(p0, -1, foot[0] + high[0]), at(p1, 1, foot[1] + high[1]), at(p1, -1, foot[1] + high[1])];
+  const dark = pysTone(colour, 0.55);
+  builder.quad('scorched', a0, b0, tb0, ta0, { colour: [dark, dark, colour, colour] });
+  builder.quad('scorched', b1, a1, ta1, tb1, { colour: [dark, dark, colour, colour] });
+  builder.quad('scorched', a1, a0, ta0, ta1, { colour: [dark, dark, colour, colour] });
+  builder.quad('scorched', b0, b1, tb1, tb0, { colour: [dark, dark, colour, colour] });
+  builder.quad('scorched', ta0, tb0, tb1, ta1, { colour: pysTone(colour, 0.7) });
+}
+
 /** The kind of house that stood at (x, z): the nearest house's ('hanok' tiled, 'thatch'), places/pyongyang-city.js. */
 function pysKindAt(plan, x, z) {
   let best = null;
@@ -264,44 +289,60 @@ export function pySlaughterRuin(builder, plan, floor, ruin, index) {
   const standing = [];
   for (const [px, pz] of posts) {
     const foot = floorAt(px, pz);
-    builder.box('scorched', frame, px - 0.17, px + 0.17, foot - 0.05, foot + 0.16, pz - 0.17, pz + 0.17, { colour: pysTone(colours.stone, 0.8 + 0.4 * random()) });
+    const stone = frame(px, foot, pz);
+    builder.lathe('scorched', tkgFrame(stone[0], stone[1] - 0.04, stone[2], random() * 3), 0, 0, [[0.17, 0], [0.18, 0.07], [0.15, 0.13], [0.1, 0.15]], { sides: 7, colour: pysTone(colours.stone, 0.8 + 0.4 * random()) });
     if (random() < spec.standing) {
       const high = pysRange(spec.postHigh, random);
-      const at = frame(px, foot + 0.16, pz);
+      const at = frame(px, foot + 0.11, pz);
       const post = pysTilted(at[0], at[1], at[2], yaw, (random() - 0.5) * 2 * spec.lean, (random() - 0.5) * 2 * spec.lean);
       builder.round('char', post, 0, 0, 0, high, spec.post / 2, spec.post * 0.3, { sides: 6, colour: pysTone(colours.char, 0.8 + 0.4 * random()) });
       standing.push(post(0, high, 0));
     }
   }
-  // The mud walls' stubs along the back and the two ends (the front was doors and lattice: nothing of it stands).
-  const runs = [[[-w / 2, -d / 2], [w / 2, -d / 2]], [[-w / 2, -d / 2], [-w / 2, d / 2]], [[w / 2, -d / 2], [w / 2, d / 2]]];
+  // The mud walls' stubs along the back and the two ends (the front was doors and lattice: nothing of it stands): each
+  // run in pieces, each broken off at a slant, so its top runs from one height to another.
+  const runs = [[[-w / 2, -d / 2], [w / 2, -d / 2]], [[-w / 2, d / 2], [-w / 2, -d / 2]], [[w / 2, -d / 2], [w / 2, d / 2]]];
   const stubs = [];
   for (const [a, b] of runs) {
-    const pieces = 3;
+    const pieces = 4;
+    let high = pysRange(spec.stub, random);
     for (let k = 0; k < pieces; k += 1) {
-      if (random() < 0.25) continue;
-      const [u0, u1] = [k / pieces + 0.02, (k + 1) / pieces - 0.02];
-      const [x0, z0] = [a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0];
-      const [x1, z1] = [a[0] + (b[0] - a[0]) * u1, a[1] + (b[1] - a[1]) * u1];
-      const high = pysRange(spec.stub, random);
-      const base = Math.min(floorAt(x0, z0), floorAt(x1, z1));
-      const half = spec.wall / 2;
-      const [lx0, lx1, lz0, lz1] = [Math.min(x0, x1) - (x0 === x1 ? half : 0), Math.max(x0, x1) + (x0 === x1 ? half : 0), Math.min(z0, z1) - (z0 === z1 ? half : 0), Math.max(z0, z1) + (z0 === z1 ? half : 0)];
-      builder.box('scorched', frame, lx0, lx1, base - 0.05, base + high, lz0, lz1, { colour: pysTone(colours.plaster, 0.75 + 0.35 * random()), shade: [0.55, 1] });
-      stubs.push(frame((x0 + x1) / 2, base + high, (z0 + z1) / 2));
+      const next = random() < 0.3 ? 0.05 : pysRange(spec.stub, random);
+      if (high < 0.1 && next < 0.1) {
+        high = next;
+        continue;
+      }
+      const [u0, u1] = [k / pieces, (k + 1) / pieces - 0.03];
+      const p0 = [a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0];
+      const p1 = [a[0] + (b[0] - a[0]) * u1, a[1] + (b[1] - a[1]) * u1];
+      pysStub(builder, frame, p0, p1, [floorAt(...p0) - 0.05, floorAt(...p1) - 0.05], [high, next], spec.wall, pysTone(colours.plaster, 0.75 + 0.35 * random()));
+      stubs.push(frame((p0[0] + p1[0]) / 2, (floorAt(...p0) + Math.max(high, next) * 0.8), (p0[1] + p1[1]) / 2));
+      high = next;
     }
   }
-  // The beams come down: each from a post still up or a stub, or from the ground, across the house to the ground
-  // beyond it (the coals under them go on glowing either side).
+  // The beams come down: the long ones (the ridge, the purlins) along the house as they fell, one end on a post or a
+  // stub still up or both on the ground, broken short of their length; and burnt pieces of the rafters and posts about
+  // the coals (the coals under them go on glowing either side).
   const rests = [...standing, ...stubs];
   for (let k = 0; k < spec.beams; k += 1) {
-    const from = rests.length && random() < 0.6 ? rests[Math.floor(random() * rests.length)] : local((random() - 0.5) * w, (random() - 0.5) * d).map((value, axis) => value + (axis === 1 ? spec.beam / 2 : 0));
+    const lie = (random() - 0.5) * 0.7 + (random() < 0.5 ? 0 : Math.PI);
+    const long = w * (0.45 + 0.45 * random());
+    const raised = rests.length && random() < 0.5;
+    const from = raised ? rests[Math.floor(random() * rests.length)] : local((random() - 0.5) * w * 0.8, (random() - 0.5) * d * 0.9).map((value, axis) => value + (axis === 1 ? spec.beam / 2 : 0));
+    const turn = yaw + lie;
+    const [tx, tz] = [from[0] + Math.cos(turn) * long, from[2] - Math.sin(turn) * long];
+    builder.sweep('char', [from, [tx, floor(tx, tz) + spec.beam / 2, tz]], spec.beam * (0.8 + 0.3 * random()), spec.beam * (0.7 + 0.3 * random()), { colour: pysTone(colours.char, 0.7 + 0.5 * random()), sink: spec.beam / 2 });
+  }
+  for (let k = 0; k < spec.pieces; k += 1) {
     const angle = random() * Math.PI * 2;
-    const long = 2.2 + 2.2 * random();
-    const tx = from[0] + Math.cos(angle) * long;
-    const tz = from[2] + Math.sin(angle) * long;
-    const to = [tx, floor(tx, tz) + spec.beam / 2, tz];
-    builder.sweep('char', [from, to], spec.beam, spec.beam, { colour: pysTone(colours.char, 0.7 + 0.5 * random()), sink: spec.beam / 2 });
+    const out = coals * (0.6 + 0.9 * random());
+    const [px, pz] = [x + Math.cos(angle) * out, z + Math.sin(angle) * out];
+    const turn = random() * Math.PI * 2;
+    const long = pysRange(spec.piece, random);
+    const lift = random() < 0.3 ? 0.25 * random() : 0;
+    const thick = 0.06 + 0.08 * random();
+    const [qx, qz] = [px + Math.cos(turn) * long, pz + Math.sin(turn) * long];
+    builder.sweep('char', [[px, floor(px, pz) + thick / 2 + lift, pz], [qx, floor(qx, qz) + thick / 2, qz]], thick, thick, { colour: pysTone(colours.char, 0.7 + 0.5 * random()), sink: thick / 2 });
   }
   // The roof: a tiled one slid off over the back wall as a slab and broken over the ground about; a thatched one gone to ash.
   if (kind === 'tile') {
@@ -442,7 +483,7 @@ export function pySlaughterDraw(builder, plan, fires, tier = 'high') {
   const charred = pysRemap(builder, { timber: 'char', ware: 'scorched' });
   for (const cart of spec.things.carts) {
     const [x, z] = cart.at;
-    tkCart(charred, pysTilted(x, floor(x, z) + 0.5, z, cart.yaw, 0, Math.PI / 2 - 0.1), { tipped: false, colour: TK_THINGS.oldWood });
+    tkCart(charred, pysTilted(x, floor(x, z) + PYS_CART.wide / 2 + PYS_CART.hub, z, cart.yaw, 0, Math.PI / 2 - 0.1), { tipped: false, wide: PYS_CART.wide, colour: TK_THINGS.oldWood });
     tkSacks(charred, x + 0.9, floor(x + 0.9, z), z + 0.4, { count: 2, colour: TK_THINGS.hemp, seed: 3 });
   }
   for (const jar of spec.things.jars) pysJar(builder, floor, jar.at[0], jar.at[1], random() * Math.PI * 2, jar, pysTone(colours.jar, 0.8 + 0.4 * random()), random);
