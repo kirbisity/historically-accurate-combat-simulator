@@ -46,11 +46,7 @@ function buildSlaughter(view, tier) {
       const drawn = buildFighterView(view, fighter, { simple: true });
       updateFighterView(drawn, 0, 0);
       if (tier === 'low') farOnly(drawn);
-      // (A limb alone: what he wore on his head and his other things are not on it.)
-      if (piece.only) {
-        if (drawn.head?.group) drawn.head.group.visible = false;
-        for (const { object } of drawn.attachments ?? []) object.visible = false;
-      }
+      // (A limb alone takes only what rode on its own bones, his hand or his shoe; the body keeps the rest: fallenview.js traverseKept.)
       made.push(drawn);
       bodies.push({ view: drawn, share: 'dead', bones: piece.bones });
       for (const face of piece.faces) faces.add(roundWoundFace(face.at, face.normal, face.radius));

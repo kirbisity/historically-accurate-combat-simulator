@@ -9,6 +9,7 @@
 // bodies were; being their own, they can be dressed for the open air (`dress`) without touching any later battle's men.
 
 import { unpackedComponent } from './meshpack.js';
+import { BONE } from './rig.js';
 
 const KEPT = ['position', 'normal', 'color', 'uv'];
 // (r128's attributes read a component by name only, and a packed one as its integer: read as the card reads it, meshpack.js.)
@@ -57,7 +58,8 @@ function skinnedCorners(mesh) {
  * A mesh as drawn now, in world space: its used corners only, with the attributes kept (KEPT) and its own index, and
  * `envBare` for each corner: the share of it carried by the `bare` bones where `mesh` is one of the body's `skins` (its bare
  * skin there), else 0. `bones` (a bone index => kept): of a skinned mesh, only the triangles whose every corner's first
- * bone is kept (a limb cut off, or the body without it, as weaponview.js severView lifts a piece).
+ * bone is kept (a limb cut off, or the body without it, as weaponview.js severView lifts a piece); a rigid one is kept or left
+ * whole by the bone it rides on (traverseKept).
  */
 function bakedPiece(mesh, skinnedOf, bare = null, bones = null) {
   const geometry = mesh.geometry;
@@ -126,6 +128,31 @@ function bakedPiece(mesh, skinnedOf, bare = null, bones = null) {
   return { attributes, index, count: used.length };
 }
 
+/**
+ * What rides rigid on one bone of a fighter view, drawn whole there rather than skinned: his attachments (render.js: a hand or its glove
+ * on the forearm, a boot on the foot, the collar on the chest, a machine's shells) and his head with all it wears (on the head bone).
+ */
+function riders(view) {
+  const list = (view.attachments ?? []).map(({ object, bone }) => ({ object, bone }));
+  if (view.head?.group) list.push({ object: view.head.group, bone: BONE.head });
+  return list;
+}
+
+/**
+ * Each visible mesh of a fighter view, as three's traverseVisible, but with `bones` (a bone index => kept) leaving out what rides on a
+ * bone not kept, and all it holds: bakedPiece keeps a skinned mesh's triangles by their bones, and this its rigid pieces, so a body
+ * baked without a cut-off limb has no hand or boot floating where the limb was, and the limb alone takes its own with it.
+ */
+export function traverseKept(view, bones, visit) {
+  const dropped = bones ? new Set(riders(view).filter((rider) => !bones(rider.bone)).map((rider) => rider.object)) : null;
+  const walk = (object) => {
+    if (object.visible === false || dropped?.has(object)) return;
+    visit(object);
+    for (const child of object.children) walk(child);
+  };
+  walk(view.group);
+}
+
 /** What makes two materials draw alike: those that do are merged into one mesh. */
 function signature(mesh, extra) {
   const m = mesh.material;
@@ -167,7 +194,7 @@ export function mergeFallen(scene, bodies, { dress = null } = {}) {
       if (!skinnedMemo.has(key)) skinnedMemo.set(key, skinnedCorners(mesh));
       return skinnedMemo.get(key);
     };
-    view.group.traverseVisible((mesh) => {
+    traverseKept(view, bones, (mesh) => {
       // (A merged mesh draws his pieces, which are baked here themselves: rigidmerge.js.)
       if (!mesh.isMesh || mesh.isInstancedMesh || Array.isArray(mesh.material) || mesh.material.visible === false || mesh.userData.rigidMerge) return;
       const key = signature(mesh, share === null ? '' : JSON.stringify(share));
