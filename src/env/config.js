@@ -1039,6 +1039,25 @@ export const PLACE_ENV = {
     far: 9000,
     drift: [{ kind: 'motes', share: 0.3, colours: [0xf2e8d0] }],
   },
+  // The breach in the Order of St John's walls (render.js buildHospitallerFort, props/hospitaller.js): Rhodes on 24 September
+  // 1522 and Senglea on 7 August 1565, both general assaults that went in at first light. A dry, clear Mediterranean dawn: the
+  // sun 12 degrees up (an hour or so after sunrise), raking across the limestone so its courses and the rubble stand out; the
+  // air clear but for a pale sea haze (18 km: by eye), no cloud to speak of; the grade warm on the honey stone, the sea blue.
+  hospitallerFort: {
+    ...ENV_PLACE_PLAIN,
+    own: true,
+    weather: 'clear',
+    weatherHere: { grade: { contrast: 1.35, saturation: 1.06, warmth: 0.05, split: 0.1, bloom: 1.4 } },
+    sun: { azimuth: 0.9, elevation: 12 },
+    air: { visibility: 18000, hazeHeight: 700 },
+    clouds: { cover: 0.15, deck: 1 },
+    // (Pale dry earth and limestone rubble: metered as pale ground is, PLACE_ENV.coastFort.)
+    ground: { ...ENV_PLACE_PLAIN.ground, albedo: 0.36, cast: [1.07, 0.99, 0.92] },
+    meter: { albedo: 0.36 },
+    shadowBox: { half: 36, depth: 110, size: 2048 },
+    far: 9000,
+    drift: [{ kind: 'motes', share: 0.4, colours: [0xf0e4c8] }, { kind: 'litter', share: 0.2, colours: [0xa89858] }],
+  },
   // The fishing village on the Zhejiang shore (render.js buildCoast, the wokou's landing): Zeelandia's beach and sea
   // in a morning's light, the sun 26 degrees up over the water to the right of a fight as it is first watched (the
   // coast faces east), a sea haze on the junks and the far headlands, the whitewash of the houses taking the sun.

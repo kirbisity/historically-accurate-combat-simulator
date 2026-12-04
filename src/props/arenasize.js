@@ -34,6 +34,8 @@ export const PLACE_ARENAS = {
   field: { halfX: 45, halfZ: 30 },
   coastFort: { halfX: 12, halfZ: 8 },
   coastVillage: { halfX: 12, halfZ: 8 },
+  // The ditch at the foot of the breach in the Order's walls (Rhodes, Malta: their levels' floors; render.js buildHospitallerFort).
+  hospitallerFort: { halfX: 15, halfZ: 10 },
   // The square between the shops and the canal: room for the wokou raid's formations.
   jiangnan: { halfX: 14, halfZ: 9 },
   // (`own`: one built copy whatever the arena, setPlace.)

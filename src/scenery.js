@@ -255,6 +255,7 @@ export const PLACE_GROUND = {
   colosseum: { kind: 'arena-sand', about: 'raked arena sand (harena), footprints, a few dark stains' },
   town: { kind: 'cobbles', about: 'a market square of worn cobbles, mud and straw in the joints' },
   coastFort: { kind: 'beach', about: 'a tropical beach before a brick fort: dry sand, wet sand at the tide line, shells' },
+  hospitallerFort: { kind: 'dry', about: 'the dry ditch before a breach in limestone walls: pale stony earth, rubble, dry grass and scrub' },
   coastVillage: { kind: 'beach', about: 'a beach before a fishing village: sand, wet sand, nets, seaweed' },
   subway: { kind: 'subway', about: 'a New York subway platform: grimy concrete, gum, puddles under the leaks in the ceiling' },
   jiangnan: { kind: 'slabs', about: 'a water town square of granite slabs, grass and moss in the joints and at the edges, damp with the morning mist' },

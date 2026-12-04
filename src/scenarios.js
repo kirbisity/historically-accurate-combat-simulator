@@ -704,6 +704,10 @@ const RHODES = {
   // smaller core of Janissaries and heavy men in mail-and-plate behind and among them. (Two in three azaps; was seventeen
   // azaps, eighteen Janissaries and seven heavy men: the user's call, 2026-11-30.)
   ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 7, matchlock: 5 }, azap: { spear: 21, steppeBow: 13 } },
+  // The breach (as Malta's, `breachWorks`): the curtain's line at `x`, broken for `gap` m (the Bastion of Aragon's breach was
+  // wider than Senglea's: the Ottoman mines had brought down a stretch of it), the stubs `height` m high. The same line as
+  // Malta's, so the place's curtain (props/hospitaller.js HOSPITALLER_PLAN.line) carries on from them either way.
+  breach: { x: -3.5, gap: 8, height: 4.5 },
 };
 
 /**
@@ -2204,10 +2208,9 @@ const MALTA = {
   breach: { x: -3.5, gap: 6, height: 4.5 },
 };
 
-/** Malta's works: the curtain wall either side of the breach. */
-function maltaWorks() {
-  const { x, gap, height } = MALTA.breach;
-  const out = MALTA.arena.halfZ + 1;
+/** A breach's works (Rhodes', Malta's): the curtain wall's stubs either side of it, out past the floor's sides. */
+function breachWorks({ x, gap, height }, arena) {
+  const out = arena.halfZ + 1;
   return { walls: [1, -1].map((sign) => ({ points: [[x, sign * (gap / 2)], [x, sign * out]], height, kind: 'stone' })) };
 }
 
@@ -2218,8 +2221,8 @@ const MALTA_LEVEL = {
     en: "Forty-three years after Rhodes, the Order of St John and the Sultan's army meet again. Mustafa Pasha's guns have opened the walls of Senglea, and the general assault goes up the rubble: azaps first, then the Janissaries and the heavy men. Behind the gap stand knights of the Order in plate, their sergeants, Spanish soldiers with arquebus and buckler, and Maltese militia with spears. The wall either side of the breach is still standing; the gap is all the Ottomans have to come through.\nThe Ottomans lost perhaps two in three of their army that summer. Malta held.",
     zh: '罗得岛之后四十三年，圣约翰骑士团与苏丹的大军再度交锋。穆斯塔法帕夏的炮轰开了森格莱阿的城墙，总攻顺着瓦砾往上涌：先是阿扎普，再是耶尼切里和重兵。缺口后面站着披板甲的骑士团骑士、他们的军士、拿火绳枪和圆盾的西班牙兵，还有执长矛的马耳他民兵。缺口两边的城墙还立着；奥斯曼人只能从这道缺口进来。\n那个夏天，奥斯曼大军折损了大约三分之二。马耳他守住了。',
   },
-  scene: 'coastFort',
-  arena: { ...MALTA.arena, works: maltaWorks() },
+  scene: 'hospitallerFort',
+  arena: { ...MALTA.arena, works: breachWorks(MALTA.breach, MALTA.arena) },
   camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
   roster: { en: 'Twenty-five at the breach: thirteen of the Order, seven Spanish soldiers, five Maltese · a wave of fifty Ottomans', zh: '缺口守军二十五人：骑士团十三、西班牙兵七、马耳他民兵五 · 奥斯曼军一波五十人' },
   formation: {
@@ -2608,8 +2611,9 @@ export const SCENARIOS = {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',
     blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet a wave of azaps, levied foot in tunics and iron caps with spear and bow, and behind them a core of Janissaries with yatagan and gun and a few heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面先涌上来一波阿扎普，征来的步卒，穿布袍、戴铁盔，拿长矛和弓；后面是挥弯刀、放火枪的耶尼切里骨干，和几个披锁子连板甲的重兵。' },
-    scene: 'coastFort',
-    arena: { halfX: 15, halfZ: 10 },
+    // The breach in the Order's walls (render.js buildHospitallerFort), its stubs the level's works.
+    scene: 'hospitallerFort',
+    arena: { halfX: 15, halfZ: 10, works: breachWorks(RHODES.breach, { halfX: 15, halfZ: 10 }) },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
     roster: { en: 'Fifteen of the Order · a wave of fifty Ottomans', zh: '骑士团十五人 · 奥斯曼军一波五十人' },
     formation: { red: { front: 5, spacing: 1.2, rowSpacing: 1.5, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.15 }, blue: { front: 5, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },

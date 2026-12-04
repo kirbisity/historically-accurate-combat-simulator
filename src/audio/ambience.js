@@ -44,6 +44,8 @@ export const PLACE_AMBIENCE = {
   field: { wind: 46, birds: 5 },
   coastFort: { wind: 52, surf: 68, birds: 2 },
   coastVillage: { wind: 50, surf: 66, birds: 3 },
+  // The breach in the Order's walls: a light wind, the sea quiet off to the side, a few birds over the scrub.
+  hospitallerFort: { wind: 42, surf: 40, birds: 3 },
   // A water town's square: the canal running by, and the market along its banks.
   jiangnan: { wind: 38, birds: 5, flow: 48, market: 50 },
   // A walled square in a highland valley: the wind off the hills, a few birds over the fields beyond the walls.

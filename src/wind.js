@@ -59,6 +59,8 @@ export const PLACE_WIND = {
   field: { toward: [0.94, 0.34], speed: 7, gust: 0.55 },
   coastFort: { toward: [0.3, -0.95], speed: 4.5, gust: 0.3 },
   coastVillage: { toward: [0.3, -0.95], speed: 4.5, gust: 0.3 },
+  // The Order's walls (Rhodes, Malta): a light morning breeze off the sea.
+  hospitallerFort: { toward: [0.4, 0.92], speed: 3, gust: 0.25 },
   jiangnan: { toward: [0.94, 0.34], speed: 1.2, gust: 0.3 },
   // The water town walked (places/canaltown.js): light air drawn along the canal between the houses.
   canaltown: { toward: [0.99, 0.15], speed: 1.4, gust: 0.3 },

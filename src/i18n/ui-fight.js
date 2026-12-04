@@ -64,6 +64,7 @@ export const UI_FIGHT = {
   'page.place.plain': { en: 'Valley of Mexico', zh: '墨西哥谷地' },
   'page.place.coastFort': { en: 'Shore and fort', zh: '海岸要塞' },
   'page.place.coastVillage': { en: 'Coastal village', zh: '海边渔村' },
+  'page.place.hospitallerFort': { en: 'The breach in the walls', zh: '城墙缺口' },
   'page.place.field': { en: 'Open field', zh: '旷野' },
   'page.standStill': { en: 'Stand still', zh: '站桩' },
   'page.standStillAria': { en: 'Stand still or crawl', zh: '站桩或爬行' },

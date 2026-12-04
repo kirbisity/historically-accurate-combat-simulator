@@ -109,6 +109,8 @@ export const SCENE_MUSIC = {
   sengoku: 'japan',
   coastFort: 'china',
   coastVillage: 'china',
+  // The Order's walls at Rhodes and Malta: the Sultan's army before them.
+  hospitallerFort: 'ottoman',
   jiangnan: 'china',
   // The story's canal town, as a custom battle's ground (custombattle.js).
   canaltown: 'china',

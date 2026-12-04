@@ -32,7 +32,7 @@ import { closeSheet, drawStrip, drawTools, sideCostOf } from './musterpanel.js';
 
 // The map's look: the floor's colour by its place (the ground it is drawn on), the sides' colours, sizes.
 const MUSTER_VIEW = {
-  ground: { lastgate: '#5a5a4c', plain: '#6c6a40', sengoku: '#66753f', town: '#6a645a', jiangnan: '#5a6058', cajamarca: '#8c7556', coastFort: '#a08e64', port: '#3c3e44', mobei: '#857a5e', catalaunian: '#7c8a44', carrhae: '#c2ac84', sarhu: '#8a7e52' },
+  ground: { lastgate: '#5a5a4c', plain: '#6c6a40', sengoku: '#66753f', town: '#6a645a', jiangnan: '#5a6058', cajamarca: '#8c7556', coastFort: '#a08e64', hospitallerFort: '#a8916a', port: '#3c3e44', mobei: '#857a5e', catalaunian: '#7c8a44', carrhae: '#c2ac84', sarhu: '#8a7e52' },
   side: { red: '#e0353b', blue: '#3a74ec' },
   gold: '#ffcf4a',
   gilt: '#d8b25e',
