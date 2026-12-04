@@ -27,7 +27,8 @@
 // Seeing (the user's algorithm, run from the player outward, about 5 times a second, each man on his own beat):
 //   1. Candidates: the men awake within R of the player (a sweep of the sight lines in a circle is
 //      a ray to each man in it: the same thing, and cheaper than casting at every angle). R is the
-//      section's `vision` (m), else AWARE.radius dimmed by its `light` (0 dark .. 1 bright): 20 to 30 m.
+//      section's `vision` (m), else AWARE.radius dimmed by its `light` (0 dark .. 1 bright): 20 to 30 m. A stage may set it by the
+//      player's stance instead (its `aware.sightByStance`: a night's few metres, running, walking, still or crawling).
 //   2. Mutual visibility, cheapest test first: in range; the player inside the man's forward cone
 //      (AWARE.cone, full angle, from his yaw; narrower in a helm with a slit); no wall or ledge between
 //      the two heads (physics/terrain.js rayBlocked). Only then he is aggro.
@@ -85,6 +86,19 @@ export const AWARE = {
   // The player crawling (his own crawl: control.js toggleCrawl) is low and slow: a man not yet aware of him makes him out only within
   // `crawlSight` of his usual range (and his head is low: a parapet or a cart hides him the sooner, as the sight line says).
   crawlSight: 0.5,
+  // Sight by stance (a stage's `aware.sightByStance`, m by stanceOf: { run, walk, still, crawl }): a man facing him (inside his cone, the
+  // sight line clear) makes him out at the distance for the way he is moving, in place of the light's range and crawlSight (a post's own
+  // `vision` still caps it). A night stage says how far (the Pyongyang night: 14 m running, 10 walking, 5 still, 2 crawling). From behind
+  // only the near sense and hearing, as anywhere. Null: the light's range, as in every stage before.
+  sightByStance: null,
+  // The stances (stanceOf), by his state and his speed over the ground (m/s):
+  //   crawl  on his hands and knees, or lying, or getting up: a low shape on the ground, whatever his speed, hidden by any rubble;
+  //   run    in his run (the player's run mode) or past `runFrom` (2.2 m/s, the walk-run switch: WORLD.heat.runFrom, gait.js): arms and legs
+  //          flung, the quickest thing in the dark;
+  //   still  under `stillUnder` (0.3 m/s: standing, swaying, turning on the spot; a man's slowest walk is about twice that): only his shape
+  //          against the ground or the sky gives him away;
+  //   walk   the rest: an upright man moving.
+  stance: { stillUnder: 0.3, runFrom: 2.2 },
   // An aggro man who has not seen a foe for this long (s) searches; within `meleeSense` m he sees (hears) one regardless.
   loseSeconds: 8,
   meleeSense: 2.5,
@@ -187,7 +201,8 @@ const floorOf = (fighter) => fighter.lift ?? 0;
 export function createAwareness(world, config = {}) {
   const run = world.stage;
   const aware = {
-    config: { ...AWARE, ...config },
+    // (The stage's own watch settings, `aware` on its definition: sightByStance, sprintUnseen, any of AWARE's.)
+    config: { ...AWARE, ...(run.def?.aware ?? {}), ...config },
     minds: [],
     time: world.time,
     cursor: world.events.length,
@@ -409,16 +424,27 @@ export function sprintUnseen(world, aware = world.stage?.aware) {
   return Boolean(aware?.config.sprintUnseen) && world.time - aware.sprintAt < aware.config.sprintGrace + 1e-9;
 }
 
+/** A man's stance as a watcher sees it (AWARE.stance): 'crawl' | 'still' | 'walk' | 'run'. */
+export function stanceOf(fighter, config = AWARE) {
+  if (fighter.crawling || fighter.state !== 'up') return 'crawl';
+  const pace = Math.hypot(fighter.rootVelocity?.[0] ?? 0, fighter.rootVelocity?.[1] ?? 0);
+  if (fighter.runMode || pace >= config.stance.runFrom) return 'run';
+  return pace < config.stance.stillUnder ? 'still' : 'walk';
+}
+
 /** The first of the targets this man sees ahead of him or notices close by (any way he faces), or null. A sprinting player is not one of them. */
 function spot(world, aware, fighter, mind) {
   const range = rangeOf(aware, world, fighter);
   const cone = coneOf(aware, fighter, mind);
   const me = world.fighters[0];
   const player = sprintUnseen(world, aware) ? me : null;
+  const byStance = aware.config.sightByStance;
   for (const target of targetsOf(world, aware)) {
     if (target === fighter || target === player) continue;
     const low = target === me && me.crawling ? aware.config.crawlSight : 1;
-    if (sees(world, fighter, target, range * low, cone)) return target;
+    // (By stance, the stage's: how far for the way he moves, under his post's own cap if it has one.)
+    const ahead = byStance ? Math.min(byStance[stanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
+    if (sees(world, fighter, target, ahead, cone)) return target;
     if (Math.abs(floorOf(target) - floorOf(fighter)) < 1.5 && sees(world, fighter, target, aware.config.nearSense * low, 360)) return target;
   }
   return null;
