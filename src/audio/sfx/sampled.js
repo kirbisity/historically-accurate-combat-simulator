@@ -143,6 +143,7 @@ const HEEL_STEPS = {
  *            ground; else of the shoe itself, its plates or its straw, heard on any ground). Played only near the ear (SHOE_PLAY).
  * - bare: the heel's fat pad on stone, soft and dull, and the slap of the sole after it (the punch's take, a hand's breadth of
  *   flesh on something hard, high and cut to its first instant). Rags and tabi the same without the slap: cloth between.
+ *   jipsin, the Korean straw shoe over a padded cotton sock (footwear.js): the tabi's, a cotton sock on the waraji's straw sole.
  * - sandal: a leather sole strapped on, flat and thin: a slap, little under it.
  * - turnshoe, ottomanBoot: one thin layer of leather turned inside out, no heel: a soft pat. feltBoot: the same sole under felt.
  * - clothBoot: a thumb's thickness of stitched cloth layers: muffled, the dullest of the shod.
@@ -165,6 +166,7 @@ export const SHOE_STEPS = {
   bare: { gainDb: -10, rate: 0.88, lowpass: 1200, length: 0.6, layers: [{ set: 'punch', trim: 0.09, rate: 1.4, seconds: 0.04, fade: 0.02, delay: 0.02, hard: true }] },
   footRags: { gainDb: -9, rate: 0.9, lowpass: 1100, length: 0.65 },
   tabi: { gainDb: -9, rate: 0.92, lowpass: 1300, length: 0.65 },
+  jipsin: { gainDb: -9, rate: 0.92, lowpass: 1300, length: 0.65 },
   sandal: { gainDb: -3, rate: 1.06, lowpass: 5000, length: 0.8 },
   turnshoe: { gainDb: -6, rate: 1.02, lowpass: 2400, length: 0.7 },
   ottomanBoot: { gainDb: -6, rate: 0.98, lowpass: 2400, length: 0.75 },

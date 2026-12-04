@@ -559,7 +559,7 @@ test('what is on the foot shapes its step: a bare foot soft and dull, a hard hee
   const feet = new Set(Object.values(OUTFITS).flatMap((spec) => (spec.designs ?? []).flatMap((design) => [design.feet?.kind, design.femaleFeet?.kind])).filter(Boolean));
   for (const kind of [...feet, 'turnshoe', 'clothBoot', 'lamellarBoot', 'kogake', 'feltBoot', 'ottomanBoot', 'lugBoot']) assert.ok(SHOE_STEPS[kind], `${kind} has no step`);
   // Soft soles: quieter, lower, dulled, shorter; the softest the most.
-  for (const shoe of ['bare', 'footRags', 'tabi', 'clothBoot', 'trainer']) {
+  for (const shoe of ['bare', 'footRags', 'tabi', 'jipsin', 'clothBoot', 'trainer']) {
     const soft = step(shoe);
     assert.ok(soft.trim < plain.trim * 0.45 && soft.rate < plain.rate && soft.lowpass <= 1500 && soft.share < plain.share, shoe);
   }
