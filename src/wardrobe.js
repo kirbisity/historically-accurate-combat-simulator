@@ -180,9 +180,9 @@ export function roleColors(dress, skin) {
     seam: darker(topColor, 0.62),
     zip: base(top?.zipColor, 0x1a1b1f),
     block: base(top?.block, topColor.getHex()),
-    belt: new THREE.Color(bottom?.kind === 'slacks' ? 0x151515 : 0x2a1d14),
+    belt: base(dress.look?.belt, bottom?.kind === 'slacks' ? 0x151515 : 0x2a1d14),
     // A rope for a belt (rags).
-    rope: new THREE.Color(0x8a7650),
+    rope: base(dress.look?.rope, 0x8a7650),
     under: base(bottom?.under, 0x1c1c22),
     mawashi: kitColor,
     armor: armorColor,
@@ -434,6 +434,8 @@ export function buildHand(body, side, kind, skinColor, steel, glove = null, { fi
 function handWear(kind, glove, dress) {
   if (kind === 'gauntlet') return { cover: dress?.armor?.robot ? 'steel' : gauntletOf(dress?.look ?? dress ?? {}), wear: {} };
   if (kind === 'tekko' || kind === 'tactical' || kind === 'proximity') return { cover: kind, wear: {} };
+  // (A bare-fisted kit's drawn gloves, a design's `drawnGloves`: the MMA fighter's open-finger gloves, in its `gloves` colour.)
+  if (kind === 'bare' && dress?.look?.drawnGloves) return { cover: dress.look.drawnGloves, wear: {} };
   return { cover: glove ? 'kid' : 'bare', wear: {} };
 }
 
@@ -4604,9 +4606,11 @@ export function buildSwinging(body, dress, collar, hips, cornerHex) {
       dangles.push(tie);
     } else if (extra.kind === 'sagari') {
       const cords = surface(color);
-      for (let index = 0; index < 9; index += 1) {
-        const across = (index - 4) * 0.022 * scale;
-        const sagari = new Dangle(hips, [0.15 * scale, 0.04 * scale, across], [0.3, -1, across * 2], 0.24 * scale, { sag: 0.7, damping: 0.15 });
+      // (A design's `count` of them, odd, across the same 18 cm; `sag`: a sekitori's are stiffened with glue and hang straight.)
+      const count = extra.count ?? 9;
+      for (let index = 0; index < count; index += 1) {
+        const across = (index - (count - 1) / 2) * (0.176 / (count - 1)) * scale;
+        const sagari = new Dangle(hips, [0.15 * scale, 0.04 * scale, across], [0.3, -1, across * 2], 0.24 * scale, { sag: extra.sag ?? 0.7, damping: 0.15 });
         const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004 * scale, 0.005 * scale, 0.24 * scale, 5), cords);
         cord.position.y = -0.12 * scale;
         sagari.group.add(cord);
@@ -4723,7 +4727,13 @@ export function buildSwinging(body, dress, collar, hips, cornerHex) {
     } else if (extra.kind === 'sashEnds') {
       // A sash's two ends hanging from its knot at the front of the left hip, one longer than the other.
       const front = body.segments.trunk.skinRadius * 0.62 * 1.32 + 0.02 * scale;
-      for (const [across, length] of [[0.05, 0.3], [0.085, 0.22]]) {
+      // (A martial-arts belt's, `middle`: knotted square in the middle of the front, its two ends falling 20-25 cm.)
+      if (extra.middle) {
+        const knot = new THREE.Mesh(new THREE.BoxGeometry(0.025 * scale, 0.04 * scale, 0.05 * scale), surface(new THREE.Color(color).getHex(), { roughness: 0.9 }));
+        knot.position.set(front, 0.045 * scale, 0);
+        hips.add(knot);
+      }
+      for (const [across, length] of extra.middle ? [[-0.018, 0.2], [0.018, 0.18]] : [[0.05, 0.3], [0.085, 0.22]]) {
         const end = new Dangle(hips, [front, 0.03 * scale, across * scale], [0.15, -1, across], length * scale, { sag: 0.75, damping: 0.2 });
         const strip = new THREE.Mesh(new THREE.BoxGeometry(0.006 * scale, length * scale, 0.045 * scale), surface(new THREE.Color(color).getHex(), { roughness: 0.9 }));
         strip.position.y = (-length * scale) / 2;

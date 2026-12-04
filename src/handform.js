@@ -888,6 +888,15 @@ export const HAND_WEAR = {
       { kind: 'cuff', role: 'glove', profile: [[-0.006, 0.003], [0.012, 0.0035], [0.04, 0.0045]] },
     ],
   },
+  // A 4 oz MMA glove (the UFC's fight glove): open fingers and an open palm, about a centimetre of foam over the back of the
+  // hand and the knuckles, a broad hook-and-loop strap round the wrist.
+  mma: {
+    role: 'skin', finish: { glove: 0.3 },
+    pieces: [
+      { kind: 'backPlate', role: 'glove', from: 0.0, to: 1.07, arc: 1.95, lift: 0.009, ridge: 0.002 },
+      { kind: 'cuff', role: 'glove', profile: [[-0.006, 0.004], [0.025, 0.0065], [0.07, 0.007]] },
+    ],
+  },
   // A proximity suit's aluminized glove: thick, its long cuff over the sleeve.
   proximity: { role: 'foil', thick: 0.004, pieces: [{ kind: 'cuff', role: 'foil', profile: [[-0.008, 0.005], [0.02, 0.008], [0.07, 0.016], [0.12, 0.02]] }] },
   // A machine's hand: the hand's shape in its own metal.
