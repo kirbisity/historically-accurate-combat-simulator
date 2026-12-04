@@ -51,7 +51,7 @@
     },
     "units": {
       "red": [
-        "plate"
+        "plate@england"
       ],
       "blue": [
         "oyoroi"
@@ -137,8 +137,8 @@
     "units": {
       "red": [
         "templar",
-        "plate",
-        "plate.horse"
+        "plate@england",
+        "plate@england.horse"
       ],
       "blue": [
         "oyoroi",
