@@ -13,7 +13,7 @@
 // step (a scene's posing), steer(dt) after the follow camera is placed; holding() says the hero is the scene's, not the player's.
 // Test hooks: window.boxer.story (main.js puts `hooks` there).
 
-import { CHAPTERS, COMRADES, FLASHBACKS, STORY_FAMILY, STORY_HERO } from './chapters/index.js';
+import { CHAPTERS, COMRADES, FLASHBACKS, INTERLUDES, STORY_FAMILY, STORY_HERO } from './chapters/index.js';
 import { STORY_BATTLES } from './battles/index.js';
 import { STORY, storyApplyEffects, storyBeginAnew, storyEnterChapter, storyHeroInputs, storyLoad, storyLuck, storyLuckText, storyMarkDead, storyNewLife, storyRetry, storySave, storyText } from './life.js';
 import { storyGetLang, storyOnLang, storySetLang } from './language.js';
@@ -80,7 +80,30 @@ export const STORY_WORDS = {
   // How a man died, where a card gives it as a kind (`dies: { jin: 'executed' }`, a fatal choice's `how`).
   kinds: { executed: { zh: '被斩首', en: 'beheaded' } },
   cleanRun: { zh: '在这之前，每一仗他都是第一次就活了下来。', en: 'Every battle before this one, he came through at the first try.' },
+  // An interlude (chapters/index.js INTERLUDES) on the Story screen, once reached: played alone.
+  interlude: { zh: '插曲', en: 'Interlude' },
 };
+
+// The interludes reached and played through, in this browser (the player's, not a life's: an interlude is played once on the way through
+// the story, the first time its chapter is reached, and from then on is on the Story screen to play alone). { reached: [ids], done: [ids] }.
+const STORY_INTERLUDES_KEY = 'gladiator.story.interludes';
+function storyInterludesSeen(storage) {
+  try {
+    const seen = JSON.parse(storage?.getItem(STORY_INTERLUDES_KEY) ?? 'null');
+    return { reached: Array.isArray(seen?.reached) ? seen.reached : [], done: Array.isArray(seen?.done) ? seen.done : [] };
+  } catch {
+    return { reached: [], done: [] };
+  }
+}
+function storyInterludeNote(storage, id, list) {
+  const seen = storyInterludesSeen(storage);
+  if (!seen[list].includes(id)) seen[list].push(id);
+  try {
+    storage?.setItem(STORY_INTERLUDES_KEY, JSON.stringify(seen));
+  } catch {
+    // (A page denied its storage plays on: the interlude is played again next time.)
+  }
+}
 
 // The battle's pace (the speed button): real time, or `fast` times it (the march up to the walls in under a minute, the fight
 // still followable; the sandbox's own 4× outruns a big battle's frame budget, main.js SIM_BUDGET_MS). Each scene is played
@@ -279,6 +302,11 @@ export function installStory(hooks) {
     }
     if (CHAPTERS.length) buttons.append(svEl('button', { type: 'button', className: `sv-go${playable || fallen ? '' : ' main'}`, textContent: life ? word('anew') : word('begin'), onclick: behindLoad(beginAnew, () => CHAPTERS[0]) }));
     else buttons.append(svEl('p', { textContent: word('noChapters') }));
+    // The interludes reached, each to play alone.
+    const reached = storyInterludesSeen(hooks.storage()).reached;
+    for (const def of INTERLUDES.filter((each) => reached.includes(each.id))) {
+      buttons.append(svEl('button', { type: 'button', className: 'sv-go', textContent: `${word('interlude')} · ${say(def.title)}`, dataset: { interlude: def.id }, onclick: () => playInterlude(def, { alone: true }) }));
+    }
     buttons.append(svEl('button', { type: 'button', className: 'sv-go', textContent: word('back'), onclick: leaveToMenu }));
     const record = life?.record?.length ? svEl('p', { textContent: `${word('record')}: ${life.record.length}` }) : null;
     show('screen', svEl('div', { className: 'sv-screen' }, svEl('h1', { textContent: word('title') }), svEl('p', { textContent: word('subtitle') }), record, buttons));
@@ -320,9 +348,31 @@ export function installStory(hooks) {
   /** A seed for this battle: the man, the chapter and the try (a retry is a new day's fighting, not the same one replayed). */
   const battleSeed = (chapter) => ((life.seed ^ Math.imul(chapter.n + 1, 2654435761) ^ Math.imul(life.attempts[chapter.n] ?? 1, 40503) ^ Math.imul(life.lives, 97)) >>> 0) || 1;
 
+  /**
+   * An interlude (chapters/index.js INTERLUDES) played: the layer put away, its cards and its stage (main.js `hooks.interlude`,
+   * story/interlude.js); when its last card is tapped away, `then` (the chapter it comes before), or, played alone, the Story screen.
+   */
+  function playInterlude(def, { alone = false, then = null } = {}) {
+    if (!hooks.interlude) return then?.();
+    storyInterludeNote(hooks.storage(), def.id, 'reached');
+    show(null);
+    hooks.pause(false);
+    return hooks.interlude(def, {
+      alone,
+      onDone: () => {
+        storyInterludeNote(hooks.storage(), def.id, 'done');
+        if (alone) return open();
+        return then?.();
+      },
+    });
+  }
+
   // (A retry's life is the checkpoint, the man as he entered the chapter: it is entered afresh.)
   function beginChapter(chapter) {
     if (!chapter) return open();
+    // An interlude that comes before this chapter, not yet played through: first (and the chapter after it, behind the loading screen).
+    const due = INTERLUDES.find((each) => each.before === chapter.n && !storyInterludesSeen(hooks.storage()).done.includes(each.id));
+    if (due && hooks.interlude && !autoplay) return playInterlude(due, { then: behindLoad(() => beginChapter(chapter), () => chapter) });
     run = createChapterRun(life, chapter, { battles: STORY_BATTLES, comrades: COMRADES, flashbacks: FLASHBACKS });
     life = run.life;
     save();
@@ -1011,6 +1061,11 @@ export function installStory(hooks) {
     },
     retry,
     anew: beginAnew,
+    // An interlude played now (by id), alone or (`then`: the chapter n after it) on the way through.
+    interlude: (id = 'lastNight', { alone = true } = {}) => {
+      const def = INTERLUDES.find((each) => each.id === id);
+      return def ? playInterlude(def, { alone, then: alone ? null : behindLoad(() => beginChapter(CHAPTERS.find((each) => each.n === def.before)), () => CHAPTERS.find((each) => each.n === def.before)) }) : null;
+    },
     state: () => ({
       view,
       phase: run?.phase ?? null,

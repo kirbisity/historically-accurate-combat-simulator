@@ -206,7 +206,7 @@ export function showOpening(onDone, stage = STAGE_ONE) {
     storyEl('h1', 'story-title', stage.title),
     storyEl('div', 'story-rule'),
     storyEl('div', 'story-lore', undefined),
-    storyEl('p', 'story-prompt', 'Tap to begin'),
+    storyEl('p', 'story-prompt', stage.prompt ?? 'Tap to begin'),
   );
   card.root.append(plate);
   card.root.querySelector('.story-lore').append(...stage.lore.map((line) => storyEl('p', '', line)));
@@ -229,14 +229,17 @@ export function showNote({ title, body }, onDone) {
   return { close: card.close };
 }
 
-/** YOU DIED: the screen falls to a red-black, the words rise, hold; onDone runs while it is still dark (respawn behind it) and it lifts. */
-export function showDeath(onDone) {
+/**
+ * YOU DIED: the screen falls to a red-black, the words rise, hold; onDone runs while it is still dark (respawn behind it) and it lifts. `text`: a
+ * stage's own words in place of YOU DIED (the Last Night's "No one left Pyongyang.": set smaller, `story-died-line`).
+ */
+export function showDeath(onDone, text = null) {
   const { deathIn, deathHold, deathOut } = STORY_TIMING;
   // The death fade does not hold the world still (the man's fall is part of it).
   const card = storyCard('story-death', () => {}, { holds: false });
   let closed = false;
   card.root.style.setProperty('--story-in', `${deathIn}s`);
-  card.root.append(storyEl('p', 'story-died', 'YOU DIED'));
+  card.root.append(storyEl('p', text ? 'story-died story-died-line' : 'story-died', text ?? 'YOU DIED'));
   requestAnimationFrame(() => card.root.classList.add('shown'));
   setTimeout(() => {
     if (closed) return;
@@ -253,8 +256,9 @@ export function showDeath(onDone) {
  * can frame the cesspool behind it; the last tap closes the card and runs onDone. `attempts` ({ count, story }) adds the story of the
  * night and the "Attempts: N" line before the end; `slainBefore` is endingLines'.
  */
-export function showEnding({ civiliansHarmed = false, attempts = null, slainBefore = false, outcome = null, sandbox = null, onLine = null, over = true } = {}, onDone) {
-  const lines = endingLines({ civiliansHarmed, attempts, slainBefore, outcome, sandbox });
+export function showEnding({ civiliansHarmed = false, attempts = null, slainBefore = false, outcome = null, sandbox = null, onLine = null, over = true, lines: own = null, prompt = 'Tap' } = {}, onDone) {
+  // (A stage's own lines, `lines`, in place of Dunnottar's: the Last Night's endings.)
+  const lines = own ?? endingLines({ civiliansHarmed, attempts, slainBefore, outcome, sandbox });
   const shown = [];
   let at = -1;
   let timer = null;
@@ -285,7 +289,7 @@ export function showEnding({ civiliansHarmed = false, attempts = null, slainBefo
     storyFadeOut(card, 1.2, onDone);
   }, { holds: !over, bodyClass: over ? 'card-up' : null });
   card.root.style.setProperty('--story-fade', `${STORY_TIMING.endingLineFade}s`);
-  card.root.append(stack, storyEl('p', 'story-prompt', 'Tap'));
+  card.root.append(stack, storyEl('p', 'story-prompt', prompt));
   setTimeout(() => { ready = true; }, STORY_TIMING.endingLock * 1000);
   setTimeout(next, 900);
   return { close: () => { clearTimeout(timer); card.close(); } };
@@ -324,6 +328,67 @@ export function showFinale({ onMenu, onAgain, attempts = null, sandbox = null },
   card.root.querySelector('.story-buttons').append(again, button('Return to menu', '', onMenu));
   setTimeout(() => again.focus({ preventScroll: true }), 400);
   return { close: card.close };
+}
+
+/**
+ * A choice on a plate over the dark: its kicker and title, the words, and a button for each choice with what it costs under it
+ * (`choices`: [{ label, note }]). A pick takes the card down and runs onPick(index); the keys move between the buttons as the finale's do.
+ */
+export function showChoice({ chapter = '', title = '', text = '', choices = [] }, onPick) {
+  let done = false;
+  const card = storyCard('story-finale story-choice', () => document.activeElement?.closest?.('.story-choice') && document.activeElement.click?.(), { bodyClass: 'card-up' });
+  const plate = storyEl('div', 'story-plate');
+  const options = storyEl('div', 'story-buttons story-choices');
+  plate.append(
+    ...(chapter ? [storyEl('p', 'story-chapter', chapter)] : []),
+    ...(title ? [storyEl('h2', 'story-fin-title', title)] : []),
+    storyEl('div', 'story-rule'),
+    storyEl('div', 'story-lore', undefined),
+    options,
+  );
+  plate.querySelector('.story-lore').append(...[].concat(text).map((line) => storyEl('p', '', line)));
+  choices.forEach((choice, index) => {
+    const control = storyEl('button', `story-button${index === 0 ? ' story-primary' : ''}`, choice.label);
+    control.type = 'button';
+    control.dataset.choice = String(index);
+    control.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (done) return;
+      done = true;
+      storyFadeOut(card, 0.6, () => onPick?.(index));
+    });
+    const each = storyEl('div', 'story-choice-one');
+    each.append(control, storyEl('p', 'story-choice-note', choice.note ?? ''));
+    options.append(each);
+  });
+  card.root.append(plate);
+  setTimeout(() => options.querySelector('button')?.focus({ preventScroll: true }), 400);
+  return { close: card.close };
+}
+
+/**
+ * The screen gone dark, the world going on behind it (heard, not seen): `lines` rise one after another in it, `every` s apart; `lift()`
+ * fades it away (`seconds` of fade) and runs onDone. It holds the keys (no one walks in the dark) but not the world.
+ */
+export function showDark({ lines = [], every = 2.6, seconds = 1.6 } = {}, onDone) {
+  const card = storyCard('story-dark', () => {}, { holds: false });
+  const stack = storyEl('div', 'story-ending-lines');
+  card.root.append(stack);
+  const timers = lines.map((text, index) => setTimeout(() => {
+    const line = storyEl('p', 'story-line', text);
+    stack.append(line);
+    requestAnimationFrame(() => line.classList.add('shown'));
+  }, 600 + index * every * 1000));
+  let lifted = false;
+  return {
+    close: () => { timers.forEach(clearTimeout); card.close(); },
+    lift: () => {
+      if (lifted) return;
+      lifted = true;
+      timers.forEach(clearTimeout);
+      storyFadeOut(card, seconds, onDone);
+    },
+  };
 }
 
 // ---- The boss's bar ---------------------------------------------------------------------------

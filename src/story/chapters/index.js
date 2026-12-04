@@ -14,6 +14,7 @@ import { CHAPTER_ULSAN } from './05-ulsan.js';
 import { CHAPTER_LIAODONG } from './06-liaodong.js';
 import { CHAPTER_SARHU } from './07-sarhu.js';
 import { CHAPTER_HUNRIVER } from './08-hunriver.js';
+import { INTERLUDE_LAST_NIGHT } from './lastnight.js';
 
 export { COMRADES } from './comrades.js';
 export { FLASHBACKS } from './flashbacks.js';
@@ -23,3 +24,7 @@ export const CHAPTERS = [
   CHAPTER_SUPPRESSION, CHAPTER_WOKOU, CHAPTER_PYONGYANG, CHAPTER_BYEOKJEGWAN,
   CHAPTER_ULSAN, CHAPTER_LIAODONG, CHAPTER_SARHU, CHAPTER_HUNRIVER,
 ];
+
+// The interludes: played as someone else, on a stage of level mode (story/interlude.js), each before the chapter `before` names, once;
+// then listed on the Story screen to play alone.
+export const INTERLUDES = [INTERLUDE_LAST_NIGHT];

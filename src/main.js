@@ -146,6 +146,8 @@ import { townfolkFrame, townfolkInfo, townfolkReset } from './townfolkview.js';
 import { disposeObject } from './toon.js';
 import { installStory } from './story/storyview.js';
 import { STORY_MUSTER_RADIUS, STORY_PLACES, storyPlaceWeather } from './places/storyplaces.js';
+import { createInterlude } from './story/interlude.js';
+import { INTERLUDES } from './story/chapters/index.js';
 import { tkSetTier, tkTier } from './townkit/place.js';
 import { tkWeatherNow } from './townkit/weather.js';
 import { createStoryPlaceMark } from './story/placemark.js';
@@ -1775,6 +1777,8 @@ function rebuildFighterView(id) {
 /** The level's messages since the last step: toasts, a note to read, the death, the second phase. */
 function drainLevel() {
   const world = state.world;
+  // (A story interlude on this stage: the other one heard going in the dark, story/interlude.js.)
+  interlude.frame(world);
   for (const id of drainRebuilds(world)) rebuildFighterView(id);
   for (const message of drainUi(world)) {
     // (The music's moments: audioScene.)
@@ -1790,13 +1794,15 @@ function drainLevel() {
       state.orders = newOrders();
       fightControls.reset();
       followCam.reset();
-    });
+    }, interlude.deathText(world));
     else if (message.type === 'phase2') levelHud.toast(t('fight.helmOff'));
     else if (message.type === 'bossDown') cutsceneDirector.start(world);
     else if (message.type === 'line') twistDirector.say(world, message.text);
     // (Out of the chute 19 m down: the camera does not swoop after him, it is there.)
     else if (message.type === 'landed') followCam.reset();
     else if (message.type === 'ending') beginEnding(world);
+    // (A stage's way out reached: the story interlude's ending, story/interlude.js.)
+    else if (message.type === 'goal') interlude.goal(world);
     else if (message.type === 'rested') {
       // From now on the footer's Restart goes back to this rest, not the start.
       labelKeyed($('#restart'), 'fight.lastRest', 'fight.lastRestTitle');
@@ -4478,10 +4484,22 @@ function enterStoryRoam(key, { inputs, weather = null, day = null, after = false
 /** A day's number (a battle's seed: runner.js storyBattleSetup) as a roll in [0, 1) for the day's weather. */
 const storyDayRoll = (day) => (Math.imul(day >>> 0, 2654435761) >>> 0) / 2 ** 32;
 
+// The story's interludes, played on a stage of level mode (story/interlude.js): the stage built behind the loading screen with the one
+// chosen as its player, `onBuilt` before the screen lifts (the interlude's dark is up when it does).
+const interlude = createInterlude({
+  enter: (key, inputs, onBuilt, info) => loadInto(info, function* () {
+    yield* enterStageSteps(key, { player: inputs });
+    onBuilt();
+  }),
+  world: () => state.world,
+});
+
 const story = installStory({
   storage: browserStorage,
   stage: enterStoryWorld,
   roam: enterStoryRoam,
+  // An interlude (chapters/index.js INTERLUDES): its cards and its stage; `onDone` when its last card is tapped away.
+  interlude: (def, options) => interlude.begin(def, options),
   // A story button's answer behind the loading screen (a battle or a place built by it: enterStoryWorld, enterStoryRoam).
   loading: (info, act) => loadInto(info, act),
   world: () => state.world,
@@ -5075,7 +5093,8 @@ function* enterStageSteps(key, { opening = false, sandbox = null, ghost: asGhost
   state.seed += 1;
   yield 'world';
   // The operative (a fixed preset), in his combat stance: the stick within the run threshold fights, past it runs (control.js).
-  state.world = createLevelWorld(stage, player ? heroClean(player) : levelPreset('forger'), { seed: state.seed });
+  // (A stage with a night of its own, `stage.seed`, is the same night every time: the Last Night's rounds.)
+  state.world = createLevelWorld(stage, player ? heroClean(player) : levelPreset('forger'), { seed: stage.seed ?? state.seed });
   // The sandbox (levelmode/sandbox.js): 'ghost' walk (the garrison never notices him, every door open: levelmode/awareness.js) or the 'real' run with his own character.
   if (sandbox) applySandbox(state.world, sandbox);
   const ghost = sandbox === 'ghost';
@@ -5087,7 +5106,8 @@ function* enterStageSteps(key, { opening = false, sandbox = null, ghost: asGhost
   clearGore(scene);
   // (A stage may be set in a place of its own: the storm of Dunnottar, levelmode/storm.js.)
   const place = stage.place ?? 'stage';
-  yield* setPlaceSteps(scene, place, PLACE_ARENAS[place]);
+  // (And in that place's weather, `townWeather`: the story's Pyongyang by night, places/pyongyang.js PYONGYANG_WEATHER.night.)
+  yield* setPlaceSteps(scene, place, PLACE_ARENAS[place], stage.townWeather ? { town: stage.townWeather } : null);
   if (stageView) disposeStageView(stageView);
   // (The castle is built a section at a time while he plays, levelmode/sectionstream.js; `?stream=0` keeps it all built, as it was.)
   stageView = yield* createStageViewSteps(stage, { renderer: scene.renderer, stream: STAGE_STREAM });
@@ -6078,6 +6098,18 @@ const boxer = window.boxer = {
     enterStage(key, options);
     boxer.finishBuilding();
     return state.world.stage.active;
+  },
+  // A story interlude (story/chapters/index.js INTERLUDES, by id: 'lastNight') begun by itself, as the Story screen's button does;
+  // `state()` what it is doing, `pick(who)` its choice made ('father' | 'daughter').
+  interlude: {
+    begin: (id = 'lastNight', { alone = true } = {}) => {
+      menus.close();
+      const def = INTERLUDES.find((each) => each.id === id);
+      if (!def) throw new Error(`no interlude called ${id}`);
+      return Boolean(interlude.begin(def, { alone }));
+    },
+    state: () => interlude.state(),
+    pick: (who) => interlude.pick(who),
   },
   // A story place walked freely, outside any chapter (places/storyplaces.js: 'canaltown', 'pyongyang'): `weather` a name of
   // the place's weathers ('damp', 'rain', 'dry'...) or the kit's values. `as`: a preset's name (body.js PRESETS) to walk as, for pictures; `?place=<key>&weather=<name>` in the address opens one.

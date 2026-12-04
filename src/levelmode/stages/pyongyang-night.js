@@ -46,8 +46,8 @@ const NIGHT_CAST_WANTED = {
   daughter: ['pyDaughter', 'vaultPrisonerWoman'],
   samurai: ['demonOdachi', 'odachi'],
 };
-const knownPreset = (key) => Boolean(PRESETS[key] || LEVEL_PRESETS[key]);
-export const NIGHT_CAST = Object.fromEntries(Object.entries(NIGHT_CAST_WANTED).map(([who, keys]) => [who, keys.find(knownPreset) ?? keys.at(-1)]));
+const pnKnown = (key) => Boolean(PRESETS[key] || LEVEL_PRESETS[key]);
+export const NIGHT_CAST = Object.fromEntries(Object.entries(NIGHT_CAST_WANTED).map(([who, keys]) => [who, keys.find(pnKnown) ?? keys.at(-1)]));
 
 /** The other one of the two (the one who drew the patrol off). */
 export const nightOther = (who) => (who === 'father' ? 'daughter' : 'father');
@@ -64,7 +64,7 @@ const NIGHT_CLIMATE = WORLD.heat.climates.pyongyangNight ? 'pyongyangNight' : 'p
 export const NIGHT_GAP = { x: [9, 15], lines: [124.5, 130] };
 
 /** The place's solids with its two south bound lines opened at NIGHT_GAP. (A bound is a wall 0.6 thick from y -20 to 60: pyongyang.js.) */
-function nightSolids() {
+function pnSolids() {
   const solids = pyongyangSolids();
   const out = [];
   for (const solid of solids) {
@@ -83,13 +83,13 @@ function nightSolids() {
 
 // A samurai of the night's rounds: the cast's samurai, unaware until he sees or hears the player (levelmode/awareness.js). Tier 2: a
 // garrison's ordinary man under arms. Named plainly (the roster's own name would be over his head when near).
-const samurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, inputs: { name: 'Samurai' }, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
+const pnSamurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, inputs: { name: 'Samurai' }, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
 
 // Facings (yaw: 0 faces +x, east; a positive yaw turns toward -z, north).
-const EAST = 0;
-const NORTH = Math.PI / 2;
-const WEST = Math.PI;
-const SOUTH = -Math.PI / 2;
+const PN_EAST = 0;
+const PN_NORTH = Math.PI / 2;
+const PN_WEST = Math.PI;
+const PN_SOUTH = -Math.PI / 2;
 
 // ---- Stretch 1: the burnt quarter ------------------------------------------------------------------------------------
 
@@ -97,7 +97,7 @@ const SOUTH = -Math.PI / 2;
  * Where the night begins: in the family's yard (x 15.3..30.7, z 10.3..31.7), between their house (its back to the yard's south wall) and
  * the gate in the north wall (x 23.5..25.2) onto the broad street, facing the gate. The other one is gone out through it.
  */
-export const NIGHT_START = { at: [24.3, 0, 21], facing: NORTH };
+export const NIGHT_START = { at: [24.3, 0, 21], facing: PN_NORTH };
 
 /**
  * The other one's flight, heard and not seen (levelmode/lastnight.js plays it over a dark screen): from beside him out through the gate and
@@ -107,7 +107,7 @@ export const NIGHT_START = { at: [24.3, 0, 21], facing: NORTH };
  */
 export const NIGHT_DECOY = { path: [[24.3, 18], [24.3, 12], [29, 9], [36, 7.5], [44, 6], [56, 5]], every: 4.2, hold: 'decoy', silence: 4 };
 
-const BURNT = {
+const PN_BURNT = {
   id: 'burnt',
   name: 'The burnt quarter',
   // The inner city south of the broad street to the south wall, and Hamgumun's passage (to z 42, its south mouth).
@@ -118,21 +118,21 @@ const BURNT = {
   spawns: [
     // The broad street's round: its south half (z 2, the yards' gates are at z 10.3), from the family's block west of the lane (x 20) to
     // the barricade's gateway (x 84, pyongyang.js PY_BARRICADE): 64 m, a minute and more each way. The family's gate opens onto it.
-    samurai('broad', [84, 0, 2], WEST, [[84, 2], [20, 2]]),
+    pnSamurai('broad', [84, 0, 2], PN_WEST, [[84, 2], [20, 2]]),
     // The burnt block's round (the block x 35.3..50.9, z 10.3..31.7, its ruin smouldering): from Hamgumun's north mouth up the market
     // street, west along the broad street's edge, down the lane (x 33) and east along the lane under the south wall, and back. Every way
     // to the gate goes round this block, so he is met at a corner, never seen coming from far; he turns them close to the family's gate
     // (x 33, 9 m from it) and to the gate's own mouth.
-    samurai('block', [61, 0, 30], NORTH, [[61, 30], [61, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
+    pnSamurai('block', [61, 0, 30], PN_NORTH, [[61, 30], [61, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
     // The other one, held out of the world but for the dark at the start (levelmode/lastnight.js: NIGHT_DECOY).
-    { id: 'decoyFather', preset: NIGHT_CAST.father, role: 'civilian', post: [24.3, 0, 18], facing: NORTH, hold: NIGHT_DECOY.hold },
-    { id: 'decoyDaughter', preset: NIGHT_CAST.daughter, role: 'civilian', post: [24.3, 0, 18], facing: NORTH, hold: NIGHT_DECOY.hold },
+    { id: 'decoyFather', preset: NIGHT_CAST.father, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
+    { id: 'decoyDaughter', preset: NIGHT_CAST.daughter, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
   ],
 };
 
 // ---- Stretch 2: the market street --------------------------------------------------------------------------------------
 
-const MARKET = {
+const PN_MARKET = {
   id: 'market',
   name: 'The market street',
   // The middle city from the south wall to the river end of the market street, and the streets either side of it.
@@ -144,17 +144,17 @@ const MARKET = {
   spawns: [
     // The market street's own round, its whole length (z 50 to 117), down its middle: starts at the river end, so the first stretch of
     // the street is quiet and he is heard coming up it.
-    samurai('street', [61, 0, 117], NORTH, [[61, 117], [61, 50]]),
+    pnSamurai('street', [61, 0, 117], PN_NORTH, [[61, 117], [61, 50]]),
     // The lane at z 66 (z 63.9..68), from the lane at x 33 to the one at x 89: he crosses the street at its first junction.
-    samurai('lane66', [33, 0, 66], EAST, [[33, 66], [89, 66]]),
+    pnSamurai('lane66', [33, 0, 66], PN_EAST, [[33, 66], [89, 66]]),
     // The lane at z 99 (z 97..101), the same, from the east: he crosses at the second junction, and passes hide 2's gate (x 40.3).
-    samurai('lane99', [89, 0, 99], WEST, [[89, 99], [33, 99]]),
+    pnSamurai('lane99', [89, 0, 99], PN_WEST, [[89, 99], [33, 99]]),
   ],
 };
 
 // ---- Stretch 3: the river wall ------------------------------------------------------------------------------------------
 
-const RIVER = {
+const PN_RIVER = {
   id: 'river',
   name: 'The river wall',
   // The town's south-west corner (the lanes and the back alley, the west wall's walk above them), and the bank, the ice and the far bank.
@@ -165,12 +165,12 @@ const RIVER = {
   spawns: [
     // The west wall's walk (its middle x 3.3, y 4.2: places/pyongyang.js), from over the lane at z 99 to its south end (z 123, where a wall
     // closes it off from the run that goes on to the river): he looks down on the west strip, the back alley's end and the gap.
-    samurai('wallwalk', [3.3, 4.2, 99], SOUTH, [[3.3, 99], [3.3, 123]]),
+    pnSamurai('wallwalk', [3.3, 4.2, 99], PN_SOUTH, [[3.3, 99], [3.3, 123]]),
     // The run's walk down to the river (its middle x 3.4 from z 132, past the river field's edge, to the bend at z 151, then east to x 10.4 at z 181, 4.4 to 5.5 up): over
     // the bank. A man close under the wall is hidden from him by its own body (the sight line comes over the walk's edge).
-    samurai('riverrun', [10.4, 3.4, 181], NORTH, [[10.4, 181], [9.4, 177], [7.6, 171], [6.1, 165], [4.4, 159], [3.4, 151], [3.4, 132]]),
+    pnSamurai('riverrun', [10.4, 3.4, 181], PN_NORTH, [[10.4, 181], [9.4, 177], [7.6, 171], [6.1, 165], [4.4, 159], [3.4, 151], [3.4, 132]]),
     // The ice's edge (z 190, the bank 1.6 m under the town), east and west along it from the wall's end (x 14) to the yards' end (x 54).
-    samurai('iceedge', [54, -1.6, 190], WEST, [[54, 190], [14, 190]]),
+    pnSamurai('iceedge', [54, -1.6, 190], PN_WEST, [[54, 190], [14, 190]]),
   ],
 };
 
@@ -178,12 +178,12 @@ const RIVER = {
 
 // Every solid of the place, always under him (its floors and walls are one, whatever stretch he is in: levelmode/stage.js unions the
 // active sections' solids, and this section's bounds hold all of it). Last, so that a stretch is the place a death is put down to.
-const TOWN = {
+const PN_TOWN = {
   id: 'town',
   name: 'Pyongyang',
   bounds: { at: [0, 255], size: [300, 770] },
   light: 0,
-  terrain: nightSolids(),
+  terrain: pnSolids(),
   spawns: [],
 };
 
@@ -224,6 +224,6 @@ export const PYONGYANG_NIGHT = {
   fleeScream: true,
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,
-  sections: [BURNT, MARKET, RIVER, TOWN],
+  sections: [PN_BURNT, PN_MARKET, PN_RIVER, PN_TOWN],
 };
 

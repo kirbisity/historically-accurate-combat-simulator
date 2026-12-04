@@ -101,6 +101,8 @@ export const SCENE_MUSIC = {
   subway: 'vespers',
   // Dunnottar: The unknown journey, in place of the Highland lament (the user's call, 2026-12-03); its boss's choir and its Old Drain's piece below.
   dunnottar: 'unknownJourney',
+  // The story's interlude before Pyongyang, The Last Night (levelmode/stages/pyongyang-night.js): The death destiny, the whole night through.
+  pyongyangNight: 'deathDestiny',
   // Last Stand Squad (lastgate.js: its place, `LAST_GATE.place`, is its scene): the ghastly enemy coming out of the mist.
   lastgate: 'ghastlyEnemy',
   colosseum: 'roman',
