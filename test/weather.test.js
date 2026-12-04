@@ -5,7 +5,7 @@ import { JIANGNAN_PLAN } from '../src/props/jiangnan.js';
 
 test('the misty levels are the two wokou levels, the rebellion, Sekigahara, Sarhu (an April dusk by the Hun River), Agincourt (grey after rain), Canton and Sanyuanli, Pavia (the morning fog in the park) and Pier 9 (sea fog); Pyongyang, in its own town, is not fogged', () => {
   const misty = Object.entries(SCENARIOS).filter(([, scenario]) => scenario.weather?.fog).map(([id]) => id).sort();
-  assert.deepEqual(misty, ['agincourt', 'byeokjegwan', 'canton', 'nagashino', 'pavia', 'port', 'qiJiguang', 'rebellion', 'ronin47', 'sanyuanli', 'sarhu', 'sekigahara', 'shiroyama', 'wokou']);
+  assert.deepEqual(misty, ['agincourt', 'byeokjegwan', 'canton', 'nagashino', 'pavia', 'port', 'qiJiguang', 'rebellion', 'sanyuanli', 'sarhu', 'sekigahara', 'shiroyama', 'wokou']);
   // Pier 9's fog is a night fog: dim and warm (the sodium light in it), and the lamps glow.
   const sea = SCENARIOS.port.weather;
   const [r, g, b] = [(sea.colour >> 16) & 255, (sea.colour >> 8) & 255, sea.colour & 255];
@@ -14,6 +14,25 @@ test('the misty levels are the two wokou levels, the rebellion, Sekigahara, Sarh
   // (Fought in the town's gate square since 2026-11-20, under the place's own weathers: places/pyongyang.js.)
   assert.equal(SCENARIOS.pyongyang.scene, 'pyongyangtown');
   assert.equal(SCENARIOS.pyongyang.weather, undefined);
+});
+
+test('the Forty-seven Rōnin are fought in Kira\'s mansion: its own snowy moonlit night, the floor clear of its walls, the two gates where the two bands start', async () => {
+  const { EDO_MANSION_PLAN } = await import('../src/props/edomansion.js');
+  const { PLACE_ENV } = await import('../src/env/config.js');
+  const { PLACE_ARENAS } = await import('../src/props/arenasize.js');
+  const level = SCENARIOS.ronin47;
+  assert.equal(level.scene, 'edoMansion');
+  // (No weather of the level's own: a dim or coloured one would turn the open air off; the place brings its night.)
+  assert.equal(level.weather, undefined);
+  assert.equal(PLACE_ENV.edoMansion.weather, 'snow');
+  assert.ok(PLACE_ENV.edoMansion.weatherHere.fall.kind === 'snow' && PLACE_ENV.edoMansion.weatherHere.grade.ev < -1);
+  const { halfX, halfZ } = level.arena;
+  assert.ok(halfX <= PLACE_ARENAS.edoMansion.halfX && halfZ <= PLACE_ARENAS.edoMansion.halfZ);
+  const { nagaya, hall, lanterns, pines, gate } = EDO_MANSION_PLAN;
+  assert.ok(nagaya.west < -halfX - 1 && nagaya.east > halfX + 1 && nagaya.south > halfZ + 1 && hall.edge < -halfZ - 1);
+  for (const [x, z] of [...lanterns, ...pines]) assert.ok(Math.abs(x) > halfX || Math.abs(z) > halfZ, `${x}, ${z} off the floor`);
+  // The rōnin's two bands start before the two gates (z = 0), the household's in the yard.
+  assert.ok(gate.half >= 1.5);
 });
 
 test('the mist is light and its far edge leaves the sky inside the camera\'s reach', () => {
