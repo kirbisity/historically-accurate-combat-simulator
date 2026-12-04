@@ -63,6 +63,7 @@ import { disposeMaterialTextures, disposeObject, doubleSided, outlineFor, surfac
 import { townSquare } from './props/town.js';
 import { JIANGNAN_PLAN, jiangnanTown } from './props/jiangnan.js';
 import { cajamarcaTown } from './props/cajamarca.js';
+import { edoMansion } from './props/edomansion.js';
 import { CAMERA_NEAR } from './depthrange.js';
 import { applyLook, captureViewDefaults, drawFrame, resetForLook, resizeLook } from './looks.js';
 import { prepareScenery, updateSceneryLod } from './scenerylod.js';
@@ -221,7 +222,7 @@ export function* setPlaceSteps(view, place, arena, weather = null) {
   view.floor = floor;
   if (!swapped && place === view.place && weather === (view.weather ?? null)) return;
   view.weatherBrought = brought;
-  const builders = { ring: buildRing, subway: buildSubway, colosseum: buildColosseum, meadow: buildMeadow, stadium: buildStadium, town: buildTown, port: buildPort, sengoku: buildSengoku, canaltown: buildCanalTown, pyongyang: buildPyongyang, pyongyangtown: buildPyongyangTown, plain: buildPlain, field: buildField, coastFort: () => buildCoast({ fort: true }), coastVillage: () => buildCoast({ fort: false }), jiangnan: buildJiangnan, cajamarca: buildCajamarca, mobei: () => buildOpenPlain('mobei', arena), catalaunian: () => buildOpenPlain('catalaunian', arena), carrhae: () => buildOpenPlain('carrhae', arena), sarhu: () => buildOpenPlain('sarhu', arena), agincourt: buildAgincourt, cerignola: buildCerignola, lastgate: buildLastGateField, stage: buildStageSky, dunnottar: () => buildStormPlace({ buildRain }) };
+  const builders = { ring: buildRing, subway: buildSubway, colosseum: buildColosseum, meadow: buildMeadow, stadium: buildStadium, town: buildTown, port: buildPort, sengoku: buildSengoku, canaltown: buildCanalTown, pyongyang: buildPyongyang, pyongyangtown: buildPyongyangTown, plain: buildPlain, field: buildField, coastFort: () => buildCoast({ fort: true }), coastVillage: () => buildCoast({ fort: false }), jiangnan: buildJiangnan, cajamarca: buildCajamarca, edoMansion: buildEdoMansion, mobei: () => buildOpenPlain('mobei', arena), catalaunian: () => buildOpenPlain('catalaunian', arena), carrhae: () => buildOpenPlain('carrhae', arena), sarhu: () => buildOpenPlain('sarhu', arena), agincourt: buildAgincourt, cerignola: buildCerignola, lastgate: buildLastGateField, stage: buildStageSky, dunnottar: () => buildStormPlace({ buildRain }) };
   if (!view.places[place] && builders[place]) {
     // (A builder with steps of its own, a town's, is built a step at a time: places/pyongyang.js buildPyongyangSteps.)
     const builder = builders[place];
@@ -577,6 +578,8 @@ const PLACE_LIGHT = {
   pyongyangtown: PYONGYANG_LIGHT,
   // A highland valley at 2,700 m late in the afternoon: thin clear air, the haze warm toward evening, the hills 90 m out and more.
   cajamarca: { background: 0xd8d0bc, fog: [60, 190], far: 200, key: 0xffe2b8, keyIntensity: 0.12, rim: 0xffd6a0, sun: 0.95 },
+  // Kira's mansion before dawn in January 1703: a winter moon over new snow, cold and blue; the lanterns and the lit screens do the rest.
+  edoMansion: { background: 0x0c1324, fog: [26, 110], far: 130, key: 0xb4c4ff, keyIntensity: 0.95, rim: 0x7090d8, hemi: 0.42 },
   // Agincourt: a low grey October sky after rain, the light flat, the woods dark.
   agincourt: { background: 0x9aa0a2, fog: [25, 100], key: 0xe8ecf0, keyIntensity: 0.2, rim: 0xb8c4d0, sun: 0.5, hemi: 0.78 },
   // The Last Gate: a cold grey dawn after rain, the sun a pale disc low in the mist behind the horde, the light flat and blue, the shadows soft.
@@ -2007,6 +2010,54 @@ function buildCajamarca() {
   cajamarcaTown(place);
   // (The valley's floor, green in November, and the cordillera's bare ranges round it, 800 to 1,000 m over the town.)
   joinOpenAir(place, 'cajamarca', { land: { seed: 233, from: 60, to: 9000, foot: 900, height: 1000, length: 2600, ridged: true, fields: 0x66783a, wood: 0x6a7044, rock: 0x7a6a54 } });
+  return place;
+}
+
+/**
+ * Kira's mansion at Honjo, Edo, before dawn on 30 January 1703 (the Forty-seven Rōnin): built in src/props/edomansion.js;
+ * here the night sky with its winter moon, and the older look's falling snow (the open air brings its own).
+ */
+function buildEdoMansion() {
+  const place = new THREE.Group();
+  const night = paintedTexture(1024, 512, (g, w, h) => {
+    const gradient = g.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, '#03050c');
+    gradient.addColorStop(0.4, '#0e1730');
+    gradient.addColorStop(0.5, '#26304a');
+    gradient.addColorStop(1, '#0a0d14');
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, w, h);
+    for (let index = 0; index < 500; index += 1) {
+      g.fillStyle = `rgba(255,255,255,${0.2 + Math.random() * 0.6})`;
+      g.fillRect(Math.random() * w, Math.random() * h * 0.44, 1, 1);
+    }
+    // Thin cloud drifting under the moon (the snow falls from it).
+    for (let index = 0; index < 40; index += 1) {
+      g.fillStyle = `rgba(90,104,140,${0.05 + Math.random() * 0.08})`;
+      g.beginPath();
+      g.ellipse(Math.random() * w, h * (0.15 + Math.random() * 0.3), 60 + Math.random() * 140, 10 + Math.random() * 20, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    const moon = g.createRadialGradient(w * 0.62, h * 0.22, 0, w * 0.62, h * 0.22, 70);
+    moon.addColorStop(0, 'rgba(244,246,255,1)');
+    moon.addColorStop(0.16, 'rgba(236,240,252,1)');
+    moon.addColorStop(0.22, 'rgba(150,170,220,0.4)');
+    moon.addColorStop(1, 'rgba(50,70,120,0)');
+    g.fillStyle = moon;
+    g.fillRect(w * 0.62 - 70, h * 0.22 - 70, 140, 140);
+  });
+  night.wrapT = THREE.ClampToEdgeWrapping;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(52, 32, 16), new THREE.MeshBasicMaterial({ map: night, side: THREE.BackSide, fog: false, depthWrite: false }));
+  sky.userData.paintedSky = true;
+  sky.renderOrder = -1;
+  place.add(sky);
+  edoMansion(place);
+  const flakes = place.children.find((child) => child.userData.classicSnow);
+  const shown = joinOpenAir(place, 'edoMansion');
+  place.userData.tick = (time) => {
+    flakes.visible = !shown()?.env?.on;
+    if (flakes.visible) flakes.userData.tick(time);
+  };
   return place;
 }
 

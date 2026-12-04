@@ -1118,6 +1118,27 @@ export const PLACE_ENV = {
     litAt: [0, 30, 0],
     drift: [{ kind: 'motes', share: 0.5, colours: [0xf2e2c0] }],
   },
+  // Kira's mansion at Honjo before dawn on 30 January 1703 (render.js buildEdoMansion, props/edomansion.js): the
+  // rōnin came in the dark after a day of snow, the moon up (the twelfth month's fourteenth night, about full). Drawn
+  // as a film draws night by day: the moon stands as the sun, high to the left of the fight as it is first watched,
+  // cold and weak through thin cloud, the frame held two stops and more down and cooled, so the snow reads blue-grey,
+  // the shadows soft but there, and the warm lanterns and lit screens are the brightest things in it (by eye). A light
+  // snow still falling, a third of the snow weather's flakes; snow lying on everything.
+  edoMansion: {
+    ...ENV_PLACE_PLAIN,
+    own: true,
+    weather: 'snow',
+    weatherHere: { grade: { contrast: 1.25, saturation: 0.7, warmth: -0.1, ev: -2.3, bloom: 1.2 }, cover: 0.5, gloom: 0.3, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
+    sun: { azimuth: -2.2, elevation: 34 },
+    air: { visibility: 8000, hazeHeight: 400 },
+    clouds: { cover: 0.5 },
+    ground: { ...ENV_PLACE_PLAIN.ground, albedo: 0.7, cast: [0.96, 0.98, 1.04] },
+    shadowBox: { half: 34, depth: 80, size: 2048 },
+    far: 900,
+    meter: { sky: 0.8, frame: 0.15 },
+    litAt: [0, 30, 0],
+    drift: [],
+  },
   // A village green on the brow of a down late on a summer afternoon under heavy broken cloud, the sun low over the
   // left shoulder: the grass uncut beyond the fence, the land in shade with light crossing it and falling away to
   // wooded hills that fade ridge behind ridge into the haze (the first reference).

@@ -1415,8 +1415,6 @@ const RONIN47 = {
   // Woken in the dark by the noise (WORLD.surprise): each man comes to it in his own time, within this many seconds.
   surprised: 20,
 };
-// Night in the snow (the older look's dark: render.js applyWeather): the lanterns the rōnin carried, the snow's pale light.
-const RONIN47_WEATHER = { fog: [6, 45], colour: 0x141a26, sky: 0.25, pale: 0.45, sun: 0.08, dim: 0.45 };
 
 const RONIN47_LEVEL = {
   title: 'The Forty-seven Rōnin',
@@ -1425,8 +1423,8 @@ const RONIN47_LEVEL = {
     en: "Two years after their lord was made to cut himself open, his rōnin come over the walls of Kira Yoshinaka's mansion before dawn, in the snow: Ōishi Kuranosuke's men by the front gate, his son Chikara's by the back. They wear mail and iron hoods under their black coats. Kira's household wakes in the dark to the noise, in its nightclothes, and comes out with what it can find. Twenty-four rōnin against thirty of the household.\nNot one rōnin died that night. The shogunate praised their loyalty, and ordered them all to cut themselves open.",
     zh: '主公被迫切腹两年后，他的浪人们在雪夜黎明前翻进了吉良义央的宅邸：大石内藏助带人走正门，他的儿子主税带人走后门。他们黑色外衣下贴身穿着锁甲，头戴铁钵卷。吉良家的人在黑暗里被喊杀声惊醒，穿着睡衣，摸到什么就拿什么冲出来。浪人二十四人，对吉良家三十人。\n那一夜，没有一个浪人死去。幕府赞其忠义，随后命他们全数切腹。',
   },
-  scene: 'sengoku',
-  weather: RONIN47_WEATHER,
+  // (Kira's mansion: its own night, moon and falling snow, render.js buildEdoMansion and env/config.js PLACE_ENV.)
+  scene: 'edoMansion',
   climate: 'edo1703',
   arena: { ...RONIN47.arena, camps: false },
   // (The back gate's men stand beyond the house, where they came in.)
