@@ -1,5 +1,5 @@
 // The townspeople cut down in Pyongyang the night before (places/pyongyang-slaughter.js PY_SLAUGHTER: who lies where),
-// posed as the fallen are: each one a plain man, woman or child of the town (story/scenes/sets.js setCivilian, in the
+// posed as the fallen are: each one a plain man or woman of the town (story/scenes/sets.js setCivilian, in the
 // white and indigo of Joseon's common people), laid down on a world of their own as a story set lays its dead (story/
 // scenes/stage.js layDead: thrown down as a man falls, his own way, then left to his own weight a moment), then carried
 // to where he lies in the town and set on its floor. A limb cut off (`cut`, `limbs`) is the same body's limb laid
@@ -12,14 +12,15 @@ import { advance, createWorld, seededRandom, SEVER_PARTS } from './physics.js';
 import { P, PARTICLES } from './body.js';
 import { BONE } from './rig.js';
 import { layDead, STORY_SCENE } from './story/scenes/stage.js';
-import { setCivilian, STORY_SET, storyChildHeight } from './story/scenes/sets.js';
+import { setCivilian } from './story/scenes/sets.js';
 import { PY_SLAUGHTER, pySlaughterDead } from './places/pyongyang-slaughter.js';
 
 const DEAD_POINTS = PARTICLES.length;
 
 /**
  * Who they are: age, height (cm), hair; the town's grown people at the heights Joseon's own remains give (men about 161
- * cm, women about 149: approximate, from the published skeletal series), children by age (STORY_SET.childHeight).
+ * cm, women about 149: approximate, from the published skeletal series). No children: the game shows none (the user's call,
+ * 2026-12-04).
  * `clothes`: Joseon's common people went in undyed hemp and cotton (the "white-clad people"), some in faded indigo or
  * brown; a woman's skirt indigo or undyed. All of it smoke- and mud-soiled by the night. `settle`: s of the ragdoll
  * after he is laid down (the story's own, STORY_SCENE.sprawl.settle, past which he is left lying unsimulated), and a
@@ -29,8 +30,6 @@ export const PY_DEAD_WHO = {
   man: { sex: 'male', age: 36, heightCm: 161, hair: 'topknot' },
   woman: { sex: 'female', age: 32, heightCm: 149, hair: 'bun' },
   old: { sex: 'male', age: 64, heightCm: 159, hair: 'topknot' },
-  boy: { sex: 'male', age: 11, hair: 'topknot' },
-  girl: { sex: 'female', age: 10, hair: 'bun' },
 };
 export const PY_DEAD = {
   clothes: {
@@ -46,7 +45,7 @@ export const PY_DEAD = {
 export function slaughterInputs(who, index, seed = PY_SLAUGHTER.seed) {
   const random = seededRandom(seed * 1009 + index * 7919);
   const kind = PY_DEAD_WHO[who] ?? PY_DEAD_WHO.man;
-  const heightCm = (kind.heightCm ?? storyChildHeight(kind.age)) + Math.round((random() - 0.5) * 8);
+  const heightCm = kind.heightCm + Math.round((random() - 0.5) * 8);
   const choices = PY_DEAD.clothes[kind.sex];
   const clothes = choices[Math.floor(random() * choices.length)];
   return setCivilian(random, { sex: kind.sex, age: kind.age + Math.round((random() - 0.5) * 10), heightCm, clothes, hair: kind.hair });
