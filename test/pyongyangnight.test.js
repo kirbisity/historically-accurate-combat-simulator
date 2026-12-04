@@ -12,6 +12,7 @@ import { STAGES } from '../src/levelmode/stages.js';
 import { NIGHT_CAST, NIGHT_GAP, NIGHT_GOAL, NIGHT_ROUTE, PYONGYANG_NIGHT } from '../src/levelmode/stages/pyongyang-night.js';
 import { advance, placeOnFloor } from '../src/physics.js';
 import { createTerrain, floorAt, rayBlocked } from '../src/physics/terrain.js';
+import { setLangNow, tname } from '../src/i18n/words.js';
 
 const stage = PYONGYANG_NIGHT;
 const terrain = createTerrain(stage.sections.flatMap((section) => section.terrain ?? []));
@@ -122,4 +123,22 @@ test('a samurai who sees the civilian walking at him comes on and kills him', ()
     if (me.state === 'out') out = world.time;
   }
   assert.notEqual(out, null, 'the civilian is killed within 90 s');
+});
+
+test('the night\'s words in Chinese: the hiding places\' button is to hide (躲藏), not the kit\'s animal hide; their names and what is said there', () => {
+  const rests = stage.sections.filter((section) => section.rest).map((section) => section.rest);
+  setLangNow('zh');
+  try {
+    for (const rest of rests) {
+      assert.equal(tname(rest.label), '躲藏');
+      assert.match(tname(rest.name), /[\u4e00-\u9fff]/, rest.name);
+    }
+    assert.equal(tname('Hide'), '兽皮', 'the kit\'s hide is still a hide');
+    assert.match(tname(stage.restText), /[\u4e00-\u9fff]/);
+    for (const section of stage.sections.filter((each) => each.id !== 'town')) assert.match(tname(section.name), /[\u4e00-\u9fff]/, section.name);
+    assert.match(tname(NIGHT_GOAL.name), /[\u4e00-\u9fff]/);
+  } finally {
+    setLangNow('en');
+  }
+  assert.equal(tname(rests[0].label), 'Hide');
 });

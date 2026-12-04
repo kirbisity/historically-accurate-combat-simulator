@@ -24,6 +24,14 @@ export const NAMES_LEVEL = {
   'The Hall': '大厅',
   'The Vault': '地牢',
   'The Test Yard': '试炼场',
+  // Pyongyang, the last night (levelmode/stages/pyongyang-night.js): its stretches, its hiding places, the way out.
+  'The Last Night': '最后一夜',
+  'The burnt quarter': '焚毁的街区',
+  'The market street': '市街',
+  'The river wall': '江边城墙',
+  'the cellar of the burnt house': '烧毁人家的地窖',
+  'under the river pavilion': '江边亭子的地板下',
+  'the far bank': '对岸',
 
   // ---- The garrison, the prisoners and the castle's people.
   'Lord Vaelen': '韦伦勋爵',
@@ -161,6 +169,7 @@ export const NAMES_LEVEL = {
   'You take the key': '你拿到了钥匙',
   'You take the cell key': '你拿到了牢房钥匙',
   'You rest. The world stirs again.': '你歇了口气。四下里，一切又活了过来。',
+  'You hide, and get your breath back. Outside, the rounds go on.': '你躲了起来，喘过一口气。外面，巡夜的还在走动。',
   'The way out is shut.': '退路断了。',
   'The way out is open.': '退路开了。',
   'Your comrades hold the gate': '同伴们守住了大门',

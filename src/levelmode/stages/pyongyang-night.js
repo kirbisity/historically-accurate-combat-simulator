@@ -114,6 +114,9 @@ export const NIGHT_START = { at: [24.3, 0, 21], facing: PN_NORTH };
  */
 export const NIGHT_DECOY = { path: [[24.3, 18], [24.3, 10], [30, 6], [50, 4], [70, 3], [86, 2], [110, 2], [134, 2]], speed: 4, breath: 0.8, hold: 'decoy', silence: 5 };
 
+// A hiding place's button: to hide, in both languages (its English alone is the kit's 'Hide', an animal's skin, in the names table).
+const NIGHT_HIDE = { en: 'Hide', zh: '躲藏' };
+
 const PN_BURNT = {
   id: 'burnt',
   name: 'The burnt quarter',
@@ -150,7 +153,7 @@ const PN_MARKET = {
   vision: PN_SIGHT,
   // Hide 1: the cellar of the burnt house in the yard west of Hamgumun's mouth (x 35.3..50.9, z 43.3..63.7; its gate x 37.5..40.4 on the
   // lane under the wall), by its ruin (PY_NIGHT_FIRES [47, 48]: the coals over it keep the cold off).
-  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house', label: 'Hide' },
+  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house', label: NIGHT_HIDE },
   spawns: [
     // The market street's own round, its whole length (z 50 to 117), a little east of its middle (x 64: the dead lie down the middle,
     // places/pyongyang-slaughter.js): starts at the river end, so the first stretch of the street is quiet and he is heard coming up it.
@@ -171,7 +174,7 @@ const PN_RIVER = {
   bounds: [{ at: [17.5, 110], size: [55, 30] }, { at: [-45, 382], size: [210, 516] }],
   vision: PN_SIGHT,
   // Hide 2: under the river pavilion's floor, in its yard (x 35.3..50.9, z 101..121, its gate x 39.5..41.2 on the lane at z 99).
-  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion', label: 'Hide' },
+  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion', label: NIGHT_HIDE },
   spawns: [
     // The west wall's walk (its middle x 3.3, y 4.2: places/pyongyang.js), from over the lane at z 99 to its south end (z 123, where a wall
     // closes it off from the run that goes on to the river): he looks down on the west strip, the back alley's end and the gap.

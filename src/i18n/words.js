@@ -32,8 +32,12 @@ export function t(key, vars) {
   return fillVars(pick(entry), vars);
 }
 
-/** A proper name kept English in the data, in the language in force. */
+/**
+ * A proper name kept English in the data, in the language in force. A word the data gives in both languages (`{ en, zh }`, where its
+ * English alone would read as another name: the Last Night's 'Hide' is a verb, the kit's 'Hide' an animal's skin) is picked as it is.
+ */
 export function tname(english) {
+  if (english !== null && typeof english === 'object') return pick(english);
   if (langNow === 'en' || english === null || english === undefined) return english ?? '';
   return NAMES_ZH[english] ?? kitTail(english) ?? personalName(english) ?? english;
 }
