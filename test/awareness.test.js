@@ -13,10 +13,14 @@ import { hipsAt, walk } from './walker.js';
 
 const hero = () => structuredClone(PRESETS.knight);
 
-/** A one-section stage: a flat floor 200 m square, the player at `player` facing `facing`, these spawns and walls. */
-function field({ spawns = [], walls = [], player = [0, 0], facing = 0, stops = null, sections = null } = {}) {
+/**
+ * A one-section stage: a flat floor 200 m square, the player at `player` facing `facing`, these spawns and walls. Its watch without the
+ * chase (on in every stage, AWARE.chase) unless `chase`: here who notices whom and the states it puts them in, not a run at him
+ * (nightchase.test.js).
+ */
+function field({ spawns = [], walls = [], player = [0, 0], facing = 0, stops = null, sections = null, chase = false } = {}) {
   const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [200, 200] }], terrain: [slabOf([0, 0], [200, 200], 0, { id: 'floor' }), ...walls], portals: [], spawns, items: [], levers: [], gates: [], ladders: [] };
-  return { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [player[0], 0, player[1]], facing }, ...(stops ? { followStopsAt: stops } : {}), sections: sections ?? [section] };
+  return { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [player[0], 0, player[1]], facing }, ...(stops ? { followStopsAt: stops } : {}), aware: { chase }, sections: sections ?? [section] };
 }
 const guard = (id, x, z, facing, extra = {}) => ({ id, preset: 'knight', role: 'enemy', tier: 1, post: [x, 0, z], facing, ...extra });
 const world = (options, seed = 7) => createStageWorld(field(options), hero(), { seed });
@@ -441,7 +445,8 @@ test('gatherFollowers puts the followers beside the player', () => {
 // ---- Fear: the garrison runs for its rear ----------------------------------------------------------------------------------
 
 test('a broken man in a stage runs along walkable ground away from the foe, toward his section\'s rear, and never off the field', () => {
-  const stage = field({ spawns: [guard('g', 8, 0, Math.PI)] });
+  // (With the chase on: a broken man does not run at the foe.)
+  const stage = field({ spawns: [guard('g', 8, 0, Math.PI)], chase: true });
   stage.sections[0].rear = [40, 0];
   const w = createStageWorld(stage, hero(), { seed: 9 });
   const g = man(w, 'g');

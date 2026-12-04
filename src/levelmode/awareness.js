@@ -154,9 +154,14 @@ export const AWARE = {
   // Why: the fight AI closes at a guarded walk (under a metre a second), so a man seen in the open walks away from four of them; a man
   // who sees another run from him runs after him, and the faster legs win. (Not to `chargeTo`, the hunt's: from 6 m the fight's walk
   // never catches a man running.)
-  // Off unless a stage asks (the night's do): Dunnottar's guards close at the fight's walk, as its fights were tuned and played; whether
-  // every stage's guards chase is the owner's call.
-  chase: false,
+  // On for every stage (the user's call, 2026-12-04); a stage may still turn it off (`aware.chase: false`).
+  chase: true,
+  // Once caught up (within chaseInto) he fights; he runs again only when his man is `chaseMargin` of that farther off again (beyond
+  // reachOf x AI.chargeInto x (1 + chaseMargin)), not the moment he is a hand's breadth out of it: a man backing away at a walk outpaces
+  // the fight's guarded walk by a few tenths of a metre a second, so at one edge he would be in and out of his run every second or two
+  // (five times in 12 s against a spearman backing off). Half his reach again is a stride or two for a long weapon, closed by a run in
+  // well under a second: a fighter closes at a run on a man a few strides off, and walks the last of it in his guard.
+  chaseMargin: 0.5,
   fleeSeconds: 8,
   calmRadius: 15,
   calmSeconds: 12,
@@ -1084,8 +1089,9 @@ function lookAggro(world, aware, mind, fighter) {
   if (nearest) {
     mind.seenAt = world.time;
     mind.lastSeen = { x: hipX(nearest), z: hipZ(nearest), y: floorOf(nearest) };
-    // Seen farther off than his weapon reaches, on his own floor, and no blow of his under way: he runs at him (AWARE.chase).
-    if (nearestSeen && nearestApart > chaseInto(fighter) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && chases(aware, mind, fighter)) {
+    // Seen farther off than his weapon reaches (and the margin past it: AWARE.chaseMargin), on his own floor, and no blow of his under
+    // way: he runs at him (AWARE.chase).
+    if (nearestSeen && nearestApart > chaseInto(fighter) * (1 + config.chaseMargin) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && chases(aware, mind, fighter)) {
       setState(world, aware, mind, fighter, 'charge', 'chase');
       mind.chase = nearest.id;
       mind.tracking = true;
@@ -1100,9 +1106,12 @@ function lookAggro(world, aware, mind, fighter) {
 
 // ---- The chase ------------------------------------------------------------------------------------------------------
 
-/** Whether this guard gives chase now (AWARE.chase): the stage's switch; fit to run and not winded; no missile to shoot, no horse, no pen. */
+/**
+ * Whether this guard gives chase now (AWARE.chase): the stage's switch; fit to run and not winded; no missile to shoot, no horse, no pen;
+ * not broken or crawling (a man in fear runs from the fight, ai.js, not at it).
+ */
 function chases(aware, mind, fighter) {
-  if (!aware.config.chase || mind.hunt || mind.winded || fighter.mount || fighter.spawn?.pen || cannotRun(fighter)) return false;
+  if (!aware.config.chase || mind.hunt || mind.winded || fighter.mount || fighter.spawn?.pen || fighter.panicked || fighter.crawling || cannotRun(fighter)) return false;
   const weapon = fighter.weapon;
   return !(weapon?.held && weapon.spec.ranged && !weapon.spent);
 }

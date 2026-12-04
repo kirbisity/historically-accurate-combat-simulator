@@ -21,7 +21,9 @@ import { snapshotGear } from '../src/levelmode/checkpoints.js';
 const { bandage: START_BANDAGES, tonic: START_TONICS } = LEVEL_CONFIG.start;
 const CAP_BANDAGES = LEVEL_CONFIG.cap.bandage;
 
-const yard = (seed = 3) => createLevelWorld(TESTYARD, levelPreset('forger'), { seed });
+// (The yard's watch without the chase, on in every stage: here the player's systems, not guards running him down mid-way: nightchase.test.js.)
+const CALM_YARD = { ...TESTYARD, aware: { ...TESTYARD.aware, chase: false } };
+const yard = (seed = 3) => createLevelWorld(CALM_YARD, levelPreset('forger'), { seed });
 const fighterOf = (world, id) => world.fighters.find((fighter) => fighter.spawn?.id === id);
 const at = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 1], fighter.x[P.pelvis * 3 + 2]];
 
@@ -313,7 +315,7 @@ test('a ladder is kicked down from above, and only from above', () => {
 
 test('a dead man\'s weapon is taken with the existing pickup, and the style follows the weapon', () => {
   // A player with a sword and buckler (the stage's player before 2026-11-15), so the knight's longsword is a different weapon to take.
-  const world = createLevelWorld(TESTYARD, { ...levelPreset('forger'), style: 'armingBuckler' }, { seed: 3 });
+  const world = createLevelWorld(CALM_YARD, { ...levelPreset('forger'), style: 'armingBuckler' }, { seed: 3 });
   const me = world.fighters[0];
   assert.equal(me.style, 'armingBuckler');
   standAt(world, -14.4, 0, -3.1);
