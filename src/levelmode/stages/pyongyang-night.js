@@ -1,0 +1,229 @@
+// "The Last Night" (最后一夜): the story's interlude before chapter 3, as stage data (levelmode/stage.js describes the format). A starving,
+// unarmed Korean civilian, the father or the daughter (the other one drew the patrol off at the door), gets out of occupied Pyongyang on
+// the night before the Ming army comes up (about 5 February 1593), past the garrison's samurai walking their rounds in the dark.
+//
+// The ground is the story's own town (places/pyongyang.js, pyongyang-city.js): its solids are the stage's floors and walls, and the
+// place draws it (`place`, `townWeather`: the night's weather, PY_NIGHT), so that nothing of the town is drawn twice and nothing is
+// stood on that is not drawn. The place's own bounds are kept but for the one gap (NIGHT_GAP) where the town gives onto the river bank.
+//
+// The way out, in three stretches with a hiding place between each (a rest point: levelmode/checkpoints.js, where a death wakes him):
+//
+//   burnt   The burnt quarter   x 15..61, z 8..42: the family's yard (x 15..31, z 10..32, its gate on the broad street) by the burnt
+//                               block (its ruin still smoulders, PY_NIGHT_FIRES [42.5, 16]); round the block to Hamgumun (含毬門), the
+//                               south wall's gate on the market street (x 61), the only way from the inner city to the river.
+//   market  The market street   x 51..71, z 42..99: through the gate, the cellar of a burnt house (hide 1), then south down the market
+//                               street, 20 m across and open, where three rounds cross: the street's own and the two lanes' (z 66, 99).
+//   river   The river wall      x 5..45, z 99..124 and the bank: hide 2 under the river pavilion's floor, then the lane by the yards to the
+//                               town's back alley and the gap at its south-west corner where the west wall comes down to the river; under
+//                               the wall's walk, with sentries on it, down the bank to the ice; across the frozen Daedong to the far bank.
+//
+// Axes as the place's: +x east, +z south; heights are the town's (its streets at y 0, the wall walk 4.2 to 5.5, the ice -2.2).
+// Every guard is a samurai of the garrison walking a round (spawn.patrol, levelmode/awareness.js), seeded: the same night every time
+// (`seed`), so that a round learnt is a round known.
+//
+// Difficulty, and why. The aim is horror, not a puzzle of the eye: a good run some 15 minutes, a stretch a few minutes of quiet between
+// scares, the patrols judged by their steps more than by sight (the smoke hides a man at 12 to 15 m: PY_NIGHT). So the rounds are long
+// and slow (a walk at the awareness's patrol pace, 0.7 of a walk, with its 2 to 4 s pauses at each end): a samurai on the market street
+// takes over a minute end to end, and the player hears him come and go. Each stretch has one place that cannot be gone round, only
+// timed (the gate passage, the street's middle, the gap under the wall), and one round that turns a corner into the player's way (the
+// burnt block's round at its corners; the lane rounds where they come out on the market street). The bank is the most open ground and the
+// last: two sentries above it, one at the ice's edge. The ice itself has no guard: its danger is the cold and the open (the far bank is
+// 330 m off, not the 150 m the plan supposed: the place's river is that wide), and a sentry who has seen him from the bank behind.
+
+import { PRESETS } from '../../body.js';
+import { WORLD } from '../../physics/config.js';
+import { wallLine } from '../../physics/terrain.js';
+import { PYONGYANG_WEATHER, pyongyangSolids } from '../../places/pyongyang.js';
+import { LEVEL_PRESETS } from '../presets.js';
+
+/**
+ * Who plays and who walks the rounds, by preset key: the first of each list the game has (body.js PRESETS or levelmode/presets.js).
+ * The night's own (branch night-cast: the demon-lacquered samurai with the nodachi, the starved father and daughter) first; until they
+ * are in, the nodachi samurai of the roster and the Dunnottar vault's starved prisoners stand in for them.
+ */
+const NIGHT_CAST_WANTED = {
+  father: ['pyFather', 'vaultPrisoner'],
+  daughter: ['pyDaughter', 'vaultPrisonerWoman'],
+  samurai: ['demonOdachi', 'odachi'],
+};
+const knownPreset = (key) => Boolean(PRESETS[key] || LEVEL_PRESETS[key]);
+export const NIGHT_CAST = Object.fromEntries(Object.entries(NIGHT_CAST_WANTED).map(([who, keys]) => [who, keys.find(knownPreset) ?? keys.at(-1)]));
+
+/** The other one of the two (the one who drew the patrol off). */
+export const nightOther = (who) => (who === 'father' ? 'daughter' : 'father');
+
+/** The night's air: the night's own climate (physics/config.js, branch night-mechanics), else the storming's day at Pyongyang (-4 C). */
+const NIGHT_CLIMATE = WORLD.heat.climates.pyongyangNight ? 'pyongyangNight' : 'pyongyang';
+
+/**
+ * The gap where the town gives onto the river bank (m): between `x` [west, east] in the two bound lines the place keeps across the town's
+ * south end (pyongyang.js pyongyangSolids: the town's last row at z 124.5, the river field's north edge at z 130). West: the foot of the
+ * west wall's inner bank (x 9, where its slope has come down to 1.6 m); east: the first yard's corner (x 15.1). The ground through it is
+ * the bank's slope; the river field beyond is the place's own, walled by the west wall's run down to the ice.
+ */
+export const NIGHT_GAP = { x: [9, 15], lines: [124.5, 130] };
+
+/** The place's solids with its two south bound lines opened at NIGHT_GAP. (A bound is a wall 0.6 thick from y -20 to 60: pyongyang.js.) */
+function nightSolids() {
+  const solids = pyongyangSolids();
+  const out = [];
+  for (const solid of solids) {
+    const bound = solid.kind === 'wall' && solid.bottom === -20 && Math.abs(solid.yaw ?? 0) < 1e-6 && NIGHT_GAP.lines.some((z) => Math.abs(solid.at[1] - z) < 0.01);
+    if (!bound) {
+      out.push(solid);
+      continue;
+    }
+    const [x0, x1] = [solid.at[0] - solid.size[0] / 2, solid.at[0] + solid.size[0] / 2];
+    const z = solid.at[1];
+    if (x0 < NIGHT_GAP.x[0]) out.push(wallLine([x0, z], [NIGHT_GAP.x[0], z], solid.size[1], solid.bottom, solid.top));
+    if (x1 > NIGHT_GAP.x[1]) out.push(wallLine([NIGHT_GAP.x[1], z], [x1, z], solid.size[1], solid.bottom, solid.top));
+  }
+  return out;
+}
+
+// A samurai of the night's rounds: the cast's samurai, unaware until he sees or hears the player (levelmode/awareness.js). Tier 2: a
+// garrison's ordinary man under arms. Named plainly (the roster's own name would be over his head when near).
+const samurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, inputs: { name: 'Samurai' }, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
+
+// Facings (yaw: 0 faces +x, east; a positive yaw turns toward -z, north).
+const EAST = 0;
+const NORTH = Math.PI / 2;
+const WEST = Math.PI;
+const SOUTH = -Math.PI / 2;
+
+// ---- Stretch 1: the burnt quarter ------------------------------------------------------------------------------------
+
+/**
+ * Where the night begins: in the family's yard (x 15.3..30.7, z 10.3..31.7), between their house (its back to the yard's south wall) and
+ * the gate in the north wall (x 23.5..25.2) onto the broad street, facing the gate. The other one is gone out through it.
+ */
+export const NIGHT_START = { at: [24.3, 0, 21], facing: NORTH };
+
+/**
+ * The other one's flight, heard and not seen (levelmode/lastnight.js plays it over a dark screen): from beside him out through the gate and
+ * east along the broad street, the way the patrol at the door is drawn: `path` [x, z] the points he is heard at, `every` s apart (a scream
+ * is about 1.1 s, audio/sfx/voice.js, and a man is silent 4 s after one, audio/cries.js CRIES.cooldown.scream: a scream at each). Heard
+ * at 3, 9, 13 and 16 m and then lost (the cries are heard within 16 m, CRIES.near; the night's own scream may carry further).
+ */
+export const NIGHT_DECOY = { path: [[24.3, 18], [24.3, 12], [29, 9], [36, 7.5], [44, 6], [56, 5]], every: 4.2, hold: 'decoy', silence: 4 };
+
+const BURNT = {
+  id: 'burnt',
+  name: 'The burnt quarter',
+  // The inner city south of the broad street to the south wall, and Hamgumun's passage (to z 42, its south mouth).
+  bounds: { at: [52, 14], size: [96, 58] },
+  // The night is dark: a man sees as far as the darkest light lets him (awareness.js AWARE.darkest); the night's own sight by the
+  // player's stance (`aware.sightByStance` below) is the closer measure where the awareness reads it.
+  light: 0,
+  spawns: [
+    // The broad street's round: its south half (z 2, the yards' gates are at z 10.3), from the family's block west of the lane (x 20) to
+    // the barricade's gateway (x 84, pyongyang.js PY_BARRICADE): 64 m, a minute and more each way. The family's gate opens onto it.
+    samurai('broad', [84, 0, 2], WEST, [[84, 2], [20, 2]]),
+    // The burnt block's round (the block x 35.3..50.9, z 10.3..31.7, its ruin smouldering): from Hamgumun's north mouth up the market
+    // street, west along the broad street's edge, down the lane (x 33) and east along the lane under the south wall, and back. Every way
+    // to the gate goes round this block, so he is met at a corner, never seen coming from far; he turns them close to the family's gate
+    // (x 33, 9 m from it) and to the gate's own mouth.
+    samurai('block', [61, 0, 30], NORTH, [[61, 30], [61, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
+    // The other one, held out of the world but for the dark at the start (levelmode/lastnight.js: NIGHT_DECOY).
+    { id: 'decoyFather', preset: NIGHT_CAST.father, role: 'civilian', post: [24.3, 0, 18], facing: NORTH, hold: NIGHT_DECOY.hold },
+    { id: 'decoyDaughter', preset: NIGHT_CAST.daughter, role: 'civilian', post: [24.3, 0, 18], facing: NORTH, hold: NIGHT_DECOY.hold },
+  ],
+};
+
+// ---- Stretch 2: the market street --------------------------------------------------------------------------------------
+
+const MARKET = {
+  id: 'market',
+  name: 'The market street',
+  // The middle city from the south wall to the river end of the market street, and the streets either side of it.
+  bounds: { at: [52, 77], size: [96, 94] },
+  light: 0,
+  // Hide 1: the cellar of the burnt house in the yard west of Hamgumun's mouth (x 35.3..50.9, z 43.3..63.7; its gate x 37.5..40.4 on the
+  // lane under the wall), by its ruin (PY_NIGHT_FIRES [47, 48]: the coals over it keep the cold off).
+  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house' },
+  spawns: [
+    // The market street's own round, its whole length (z 50 to 117), down its middle: starts at the river end, so the first stretch of
+    // the street is quiet and he is heard coming up it.
+    samurai('street', [61, 0, 117], NORTH, [[61, 117], [61, 50]]),
+    // The lane at z 66 (z 63.9..68), from the lane at x 33 to the one at x 89: he crosses the street at its first junction.
+    samurai('lane66', [33, 0, 66], EAST, [[33, 66], [89, 66]]),
+    // The lane at z 99 (z 97..101), the same, from the east: he crosses at the second junction, and passes hide 2's gate (x 40.3).
+    samurai('lane99', [89, 0, 99], WEST, [[89, 99], [33, 99]]),
+  ],
+};
+
+// ---- Stretch 3: the river wall ------------------------------------------------------------------------------------------
+
+const RIVER = {
+  id: 'river',
+  name: 'The river wall',
+  // The town's south-west corner (the lanes and the back alley, the west wall's walk above them), and the bank, the ice and the far bank.
+  bounds: [{ at: [17.5, 110], size: [55, 30] }, { at: [-45, 382], size: [210, 516] }],
+  light: 0,
+  // Hide 2: under the river pavilion's floor, in its yard (x 35.3..50.9, z 101..121, its gate x 39.5..41.2 on the lane at z 99).
+  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion' },
+  spawns: [
+    // The west wall's walk (its middle x 3.3, y 4.2: places/pyongyang.js), from over the lane at z 99 to its south end (z 123, where a wall
+    // closes it off from the run that goes on to the river): he looks down on the west strip, the back alley's end and the gap.
+    samurai('wallwalk', [3.3, 4.2, 99], SOUTH, [[3.3, 99], [3.3, 123]]),
+    // The run's walk down to the river (its middle x 3.4 from z 132, past the river field's edge, to the bend at z 151, then east to x 10.4 at z 181, 4.4 to 5.5 up): over
+    // the bank. A man close under the wall is hidden from him by its own body (the sight line comes over the walk's edge).
+    samurai('riverrun', [10.4, 3.4, 181], NORTH, [[10.4, 181], [9.4, 177], [7.6, 171], [6.1, 165], [4.4, 159], [3.4, 151], [3.4, 132]]),
+    // The ice's edge (z 190, the bank 1.6 m under the town), east and west along it from the wall's end (x 14) to the yards' end (x 54).
+    samurai('iceedge', [54, -1.6, 190], WEST, [[54, 190], [14, 190]]),
+  ],
+};
+
+// ---- The town ---------------------------------------------------------------------------------------------------------
+
+// Every solid of the place, always under him (its floors and walls are one, whatever stretch he is in: levelmode/stage.js unions the
+// active sections' solids, and this section's bounds hold all of it). Last, so that a stretch is the place a death is put down to.
+const TOWN = {
+  id: 'town',
+  name: 'Pyongyang',
+  bounds: { at: [0, 255], size: [300, 770] },
+  light: 0,
+  terrain: nightSolids(),
+  spawns: [],
+};
+
+/** Where the night ends: the far bank (the ice gives out at z 525 and the ground rises out of it to the reeds: places/pyongyang.js river). */
+export const NIGHT_GOAL = { area: { at: [-45, 582], size: [210, 114] }, name: 'the far bank' };
+
+/** The way, for a walk by script (tests, shots): legs of [x, z] through each stretch, with the hiding places on it. */
+export const NIGHT_ROUTE = [
+  { name: 'out of the yard', to: 'burnt', points: [[24.3, 21], [24.3, 12], [24.3, 9.5]] },
+  { name: 'round the burnt block', to: 'burnt', points: [[33, 9.5], [33, 20], [33, 33.5], [45, 33.5], [57, 33.5]] },
+  { name: 'through Hamgumun', to: 'market', points: [[61, 33.5], [61, 38], [61, 42]] },
+  { name: 'to the cellar of the burnt house', to: 'market', points: [[50, 42], [39, 42], [39, 45], [43, 45.5], [44.5, 50]], rest: 'hide1' },
+  { name: 'down the market street', to: 'market', points: [[43, 45.5], [39, 45], [39, 42], [53, 42], [53, 60], [53, 80], [53, 99]] },
+  { name: 'to the river pavilion', to: 'river', points: [[40.3, 99], [40.3, 102.5], [44, 104.5]], rest: 'hide2' },
+  { name: 'the lane and the back alley', to: 'river', points: [[40.3, 102.5], [40.3, 99], [33, 99], [31.6, 103], [31.6, 122.6], [20, 122.6], [12, 122.6]] },
+  { name: 'the gap and the bank', to: 'river', points: [[12, 127], [13, 140], [15, 160], [18, 180], [20, 195]] },
+  { name: 'the ice', to: 'river', points: [[20, 260], [20, 360], [20, 460], [20, 530]] },
+];
+
+export const PYONGYANG_NIGHT = {
+  id: 'pyongyangNight',
+  title: 'The Last Night',
+  // The same night every time (the rounds' pauses are drawn from it): a round learnt is a round known.
+  seed: 1593,
+  // The render.js place it is laid on, in the night's weather (the open air's 'siegenight'), and drawn by the place alone (no boxes of
+  // its own: levelmode/terrainview.js).
+  place: 'pyongyang',
+  townWeather: { name: 'night', ...PYONGYANG_WEATHER.night },
+  drawnBy: 'place',
+  climate: NIGHT_CLIMATE,
+  // The town's streets are no castle of theirs: the garrison has held it six months, but it is a hostile town, not home ground; they
+  // may break (ai.js knowsNoFear is not given).
+  start: { section: 'burnt', at: NIGHT_START.at, facing: NIGHT_START.facing, items: { bandage: 0, tonic: 0 } },
+  // The watch by the player's stance (levelmode/awareness.js, branch night-mechanics): a samurai facing him makes him out at 14 m
+  // running, 10 walking, 5 standing still, 2 crawling (the owner's numbers, the running one the lead's); a sprint is seen as any run is.
+  aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false },
+  // Chased and running, he screams (the night-mechanics' flight scream): his voice the player's sex's.
+  fleeScream: true,
+  goal: NIGHT_GOAL,
+  decoy: NIGHT_DECOY,
+  sections: [BURNT, MARKET, RIVER, TOWN],
+};
+

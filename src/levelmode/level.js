@@ -32,6 +32,8 @@
 //   spawn.ambush, spawn.pen  regions: the ground he lies in wait for (awareness.js), and the box he never leaves (stage.js, physics.js keepToPen)
 //   spawn.lurk               buried where he lies until the player is near (awareness.js): his bar and the boss's music from the moment he rises
 //   section.seals            a boss room's gates shut while its fight is on (stage.js); said as they shut and open (SEAL.text, openText)
+//   stage.goal               { area: region, name }: where the stage ends for a man who gets there alive (a way out, not a boss): the screen is
+//                            told once ({ type: 'goal' }) and the run is held there (level.goalReached: the time he reached it)
 //   (and the items / rest / levers / gates / ladders fields of interact.js)
 
 import { hurtShare } from '../ai.js';
@@ -41,7 +43,7 @@ import { LEVEL_CONFIG } from './config.js';
 import { levelOf, updateAction, updateTonics } from './items.js';
 import { noteDeath, playerStands, respawnPlayer, setCheckpoint, spawnDefinitions } from './checkpoints.js';
 import { levelAware, levelRoused } from './adapter.js';
-import { createStageWorld, SEAL, sealedFight } from './stage.js';
+import { createStageWorld, regionContains, SEAL, sealedFight } from './stage.js';
 import { endingBusy, endingFinal, endingRelease, endingRespawn, finishEpilogue, watchEnding } from './ending.js';
 import { watchTeam } from './team.js';
 import { beginAttempt } from './attempts.js';
@@ -139,6 +141,19 @@ export function levelThink(world, dt) {
   watchMinibosses(world);
   watchSeals(world);
   watchEnding(world);
+  watchGoal(world);
+}
+
+/** A stage with a way out (`stage.goal`): the man on his feet in its area has got out. Said once. */
+function watchGoal(world) {
+  const goal = world.stage.def.goal;
+  const level = levelOf(world);
+  if (!goal || level.goalReached !== undefined) return;
+  const me = world.fighters[0];
+  if (me.state === 'out' || !regionContains(goal.area, me.x[P.pelvis * 3], me.x[P.pelvis * 3 + 2], me.x[P.pelvis * 3 + 1])) return;
+  level.goalReached = world.time;
+  world.events.push({ time: world.time, kind: 'goal', fighter: 0, effects: [`reaches ${goal.name ?? 'the way out'}`] });
+  level.ui.push({ type: 'goal' });
 }
 
 // ---- Wading ---------------------------------------------------------------------------------------------------

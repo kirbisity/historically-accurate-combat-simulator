@@ -267,7 +267,8 @@ export function createStageWorld(stage, playerInputs, { seed = 1, awareness = tr
   }
   // An open arena: the box is a far limit, the terrain the floor.
   const arena = { halfX: FAR, halfZ: FAR, open: true, terrain: null };
-  const world = createWorld(entries, { seed, arena, rules: { noStandards: true } });
+  // (The air of the stage's place, `stage.climate`: physics/config.js WORLD.heat.climates; temperate where none is named.)
+  const world = createWorld(entries, { seed, arena, rules: { noStandards: true }, climate: stage.climate ?? null });
   world.fighters.forEach((fighter, index) => {
     const { at, facing, spawn } = posts[index];
     fighter.spawn = spawn ?? undefined;
@@ -436,7 +437,11 @@ function apply(world, ids) {
   const run = world.stage;
   const before = new Set(run.active);
   run.active = ids;
-  world.arena.terrain = stageTerrain(run.def, ids, run.mechanisms);
+  // (The terrain made again only when the solids change: a section with none of its own, a stretch of a stage laid on a place whose
+  // floors are one section's, comes and goes without it. A town's is some 900 solids and 10 to 60 ms to make.)
+  const solidKey = ids.filter((id) => { const section = sectionById(run.def, id); return section.terrain?.length || section.gates?.length || section.ladders?.length; }).join();
+  if (solidKey !== run.solidKey || !world.arena.terrain) world.arena.terrain = stageTerrain(run.def, ids, run.mechanisms);
+  run.solidKey = solidKey;
   let awake = 0;
   for (const fighter of world.fighters) {
     if (fighter.spawn && (fighter.spawn.held || !ids.includes(fighter.spawn.section))) {

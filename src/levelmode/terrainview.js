@@ -93,8 +93,14 @@ export function createStageView(stage, options = {}) {
 
 /** createStageView in steps (a generator: behind the loading screen, main.js loadInto), the same view. */
 export function* createStageViewSteps(stage, options = {}) {
-  // A stage with a landform of its own is drawn as a castle (kit.js); the others in plain boxes.
+  // A stage with a landform of its own is drawn as a castle (kit.js); one laid on a place that draws its own ground (`drawnBy: 'place'`:
+  // the story's Pyongyang, render.js) has nothing of its own to draw; the others in plain boxes.
   if (stage.landform) return yield* createCastleViewSteps(stage, options);
+  if (stage.drawnBy === 'place') {
+    const group = new THREE.Group();
+    group.name = `stage:${stage.id}`;
+    return { stage, group, sections: {}, mechanisms: [] };
+  }
   const floorY = Number.isFinite(stage.sea) ? stage.sea : -4;
   const group = new THREE.Group();
   group.name = `stage:${stage.id}`;
