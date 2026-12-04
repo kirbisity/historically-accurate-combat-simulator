@@ -4053,6 +4053,8 @@ function setGame(game, next = null) {
   }
   if (game !== 'lastgate') lastGateView.hide();
   if (state.game === 'story' && game !== 'story') story.leave();
+  // (Out of level mode, however he left it: a story interlude on its stage is over, and the story goes on: story/interlude.js stop.)
+  if (state.game === 'level' && game !== 'level') interlude.stop();
   state.game = game;
   state.next = next;
   state.bench = null;
@@ -5091,6 +5093,8 @@ function* enterStageSteps(key, { opening = false, sandbox = null, ghost: asGhost
   if (asGhost && !sandbox) sandbox = 'ghost';
   const stage = STAGES[key];
   if (!stage) throw new Error(`no stage called ${key}`);
+  // (Into another stage: a story interlude on the one left is over; its own stage, or a retry of it, leaves it be.)
+  interlude.stop(key);
   leaveStage();
   const run = (stageRun += 1);
   setGame('level', { text: t('fight.retry'), textKey: 'fight.retry', retry: true, run: () => enterStage(key, { sandbox, player }) });

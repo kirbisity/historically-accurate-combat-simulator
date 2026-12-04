@@ -5,7 +5,8 @@
 //   choice    who is played (showChoice: the father or the daughter, each with what it costs)
 //   entered   the stage built with the one chosen as the player (main.js, behind the loading screen: `hooks.enter`)
 //   dark      the screen black (showDark), the other one's flight heard: carried along the stage's `decoy.path` at its `speed`, screaming
-//             (a scream in flight, a breath between), away through the streets and fainter, then silence; the dark lifts on the player
+//             (a scream in flight, a breath between), away through the streets and fainter, then silence (levelmode/level.js startFlight:
+//             run in the world's own step, so the same night plays the same at any frame rate); the dark lifts on the player
 //   playing   the stage as level mode plays it: its rests are the hiding places, a death is the interlude's own card ("No one left
 //             Pyongyang.") and the last hiding place again (levelmode/checkpoints.js)
 //   ending    the far bank reached (the stage's goal: levelmode/level.js watchGoal): the lines, by who was played, then what became of the
@@ -14,17 +15,17 @@
 // Nothing here decides anything in the world: the decoy is a held man of the stage (spawn.hold) let out into the dark, carried along his
 // way (unseen: placed, not walked) and put back, and his screams are a scream in flight (levelmode/awareness.js startScream: held at his
 // head by the sound engine, heard across the town, fainter and more of it the open air's echo as he goes), each a noise the rounds near
-// it go to look for, as any man's scream is (awareness.js screamNoises: so the patrol is drawn off). main.js gives it its hooks:
-// enter(key, inputs, onBuilt, loadInfo), world().
+// it go to look for, as any man's scream is (awareness.js screamNoises: so the patrol is drawn off); all of it the level's step
+// (level.js startFlight), this only starts it and lifts the dark when it is over. Who is played, and who runs out, are the interlude's
+// data (`cast`: each one's preset and the held man of the stage who runs when they are played). main.js gives it its hooks:
+// enter(key, inputs, onBuilt, loadInfo), world(); and calls stop() when the game leaves the stage (the menu, the Story screen, another
+// stage), which tells the story it was left (`onLeft`: it goes on to its chapter, never locked behind it).
 
 import { normaliseInputs, P, PRESETS } from '../body.js';
-import { placeOnFloor } from '../physics.js';
-import { floorAt } from '../physics/terrain.js';
 import { LEVEL_PRESETS, levelPreset } from '../levelmode/presets.js';
-import { startScream } from '../levelmode/awareness.js';
-import { heldMen, releaseHeld } from '../levelmode/stage.js';
+import { startFlight } from '../levelmode/level.js';
+import { heldMen } from '../levelmode/stage.js';
 import { STAGES } from '../levelmode/stages.js';
-import { NIGHT_CAST, nightOther } from '../levelmode/stages/pyongyang-night.js';
 import { showChoice, showDark, showEnding, showOpening } from '../levelmode/story.js';
 import { storyPick } from './language.js';
 
@@ -33,34 +34,34 @@ function interludeInputs(key) {
   return LEVEL_PRESETS[key] ? levelPreset(key) : normaliseInputs(structuredClone(PRESETS[key]));
 }
 
-/** The decoy's spawn id by who he or she is (levelmode/stages/pyongyang-night.js: decoyFather, decoyDaughter). */
-const INTERLUDE_DECOY_ID = { father: 'decoyFather', daughter: 'decoyDaughter' };
+/**
+ * The held man of an interlude's stage who runs out into the dark when `who` is played (its `cast[who].decoy`: a spawn id of the stage's
+ * `decoy.hold`), or null.
+ */
+export function interludeDecoy(world, def, who) {
+  const stage = STAGES[def.stage];
+  const id = def.cast?.[who]?.decoy;
+  return (stage?.decoy && id && heldMen(world, stage.decoy.hold).find((man) => man.spawn.id === id)) || null;
+}
 
-/** The point `along` m down a path of [x, z] points, and the way it goes there (yaw); past its end, its end. */
-function interludeAlong(path, along) {
-  let left = along;
-  for (let k = 1; k < path.length; k += 1) {
-    const [ax, az] = path[k - 1];
-    const [bx, bz] = path[k];
-    const length = Math.hypot(bx - ax, bz - az);
-    const yaw = Math.atan2(-(bz - az), bx - ax);
-    if (left <= length || k === path.length - 1) {
-      const share = length > 0 ? Math.min(1, left / length) : 1;
-      return { at: [ax + (bx - ax) * share, az + (bz - az) * share], yaw, done: left >= length && k === path.length - 1 };
-    }
-    left -= length;
-  }
-  return { at: path[0], yaw: 0, done: true };
+/** The decoy's flight begun (level.js startFlight), a breath of its own after the dark comes down: null if the interlude has none. */
+export function interludeFlight(world, def, who) {
+  const stage = STAGES[def.stage];
+  const fighter = interludeDecoy(world, def, who);
+  return fighter ? startFlight(world, fighter, stage.decoy, world.time + stage.decoy.breath * 2) : null;
 }
 
 export function createInterlude(hooks) {
-  // The one in hand: { def, who, alone, onDone, phase, dark, decoy: { fighter, index, nextAt, endAt } }.
+  // The one in hand: { def, who, alone, onDone, onLeft, phase, dark, world, flight, liftAt }.
   let run = null;
   const say = (text) => storyPick(text);
 
-  /** Begin `def` (an INTERLUDES entry): its cards, the choice, the stage. `alone`: played from the Story screen (onDone goes back there). */
-  function begin(def, { alone = false, onDone = null } = {}) {
-    run = { def, who: null, alone, onDone, phase: 'opening', dark: null, decoy: null };
+  /**
+   * Begin `def` (an INTERLUDES entry): its cards, the choice, the stage. `alone`: played from the Story screen (onDone goes back there).
+   * `onLeft`: the game left its stage before its end (stop).
+   */
+  function begin(def, { alone = false, onDone = null, onLeft = null } = {}) {
+    run = { def, who: null, alone, onDone, onLeft, phase: 'opening', dark: null, world: null, flight: null, liftAt: null };
     const mine = run;
     showOpening(() => {
       if (run !== mine) return;
@@ -85,56 +86,32 @@ export function createInterlude(hooks) {
     const mine = run;
     run.who = who;
     run.phase = 'entered';
-    hooks.enter(run.def.stage, interludeInputs(NIGHT_CAST[who]), () => {
+    hooks.enter(run.def.stage, interludeInputs(run.def.cast[who].preset), () => {
       if (run !== mine) return;
       startDark(hooks.world());
     }, { kicker: say(run.def.kicker), title: say(run.def.title) });
   }
 
-  /** The screen black, the line said, and the other one let out into the streets to be heard going. */
+  /** The screen black, the line said, and the other one let out into the streets to be heard going (in the world's step: startFlight). */
   function startDark(world) {
     const stage = STAGES[run.def.stage];
     run.phase = 'dark';
+    run.world = world;
     run.dark = showDark({ lines: (run.def.decoy[run.who] ?? []).map(say) }, () => {
       if (run) run.phase = 'playing';
     });
-    const id = INTERLUDE_DECOY_ID[nightOther(run.who)];
-    const fighter = heldMen(world, stage.decoy.hold).find((man) => man.spawn.id === id) ?? null;
-    // (He goes after the line has been read: a breath of the decoy's own.)
-    run.decoy = { world, fighter, along: 0, last: null, startAt: world.time + stage.decoy.breath * 2, nextAt: -Infinity, endAt: Infinity, spec: stage.decoy };
+    run.flight = interludeFlight(world, run.def, run.who);
+    // (No one to run: the dark held its silence's length, then lifted.)
+    if (!run.flight) run.liftAt = world.time + (stage.decoy?.silence ?? 0);
   }
 
-  /** Each frame (main.js drainLevel): the decoy's flight while the dark is up. */
+  /** Each frame (main.js drainLevel): the dark lifted once the decoy's flight is over (the flight itself is the world's step). */
   function frame(world) {
-    const decoy = run?.decoy;
-    if (!decoy || run.phase !== 'dark' || decoy.world !== world || world.time < decoy.startAt) return;
-    const { spec, fighter } = decoy;
-    const dt = decoy.last === null ? 0 : Math.max(0, world.time - decoy.last);
-    decoy.last = world.time;
-    if (decoy.endAt === Infinity && fighter) {
-      decoy.along += spec.speed * dt;
-      const { at, yaw, done } = interludeAlong(spec.path, decoy.along);
-      const y = floorAt(world.arena.terrain, at[0], at[1], 3);
-      if (fighter.spawn.held) releaseHeld(world, fighter, { at: [at[0], y, at[1]], yaw, section: fighter.spawn.section });
-      else placeOnFloor(fighter, at[0], at[1], y, yaw);
-      // A scream in flight, a breath between: his take played whole, then the next.
-      if (fighter.screaming && world.time >= fighter.screaming.until) {
-        fighter.screaming = null;
-        decoy.nextAt = world.time + spec.breath;
-      }
-      if (!fighter.screaming && !done && world.time >= decoy.nextAt) startScream(world, fighter);
-      if (done && !fighter.screaming) decoy.endAt = world.time + spec.silence;
-    } else if (decoy.endAt === Infinity) decoy.endAt = world.time + spec.silence;
-    if (world.time >= decoy.endAt) {
-      // Gone: held out of the world again (never seen), and the dark lifts.
-      if (fighter && !fighter.spawn.held) {
-        fighter.screaming = null;
-        fighter.spawn.held = spec.hold;
-        fighter.dormant = true;
-      }
-      decoy.endAt = -Infinity;
-      run.dark?.lift();
-    }
+    if (!run || run.phase !== 'dark' || run.world !== world || run.liftAt === -Infinity) return;
+    const over = run.flight ? run.flight.done !== null : world.time >= run.liftAt;
+    if (!over) return;
+    run.liftAt = -Infinity;
+    run.dark?.lift();
   }
 
   /** Whether `world` is the interlude's stage in play. */
@@ -158,13 +135,28 @@ export function createInterlude(hooks) {
     return true;
   }
 
-  /** Leave it (the game went elsewhere): nothing more is shown for it. */
-  const stop = () => { run?.dark?.close(); run = null; };
+  /**
+   * The game leaves the stage (main.js: out of level mode, or into another stage; `next` the stage entered, if one): once on its stage,
+   * nothing more is shown for it and the story is told it was left (`onLeft`: it goes on). Its own way onto its stage, or a retry of it,
+   * leaves it be. True if it stopped.
+   */
+  function stop(next = null) {
+    if (!run || !run.world || next === run.def.stage) return false;
+    const left = run;
+    run.dark?.close();
+    run = null;
+    left.onLeft?.();
+    return true;
+  }
 
   return {
     begin, frame, deathText, goal, stop,
     /** What the interlude is doing (test hooks). */
-    state: () => (run ? { id: run.def.id, phase: run.phase, who: run.who, alone: run.alone, decoy: run.decoy ? { along: Math.round(run.decoy.along), screaming: Boolean(run.decoy.fighter?.screaming), at: run.decoy.fighter ? [run.decoy.fighter.x[P.pelvis * 3], run.decoy.fighter.x[P.pelvis * 3 + 2]] : null } : null } : null),
+    state: () => {
+      if (!run) return null;
+      const decoy = run.flight && run.world ? run.world.fighters[run.flight.id] : null;
+      return { id: run.def.id, phase: run.phase, who: run.who, alone: run.alone, decoy: run.flight ? { along: Math.round(run.flight.along), screaming: Boolean(decoy?.screaming), at: decoy ? [decoy.x[P.pelvis * 3], decoy.x[P.pelvis * 3 + 2]] : null, done: run.flight.done } : null };
+    },
     /** The choice made by a hook (tests, shots): as its button. */
     pick: (who) => (run?.phase === 'choice' ? (document.querySelector(`.story-choice button[data-choice="${run.def.choice.choices.findIndex((each) => each.who === who)}"]`)?.click(), true) : false),
   };

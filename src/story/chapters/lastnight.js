@@ -10,6 +10,9 @@ export const INTERLUDE_LAST_NIGHT = {
   id: 'lastNight', before: 3, year: 1593,
   // The stage it is played on (levelmode/stages.js).
   stage: 'pyongyangNight',
+  // Who can be played (each choice's `who`): their preset (levelmode/presets.js), and the held man of the stage who runs out into the dark
+  // when they are (the other one: the stage's decoy spawns, levelmode/stages/pyongyang-night.js).
+  cast: { father: { preset: 'pyFather', decoy: 'decoyDaughter' }, daughter: { preset: 'pyDaughter', decoy: 'decoyFather' } },
   title: { zh: '最后一夜', en: 'The Last Night' },
   kicker: { zh: '插曲 · 平壤 · 万历二十一年正月', en: 'Interlude · Pyongyang · February 1593' },
   // The opening card, one paragraph to each beat.
