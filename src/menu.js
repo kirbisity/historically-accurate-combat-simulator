@@ -288,6 +288,24 @@ export function installMenus(game) {
       draw();
       panel.append(el('section', { className: 'audio-mixer quality-row breath-row', ariaLabel: t('settings.breath') }, el('h2', { textContent: t('settings.breath') }), seg, note));
     }
+    // The follow camera's viewpoint (followcam.js): he on the left of the picture (as it always was), straight behind him, or on the right.
+    if (game.cameraView) {
+      const note = el('p', { className: 'quality-note' });
+      const seg = el('div', { className: 'seg controls-seg view-seg', role: 'radiogroup' });
+      const draw = () => {
+        const held = game.cameraView.get();
+        note.textContent = t(`settings.view.${held}.text`);
+        seg.replaceChildren(...game.cameraView.views.map((id) => {
+          const on = id === held;
+          const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: t(`settings.view.${id}`), role: 'radio', ariaChecked: String(on) });
+          button.dataset.view = id;
+          button.onclick = () => { game.cameraView.set(id); draw(); };
+          return button;
+        }));
+      };
+      draw();
+      panel.append(el('section', { className: 'audio-mixer quality-row view-row', ariaLabel: t('settings.view') }, el('h2', { textContent: t('settings.view') }), seg, note));
+    }
     // How the player attacks (fightui/): tapping his man or the buttons, kept in this browser; and the colours of the blows (only here, not in the fight).
     const attackNames = { target: t('menu.controls.body'), buttons: t('menu.controls.buttons') };
     const controlsSeg = el('div', { className: 'seg controls-seg', role: 'radiogroup' });

@@ -37,7 +37,7 @@ import { installBattleBar } from './battlebarview.js';
 import { canCommand, canFinalCharge, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FINAL_CHARGE_KEY, FIRE_ORDER_KEY, giveFireOrder, giveOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
-import { cameraRoom, createFollowCam } from './followcam.js';
+import { CAMERA_VIEWS, cameraRoom, createFollowCam } from './followcam.js';
 import { createCameraRig } from './camerarig.js';
 import { BONE } from './rig.js';
 import { ADAPTIVE_RESOLUTION, adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
@@ -302,6 +302,9 @@ const battleTut = { active: false, watch: null, restartKey: null, held: [], guid
 let cameraWalls = null;
 const cameraRoomTest = (x, z, y) => !cameraWalls || cameraWalls(x, z, y);
 const followCam = createFollowCam(undefined, { reduced: Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) });
+// The player's viewpoint (Settings: left, behind or right of him), kept in this browser.
+const CAMERA_VIEW_KEY = 'hacs.cameraView';
+try { followCam.setView(globalThis.localStorage?.getItem(CAMERA_VIEW_KEY)); } catch { /* the default */ }
 
 // The camera when watching (watchcam.js): framing everyone, or taken over by the viewer's zoom and tap.
 let watchCam = createWatchCam();
@@ -5675,6 +5678,8 @@ const menuGame = {
   // The camera's shutter and its breath (motionblur.js), for the settings.
   motionBlur: { levels: MOTION_BLUR_LEVELS, get: () => scene.motion.level, set: (level) => boxer.motionBlur(level) },
   cameraBreath: { get: () => scene.motion.breathe, set: (on) => boxer.cameraBreath(on) },
+  // The follow camera's viewpoint (followcam.js CAMERA_VIEWS), for the settings.
+  cameraView: { views: CAMERA_VIEWS, get: () => followCam.view(), set: (id) => boxer.cameraView(id) },
 };
 const menus = installMenus(menuGame);
 // The sound bench straight from the address (?bench=sound).
@@ -6064,6 +6069,14 @@ const boxer = window.boxer = {
     }
     if (hooks !== undefined) scene.motion.hooks = Boolean(hooks);
     return { level: scene.motion.level, hooks: scene.motion.hooks, breathe: scene.motion.breathe, device: motionBlurDefault(device) };
+  },
+  // The follow camera's viewpoint ('left', 'behind', 'right': followcam.js CAMERA_VIEWS), kept.
+  cameraView: (id) => {
+    if (id !== undefined) {
+      followCam.setView(id);
+      try { globalThis.localStorage?.setItem(CAMERA_VIEW_KEY, followCam.view()); } catch { /* kept for the session only */ }
+    }
+    return followCam.view();
   },
   // The camera's breath (motionblur.js breathOffset): on or off, kept.
   cameraBreath: (on) => {
