@@ -3,7 +3,7 @@
 //    enemy is near; an icon, a word, and E for the key;
 //  - the item row, top left: a bandage and a tonic, each a button with its count and its key (1, 2);
 //  - the action bar, over the pill's place, while a bandage goes on or a harness is changed;
-//  - a toast line for what just happened;
+//  - a toast line for what just happened (the look hint under the clock makes way while it shows: the two share the top);
 //  - the boss's bar (story.js) kept at his health, while he is in the fight;
 //  - the kit button beside them (I): a sheet of what the player wears, its card and charts (setcard.js), over the fight;
 //  - the team (teamview.js): the comrades' names and health above the player's card, a pip over each one's head.
