@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aheadLead, behindYaw, createFollowCam, FOLLOW_CAM, framePoint, lockFraming, orbitCamera } from '../src/followcam.js';
+import { aheadLead, behindYaw, CAMERA_VIEWS, createFollowCam, FOLLOW_CAM, framePoint, lockFraming, orbitCamera } from '../src/followcam.js';
 
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const chest = (pelvis) => [pelvis[0], pelvis[1] + FOLLOW_CAM.aboveHips, pelvis[2]];
@@ -149,5 +149,40 @@ test('locked on a horse archer 40 m off, the follow camera settles with both in 
       assert.ok(seen.ahead > 0 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1, `aspect ${aspect.toFixed(2)}: (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})`);
     }
     assert.ok(Math.hypot(...orbitCamera(view).map((value, axis) => value - chest(me)[axis])) < FOLLOW_CAM.distance * 1.6 * (aspect < 1 ? 1.7 : 1), 'by the player');
+  }
+});
+
+test('viewpoint: left (the default) has him left of the middle, right its mirror, behind him in the middle and higher; locked on, both in the picture in each', () => {
+  assert.deepEqual(CAMERA_VIEWS, ['left', 'behind', 'right']);
+  assert.equal(createFollowCam().view(), 'left', 'left is the default');
+  assert.equal(createFollowCam().setView('nonsense'), 'left', 'an unknown viewpoint is the default');
+  const where = (view) => {
+    const cam = createFollowCam();
+    cam.setView(view);
+    let orbit = null;
+    for (let frame = 0; frame < 240; frame += 1) orbit = cam.update({ me: [0, 0.9, 0], facing: 0, down: false, foe: null, aspect: 16 / 9 }, frame / 60, 1 / 60);
+    return { x: framePoint(orbit, chest([0, 0.9, 0]), 16 / 9).x, pitch: orbit.pitch };
+  };
+  const [left, behind, right] = CAMERA_VIEWS.map(where);
+  assert.ok(left.x < -0.05, `left: he is left of the middle (${left.x.toFixed(3)})`);
+  assert.ok(Math.abs(right.x + left.x) < 1e-6, `right mirrors it (${right.x.toFixed(3)})`);
+  assert.ok(Math.abs(behind.x) < 1e-6, `behind: in the middle (${behind.x.toFixed(3)})`);
+  assert.ok(behind.pitch > left.pitch + 0.05, 'behind: the camera higher, so he does not hide his man');
+  for (const aspect of SCREENS) {
+    for (const [me, foe, what] of CASES) {
+      for (const id of CAMERA_VIEWS) {
+        const orbit = lockFraming({ me, foe, aspect, view: FOLLOW_CAM.views[id] });
+        for (const [point, who] of [[chest(me), 'the player'], [chest(foe), 'his man']]) {
+          const seen = framePoint(orbit, point, aspect);
+          assert.ok(seen.ahead > 0 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1, `${id}, ${what} (aspect ${aspect.toFixed(2)}): ${who} at (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})`);
+        }
+      }
+      // Near, from behind: his man is seen above his head, not hidden behind him.
+      const near = lockFraming({ me, foe, aspect, view: FOLLOW_CAM.views.behind });
+      if (near.far === 0) {
+        const [p, f] = [framePoint(near, chest(me), aspect), framePoint(near, chest(foe), aspect)];
+        assert.ok(f.y - p.y > 0.12 || Math.abs(f.x - p.x) > 0.12, `${what}: from behind, his man (${f.x.toFixed(2)}, ${f.y.toFixed(2)}) clear of him (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+      }
+    }
   }
 });

@@ -1,5 +1,5 @@
 // The third-person camera that follows the man played: over his right
-// shoulder, behind him, or (locked on) on both men. It follows a smoothed
+// shoulder (or his left, or straight behind, as the player sets the viewpoint), behind him in a tight place, or (locked on) on both men. It follows a smoothed
 // anchor, not his body: the pelvis of a simulated body bobs, sways and
 // jolts with every step and blow, and a camera tied to it shakes. Every
 // motion is a critically damped spring (no overshoot, no wobble), stepped
@@ -101,7 +101,13 @@ export const FOLLOW_CAM = {
   // is not a turn.)
   ahead: { turn: 0.3, intent: 0.1, intentFrom: 1.4, intentTo: 2.2, most: 0.3, headingSeconds: 0.25, still: 0.5, brisk: 2.2, seconds: 0.8, rate: 0.4, accel: 1, pause: 1, reduced: 0.4 },
   fov: 40,
+  // The player's viewpoint (Settings, CAMERA_VIEWS): `side` 1 is over his right shoulder, he on the left of the picture (the view as it
+  // always was); -1 its mirror, he on the right; 0 straight behind him, `raise` rad higher so that he does not hide his man.
+  views: { left: { side: 1, raise: 0 }, behind: { side: 0, raise: 0.12 }, right: { side: -1, raise: 0 } },
 };
+
+/** The viewpoints offered in Settings, in their order there (FOLLOW_CAM.views); the first the default. */
+export const CAMERA_VIEWS = ['left', 'behind', 'right'];
 
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -188,11 +194,11 @@ export function framePoint(orbit, point, aspect, spec = FOLLOW_CAM) {
 
 /**
  * The orbit that frames the player and the man he is locked on (FOLLOW_CAM lockAt ... lockFar): `me` and `foe` [x, y, z] (their pelvises,
- * smoothed), `aspect` the screen's width over height, `zoom` the player's. Near: behind him off the line, backed out to fit both, aimed
+ * smoothed), `aspect` the screen's width over height, `zoom` the player's, `view` his viewpoint (FOLLOW_CAM.views: which side of the line, how high). Near: behind him off the line, backed out to fit both, aimed
  * between them. Far: kept near him, turned and aimed so that he is on one side of the picture and his man on the other. Returns
  * { target, yaw, pitch, distance, far } (`far` the share of the far framing).
  */
-export function lockFraming({ me, foe, aspect = 16 / 9, zoom = 1 }, spec = FOLLOW_CAM) {
+export function lockFraming({ me, foe, aspect = 16 / 9, zoom = 1, view = FOLLOW_CAM.views.left }, spec = FOLLOW_CAM) {
   const far = spec.lockFar;
   const tanV = Math.tan(((spec.fov / 2) * Math.PI) / 180);
   const across = aspect * tanV;
@@ -204,8 +210,8 @@ export function lockFraming({ me, foe, aspect = 16 / 9, zoom = 1 }, spec = FOLLO
   const apart = Math.min(gap, spec.lockReach);
   const near = {
     target: [me[0] + way[0] * apart * spec.lockAt, height, me[2] + way[1] * apart * spec.lockAt],
-    yaw: line + spec.lockAngle,
-    pitch: spec.pitch,
+    yaw: line + spec.lockAngle * view.side,
+    pitch: spec.pitch + view.raise,
     distance: Math.max(spec.distance + apart * spec.lockBack, (spec.lockMargin + apart * 0.5) / across) * zoom,
   };
   const share = smoothstep(far.from, far.to, gap);
@@ -218,7 +224,7 @@ export function lockFraming({ me, foe, aspect = 16 / 9, zoom = 1 }, spec = FOLLO
   const spread = 2 * Math.atan(far.third * across);
   let angle = spread;
   for (let pass = 0; pass < 6; pass += 1) angle = Math.min(far.angleMost, spread + Math.atan2(flat * Math.sin(angle), gap + flat * Math.cos(angle)));
-  const eye = orbitCamera({ target: chest, yaw: line + angle, pitch: far.pitch, distance: back });
+  const eye = orbitCamera({ target: chest, yaw: line + angle * view.side, pitch: far.pitch + view.raise, distance: back });
   // Aimed across between them; up and down `tilt` of the way from him to his man, kept so that both are inside `margin` of the frame.
   const toMe = Math.atan2(chest[2] - eye[2], chest[0] - eye[0]);
   const toFoe = Math.atan2(mark[2] - eye[2], mark[0] - eye[0]);
@@ -252,7 +258,8 @@ export function lockFraming({ me, foe, aspect = 16 / 9, zoom = 1 }, spec = FOLLO
  * A follow camera. Returns { update, look, zoom, reset, state }. `reduced`: the visitor asks for less motion (less of the look ahead).
  */
 export function createFollowCam(spec = FOLLOW_CAM, { reduced = false } = {}) {
-  const cam = { ready: false };
+  const cam = { ready: false, view: CAMERA_VIEWS[0] };
+  const viewSpec = () => (spec.views ?? FOLLOW_CAM.views)[cam.view];
 
   function reset() {
     cam.ready = false;
@@ -280,12 +287,12 @@ export function createFollowCam(spec = FOLLOW_CAM, { reduced = false } = {}) {
     cam.subjectY = anchor[1];
     cam.room = 1;
     cam.foe = input.foe ? input.foe.slice() : null;
-    const framed = input.foe ? lockFraming({ me: anchor, foe: input.foe, aspect: input.aspect, zoom: cam.zoom }, spec) : null;
+    const framed = input.foe ? lockFraming({ me: anchor, foe: input.foe, aspect: input.aspect, zoom: cam.zoom, view: viewSpec() }, spec) : null;
     cam.facing = framed ? framed.yaw : behindYaw(input.facing);
     cam.goalYaw = cam.facing;
     cam.yaw = cam.goalYaw;
     cam.yawV = 0;
-    cam.pitch = framed ? framed.pitch : spec.pitch;
+    cam.pitch = framed ? framed.pitch : spec.pitch + viewSpec().raise;
     cam.pitchV = 0;
     cam.distance = null;
     cam.distanceV = 0;
@@ -337,7 +344,8 @@ export function createFollowCam(spec = FOLLOW_CAM, { reduced = false } = {}) {
       for (let axis = 0; axis < 3; axis += 1) cam.foe[axis] = lowPass(cam.foe[axis], input.foe[axis], spec.anchorSeconds, dt);
     } else cam.foe = null;
     // Locked on: the orbit that frames both (near: backed out for both; far: turned and aimed, not backed out).
-    const framed = locked ? lockFraming({ me: cam.anchor, foe: cam.foe, aspect: input.aspect ?? 16 / 9, zoom: cam.zoom }, spec) : null;
+    const view = viewSpec();
+    const framed = locked ? lockFraming({ me: cam.anchor, foe: cam.foe, aspect: input.aspect ?? 16 / 9, zoom: cam.zoom, view }, spec) : null;
     // Running free, the player's look holds the view only `run.pause` s; otherwise `holdSeconds` after it.
     const running = Boolean(input.running) && !locked && !input.down;
     const manual = now < (running ? Math.min(cam.manualUntil, cam.lastLook + spec.run.pause) : cam.manualUntil);
@@ -400,15 +408,15 @@ export function createFollowCam(spec = FOLLOW_CAM, { reduced = false } = {}) {
       cam.ahead += cam.aheadV * dt;
     }
     const shown = cam.yaw + cam.ahead;
-    const goalPitch = manual ? cam.manualPitch : framed ? framed.pitch : spec.pitch;
+    const goalPitch = manual ? cam.manualPitch : framed ? framed.pitch : spec.pitch + view.raise;
     if (!manual) [cam.pitch, cam.pitchV] = spring(cam.pitch, cam.pitchV, goalPitch, spec.pitchRate, dt);
-    // What it looks at: over his shoulder (to the view's right), or between the two men.
+    // What it looks at: over his shoulder (to the view's right; its left for the mirrored view; none from behind), or between the two men.
     const right = [Math.sin(shown), -Math.cos(shown)];
     const across = (input.aspect ?? 16 / 9) * Math.tan(((spec.fov / 2) * Math.PI) / 180);
     // How far back: locked on, as the framing says (lockFraming); else his zoom, and a narrow screen's room for him (the walls come after).
     const wanted = locked ? framed.distance : Math.max(spec.distance, spec.minHalfWidth / across) * cam.zoom;
     if (cam.distance === null) cam.distance = wanted;
-    const shoulder = Math.min(spec.shoulder, cam.distance * across * spec.shoulderShare) * cam.room;
+    const shoulder = Math.min(spec.shoulder, cam.distance * across * spec.shoulderShare) * cam.room * view.side;
     const height = cam.anchor[1] + spec.aboveHips;
     const goalTarget = locked ? framed.target.slice() : [cam.anchor[0] + right[0] * shoulder, height, cam.anchor[2] + right[1] * shoulder];
     // (The look point's spring lags a moving goal by 2 / rate s of its motion: so much of it is led.)
@@ -453,7 +461,13 @@ export function createFollowCam(spec = FOLLOW_CAM, { reduced = false } = {}) {
     cam.zoom = Math.max(spec.zoomMin, Math.min(spec.zoomMax, cam.zoom / Math.max(0.2, ratio)));
   }
 
-  return { update, look, zoom, reset, state: cam };
+  /** The player's viewpoint (CAMERA_VIEWS: 'left', 'behind', 'right'); an unknown one is the default. The view eases to it. */
+  function setView(id) {
+    cam.view = CAMERA_VIEWS.includes(id) ? id : CAMERA_VIEWS[0];
+    return cam.view;
+  }
+
+  return { update, look, zoom, reset, setView, view: () => cam.view, state: cam };
 }
 
 /** Where the camera may stand in a place: inside its walls, if it has any (null: anywhere). */
