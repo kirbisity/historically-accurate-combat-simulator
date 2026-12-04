@@ -12,7 +12,7 @@ import { advance, createWorld, seededRandom, SEVER_PARTS } from './physics.js';
 import { P, PARTICLES } from './body.js';
 import { BONE } from './rig.js';
 import { layDead, STORY_SCENE } from './story/scenes/stage.js';
-import { setCivilian, STORY_SET } from './story/scenes/sets.js';
+import { setCivilian } from './story/scenes/sets.js';
 import { PY_SLAUGHTER, pySlaughterDead } from './places/pyongyang-slaughter.js';
 
 const DEAD_POINTS = PARTICLES.length;
