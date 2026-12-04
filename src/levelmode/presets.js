@@ -217,15 +217,16 @@ export const LEVEL_PRESETS = {
   // the occupation (six months of it, the town's grain taken for the garrison): their weight set and their calories the ones
   // that settle there (physiology.js caloriesForWeight), so the starving is the body's (thin limbs, the bones showing, a third
   // of the strength gone with the fat: aging.js starvation), not a number on what they do. Each always the same face
-  // (`faceId`, of the Korean set).
+  // (`faceId`, of the Korean set: of its four, the father's the most worn, the daughter's the softest; the set has no
+  // child's face, so hers is a young woman's).
   // - The father: a yangban of about 45 who kept the county's grain books (the story's), never a soldier. 166 cm (Joseon
   //   men's skeletons ~161 cm, set halfway up to 172 as every short stature in the game: peoples.js), BMI 15.5 (42.7 kg, a
   //   starving man's, the Starved Rebel's band); sedentary (`exercise` 0.15: a scholar's life). His topknot (sangtu) loosened
   //   (hairmass.js sangtuLoose), greying (photoface.js greys the hair from 42), a thin beard.
   pyFather: {
     name: 'The father', style: 'unskilled', sex: 'male', heightCm: 166, frame: 'medium', age: 45, exercise: 0.15, calories: 1565,
-    outfit: { kind: 'joseonCivilian', design: 0, tear: { seed: 6, amount: 0.7, sleeve: 'none' } }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'sangtuLoose', hairColor: '#1a1512', facialHair: 'goatee', eyeColor: 'brown', faceId: 'korean-m2' },
+    outfit: { kind: 'joseonCivilian', design: 0 }, accessories: [],
+    look: { skinTone: 'lightTan', hairStyle: 'sangtuLoose', hairColor: '#1a1512', facialHair: 'goatee', eyeColor: 'brown', faceId: 'korean-m1' },
   },
   // - The daughter: about 14, unmarried (the single braid, hairmass.js daenggi). 148 cm (a poor household's girl of fourteen
   //   in the story sets' table, story/scenes/sets.js STORY_SET.childHeight: 13 y 145, 15 y 152), BMI 14.5 (31.8 kg: thin
@@ -234,7 +235,7 @@ export const LEVEL_PRESETS = {
   pyDaughter: {
     name: 'The daughter', style: 'unskilled', sex: 'female', heightCm: 148, frame: 'small', age: 14, exercise: 0.25, calories: 1057,
     outfit: { kind: 'joseonCivilian', design: 1 }, accessories: [],
-    look: { skinTone: 'lightTan', hairStyle: 'daenggi', hairColor: '#16110e', facialHair: 'none', eyeColor: 'brown', faceId: 'korean-w2' },
+    look: { skinTone: 'lightTan', hairStyle: 'daenggi', hairColor: '#16110e', facialHair: 'none', eyeColor: 'brown', faceId: 'korean-w1' },
   },
 };
 

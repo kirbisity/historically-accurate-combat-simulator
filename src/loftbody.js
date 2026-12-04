@@ -63,6 +63,12 @@ export const TOPS = {
   // neck to the middle `cross` up the trunk and on to the waist at `foot`; the under-robe's collar showing `under` (m)
   // inside it.
   kosode: { hem: -0.1, neck: 0.97, loose: 1.07, sleeve: 1.62, sleeveLoose: 1.16, sleeveFlare: 1.15, sleeveHang: 0.24, sleeveHangFrom: [0.02, 0.42], collar: { wide: 0.05, side: 1.45, cross: 0.7, foot: 0.16, under: 0.016 } },
+  // The Joseon hanbok's two coats, wrapped as the kosode is, left over right, their collars (git) bands down the front:
+  // - the dopo (도포), the yangban's outer robe: easy over the jacket under it, its skirt to the shins (`skirt`), the sleeves
+  //   cut wide and straight to the wrist (`sleeveFlare`), tied at the waist with a cord (the tunic's belt);
+  // - the jeogori (저고리), the jacket, a woman's of the sixteenth century long to the hips, the sleeves close to the wrist.
+  dopo: { hem: -0.1, neck: 0.97, loose: 1.1, sleeve: 1.85, sleeveLoose: 1.3, sleeveFlare: 1.4, skirt: 1.45, collar: { wide: 0.045, side: 1.45, cross: 0.66, foot: 0.14, under: 0.014 } },
+  jeogori: { hem: -0.08, neck: 0.97, loose: 1.06, sleeve: 1.85, sleeveLoose: 1.14, collar: { wide: 0.04, side: 1.4, cross: 0.66, foot: 0.3, under: 0.012 } },
   // A medieval tunic: to the waist as a shirt, then a skirt to mid-thigh (`skirt`, thigh shares), belted.
   tunic: { hem: -0.1, neck: 0.97, loose: 1.12, sleeve: 1.7, sleeveLoose: 1.26, skirt: 0.5 },
   // A shirt worn to rags (outfits.js RAGS: where it is torn away, each man's own): a piece of cloth wrapped round the trunk, lofted
@@ -125,9 +131,9 @@ export const LOFT = {
     drape: { hem: 0.3, flare: 0.5, depthFlare: 0.55, hips: 0.2, flutes: [11, 0.1], rings: 8, sides: 66, hemBand: 0.035 },
     // The chima (치마), the Korean wrap skirt of the sixteenth century: gathered in fine pleats to a band at the waist and
     // falling full to the ankle (`hem`, short of the walking skirt's instep: a skirt walked in through snow), no cage under
-    // it, so it hangs (`bell` near straight) and is let out over the hips for the stride (`hips`); its pleats many and shallow
+    // it, so it hangs (`bell` 1: straight out to the hem, `flare` a little) and is let out over the hips for the stride (`hips`); its pleats many and shallow
     // (`flutes`), the band a darker strip at the foot (`hemBand`: the hem worn and soiled).
-    chima: { hem: 1.8, flare: 0.85, depthFlare: 1.2, hips: 0.3, bell: 0.85, flutes: [16, 0.06], rings: 12, sides: 64, hemBand: 0.06 },
+    chima: { hem: 1.8, flare: 0.5, depthFlare: 0.75, hips: 0.3, bell: 1, flutes: [18, 0.05], rings: 12, sides: 64, hemBand: 0.06 },
   },
   // Belly: fat layer thickness (m) past which the abdomen bulges and hangs;
   // how far forward it bulges, and how far below the waistband it hangs,

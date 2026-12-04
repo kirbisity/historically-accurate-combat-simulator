@@ -414,8 +414,9 @@ const DEMON_LACQUER = { lacquer: '#0c0c0e', lace: '#131316', fittings: '#1b1c21'
 
 // The Pyongyang civilians' hanbok (OUTFITS.joseonCivilian), greyed: undyed and white cotton (the white the Koreans were known
 // by, the yangban's dopo with it) and the girl's dyed skirt, worn for months and sooted by the burning town, the outer layers
-// darkest; the sash and the skirt's pleated band darker still; the cotton socks (beoseon) in the straw shoes the palest left.
-const JOSEON_SOOT = { jacket: '#67645d', trousers: '#57534c', robe: '#5d5a53', band: '#3d3b37', blouse: '#6c665c', skirt: '#47433d', socks: '#77736a' };
+// darkest; the skirt's hem band darker still; the white strip along the collars and the cotton socks (beoseon) in the straw
+// shoes the palest left.
+const JOSEON_SOOT = { jacket: '#67645d', trousers: '#57534c', robe: '#5d5a53', collar: '#7f7b72', band: '#3d3b37', blouse: '#6c665c', skirt: '#47433d', socks: '#77736a' };
 
 function toseiDesign(label, steel, lace, crest, mask, under) {
   return { label, top: { kind: 'longsleeve', color: under }, bottom: { kind: 'pants', color: under }, armor: { kind: 'toseiDo', color: steel, lace, gold: '#d6a743' }, head: { kind: 'kabuto', color: steel, crest, mask, lace, gold: '#d6a743' }, feet: { kind: 'kogake', color: '#1a1b22' } };
@@ -3390,11 +3391,13 @@ export const OUTFITS = {
   // pyDaughter): the hanbok of the late sixteenth century, everything they had on in a winter of hunger, worn for months,
   // slept in, and greyed with the soot of the burnt town (JOSEON_SOOT). Straw shoes (footwear.js jipsin) over cotton socks.
   // No traits: cloth worn thin turns nothing. Level Mode's own (`levelOnly`): no builder offers it and no deal gives it.
-  // - The man (a yangban): the jeogori (jacket) with its long sleeves, the baji (the wide trousers) under the dopo, the
-  //   scholar's long outer robe crossed over the breast to the shins and tied with a cord (ARMOR_KINDS.wuxiaRobe's cut: the
-  //   same crossed robe and sash); strips of it torn and hanging at the hips (`tatters`, outfit.tear).
-  // - The girl: the jeogori, long in this century (to the hip, over the skirt's band), and the chima, the wrap skirt gathered
-  //   in pleats to a band at the waist and falling to the ankle (loftbody.js LOFT.gowns.chima).
+  // - The man (a yangban): the dopo, the scholar's long outer robe crossed over the breast to the shins, wide-sleeved and
+  //   tied with a cord (loftbody.js TOPS.dopo), the jacket's collar showing in its opening (`shirt`), the baji (the
+  //   trousers) under it; the collar bands (`trim`) the palest of it, the white strip once sewn along them.
+  // - The girl: the jeogori, wrapped as the dopo (TOPS.jeogori), and the chima, the wrap skirt gathered in pleats to a band
+  //   at the waist and falling to the ankle (LOFT.gowns.chima), its band at the hem darker. (Her jeogori is drawn inside the
+  //   skirt's band, as the later Joseon wore it: in this century it was long and worn over the band, which the lofts cannot
+  //   lay one over the other.)
   joseonCivilian: {
     // Trained: civilians: never trained to fight (`skill`: OUTFITS' tiers).
     skill: 0.1,
@@ -3402,8 +3405,8 @@ export const OUTFITS = {
     faction: 'street',
     label: 'Joseon civilian — hanbok', movement: 'good', fists: 'bare',
     designs: [
-      { label: 'Dopo, soot-grey', sex: 'male', top: { kind: 'tunic', color: JOSEON_SOOT.jacket }, bottom: { kind: 'pants', color: JOSEON_SOOT.trousers }, armor: { kind: 'wuxiaRobe', color: JOSEON_SOOT.robe, cloth: JOSEON_SOOT.robe, cloth2: JOSEON_SOOT.band }, feet: { kind: 'jipsin', color: JOSEON_SOOT.socks }, extras: [{ kind: 'tatters' }] },
-      { label: 'Jeogori and chima, soot-grey', sex: 'female', top: { kind: 'tunic', color: JOSEON_SOOT.blouse }, bottom: { kind: 'gown', shape: 'chima', color: JOSEON_SOOT.skirt, trim: JOSEON_SOOT.band }, feet: { kind: 'jipsin', color: JOSEON_SOOT.socks } },
+      { label: 'Dopo, soot-grey', sex: 'male', top: { kind: 'dopo', color: JOSEON_SOOT.robe, trim: JOSEON_SOOT.collar, shirt: JOSEON_SOOT.jacket }, bottom: { kind: 'pants', color: JOSEON_SOOT.trousers }, feet: { kind: 'jipsin', color: JOSEON_SOOT.socks } },
+      { label: 'Jeogori and chima, soot-grey', sex: 'female', top: { kind: 'jeogori', color: JOSEON_SOOT.blouse, trim: JOSEON_SOOT.collar, shirt: JOSEON_SOOT.socks }, bottom: { kind: 'gown', shape: 'chima', color: JOSEON_SOOT.skirt, trim: JOSEON_SOOT.band, stuff: 'cotton' }, feet: { kind: 'jipsin', color: JOSEON_SOOT.socks } },
     ],
   },
   // Beasts and machines. A silverback: nothing worn; his black fur is his
