@@ -26,15 +26,17 @@ test('the cast: every preset builds, in a known style and kit, with a weapon tha
     if (style.weapon) assert.ok(WEAPONS[style.weapon], `${key}: weapon ${style.weapon}`);
     if (style.shield) assert.ok(SHIELDS[style.shield], `${key}: shield`);
     const body = buildBody(inputs);
-    // (From 30 kg: Pyongyang's starving girl of fourteen is ~32.)
-    assert.ok(body.massKg > 30 && body.massKg < 300, `${key}: ${body.massKg}`);
+    // (From 25 kg: Pyongyang's starving daughter, 160 cm at 1120 kcal a day, is ~29.7: the user's call, 2026-12-04.)
+    assert.ok(body.massKg > 25 && body.massKg < 300, `${key}: ${body.massKg}`);
   }
 });
 
-test('Pyongyang\'s last night: the black samurai is the odachi samurai\'s body and kit; the father and daughter starved, unarmed, out of every list', () => {
+test('Pyongyang\'s last night: the black samurai is the odachi samurai\'s kit on a champion\'s body; the father and daughter starved, unarmed, out of every list', () => {
   const demon = levelPreset('demonOdachi');
   const odachi = normaliseInputs(structuredClone(PRESETS.odachi));
-  for (const key of ['style', 'heightCm', 'frame', 'age', 'exercise', 'calories', 'skill']) assert.equal(demon[key], odachi[key], key);
+  for (const key of ['style', 'skill']) assert.equal(demon[key], odachi[key], key);
+  // (His body is the user's ōdachi champion, 2026-12-04: 197 cm, 6370 kcal.)
+  assert.ok(demon.heightCm === 197 && demon.calories === 6370);
   assert.equal(demon.outfit.kind, odachi.outfit.kind, 'the same tōsei gusoku, so the same protection');
   const look = OUTFITS.samuraiTosei.designs[demon.outfit.design];
   assert.ok(look.levelOnly, 'never dealt nor offered');
@@ -44,12 +46,13 @@ test('Pyongyang\'s last night: the black samurai is the odachi samurai\'s body a
     const inputs = levelPreset(key);
     const body = buildBody(inputs);
     const bmi = body.massKg / (inputs.heightCm / 100) ** 2;
-    assert.ok(bmi > 14 && bmi < 16.5, `${key}: BMI ${bmi.toFixed(1)}`);
+    // (Starved, and still alive: the daughter at ~11.6, the edge of what a body survives; the father ~15.2.)
+    assert.ok(bmi > 11 && bmi < 16.5, `${key}: BMI ${bmi.toFixed(1)}`);
     assert.equal(STYLES[inputs.style].weapon, undefined, `${key} carries nothing`);
     assert.equal(OUTFITS[inputs.outfit.kind].designs[inputs.outfit.design].feet.kind, 'jipsin', `${key}: straw shoes`);
     assert.ok(OUTFITS[inputs.outfit.kind].levelOnly && !PICKABLE_OUTFIT_KEYS.includes(inputs.outfit.kind));
   }
-  assert.ok(levelPreset('pyDaughter').age < 18 && levelPreset('pyFather').age >= 40);
+  assert.ok(levelPreset('pyDaughter').age < levelPreset('pyFather').age - 20);
 });
 
 test('Vaelen: 210 cm, a body of 150 kg, the jousting harness with its helm, a two-handed poleaxe, very skilled', () => {
