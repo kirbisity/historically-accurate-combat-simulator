@@ -56,6 +56,8 @@ function envWeatherOf(view, place) {
   if (envChosen.weather) return { name: envChosen.weather, ...ENV_WEATHER[envChosen.weather] };
   const level = view.weatherBrought ? view.weather : null;
   if (level) {
+    // A level that names one of ENV_WEATHER's has it (`env`: Sanyuanli's storm is 'rain'), whatever it brings for the classic look.
+    if (ENV_WEATHER[level.env]) return { name: level.env, ...ENV_WEATHER[level.env] };
     // Dusk, night and lamp-lit fog are another light altogether: the look draws them as it did.
     if (level.dim !== undefined || level.colour !== undefined || level.halos) return null;
     if (level.fog) {

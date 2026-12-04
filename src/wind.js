@@ -77,6 +77,7 @@ export const PLACE_WIND = {
   // A cold still dawn in the mist.
   lastgate: { toward: [0.94, 0.34], speed: 1, gust: 0.3 },
   cerignola: { toward: [0.94, 0.34], speed: 2, gust: 0.3 },
+  pearlRiver: { toward: [0.8, 0.6], speed: 1.6, gust: 0.3 },
   stage: { toward: [0.94, 0.34], speed: 3, gust: 0.3 },
   // The look's (stagelooks.js `wind`); this only where a look says nothing.
   dunnottar: { toward: DUNNOTTAR_TOWARD, speed: 6, gust: 0.4 },

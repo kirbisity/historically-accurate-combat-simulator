@@ -100,6 +100,13 @@ export const PLACE_SCENERY = {
     mountains: [],
     trees: { kind: 'broadleaf', count: 46, from: 16, to: 44, colour: 0x3a4430, bark: 0x3a3026 },
   },
+  // The hills north of Canton (1841): low red-earth hills, banyan, camphor and bamboo, paddies (props/pearlriver.js).
+  pearlRiver: {
+    keepOut: [24, 13], groundColour: 0x5e7a36,
+    hills: { from: 60, to: 110, height: [4, 12], colour: 0x4e6a30, character: 'rolling' },
+    mountains: [],
+    trees: { kind: 'broadleaf', count: 24, from: 30, to: 60, colour: 0x2e4e22, bark: 0x6a645a },
+  },
   // Sekigahara: a valley ringed by forested mountains, pines about the field.
   sengoku: {
     keepOut: [13, 9], groundColour: 0x7d8a4a,
@@ -156,7 +163,7 @@ const DEFAULT_SCENERY = { id: 'default', label: 'Default for the look' };
 const sceneryForLook = (view, place) => (activeLook().id === 'toon' ? 'current' : envWanted(view, place) ? 'open-air' : 'photo-foothills');
 // (Its two halves are function declarations, so this can name them whichever of the two modules is evaluated first.
 // `litter` and `groundmarks` are the tufts, stones and painted tracks render.js tags for it: its own grass and worn earth stand in.)
-const OPEN_AIR = { id: 'open-air', label: 'Open air (sky, land, grass, trees, weather: env/)', replaces: ['hills', 'mountains', 'trees', 'plants', 'litter', 'groundmarks'], build: envBuild, buildSteps: envBuildSteps, apply: envApply };
+const OPEN_AIR = { id: 'open-air', label: 'Open air (sky, land, grass, trees, weather: env/)', replaces: ['hills', 'mountains', 'trees', 'plants', 'litter', 'groundmarks', 'rainfall'], build: envBuild, buildSteps: envBuildSteps, apply: envApply };
 
 const SCENERY_COMPOSITES = [
   // The pick: the photograph for the far mountains and sky, gentle generated hills in front of it, trees on them.
@@ -248,6 +255,7 @@ export const PLACE_GROUND = {
   field: { kind: 'grass', about: 'open pasture churned by hooves down the middle' },
   plain: { kind: 'dry', about: 'the high plain of Mexico: dry bunch grass, volcanic grit and stones' },
   sengoku: { kind: 'trampled', about: 'autumn grass trampled to earth by armies, mud patches' },
+  pearlRiver: { kind: 'grass', about: 'the hills north of Canton in late May: wet green grass worn through to red laterite earth' },
   mobei: { kind: 'dry', about: 'the edge of the Gobi: short sparse steppe grass on grey-brown gravel and grit' },
   catalaunian: { kind: 'grass', about: 'the plain of Champagne in summer: grass gone green-gold, hoof-churned where the horse rode' },
   sarhu: { kind: 'grass', about: 'the hills by the Hun River in April: last year\'s grass dead and brown, the ground thawing to mud where the armies met' },

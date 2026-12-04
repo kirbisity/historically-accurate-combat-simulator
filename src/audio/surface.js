@@ -31,7 +31,7 @@ export const PLACE_SURFACE = {
   // The horse-archer plains: the Gobi's gravel steppe and the dry plain below Harran are earth underfoot and hoof; Champagne's summer grass, grass.
   mobei: 'earth', catalaunian: 'grass', carrhae: 'earth', sarhu: 'grass',
   // Agincourt's ploughland (its mud is the works': surfaceUnder); Cerignola's vineyard earth.
-  agincourt: 'mud', cerignola: 'earth',
+  agincourt: 'mud', cerignola: 'earth', pearlRiver: 'earth',
   // The Last Gate's trodden wet earth (its puddles are the works': surfaceUnder).
   lastgate: 'mud',
 };

@@ -58,6 +58,7 @@ export const PLACE_AMBIENCE = {
   // Agincourt's wet field in October between two woods (the wind in the trees, few birds); Cerignola's vineyard slope at dusk.
   agincourt: { wind: 52, birds: 1 },
   cerignola: { wind: 42, birds: 4 },
+  pearlRiver: { wind: 36, birds: 5 },
   stage: { wind: 36 },
   dunnottar: { wind: 58, surf: 76 },
 };

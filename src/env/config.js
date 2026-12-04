@@ -823,6 +823,15 @@ export const ENV_TREES = {
   // An olive in an Apulian grove: 4 to 7 m, a broad low crown of small grey-green leaves on a short thick trunk that
   // divides low (old trees are a metre through at the foot: approximate).
   olive: { height: [4, 7], crown: { wide: 0.5, tall: 0.34, at: 0.64 }, shape: 'round', limbs: 6, fork: 1.1, card: 0.15, leaf: [0x6e7c5c, 0x8a9678, 0x566448], bark: 0x5a5042, trunk: 0.05, picture: 'leaf' },
+  // South China's village trees (approximate, by eye against photographs). A banyan (Ficus microcarpa) by a village's
+  // pond or temple: 10-18 m, a crown far broader than tall on long low limbs, small dark glossy leaves, a grey trunk
+  // thick with the aerial roots grown into it. A camphor (Cinnamomum camphora): 12-20 m, a rounder, brighter crown.
+  banyan: { height: [10, 18], crown: { wide: 0.68, tall: 0.3, at: 0.6 }, shape: 'round', limbs: 9, fork: 1.3, card: 0.1, leaf: [0x2a4a1e, 0x365a24, 0x203c18], bark: 0x6a665c, trunk: 0.06, picture: 'leaf' },
+  camphor: { height: [12, 20], crown: { wide: 0.46, tall: 0.38, at: 0.6 }, shape: 'round', limbs: 8, fork: 0.9, card: 0.12, leaf: [0x3e6a26, 0x527e30, 0x2e5420], bark: 0x4a3e30, trunk: 0.035, picture: 'leaf' },
+  // A clump of bamboo (Bambusa) at a village's edge: 6-12 m of culms arching out from one foot, a feathery plume of
+  // fine leaf sprays the whole way up (drawn as a spire of boughs nearly as long at the top as low down).
+  bamboo: { height: [6, 12], crown: { wide: 0.26, tall: 0.42, at: 0.56 }, shape: 'boughs', limbs: 16, fork: 0, card: 0.1, leaf: [0x5a8a34, 0x6a9a3c, 0x46742a], bark: 0x7a8a3e, trunk: 0.008, picture: 'leaf',
+    vary: { tall: [0.9, 1.1], wide: [0.85, 1.15], other: 0, otherTall: [1, 1], otherWide: [1, 1], taper: [0.2, 0.4, 0.3, 0.3] } },
   // Autumn broadleaf among the pines (maple, zelkova): the valley's colour in October.
   autumn: { height: [8, 14], crown: { wide: 0.42, tall: 0.34, at: 0.62 }, shape: 'round', limbs: 6, fork: 0.85, card: 0.125, leaf: [0xa8642a, 0xb8862e, 0x8a3a22], bark: 0x43352a, trunk: 0.027, picture: 'leaf' },
 };
@@ -1520,4 +1529,48 @@ PLACE_ENV.lastgate = {
   ],
   woods: { cover: 0.85, colour: 0x283c26 },
   drift: [{ kind: 'leaves', share: 0.5, colours: [0x6a5a2a, 0x7a6a3a, 0x5a4a22] }, { kind: 'litter', share: 0.6, colours: [0x6a5a2a, 0x5a4a22] }],
+};
+
+// The low hills north of Canton in late May (props/pearlriver.js: Canton's heights, 25 May 1841, and Sanyuanli's paddies,
+// 30 May): subtropical South China at 23 degrees north, a few weeks before the summer solstice. Rounded hills of red
+// laterite under grass and scrub, the White Cloud hills (Baiyun Shan, some 380 m) beyond, banyan, camphor and bamboo
+// about the villages. A hot humid forenoon: the sun already high (about 60 degrees at ten in the morning: approximate),
+// the air thick with water, so the far hills go grey-green at a few kilometres and the near ones keep their colour;
+// cumulus building. The fight stands on the land as it lies, gently (as on Sengoku's, where these levels were fought
+// before). Sanyuanli's storm is the level's (scenarios.js SANYUANLI_WEATHER `env`: the open air's rain).
+PLACE_ENV.pearlRiver = {
+  weather: 'clear',
+  weatherHere: { grade: { contrast: 1.32, saturation: 1.04, warmth: 0.02, split: 0.08, bloom: 1.3 } },
+  sun: { azimuth: -2.2, elevation: 58 },
+  air: { visibility: 9000, hazeHeight: 800 },
+  clouds: { cover: 0.38 },
+  terrain: {
+    seed: 141,
+    layers: [
+      { from: 0, full: 50, height: 1.0, length: 44, shape: 'roll' },
+      { from: 0, full: 15, height: 0.14, length: 6, shape: 'roll' },
+      { from: 60, full: 320, height: 34, length: 240, shape: 'roll' },
+      { from: 700, full: 2600, height: 330, length: 1800, shape: 'roll' },
+    ],
+  },
+  // Red earth (laterite) where the grass is worn through; wet green grass and scrub elsewhere.
+  ground: {
+    grass: 0x3c6a24, dry: 0x7a8a3a, soil: 0x9a4a2c, rock: 0x8a5a44, wear: 0.28, cast: [1.06, 0.98, 0.92],
+    paths: [{ points: [[-140, 30], [-40, 8], [0, 2], [60, -2], [160, -20]], width: 1.8, by: 0.85 }],
+    worn: [{ x: 0, z: 0, rx: 18, rz: 8, turn: 0, by: 0.45 }],
+  },
+  grass: { height: [0.3, 0.75], grazed: 0.25, kept: 0.14, dry: 0.06, flowers: 0.02, flowerColours: [0xf2efe0, 0xe8c83a] },
+  rocks: [{ count: 10, from: 24, to: 200, clump: 0.5, size: [0.2, 0.6] }, { count: 160, from: 0, to: 60, clump: 0.4, size: [0.03, 0.09] }],
+  trees: [
+    { kind: 'rosette', count: 120, from: 0, to: 60, clump: 0.5 },
+    { kind: 'dock', count: 40, from: 14, to: 90, clump: 0.6 },
+    { kind: 'shrub', count: 60, from: 22, to: 200, clump: 0.7 },
+    { kind: 'bamboo', count: 50, from: 30, to: 160, clump: 0.85 },
+    { kind: 'banyan', count: 10, from: 34, to: 160, clump: 0.7 },
+    { kind: 'camphor', count: 30, from: 40, to: 300, clump: 0.8 },
+    { kind: 'camphor', count: 700, from: 300, to: 1600, clump: 0.95 },
+    { kind: 'shrub', count: 600, from: 200, to: 1200, clump: 0.9 },
+  ],
+  woods: { cover: 0.45, colour: 0x2e5426 },
+  drift: [{ kind: 'motes', share: 0.6, colours: [0xf2ecd0] }],
 };

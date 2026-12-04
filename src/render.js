@@ -68,6 +68,7 @@ import { applyLook, captureViewDefaults, drawFrame, resetForLook, resizeLook } f
 import { prepareScenery, updateSceneryLod } from './scenerylod.js';
 import { ruralFieldRail, ruralMeadowProps, ruralSengokuCamps } from './props/rural.js';
 import { plainsCamelTrain, plainsRidge, plainsWagonCamp } from './props/plains.js';
+import { buildPearlRiver } from './props/pearlriver.js';
 import { buildStormPlace, stormRelease } from './levelmode/storm.js';
 import { showWorks, updateWorksView } from './worksview.js';
 import { worksOf } from './physics/fieldworks.js';
@@ -221,7 +222,7 @@ export function* setPlaceSteps(view, place, arena, weather = null) {
   view.floor = floor;
   if (!swapped && place === view.place && weather === (view.weather ?? null)) return;
   view.weatherBrought = brought;
-  const builders = { ring: buildRing, subway: buildSubway, colosseum: buildColosseum, meadow: buildMeadow, stadium: buildStadium, town: buildTown, port: buildPort, sengoku: buildSengoku, canaltown: buildCanalTown, pyongyang: buildPyongyang, pyongyangtown: buildPyongyangTown, plain: buildPlain, field: buildField, coastFort: () => buildCoast({ fort: true }), coastVillage: () => buildCoast({ fort: false }), jiangnan: buildJiangnan, cajamarca: buildCajamarca, mobei: () => buildOpenPlain('mobei', arena), catalaunian: () => buildOpenPlain('catalaunian', arena), carrhae: () => buildOpenPlain('carrhae', arena), sarhu: () => buildOpenPlain('sarhu', arena), agincourt: buildAgincourt, cerignola: buildCerignola, lastgate: buildLastGateField, stage: buildStageSky, dunnottar: () => buildStormPlace({ buildRain }) };
+  const builders = { ring: buildRing, subway: buildSubway, colosseum: buildColosseum, meadow: buildMeadow, stadium: buildStadium, town: buildTown, port: buildPort, sengoku: buildSengoku, canaltown: buildCanalTown, pyongyang: buildPyongyang, pyongyangtown: buildPyongyangTown, plain: buildPlain, field: buildField, coastFort: () => buildCoast({ fort: true }), coastVillage: () => buildCoast({ fort: false }), jiangnan: buildJiangnan, cajamarca: buildCajamarca, mobei: () => buildOpenPlain('mobei', arena), catalaunian: () => buildOpenPlain('catalaunian', arena), carrhae: () => buildOpenPlain('carrhae', arena), sarhu: () => buildOpenPlain('sarhu', arena), agincourt: buildAgincourt, cerignola: buildCerignola, pearlRiver: () => buildPearlRiver({ daySky, paintedTexture, scatterRandom, fieldLitter, buildRain }, arena ?? PLACE_ARENAS.pearlRiver), lastgate: buildLastGateField, stage: buildStageSky, dunnottar: () => buildStormPlace({ buildRain }) };
   if (!view.places[place] && builders[place]) {
     // (A builder with steps of its own, a town's, is built a step at a time: places/pyongyang.js buildPyongyangSteps.)
     const builder = builders[place];
@@ -582,6 +583,8 @@ const PLACE_LIGHT = {
   // The Last Gate: a cold grey dawn after rain, the sun a pale disc low in the mist behind the horde, the light flat and blue, the shadows soft.
   lastgate: { background: 0x8e979e, fog: [6, 60], key: 0xc8d4e2, keyIntensity: 0.22, rim: 0xa6b8cc, sun: 0.6, hemi: 0.7 },
   // Cerignola at dusk: the sun low and warm across the slope, a golden haze.
+  // The hills north of Canton in late May: a humid, hazy green.
+  pearlRiver: { background: 0xc4d0c8, fog: [40, 160], key: 0xfff0d8, keyIntensity: 0.12, rim: 0xe0ead8, sun: 1.0, hemi: 0.6 },
   cerignola: { background: 0xe6c8a0, fog: [30, 120], key: 0xffd8a8, keyIntensity: 0.15, rim: 0xffc890, sun: 0.85, hemi: 0.55 },
   // Night on the quay: moonlight from above, faint; the lamps do the rest.
   // Rain on the quay: a little more moonlight and fill than a clear night, so the wet reads.
