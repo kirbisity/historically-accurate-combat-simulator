@@ -518,12 +518,15 @@ function playerNoise(world, aware) {
   return noise;
 }
 
-/** Whether this man hears the player now: within his noise's reach on about the same floor, a wall between cutting it to `hear.through`. */
+/**
+ * Whether this man hears the player now: within his noise's reach, measured through the air (above or below him as well: a sentry on a
+ * wall hears the street under it), a solid between (a wall, a shut door, the floor he stands on) cutting it to `hear.through`.
+ */
 function heardPlayer(world, aware, fighter) {
   const me = world.fighters[0];
   const noise = playerNoise(world, aware);
-  if (!noise || Math.abs(floorOf(me) - floorOf(fighter)) > 3) return false;
-  const apart = flatApart(fighter, me);
+  if (!noise) return false;
+  const apart = Math.hypot(flatApart(fighter, me), floorOf(me) - floorOf(fighter));
   if (apart > noise) return false;
   return apart <= noise * aware.config.hear.through || lineBetween(world, fighter, me);
 }
@@ -640,7 +643,10 @@ function readEvents(world, aware) {
   if (aware.clashes.length && aware.clashes[0].time < keep) aware.clashes = aware.clashes.filter((clash) => clash.time >= keep);
 }
 
-/** The latest clash within `radius` m of a man (same floor), no older than `seconds`, or null. */
+/**
+ * The latest clash within `radius` m of a man, no older than `seconds`, or null. Heard through the air, above or below him as well; a solid
+ * between (a wall, the floor he stands on) cuts it to `hear.through` of the way.
+ */
 function clashNear(aware, world, fighter, radius, seconds) {
   const x = hipX(fighter);
   const z = hipZ(fighter);
@@ -650,10 +656,10 @@ function clashNear(aware, world, fighter, radius, seconds) {
     if (world.time - clash.time > seconds) return null;
     // (His own noise, a scream of his, is no alarm to him.)
     if (clash.by === fighter.id) continue;
-    const apart = Math.hypot(clash.x - x, clash.z - z);
+    const apart = Math.hypot(clash.x - x, clash.z - z, clash.y - y);
     // (A noise that carries its own reach, a scream, is heard as far as it carries.)
     const reach = clash.reach ?? radius;
-    if (Math.abs(clash.y - y) >= 3 || apart >= reach) continue;
+    if (apart >= reach) continue;
     // (Through a wall the noise carries a share of the way: AWARE.hear.through.)
     if (apart < reach * aware.config.hear.through || !rayBlocked(world.arena.terrain, [x, z], [clash.x, clash.z], eyeY(fighter), clash.y + 1.5)) return clash;
   }
