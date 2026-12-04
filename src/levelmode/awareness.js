@@ -12,6 +12,8 @@
 //     idle     at his post, facing as the spawn says (one with a `torment` lays his whip on his victim meanwhile: below)
 //     patrol   walks spawn.patrol (to and fro), a pause at each end
 //     aggro    the fight AI has him (ai.js think): targets the player and his followers
+//     charge   runs at a man he is aggro on and sees, farther off than his weapon reaches (a stage's `aware.chase`), or at the player a
+//              scene sent him at (rouse); then aggro
 //     search   lost sight for AWARE.loseSeconds: goes to where he last saw them, looks about
 //     return   walks back to his post (the way he came if the straight line is walled), then idle or patrol
 //   civilian (role civilian, corner 'grey')    idle | patrol | flee | cower | return
@@ -49,9 +51,10 @@
 
 import { particleAt, soundEvent, soundVoice } from '../audio/log.js';
 import { flightScreamSeconds } from '../audio/cries.js';
-import { hurtShare } from '../ai.js';
+import { AI, hurtShare } from '../ai.js';
 import { P } from '../body.js';
-import { placeOnFloor, startCrawl, throwPunch } from '../physics.js';
+import { cannotRun, payRun, windedLatch } from '../control.js';
+import { placeOnFloor, reachOf, startCrawl, throwPunch } from '../physics.js';
 import { floorAt, rayBlocked } from '../physics/terrain.js';
 import { regionContains, sealedOut, sectionById, stageTerrain } from './stage.js';
 
@@ -139,6 +142,20 @@ export const AWARE = {
   // walk, under a metre a second: a crowd 25 m off would take half a minute to come), then fights; the run is `chargeSpeed` of a full walk.
   chargeTo: 6,
   chargeSpeed: 1.8,
+  // The chase (a stage's `aware.chase: true`): a guard aggro on a man he sees (a clear line, within his sight: rangeOf) farther off than his
+  // weapon reaches runs at him, as a man a scene sends does, but in his run mode: flat out, as fast as his body runs (physics/gait.js
+  // runSpeed: his legs' power for his weight with his kit on, their length, as sound and fresh as they are), and paying for it in breath as
+  // the player's run does (control.js CONTROL.run: its cost a second over his aerobic, and its winded latch: winded, he walks and fights).
+  // He runs until his man is within his weapon's reach (physics.js reachOf x ai.js AI.chargeInto: where the fight AI's own run in, after the
+  // bow, gives way to the fight), and the fight AI has him there; out of it again, he runs again. Lost from sight, he runs on to where he
+  // saw him last and looks about there (search), or gives it up after `loseSeconds`. Not a man with a bow or a gun still to shoot (he
+  // shoots), a rider, a man held to a pen (a gate's men hold their line), or a man in the middle of a blow (he finishes it first).
+  // Why: the fight AI closes at a guarded walk (under a metre a second), so a man seen in the open walks away from four of them; a man
+  // who sees another run from him runs after him, and the faster legs win. (Not to `chargeTo`, the hunt's: from 6 m the fight's walk
+  // never catches a man running.)
+  // Off unless a stage asks (the night's do): Dunnottar's guards close at the fight's walk, as its fights were tuned and played; whether
+  // every stage's guards chase is the owner's call.
+  chase: false,
   fleeSeconds: 8,
   calmRadius: 15,
   calmSeconds: 12,
@@ -369,6 +386,11 @@ function setState(world, aware, mind, fighter, state, why = '') {
   aware.log.push({ time: Number(world.time.toFixed(2)), id: mind.id, from: before, to: state, why });
   // (A whipping's mark is let go: focusAny, set on the victim, is the player's lock's otherwise.)
   if (mind.torment) fighter.focusAny = undefined;
+  // (A chase's run mode ends with it: AWARE.chase.)
+  if (before === 'charge') {
+    fighter.runMode = false;
+    mind.chase = undefined;
+  }
   if (state === 'aggro') {
     fighter.driven = false;
     fighter.walking = false;
@@ -450,18 +472,23 @@ export function sightStanceOf(fighter, config = AWARE) {
 function spot(world, aware, fighter, mind) {
   const range = rangeOf(aware, world, fighter);
   const cone = coneOf(aware, fighter, mind);
-  const me = world.fighters[0];
-  const player = sprintUnseen(world, aware) ? me : null;
-  const byStance = aware.config.sightByStance;
+  const player = sprintUnseen(world, aware) ? world.fighters[0] : null;
   for (const target of targetsOf(world, aware)) {
     if (target === fighter || target === player) continue;
-    const low = target === me && me.crawling ? aware.config.crawlSight : 1;
-    // (By stance, the stage's: how far for the way he moves, under his post's own cap if it has one.)
-    const ahead = byStance ? Math.min(byStance[sightStanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
-    if (sees(world, fighter, target, ahead, cone)) return target;
-    if (Math.abs(floorOf(target) - floorOf(fighter)) < 1.5 && sees(world, fighter, target, aware.config.nearSense * low, 360)) return target;
+    if (makesOut(world, aware, fighter, mind, target, range, cone)) return target;
   }
   return null;
+}
+
+/** Whether this man makes `target` out now, not having him yet: ahead of him in `cone` within `range` (or the stage's sight by stance), or close by any way he faces. */
+function makesOut(world, aware, fighter, mind, target, range, cone) {
+  const me = world.fighters[0];
+  const low = target === me && me.crawling ? aware.config.crawlSight : 1;
+  const byStance = aware.config.sightByStance;
+  // (By stance, the stage's: how far for the way he moves, under his post's own cap if it has one.)
+  const ahead = byStance ? Math.min(byStance[sightStanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
+  if (sees(world, fighter, target, ahead, cone)) return true;
+  return Math.abs(floorOf(target) - floorOf(fighter)) < 1.5 && sees(world, fighter, target, aware.config.nearSense * low, 360);
 }
 
 /**
@@ -729,6 +756,7 @@ export function updateAwareness(world) {
   const time = world.time;
   if (world.fighters[0]?.runMode) aware.sprintAt = time;
   readEvents(world, aware);
+  if (aware.config.chase) payChases(world, aware);
   if (world.stage.def?.fleeScream) stepFleeScream(world, aware);
   keepTrail(world, aware);
   for (const mind of aware.minds) {
@@ -747,7 +775,7 @@ function look(world, aware, mind, fighter) {
   if (mind.slept) {
     mind.slept = false;
     // Left in the middle of a chase, a fright or a hunt: that is over.
-    if (mind.state === 'aggro' || mind.state === 'search') setState(world, aware, mind, fighter, 'return', 'woke');
+    if (mind.state === 'aggro' || mind.state === 'search' || (mind.state === 'charge' && !mind.hunt)) setState(world, aware, mind, fighter, 'return', 'woke');
     else if (mind.state === 'flee' || mind.state === 'cower') setState(world, aware, mind, fighter, 'return', 'woke');
   }
   aware.looks += 1;
@@ -759,7 +787,11 @@ function look(world, aware, mind, fighter) {
     }
     return;
   }
-  if (fighter.state !== 'up') return;
+  if (fighter.state !== 'up') {
+    // (Off his feet in a chase: no run until he is up again.)
+    if (mind.chase !== undefined) fighter.runMode = false;
+    return;
+  }
   if (mind.kind === 'guard') lookGuard(world, aware, mind, fighter);
   else if (mind.kind === 'ally') lookAlly(world, aware, mind, fighter);
   else lookNeutral(world, aware, mind, fighter);
@@ -870,7 +902,7 @@ function lookGuard(world, aware, mind, fighter) {
   const config = aware.config;
   // Ghost walk (a designer's debug, the sandbox): the garrison neither sees nor hears him; a hunt already on is given up.
   if (world.stage.ghost && !mind.hunt) {
-    if (mind.state === 'aggro' || mind.state === 'search') setState(world, aware, mind, fighter, 'return', 'ghost');
+    if (mind.state === 'aggro' || mind.state === 'search' || mind.state === 'charge') setState(world, aware, mind, fighter, 'return', 'ghost');
     if (mind.state === 'idle') (mind.torment ? doTorment : doIdle)(world, aware, mind, fighter);
     else if (mind.state === 'patrol') doPatrol(world, aware, mind, fighter);
     else if (mind.state === 'return') doReturn(world, aware, mind, fighter);
@@ -887,6 +919,10 @@ function lookGuard(world, aware, mind, fighter) {
   }
   if (mind.state === 'aggro') {
     lookAggro(world, aware, mind, fighter);
+    return;
+  }
+  if (mind.state === 'charge') {
+    lookChase(world, aware, mind, fighter);
     return;
   }
   // Lying in wait (`ambush`): the player has stepped into his ground (the cesspool's Noname, as he comes over the pit's edge).
@@ -997,15 +1033,19 @@ function foesOf(world) {
   return world.fighters.filter((other) => other.corner === 'red' && !other.dormant && other.state !== 'out');
 }
 
-function lookAggro(world, aware, mind, fighter) {
-  const config = aware.config;
-  const terrain = world.arena.terrain;
-  // His trail, for the way home.
+/** His trail, for the way home: a point each 1.4 m he goes from his post while he fights or chases. */
+function markTrail(mind, fighter) {
   const last = mind.trail.at(-1);
   if (!last || Math.hypot(last[0] - hipX(fighter), last[1] - hipZ(fighter)) > 1.4) {
     mind.trail.push([hipX(fighter), hipZ(fighter), floorOf(fighter)]);
     if (mind.trail.length > 90) mind.trail = mind.trail.filter((_, index) => index % 2 === 0 || index === mind.trail.length - 1);
   }
+}
+
+function lookAggro(world, aware, mind, fighter) {
+  const config = aware.config;
+  const terrain = world.arena.terrain;
+  markTrail(mind, fighter);
   // Sent at him by a scene: he knows where the man is.
   if (mind.hunt) {
     const me = world.fighters[0];
@@ -1016,6 +1056,7 @@ function lookAggro(world, aware, mind, fighter) {
   const range = rangeOf(aware, world, fighter, true);
   let nearest = null;
   let nearestApart = Infinity;
+  let nearestSeen = false;
   for (const foe of foesOf(world)) {
     const apart = flatApart(fighter, foe);
     if (apart > range || apart >= nearestApart) continue;
@@ -1023,19 +1064,99 @@ function lookAggro(world, aware, mind, fighter) {
     if (!rayBlocked(terrain, [hipX(fighter), hipZ(fighter)], [hipX(foe), hipZ(foe)], eyeY(fighter), eyeY(foe))) {
       nearest = foe;
       nearestApart = apart;
+      nearestSeen = true;
     } else if (apart < config.meleeSense && Math.abs(floorOf(foe) - floorOf(fighter)) < 1.5) {
       nearest = foe;
       nearestApart = apart;
+      nearestSeen = false;
     }
   }
   if (nearest) {
     mind.seenAt = world.time;
     mind.lastSeen = { x: hipX(nearest), z: hipZ(nearest), y: floorOf(nearest) };
+    // Seen farther off than his weapon reaches, on his own floor, and no blow of his under way: he runs at him (AWARE.chase).
+    if (nearestSeen && nearestApart > chaseInto(fighter) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && chases(aware, mind, fighter)) {
+      setState(world, aware, mind, fighter, 'charge', 'chase');
+      mind.chase = nearest.id;
+      mind.tracking = true;
+      runAt(world, aware, mind, fighter, nearest, true);
+    }
     return;
   }
   // Hurt and broken men are the fight's (fear, crawling); a man is not sent searching on his knees.
   if (fighter.panicked || fighter.crawling || fighter.pain) return;
   if (world.time - mind.seenAt > config.loseSeconds) setState(world, aware, mind, fighter, 'search', 'lost');
+}
+
+// ---- The chase ------------------------------------------------------------------------------------------------------
+
+/** Whether this guard gives chase now (AWARE.chase): the stage's switch; fit to run and not winded; no missile to shoot, no horse, no pen. */
+function chases(aware, mind, fighter) {
+  if (!aware.config.chase || mind.hunt || mind.winded || fighter.mount || fighter.spawn?.pen || cannotRun(fighter)) return false;
+  const weapon = fighter.weapon;
+  return !(weapon?.held && weapon.spec.ranged && !weapon.spent);
+}
+
+/** How near (m) a chase brings him before the fight has him: his weapon's reach, as the fight AI's own run in (reachOf x AI.chargeInto). */
+const chaseInto = (fighter) => reachOf(fighter) * AI.chargeInto;
+
+/** Run at `target` in his run mode: by the way round a wall if he sees him (huntAim), else to where he saw him last. */
+function runAt(world, aware, mind, fighter, target, seen) {
+  const spot = mind.lastSeen;
+  const [x, z] = seen ? huntAim(world, aware, mind, fighter, target) : [spot.x, spot.z];
+  head(fighter, x, z, 1, true);
+  fighter.runMode = true;
+}
+
+/**
+ * A guard in a chase (AWARE.chase): his man within his reach, the fight; seen, after him at a run; out of sight, on to where he was seen
+ * and a look about there (search); winded or unfit to run, the fight AI's walk. A man kept in sight (`tracking`) is seen all round as far
+ * as the light lets him (rangeOf, as an aggro man's); once the line is broken he must make him out again as a man not yet aware does
+ * (makesOut: ahead of him, by the stage's sight by stance), so a man who gets round a corner and lies still in the dark may be passed.
+ */
+function lookChase(world, aware, mind, fighter) {
+  const config = aware.config;
+  markTrail(mind, fighter);
+  const target = world.fighters[mind.chase];
+  if (!target || target.state === 'out' || target.dormant || !chases(aware, mind, fighter)) {
+    setState(world, aware, mind, fighter, 'aggro', mind.winded ? 'winded' : 'chase over');
+    return;
+  }
+  const apart = flatApart(fighter, target);
+  const kept = mind.tracking && apart <= rangeOf(aware, world, fighter, true) && lineBetween(world, fighter, target);
+  const seen = kept || makesOut(world, aware, fighter, mind, target, rangeOf(aware, world, fighter, true), coneOf(aware, fighter, mind));
+  mind.tracking = seen;
+  if (seen) {
+    mind.seenAt = world.time;
+    mind.lastSeen = { x: hipX(target), z: hipZ(target), y: floorOf(target) };
+  }
+  if ((seen && apart <= chaseInto(fighter)) || Math.abs(floorOf(target) - floorOf(fighter)) >= 3) {
+    setState(world, aware, mind, fighter, 'aggro', 'caught up');
+    return;
+  }
+  // (There: within `arrive` and what his run carries him between two looks, as a run mode does not brake for a place.)
+  const spot = mind.lastSeen;
+  const carried = Math.hypot(fighter.rootVelocity?.[0] ?? 0, fighter.rootVelocity?.[1] ?? 0) * config.every;
+  const there = Math.hypot(spot.x - hipX(fighter), spot.z - hipZ(fighter)) < config.arrive + carried;
+  if (!seen && (there || world.time - mind.seenAt > config.loseSeconds)) {
+    // (A look about at the place, begun afresh.)
+    mind.looking = null;
+    setState(world, aware, mind, fighter, 'search', 'lost');
+    return;
+  }
+  runAt(world, aware, mind, fighter, target, seen);
+}
+
+/** Each step of a stage that chases: a chaser's run mode paid for in breath, as the player's is, and every guard's winded latch (control.js). */
+function payChases(world, aware) {
+  const dt = Math.max(0, world.time - (aware.chaseStepAt ?? world.time));
+  aware.chaseStepAt = world.time;
+  for (const mind of aware.minds) {
+    if (!mind || mind.kind !== 'guard') continue;
+    const fighter = world.fighters[mind.id];
+    if (mind.state === 'charge' && fighter.runMode) payRun(fighter, dt);
+    mind.winded = windedLatch(fighter, mind.winded);
+  }
 }
 
 function doSearch(world, aware, mind, fighter) {

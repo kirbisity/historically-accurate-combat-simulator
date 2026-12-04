@@ -230,7 +230,8 @@ export const PYONGYANG_NIGHT = {
   start: { section: 'burnt', at: NIGHT_START.at, facing: NIGHT_START.facing, items: { bandage: 0, tonic: 0 }, walking: true },
   // The watch by the player's stance (levelmode/awareness.js, branch night-mechanics): a samurai facing him makes him out at 14 m
   // running, 10 walking, 5 standing still, 2 crawling (the owner's numbers, the running one the lead's); a sprint is seen as any run is.
-  aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false },
+  // A samurai who has him in sight runs him down (AWARE.chase: at his own body's run, against a starved man's): seen in the open is death.
+  aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true },
   // Chased and running, he screams (the night-mechanics' flight scream): his voice the player's sex's.
   fleeScream: true,
   // A hiding place reached (a rest: levelmode/checkpoints.js): what is said. Out of the cold a while, the rounds walking on; he is whole

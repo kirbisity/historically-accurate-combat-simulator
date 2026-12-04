@@ -278,7 +278,7 @@ function dropsAhead(world, fighter, dir) {
 }
 
 /** What stops a run: not on his feet, hurt, reeling, on a horse, held, or at some work with his hands. */
-function cannotRun(fighter) {
+export function cannotRun(fighter) {
   return fighter.state !== 'up' || fighter.pain || fighter.crawling || fighter.netted || fighter.mount || fighter.clinch || fighter.pin || fighter.pickup
     || fighter.stagger > 0 || fighter.dazed > 0;
 }
@@ -298,9 +298,20 @@ function runStep(fighter, orders, stick) {
   const breaks = orders.guard || orders.stepOut || (orders.evasions?.length ?? 0) > 0 || (orders.actions?.length ?? 0) > 0;
   const atRun = Boolean(stick) && stick.amount >= CONTROL.stick.runFrom;
   orders.runBroken = atRun && (breaks || orders.runBroken);
-  if (fighter.stamina < CONTROL.run.windedBelow) orders.winded = true;
-  else if (fighter.stamina >= CONTROL.run.recoveredTo) orders.winded = false;
+  orders.winded = windedLatch(fighter, orders.winded);
   return atRun && !orders.runBroken && !orders.guard && !orders.winded && !cannotRun(fighter);
+}
+
+/** Whether he is winded for a run (CONTROL.run): below `windedBelow` he is, and stays so (`winded`, the latch) until back to `recoveredTo`. */
+export function windedLatch(fighter, winded) {
+  if (fighter.stamina < CONTROL.run.windedBelow) return true;
+  if (fighter.stamina >= CONTROL.run.recoveredTo) return false;
+  return Boolean(winded);
+}
+
+/** What a step of his run mode costs him (CONTROL.run.staminaPerSecond, over his aerobic): in proportion to his speed over his sprint (`move`). */
+export function payRun(fighter, dt) {
+  fighter.stamina = Math.max(0, fighter.stamina - CONTROL.run.staminaPerSecond * Math.max(0, Math.min(1, fighter.move)) * dt / fighter.body.aerobic);
 }
 
 /**
@@ -377,7 +388,7 @@ function steer(world, fighter, orders, opponent, dt) {
     // A run is another gait, not the guard hurrying: the weapon carried, nothing guarded, his heading his own. It costs breath.
     fighter.runMode = fighter.running && !fighter.mount;
     // (A slower run costs less: in proportion to his speed over his sprint.)
-    if (fighter.runMode) fighter.stamina = Math.max(0, fighter.stamina - CONTROL.run.staminaPerSecond * Math.max(0, Math.min(1, fighter.move)) * dt / fighter.body.aerobic);
+    if (fighter.runMode) payRun(fighter, dt);
     if (fighter.runMode) fighter.faceFoe = locked;
     return;
   }
