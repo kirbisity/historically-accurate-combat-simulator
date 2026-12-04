@@ -35,6 +35,7 @@ import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadou
 import { boltedOn, breedOf, canRide, mountOf } from './horses.js';
 import { shadeGradient, shadeTone, toneShade } from './skintones.js';
 import { FIGHT_UI_DESIGNS, fightUiChoose, fightUiPreferred } from './fightui/index.js';
+import { fightUiLegend } from './fightui/kit.js';
 import { STAGE_LIST } from './levelmode/story.js';
 import { audioMixer } from './audio/controls.js';
 import { hitFeelPanel } from './hitfeelview.js';
@@ -287,7 +288,7 @@ export function installMenus(game) {
       draw();
       panel.append(el('section', { className: 'audio-mixer quality-row breath-row', ariaLabel: t('settings.breath') }, el('h2', { textContent: t('settings.breath') }), seg, note));
     }
-    // How the player attacks (fightui/): tapping his man or the buttons; kept in this browser, and the fight's footer flips it too.
+    // How the player attacks (fightui/): tapping his man or the buttons, kept in this browser; and the colours of the blows (only here, not in the fight).
     const attackNames = { target: t('menu.controls.body'), buttons: t('menu.controls.buttons') };
     const controlsSeg = el('div', { className: 'seg controls-seg', role: 'radiogroup' });
     const drawControls = () => controlsSeg.replaceChildren(...Object.keys(FIGHT_UI_DESIGNS).map((id) => {
@@ -298,7 +299,8 @@ export function installMenus(game) {
       return button;
     }));
     drawControls();
-    panel.append(el('section', { className: 'audio-mixer controls-row', ariaLabel: t('settings.controls') }, el('h2', { textContent: t('settings.controls') }), controlsSeg, el('p', { className: 'quality-note', textContent: t('menu.controls.title') })));
+    panel.append(el('section', { className: 'audio-mixer controls-row', ariaLabel: t('settings.controls') }, el('h2', { textContent: t('settings.controls') }), controlsSeg, el('p', { className: 'quality-note', textContent: t('menu.controls.title') }),
+      el('h3', { className: 'fu-legend-head', textContent: t('menu.controls.legend') }), el('div', { className: 'fu-legend fu-legend-settings', innerHTML: fightUiLegend() })));
     // The face customizer (faceui/): the face the Deadliest Warrior creator's fighter wears, kept in this browser.
     panel.append(el('section', { className: 'audio-mixer faces-row', ariaLabel: t('face.home') }, el('h2', { textContent: t('face.home') }),
       el('p', { className: 'quality-note', textContent: t('face.homeTitle') }),

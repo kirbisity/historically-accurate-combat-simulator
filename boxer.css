@@ -949,10 +949,6 @@ body[data-game="intro"] .hud, body[data-game="intro"] .controls, body[data-game=
 /* Conclude battle (main.js keepConclude): only while a battle's defeat stands, gold, the footer's one word button on a phone. */
 #conclude { min-height: 44px; padding-inline: 16px; white-space: nowrap; flex: none; }
 #conclude[hidden] { display: none !important; }
-/* (On a phone the footer is one row: while Conclude is up, it takes the place of the controls' pick, a setting.) */
-@media (max-width: 640px) {
-  .controls:has(> #conclude:not([hidden])) > .fu-pick { display: none; }
-}
 .screen-head .back, .side-pick .back { min-height: 44px; padding: 8px 16px; font-size: 15px; }
 .side-pick .side-back { position: absolute; background: var(--panel-solid); left: calc(16px + env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px)); }
 .side-pick .side em { font: 500 11px var(--mono); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
@@ -1224,9 +1220,14 @@ body.cutscene .fight-ui, body.cutscene .hud, body.cutscene .player-status, body.
 .rings-toggle[hidden] { display: none; }
 body.cutscene .rings-toggle { opacity: 0; pointer-events: none; }
 /* (With it shown, the top bar ends left of it too, so the strength bar's right-hand side reads clear of the button; its shade still runs under both buttons.) */
-.arena:has(#rings-toggle:not([hidden])) .hud { right: calc(98px + env(safe-area-inset-right, 0px)); }
-.arena:has(#rings-toggle:not([hidden])) .strength::before { right: -98px; }
+body:not(.corner-docked) .arena:has(#rings-toggle:not([hidden])) .hud { right: calc(98px + env(safe-area-inset-right, 0px)); }
+body:not(.corner-docked) .arena:has(#rings-toggle:not([hidden])) .strength::before { right: -98px; }
 .hud { right: calc(60px + env(safe-area-inset-right, 0px)); }
+/* In a fight the player plays (main.js dockCornerButtons) both sit in the footer instead, so the top bar runs the whole width. */
+body.corner-docked .hud { right: calc(12px + env(safe-area-inset-right, 0px)); }
+body.corner-docked .strength::before { right: -12px; }
+.controls > :is(.sound-toggle, .rings-toggle) { position: relative; inset: auto; z-index: auto; width: 46px; height: 44px; min-width: 46px; flex: none; border-radius: var(--r); }
+.controls > .rings-toggle[aria-pressed="true"] { box-shadow: none; color: var(--gold); }
 .tutorial-skip, body.playing .sandbox-menu { right: calc(60px + env(safe-area-inset-right, 0px)); }
 /* (The stage's comrades, top right: fightui.css comes after this sheet, so a more particular selector.) */
 .arena .lv-team { right: calc(60px + env(safe-area-inset-right, 0px)); }
@@ -2242,7 +2243,6 @@ button.on, .card-choice.on { box-shadow: inset 0 -2px 0 var(--gold); }
   .controls > #pause, .controls > #restart, .controls > #open-menu { font-size: 0 !important; letter-spacing: 0 !important; padding: 0 !important; min-width: 46px; width: 46px; height: 44px; display: inline-grid; place-items: center; flex: none; }
   .controls > #pause::before, .controls > #restart::before { width: 19px; height: 19px; margin: 0; }
   .controls > #open-menu .label-glyph { font-size: 20px; margin: 0; }
-  .controls .fu-pick { flex: 0 1 auto; min-width: 0; }
 }
 
 /* ---- A phone's name plates: the whole name, on two lines if it needs them, never cut ("NOBLE K..."); the count of
