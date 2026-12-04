@@ -56,7 +56,9 @@ export const PY_SLAUGHTER_MATERIALS = {
  *              the posts and stubs, and `pieces` burnt lengths of rafter and post (`piece` m long) about the coals.
  *              Nothing taller than the coals' own sheet (`flat` m: stir.js's bed lies 5 cm over the ground) stands
  *              within the coals (TK_STIR.bed: `coals` of its `size`, at the ruin's scale), so they glow as they did;
- *              round them `heaps` heaps of ash `heap` [least, most] m across and `heapHigh` m high. The snow melted
+ *              round them `heaps` heaps of ash `heap` [least, most] m across and `heapHigh` m high (low: the coals' light
+ *              is a sheet on the ground, townkit/stir.js, that nothing standing over it takes, and at 0.4 m the heaps
+ *              stood black against the lit snow as blades). The snow melted
  *              back `thaw` m round it at a scale of 1 (out under the warm smoke: by eye, a little short of the
  *              coals' thrown light, whose sheet is TK_STIR.bed.size across), its edge ragged by `ragged`. Tile
  *              ruins: `slab` [wide, deep] m of roof, `shards` broken tiles. A kitchen's iron pot (`pot` m across)
@@ -74,8 +76,9 @@ export const PY_SLAUGHTER_MATERIALS = {
  *              bloodview.js BLOOD_VIEW.spread.soak, so some 0.7 to 1.1 m across, and more where it ran), set
  *              `chest` m from the hips toward the head (the neck and the chest are where the cuts were: it shows
  *              out round his shoulders, the body over the rest); `drops` [least, most] spots within `scatter` m, each `drop` m across; under a
- *              limb, a pool `limbPool` m across at its cut end; `colour`: blood sunk into the ground and dried
- *              (bloodview.js bloodTone, soaked and dry: the same blood the fights leave). `lift` m over the ground
+ *              limb, a pool `limbPool` m across at its cut end; `colour`: blood frozen into snow, which keeps the
+ *              snow's own light under it and stays redder than blood soaked into sand or earth (bloodview.js
+ *              bloodTone's soaked and dry, 0.2, read as black on the night's snow; by eye). `lift` m over the ground
  *              (over the melted ground's `thaw.lift`, under nothing else).
  *   dropped    what the fleeing let fall: each of the dead lost `shoes` [least, most] straw shoes (a straw
  *              shoe, a jipsin, is held on by nothing but the foot) within `shoeReach` m behind him, the way he
@@ -90,7 +93,7 @@ export const PY_SLAUGHTER_MATERIALS = {
 export const PY_SLAUGHTER = {
   ruin: {
     plan: [4.6, 3.4], standing: 0.55, postHigh: [0.7, 2.4], lean: 0.12, post: 0.22, stub: [0.2, 1.1], wall: 0.2,
-    beams: 3, beam: 0.18, pieces: 9, piece: [0.5, 1.4], flat: 0.04, heaps: 5, heap: [1.0, 2.2], heapHigh: [0.12, 0.38], thaw: 3.6, ragged: 0.22,
+    beams: 3, beam: 0.18, pieces: 9, piece: [0.5, 1.4], flat: 0.04, heaps: 5, heap: [1.0, 2.2], heapHigh: [0.08, 0.2], thaw: 3.6, ragged: 0.22,
     slab: [2.8, 1.7], shards: 20, pot: 0.62, lift: 0.02,
   },
   dead: [
@@ -118,14 +121,14 @@ export const PY_SLAUGHTER = {
     { at: [63.0, 15.8], head: 0.9, who: 'man', joint: 'shoulder', side: 'l' },
     { at: [52.4, 6.6], head: -2.2, who: 'man', joint: 'knee', side: 'r' },
   ],
-  blood: { pool: [0.9, 1.3], chest: 0.6, drops: [3, 7], scatter: 1.6, drop: [0.04, 0.12], limbPool: [0.3, 0.45], colour: [0.2, 0.024, 0.02], lift: 0.035 },
+  blood: { pool: [0.9, 1.3], chest: 0.6, drops: [3, 7], scatter: 1.6, drop: [0.04, 0.12], limbPool: [0.3, 0.45], colour: [0.38, 0.035, 0.035], lift: 0.035 },
   dropped: { shoes: [0, 2], shoeReach: [0.8, 2.6], bundleShare: 0.4, bundle: 0.4, bundleReach: 1.4, shoe: [0.26, 0.09, 0.05] },
   things: {
     carts: [{ at: [62.6, 26.6], yaw: 0.45 }],
     jars: [{ at: [58.4, 13.2], high: 0.62 }, { at: [59.0, 14.1], high: 0.5, broken: true }, { at: [63.6, 52.8], high: 0.7, broken: true }, { at: [58.7, 73.5], high: 0.58 }, { at: [52.0, -7.6], high: 0.66, broken: true }, { at: [62.1, 28.2], high: 0.5, broken: true }],
   },
   colours: {
-    char: [0.075, 0.065, 0.06], plaster: [0.34, 0.31, 0.28], ash: [0.36, 0.35, 0.33], wet: [0.17, 0.15, 0.13], slush: [0.5, 0.5, 0.52],
+    char: [0.075, 0.065, 0.06], plaster: [0.34, 0.31, 0.28], ash: [0.46, 0.45, 0.43], wet: [0.17, 0.15, 0.13], slush: [0.5, 0.5, 0.52],
     tile: [0.42, 0.42, 0.44], iron: [0.12, 0.115, 0.11], straw: [0.62, 0.54, 0.36], stone: [0.3, 0.29, 0.28],
     cloth: [[0.78, 0.75, 0.68], [0.27, 0.31, 0.4], [0.55, 0.42, 0.26]], jar: [0.36, 0.25, 0.18],
   },
@@ -365,8 +368,8 @@ export function pySlaughterRuin(builder, plan, floor, ruin, index) {
     const out = coals + across * 0.45;
     const tone = 0.75 + 0.35 * random();
     pysPatch(builder, 'cinder', x + Math.cos(angle) * out, z + Math.sin(angle) * out, floor, {
-      radius: across / 2, high: pysRange(spec.heapHigh, random) * (kind === 'thatch' ? 1.3 : 1), lift: spec.lift + 0.005, ragged: 0.3, spokes: 12, rings: 3, seed: PY_SLAUGHTER.seed + index * 31 + k,
-      colour: (t) => pysTone(t < 0.7 ? colours.ash : colours.ash.map((value, c) => (value + colours.char[c]) / 2), tone),
+      radius: across / 2, high: pysRange(spec.heapHigh, random) * (kind === 'thatch' ? 1.3 : 1), lift: spec.lift + 0.005, ragged: 0.15, spokes: 14, rings: 3, seed: PY_SLAUGHTER.seed + index * 31 + k,
+      colour: (t) => pysTone(t < 0.6 ? colours.ash : colours.ash.map((value, c) => value * 0.75 + colours.char[c] * 0.25), tone),
     });
   }
   // The kitchen's iron pot in its fire hole at the house's west end.
