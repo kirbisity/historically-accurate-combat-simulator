@@ -86,6 +86,7 @@ import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
 import { applyPictureTier, CROWD_BATCH, fillCrowdBodies, PICTURE_NOW } from './crowdbatch.js';
 import { deviceClassOf, PICTURE_TIERS, pictureTierOf, readDeviceSignals } from './deviceclass.js';
+import { MOTION_BLUR, MOTION_BLUR_LEVELS, breathDefault, motionBlurDefault, motionBlurLevelOf } from './motionblur.js';
 import { holdFighterView, bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, selectHorseDraw, selectLooseDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView, batchFarHorses } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
@@ -1153,6 +1154,12 @@ DETAIL_MAPS.sideShare = device.detailSide;
 const pictureTier = () => pictureTierOf(device, qualityMode);
 // The view budget's tier (viewbudget.js): a battle's men by the device's picture tier, a stage's by the stage's own (as its blood and marks).
 const viewTier = () => (state.world?.stage ? combatFxTier() : pictureTier());
+// The camera's shutter and its breath (motionblur.js, drawn by motionblurview.js): each the player's choice in the settings, kept,
+// else the device's. Only the page's own frames have them (`live`); a test hook's frames, a capture, a portrait or a poster are stills.
+const motionStore = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const motionKept = (key) => { try { return motionStore()?.getItem(key) ?? null; } catch { return null; } };
+scene.motion = { level: motionBlurLevelOf(motionKept(MOTION_BLUR.storageKey), device), breathe: motionKept(MOTION_BLUR.breathKey) === null ? breathDefault(device, reducedMotion) : motionKept(MOTION_BLUR.breathKey) === 'on', live: false, hooks: false, held: false, dt: 1 / 60, tier: 'high' };
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));
 // The quality of a stage's picture (levelmode/quality.js): 'auto' (the frame times pick the rung of the ladder: pixels, then tiers), or one held: 'high', 'low'. Remembered.
 let qualityMode = readQuality(typeof localStorage === 'undefined' ? null : localStorage);
@@ -1261,9 +1268,11 @@ function frame(now) {
     resolution.gpuBegin(scene.renderer);
     const drawing = performance.now();
     frameParts.render = 0;
+    scene.motion.live = true;
     try {
       draw(dt);
     } finally {
+      scene.motion.live = false;
       resolution.gpuEnd();
     }
     // (This frame's parts, for the profiling tools: boxer.frameLog.)
@@ -1998,6 +2007,10 @@ function draw(dt, { render: drawIt = true } = {}) {
   if (record && !record.remote) fillDrawn(record, 'now', state.world);
   const restore = blendDrawn(record, state.world, since);
   drawnNow.set(record, since, state.world);
+  // (The shutter's time is the real frame's, a hit-stop's slowed fight or not: what moved on the screen in it is streaked.)
+  scene.motion.dt = dt;
+  scene.motion.held = Boolean(state.captureHeld);
+  scene.motion.tier = state.world?.stage ? resolution.tier ?? 'high' : pictureTier();
   const restoreProxies = smoothProxies(state.world, since);
   try {
     drawWorld(dt, drawIt);
@@ -5602,6 +5615,9 @@ const menuGame = {
   quality: { modes: QUALITY_MODES, get: () => qualityMode, set: (mode) => boxer.quality(mode) },
   // The adaptive resolution (adaptres.js), for the settings: on or off, remembered.
   dynamicResolution: { get: () => resolution.enabled, set: (on) => boxer.adaptiveResolution(on) },
+  // The camera's shutter and its breath (motionblur.js), for the settings.
+  motionBlur: { levels: MOTION_BLUR_LEVELS, get: () => scene.motion.level, set: (level) => boxer.motionBlur(level) },
+  cameraBreath: { get: () => scene.motion.breathe, set: (on) => boxer.cameraBreath(on) },
 };
 const menus = installMenus(menuGame);
 // The sound bench straight from the address (?bench=sound).
@@ -5982,6 +5998,24 @@ const boxer = window.boxer = {
     return { ...state.world.detailLoad, share: state.world.detailShare ?? 1, pinned: detailPinned, on: tableOn(state.world), quality: state.world.simQuality, counts: { ...state.world.stepLoad } };
   },
   // Adaptive resolution (adaptres.js): on or off (off: the full pixel ratio, kept; remembered), and what it is doing now; no argument: just that.
+  // The camera's shutter (motionblur.js): 'off', 'subtle' or 'cinematic', kept as the settings keep it; `{ hooks: true }` streaks the
+  // frames the test hooks play too (playFrames: for shots and timings of it), which are stills otherwise. Returns what is in force.
+  motionBlur: (level, { hooks } = {}) => {
+    if (MOTION_BLUR_LEVELS.includes(level)) {
+      scene.motion.level = level;
+      try { motionStore()?.setItem(MOTION_BLUR.storageKey, level); } catch { /* kept for the session only */ }
+    }
+    if (hooks !== undefined) scene.motion.hooks = Boolean(hooks);
+    return { level: scene.motion.level, hooks: scene.motion.hooks, breathe: scene.motion.breathe, device: motionBlurDefault(device) };
+  },
+  // The camera's breath (motionblur.js breathOffset): on or off, kept.
+  cameraBreath: (on) => {
+    if (on !== undefined) {
+      scene.motion.breathe = Boolean(on);
+      try { motionStore()?.setItem(MOTION_BLUR.breathKey, on ? 'on' : 'off'); } catch { /* kept for the session only */ }
+    }
+    return scene.motion.breathe;
+  },
   adaptiveResolution: (on) => {
     if (on !== undefined) {
       resolution.set(on, scene);

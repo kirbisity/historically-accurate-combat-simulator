@@ -439,6 +439,8 @@ export function envPostDraw(view, tone, level, shafts, air) {
   u.uGrade.value.set(tone.saturation, tone.warmth, tune.bloom * (tone.bloom ?? 1), tune.vignette);
   const tangent = Math.tan((camera.fov * Math.PI) / 360);
   u.uLens.value.set(tangent * camera.aspect, tangent, rays);
-  run(post.frame, scene, null);
+  // (The canvas, or the camera shutter's target, which reads the scene's depth: motionblurview.js.)
+  run(post.frame, scene, view.frameTarget ?? null);
+  if (view.frameTarget) view.frameDepth = post.main.depthTexture;
   return true;
 }

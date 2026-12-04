@@ -66,6 +66,7 @@ import { cajamarcaTown } from './props/cajamarca.js';
 import { edoMansion } from './props/edomansion.js';
 import { CAMERA_NEAR } from './depthrange.js';
 import { applyLook, captureViewDefaults, drawFrame, resetForLook, resizeLook } from './looks.js';
+import { breathBegin, breathEnd } from './motionblurview.js';
 import { prepareScenery, updateSceneryLod } from './scenerylod.js';
 import { ruralFieldRail, ruralMeadowProps, ruralSengokuCamps } from './props/rural.js';
 import { plainsCamelTrain, plainsRidge, plainsWagonCamp } from './props/plains.js';
@@ -5279,8 +5280,14 @@ export function render(view) {
   updateSceneryLod(view);
   // (A man's merged pieces are posed once a frame, however many times a look draws the scene: rigidmerge.js.)
   rigidNextFrame(view);
-  if (view.skinHolds?.size || view.rigidHolds?.size) drawHoldingSkins(view);
-  else drawFrame(view);
+  // (The camera's breath on for the drawing only, and off after: motionblurview.js.)
+  breathBegin(view, performance.now() / 1000);
+  try {
+    if (view.skinHolds?.size || view.rigidHolds?.size) drawHoldingSkins(view);
+    else drawFrame(view);
+  } finally {
+    breathEnd(view);
+  }
   // The warmers have done their work once drawn a few times; seven calls a frame for nothing after that.
   if (view.warmFrames > 0 && (view.warmFrames -= 1) === 0 && view.warmers) {
     view.warmers.visible = false;

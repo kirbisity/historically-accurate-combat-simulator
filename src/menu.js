@@ -252,6 +252,41 @@ export function installMenus(game) {
       draw();
       panel.append(el('section', { className: 'audio-mixer quality-row dynres-row', ariaLabel: t('settings.dynres') }, el('h2', { textContent: t('settings.dynres') }), seg, note));
     }
+    // The camera's shutter (motionblur.js): off, subtle or cinematic; and its breath, on or off. Each kept in this browser.
+    if (game.motionBlur) {
+      const note = el('p', { className: 'quality-note' });
+      const seg = el('div', { className: 'seg motionblur-seg', role: 'radiogroup' });
+      const draw = () => {
+        const held = game.motionBlur.get();
+        note.textContent = t(`settings.motionblur.${held}.text`);
+        seg.replaceChildren(...game.motionBlur.levels.map((level) => {
+          const on = level === held;
+          const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: t(`settings.motionblur.${level}`), role: 'radio', ariaChecked: String(on) });
+          button.dataset.motionblur = level;
+          button.onclick = () => { game.motionBlur.set(level); draw(); };
+          return button;
+        }));
+      };
+      draw();
+      panel.append(el('section', { className: 'audio-mixer quality-row motionblur-row', ariaLabel: t('settings.motionblur') }, el('h2', { textContent: t('settings.motionblur') }), seg, note));
+    }
+    if (game.cameraBreath) {
+      const note = el('p', { className: 'quality-note' });
+      const seg = el('div', { className: 'seg breath-seg', role: 'radiogroup' });
+      const draw = () => {
+        const held = game.cameraBreath.get();
+        note.textContent = t(`settings.breath.${held ? 'on' : 'off'}.text`);
+        seg.replaceChildren(...[true, false].map((value) => {
+          const on = value === held;
+          const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: t(`settings.breath.${value ? 'on' : 'off'}`), role: 'radio', ariaChecked: String(on) });
+          button.dataset.breath = value ? 'on' : 'off';
+          button.onclick = () => { game.cameraBreath.set(value); draw(); };
+          return button;
+        }));
+      };
+      draw();
+      panel.append(el('section', { className: 'audio-mixer quality-row breath-row', ariaLabel: t('settings.breath') }, el('h2', { textContent: t('settings.breath') }), seg, note));
+    }
     // How the player attacks (fightui/): tapping his man or the buttons; kept in this browser, and the fight's footer flips it too.
     const attackNames = { target: t('menu.controls.body'), buttons: t('menu.controls.buttons') };
     const controlsSeg = el('div', { className: 'seg controls-seg', role: 'radiogroup' });
