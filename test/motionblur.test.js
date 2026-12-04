@@ -81,6 +81,8 @@ test('stills draw no blur and no breath: only the page\'s own frames are live; a
   assert.equal((main.match(/scene\.motion\.live = true/g) ?? []).length, 1);
   assert.match(main, /scene\.motion\.held = Boolean\(state\.captureHeld\)/);
   assert.doesNotMatch(main, /portraitView\.motion/);
-  assert.match(view, /still: !motion\.hooks && \(!motion\.live \|\| motion\.held\)/);
+  assert.match(view, /still: !motion\.hooks && \(!motion\.live \|\| motion\.held \|\| motion\.automated\)/);
+  assert.match(main, /automated: Boolean\(globalThis\.navigator\?\.webdriver\)/);
+  assert.match(view, /motion\.live && !motion\.held && !motion\.automated/);
   assert.match(view, /if \(!motion\) return false;/);
 });

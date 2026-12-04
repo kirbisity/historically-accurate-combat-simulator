@@ -275,7 +275,7 @@ export function motionBlurBegin(view) {
   const motion = view.motion;
   if (!motion) return false;
   const state = (view.motionState ??= mbMake(view.renderer));
-  const on = state.able && motionBlurOn(motion.level, { still: !motion.hooks && (!motion.live || motion.held), tier: motion.tier });
+  const on = state.able && motionBlurOn(motion.level, { still: !motion.hooks && (!motion.live || motion.held || motion.automated), tier: motion.tier });
   if (!on) {
     state.valid = false;
     return false;
@@ -330,7 +330,7 @@ export function breathBegin(view, now) {
   if (!motion) return false;
   const camera = view.camera;
   const hold = (view.breathState ??= { eye: new THREE.Vector3(), look: new THREE.Quaternion(), time: -1, share: 0, on: false, savedEye: new THREE.Vector3(), savedLook: new THREE.Quaternion() });
-  const live = motion.breathe && (motion.hooks || (motion.live && !motion.held));
+  const live = motion.breathe && (motion.hooks || (motion.live && !motion.held && !motion.automated));
   // How fast the camera moves on its own (its rig, the player's turn of it): the drift stands aside for that.
   const dt = hold.time < 0 ? 0 : Math.min(0.1, now - hold.time);
   let want = live ? 1 : 0;

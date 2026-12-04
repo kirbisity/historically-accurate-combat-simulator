@@ -1155,11 +1155,12 @@ const pictureTier = () => pictureTierOf(device, qualityMode);
 // The view budget's tier (viewbudget.js): a battle's men by the device's picture tier, a stage's by the stage's own (as its blood and marks).
 const viewTier = () => (state.world?.stage ? combatFxTier() : pictureTier());
 // The camera's shutter and its breath (motionblur.js, drawn by motionblurview.js): each the player's choice in the settings, kept,
-// else the device's. Only the page's own frames have them (`live`); a test hook's frames, a capture, a portrait or a poster are stills.
+// else the device's. Only the page's own frames have them (`live`); a test hook's frames, a capture, a portrait, and a page driven by a
+// tool (navigator.webdriver: the posters, the thumbnails, the trailer) are stills.
 const motionStore = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 const reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 const motionKept = (key) => { try { return motionStore()?.getItem(key) ?? null; } catch { return null; } };
-scene.motion = { level: motionBlurLevelOf(motionKept(MOTION_BLUR.storageKey), device), breathe: motionKept(MOTION_BLUR.breathKey) === null ? breathDefault(device, reducedMotion) : motionKept(MOTION_BLUR.breathKey) === 'on', live: false, hooks: false, held: false, dt: 1 / 60, tier: 'high' };
+scene.motion = { level: motionBlurLevelOf(motionKept(MOTION_BLUR.storageKey), device), breathe: motionKept(MOTION_BLUR.breathKey) === null ? breathDefault(device, reducedMotion) : motionKept(MOTION_BLUR.breathKey) === 'on', live: false, hooks: false, held: false, automated: Boolean(globalThis.navigator?.webdriver), dt: 1 / 60, tier: 'high' };
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));
 // The quality of a stage's picture (levelmode/quality.js): 'auto' (the frame times pick the rung of the ladder: pixels, then tiers), or one held: 'high', 'low'. Remembered.
 let qualityMode = readQuality(typeof localStorage === 'undefined' ? null : localStorage);
@@ -2072,8 +2073,8 @@ function expressionSeen(fighter, budget, pixels, eye) {
  */
 /**
  * The men and horses whose own motion the camera's shutter draws (motionblurview.js): the nearest drawn in full, as many of
- * each as the level says (MOTION_BLUR movers); every other thing is streaked by the camera's motion alone. Their weapons are
- * not among them: a blade's streak is its trail's (combatfx.js), and a blade streaked twice would smear.
+ * each as the level says (MOTION_BLUR movers); every other thing is streaked by the camera's motion alone. The weapons of a
+ * man whose blades trail are not among them: that streak is the trail's (combatfx.js), and a blade streaked twice would smear.
  */
 const moverPool = [];
 function pickMovers(eye) {
@@ -2095,7 +2096,10 @@ function pickMovers(eye) {
     for (let index = 0; index < Math.min(most, moverPool.length); index += 1) {
       const { view } = moverPool[index];
       movers.push(view.group);
-      const arms = view.arms;
+      // (A man whose blades trail (combatfx.js: the man played and his man, the trails on) has his weapons drawn sharp, the
+      // trail their streak; every other man's weapons streak with the shutter as his body does.)
+      const trailed = hitFeel.settings.trail?.on && view.fighter && (view.fighter === trailMen[0] || view.fighter === trailMen[1]);
+      const arms = trailed ? view.arms : null;
       for (const piece of [arms?.weapon, arms?.second?.weapon, arms?.pistol?.weapon]) if (piece) skip.add(piece);
     }
   };
@@ -2290,14 +2294,16 @@ function drawWorld(dt, drawIt = true) {
   // The horses after their riders: a horse is posed on its rider's beat (a rider and his horse posed on different frames part by
   // the stride between them), its hanging parts swung for the nearest few (VIEW_BUDGET horseHang).
   keepHorseViews(world, budget, pixels, eye, safe, dt * (state.paused ? 0 : state.speed * fightPace()));
-  pickMovers(eye);
   // The streak behind a fast blade (combatfx.js): the man played's and his man's, or both men of a duel watched; never a crowd's.
-  if (story.filming) combatFx.trails(NO_MEN, drawnTime);
-  else {
+  if (story.filming) {
+    trailMen[0] = trailMen[1] = null;
+    combatFx.trails(NO_MEN, drawnTime);
+  } else {
     trailMen[0] = followed ?? (duel ? world.fighters[0] : null);
     trailMen[1] = followed ? lockedTarget() ?? opponentFor(world, followed) : duel ? world.fighters[1] ?? null : null;
     combatFx.trails(trailMen, drawnTime, combatFxTier());
   }
+  pickMovers(eye);
   updateProps(scene, state.views, world);
   updateDebris(scene, world);
   selectLooseDraw(scene);
