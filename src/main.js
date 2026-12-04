@@ -2463,6 +2463,8 @@ function renderHud() {
   const battle = Boolean(world?.battleMode);
   $('.hud').classList.toggle('battle', battle);
   document.body.classList.toggle('battle-bar', battle);
+  // More than two men on the field: no clock (boxer.css body.crowd-fight), its room given to the order bar; a duel keeps it.
+  document.body.classList.toggle('crowd-fight', (world?.fighters?.length ?? 0) > 2);
   for (const corner of ['red', 'blue']) {
     const team = (world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
     if (!team.length) continue;

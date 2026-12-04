@@ -2449,6 +2449,10 @@ body.battle-bar { --strength-h: 50px; }
 body.battle-bar .fu-orders, body.battle-bar .fu-order-said, body.battle-bar .camera-bar, body.battle-bar .lv-items, body.battle-bar .zone-hints { margin-top: var(--strength-h); }
 /* (Playing, the order bar has the left under the bar: the clock stands in the right half, clear of it and of the Action button on a phone held sideways.) */
 body.playing .hud.battle .clock { grid-column: 3; justify-self: center; }
+/* More than two men on the field (main.js renderHud): no clock, the room saved; its place between the cards kept empty outside
+   Battle Mode. The sandbox's debug walks keep it for their tag. */
+body.crowd-fight:not(.ghost-walk, .sandbox-real) #clock { visibility: hidden; }
+body.crowd-fight:not(.ghost-walk, .sandbox-real) .hud.battle .clock { display: none; }
 .sb-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap; }
 .sb-ends { margin-bottom: 4px; font: 600 10.5px var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg); }
 .sb-you { margin-right: 6px; color: var(--gold); font-weight: 700; }

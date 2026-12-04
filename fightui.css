@@ -294,3 +294,9 @@ html:lang(zh) :is(.fu-legend, .fu-toast-name, .fu-toast-outcome, .fu-btn-name) {
   /* Eight orders and the fire order are wider than a phone held upright: the row runs on to a second line, never off the screen. */
   .fu-order-row { flex-wrap: wrap; max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
 }
+/* A battle with no clock (boxer.css body.crowd-fight): the bar comes up into its row, straight under the strength bar, and the
+   items with it. */
+@media (max-width: 520px) {
+  body.battle-bar.crowd-fight:not(.ghost-walk, .sandbox-real) .fu-orders { top: calc(14px + env(safe-area-inset-top, 0px)); }
+  body.battle-bar.crowd-fight:not(.ghost-walk, .sandbox-real) .fight-ui:has(.fu-orders:not([hidden])) .lv-items { top: calc(156px + env(safe-area-inset-top, 0px)); }
+}
