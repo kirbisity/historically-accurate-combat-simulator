@@ -2070,6 +2070,36 @@ function expressionSeen(fighter, budget, pixels, eye) {
  * rider by its own size on the screen. Its mane, tail, skirts, stirrups and reins swung only on the VIEW_BUDGET horseHang
  * nearest horses tall enough on the screen (`settled` on the rest).
  */
+/**
+ * The men and horses whose own motion the camera's shutter draws (motionblurview.js): the nearest drawn in full, as many of
+ * each as the level says (MOTION_BLUR movers); every other thing is streaked by the camera's motion alone. Their weapons are
+ * not among them: a blade's streak is its trail's (combatfx.js), and a blade streaked twice would smear.
+ */
+const moverPool = [];
+function pickMovers(eye) {
+  const most = MOTION_BLUR.levels[scene.motion.level]?.movers ?? 0;
+  const movers = (scene.motion.movers ??= []);
+  movers.length = 0;
+  if (!most || !(scene.motion.live || scene.motion.hooks)) return;
+  const nearest = (views, place) => {
+    moverPool.length = 0;
+    for (const view of views) {
+      if (view.disposed || !view.group?.visible) continue;
+      const at = place(view);
+      if (!at) continue;
+      moverPool.push({ group: view.group, distance: Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z) });
+    }
+    moverPool.sort((a, b) => a.distance - b.distance);
+    for (let index = 0; index < Math.min(most, moverPool.length); index += 1) movers.push(moverPool[index].group);
+  };
+  nearest(state.views ?? [], (view) => {
+    if (view.baked && !view.faced) return null;
+    drawnNow.particle(view.fighter.id, P.pelvis, readAt);
+    return readAt;
+  });
+  nearest(state.horseViews ?? [], (view) => [view.horse.at[0], view.horse.withers ?? 1.5, view.horse.at[1]]);
+}
+
 function keepHorseViews(world, budget, pixels, eye, safe, horseDt) {
   const views = state.horseViews ?? [];
   let hung = 0;
@@ -2253,6 +2283,7 @@ function drawWorld(dt, drawIt = true) {
   // The horses after their riders: a horse is posed on its rider's beat (a rider and his horse posed on different frames part by
   // the stride between them), its hanging parts swung for the nearest few (VIEW_BUDGET horseHang).
   keepHorseViews(world, budget, pixels, eye, safe, dt * (state.paused ? 0 : state.speed * fightPace()));
+  pickMovers(eye);
   // The streak behind a fast blade (combatfx.js): the man played's and his man's, or both men of a duel watched; never a crowd's.
   if (story.filming) combatFx.trails(NO_MEN, drawnTime);
   else {

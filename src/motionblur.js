@@ -15,11 +15,12 @@
 export const MOTION_BLUR = {
   // The shutter's time (s) at each level, whatever the frame rate: subtle, a 180-degree shutter at 60 fps (1/120 s);
   // cinematic, film's 180 degrees at 24 fps (1/48 s). `most`: the longest streak, a share of the picture's height;
-  // `taps`: the samples along it.
+  // `taps`: the samples along it; `movers`: the nearest men (each with his horse) whose own motion is drawn, the rest
+  // streaked by the camera alone.
   levels: {
-    off: { shutter: 0, most: 0, taps: 0 },
-    subtle: { shutter: 1 / 120, most: 0.025, taps: 8 },
-    cinematic: { shutter: 1 / 48, most: 0.05, taps: 12 },
+    off: { shutter: 0, most: 0, taps: 0, movers: 0 },
+    subtle: { shutter: 1 / 120, most: 0.025, taps: 8, movers: 6 },
+    cinematic: { shutter: 1 / 48, most: 0.05, taps: 12, movers: 12 },
   },
   // A camera that jumps further than this in a frame (m, rad: a cut to another shot) is not streaked across the jump.
   cutMove: 4,
