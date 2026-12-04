@@ -96,7 +96,8 @@ function noteCry(world, event) {
   const listed = world.fighters?.[event.who];
   const fighter = listed?.id === event.who ? listed : world.fighters?.find((man) => man.id === event.who);
   const kind = CRY_KINDS[event.cry.kind];
-  if (!fighter || !kind) return;
+  // (A held cry, a scream in flight, is on his face by the simulation's own `screaming`: faceexpr.js.)
+  if (!fighter || !kind || event.cry.held) return;
   noteVoice(fighter, event.cry.kind, (world.time ?? 0) + (event.cry.delay ?? 0), kind.seconds / (event.cry.rate || 1));
 }
 
@@ -396,6 +397,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     filter.connect(tail);
     tail.connect(state.buses[bus].tail);
     chain.nodes.push(occlusion, filter, panner, send, tail);
+    chain.panner = panner;
     chain.send = send;
     chain.tail = tail;
     chain.occlusion = occlusion;
@@ -466,6 +468,40 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     const when = state.ctx.currentTime + 0.01 + distance / 343 + (cry?.delay ?? 0);
     const gain = gainOfLevel(candidate.atEar) * (cry && state.loudNow > candidate.atEar + CRIES.duckOver ? 10 ** (-CRIES.duckDb / 20) : 1);
     chain.ends = playWithSamples(state.samples, voice, family, event, params, when, gain);
+    // A held cry (a scream in flight): kept at his head and cut short with his scream (holdVoices).
+    if (cry?.held) {
+      chain.follow = event.who;
+      chain.from = Math.max(1, distance);
+    }
+  }
+
+  /**
+   * The held voices (a scream in flight: cries.js FLIGHT_SCREAM), each tick: kept at its man's head as he runs, heard by his distance now
+   * (fainter as he gets away, by the inverse-square law against where it began, and more of it the open air's tail), and cut short (30 ms)
+   * the moment his `screaming` ends early: he is out, or no one is after him (levelmode/awareness.js).
+   */
+  function holdVoices(world, now) {
+    for (const chain of state.active.slice()) {
+      if (chain.follow === undefined) continue;
+      const listed = world.fighters?.[chain.follow];
+      const fighter = listed?.id === chain.follow ? listed : world.fighters?.find((man) => man.id === chain.follow);
+      if (!fighter?.x || fighter.state === 'out' || !fighter.screaming) {
+        silence(chain);
+        continue;
+      }
+      chain.at = [fighter.x[P.head * 3], fighter.x[P.head * 3 + 1], fighter.x[P.head * 3 + 2]];
+      const seen = earDirection(listener, chain.at[0], chain.at[1], chain.at[2]);
+      chain.distance = seen.distance;
+      chain.azimuth = seen.azimuth;
+      chain.blocked = blocked(chain.at);
+      if (chain.panner.pan) chain.panner.pan.setTargetAtTime(Math.sin(seen.azimuth) * Math.cos(seen.elevation), now, 0.03);
+      else setPosition(chain.panner, chain.at);
+      const loss = chain.blocked ? 10 ** (-EAR.blockedLoss / 20) : 1;
+      chain.occlusion.gain.setTargetAtTime(loss * Math.min(4, chain.from / Math.max(1, chain.distance)), now, 0.03);
+      chain.filter.frequency.setTargetAtTime(cutoffFor(chain), now, 0.05);
+      chain.send.gain.setTargetAtTime(reverbSend(state.room, chain.distance), now, 0.1);
+      chain.tail.gain.setTargetAtTime(openAirSend(state.room, chain.distance), now, 0.1);
+    }
   }
 
   // ---- The tick -----------------------------------------------------------------------------------------------------------------------
@@ -570,7 +606,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     if (state.occlusionClock <= 0) {
       state.occlusionClock = 1 / RATES.occlusion;
       for (const chain of state.active) {
-        if (chain.ends - now < 0.4) continue;
+        // (A held voice is placed every tick: holdVoices.)
+        if (chain.ends - now < 0.4 || chain.follow !== undefined) continue;
         const was = chain.blocked;
         const seen = earDirection(listener, chain.at[0], chain.at[1], chain.at[2]);
         if (chain.mapWide && chain.distance > seen.distance) seen.distance = chain.distance;
@@ -580,6 +617,7 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
         chain.filter.frequency.setTargetAtTime(cutoffFor(chain), now, 0.05);
       }
     }
+    holdVoices(world, now);
     breathe(info, now);
     whizz(world, now);
     state.flame.update(world, now, { ctx, samples: state.samples, out: state.buses.effects.dry, listener });

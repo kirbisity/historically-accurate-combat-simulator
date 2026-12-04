@@ -267,7 +267,7 @@ export function createStageWorld(stage, playerInputs, { seed = 1, awareness = tr
   }
   // An open arena: the box is a far limit, the terrain the floor.
   const arena = { halfX: FAR, halfZ: FAR, open: true, terrain: null };
-  // (The air of the stage's place, `stage.climate`: physics/config.js WORLD.heat.climates; temperate where none is named.)
+  // (Its air, `climate`: a key of WORLD.heat.climates, the cold of a night town; temperate where it names none.)
   const world = createWorld(entries, { seed, arena, rules: { noStandards: true }, climate: stage.climate ?? null });
   world.fighters.forEach((fighter, index) => {
     const { at, facing, spawn } = posts[index];

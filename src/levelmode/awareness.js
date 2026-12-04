@@ -27,7 +27,8 @@
 // Seeing (the user's algorithm, run from the player outward, about 5 times a second, each man on his own beat):
 //   1. Candidates: the men awake within R of the player (a sweep of the sight lines in a circle is
 //      a ray to each man in it: the same thing, and cheaper than casting at every angle). R is the
-//      section's `vision` (m), else AWARE.radius dimmed by its `light` (0 dark .. 1 bright): 20 to 30 m.
+//      section's `vision` (m), else AWARE.radius dimmed by its `light` (0 dark .. 1 bright): 20 to 30 m. A stage may set it by the
+//      player's stance instead (its `aware.sightByStance`: a night's few metres, running, walking, still or crawling).
 //   2. Mutual visibility, cheapest test first: in range; the player inside the man's forward cone
 //      (AWARE.cone, full angle, from his yaw; narrower in a helm with a slit); no wall or ledge between
 //      the two heads (physics/terrain.js rayBlocked). Only then he is aggro.
@@ -39,12 +40,15 @@
 // Besides sight: a blow that lands on or is blocked by an unaware man makes him aggro; a clash of arms
 // within AWARE.noiseRadius sends an idle man to search where it was; an aggro man shouts, and any
 // unaware man within AWARE.shoutRadius with a clear sight line to him is aggro too.
+// A stage with `fleeScream` makes the player scream as he runs from a man aggro on him (AWARE.flee): heard, on his face, and a noise
+// that brings the unaware within AWARE.flee.heard to look.
 //
 // The hooks: ai.js thinkAll does not think for a man with `fighter.driven` (this module drives him with
 // the same intents a player has: goTo, move, running); `fighter.mayTarget` limits whom a follower fights;
 // `world.stage.rout` and `world.stage.escape` make a frightened man run along walkable ground.
 
 import { particleAt, soundEvent, soundVoice } from '../audio/log.js';
+import { flightScreamSeconds } from '../audio/cries.js';
 import { hurtShare } from '../ai.js';
 import { P } from '../body.js';
 import { placeOnFloor, startCrawl, throwPunch } from '../physics.js';
@@ -85,6 +89,28 @@ export const AWARE = {
   // The player crawling (his own crawl: control.js toggleCrawl) is low and slow: a man not yet aware of him makes him out only within
   // `crawlSight` of his usual range (and his head is low: a parapet or a cart hides him the sooner, as the sight line says).
   crawlSight: 0.5,
+  // Sight by stance (a stage's `aware.sightByStance`, m by stanceOf: { run, walk, still, crawl }): a man facing him (inside his cone, the
+  // sight line clear) makes him out at the distance for the way he is moving, in place of the light's range and crawlSight (a post's own
+  // `vision` still caps it). A night stage says how far (the Pyongyang night: 14 m running, 10 walking, 5 still, 2 crawling). From behind
+  // only the near sense and hearing, as anywhere. Null: the light's range, as in every stage before.
+  sightByStance: null,
+  // The stances (stanceOf), by his state and his speed over the ground (m/s):
+  //   crawl  on his hands and knees, or lying, or getting up: a low shape on the ground, whatever his speed, hidden by any rubble;
+  //   run    in his run (the player's run mode) or past `runFrom` (2.2 m/s, the walk-run switch: WORLD.heat.runFrom, gait.js): arms and legs
+  //          flung, the quickest thing in the dark;
+  //   still  under `stillUnder` (0.3 m/s: standing, swaying, turning on the spot; a man's slowest walk is about twice that): only his shape
+  //          against the ground or the sky gives him away;
+  //   walk   the rest: an upright man moving.
+  stance: { stillUnder: 0.3, runFrom: 2.2 },
+  // The scream in flight (a stage's `fleeScream: true`): while any guard is aggro on the player (fighting him, or sent at him) and he runs
+  // (stanceOf 'run') away from the nearest of them (his way over the ground taking him farther off), he screams: the take for his sex
+  // (audio/cries.js FLIGHT_SCREAM, its length at his voice's pitch), then a breath (`breath` s, from..to: a gasp to fill the lungs) before
+  // the next. It stops at once when he is out or no guard is aggro on him; a scream begun plays out if he only stops running. It costs
+  // breath: `stamina` a second over his aerobic (half a sprint's own CONTROL.run cost again: the air the run wants goes into the scream).
+  // It is a noise: an unaware man within `heard` m goes to look where it was (92 dB at 1 m, CRY_KINDS.flee, falls to ~60 dB at 40 m, a
+  // voice raised in the next street: near enough to place and to leave a post for; past it, a cry in the night of a sacked town is no
+  // business of his; through a wall `hear.through` of it), renewed every `noiseEvery` s as he runs.
+  flee: { breath: [0.6, 1.0], stamina: 0.01, heard: 40, noiseEvery: 1 },
   // An aggro man who has not seen a foe for this long (s) searches; within `meleeSense` m he sees (hears) one regardless.
   loseSeconds: 8,
   meleeSense: 2.5,
@@ -187,7 +213,8 @@ const floorOf = (fighter) => fighter.lift ?? 0;
 export function createAwareness(world, config = {}) {
   const run = world.stage;
   const aware = {
-    config: { ...AWARE, ...config },
+    // (The stage's own watch settings, `aware` on its definition: sightByStance, sprintUnseen, any of AWARE's.)
+    config: { ...AWARE, ...(run.def?.aware ?? {}), ...config },
     minds: [],
     time: world.time,
     cursor: world.events.length,
@@ -202,6 +229,8 @@ export function createAwareness(world, config = {}) {
   };
   run.aware = aware;
   run.civiliansHarmed = false;
+  // (A new watch: no scream of his sounding.)
+  if (world.fighters[0]) world.fighters[0].screaming = null;
   run.rout = (current, fighter, opponent) => routed(current, fighter, opponent);
   run.escape = (current, fighter, opponent) => escapeFrom(current, fighter, opponent);
   world.fighters.forEach((fighter, index) => {
@@ -409,16 +438,27 @@ export function sprintUnseen(world, aware = world.stage?.aware) {
   return Boolean(aware?.config.sprintUnseen) && world.time - aware.sprintAt < aware.config.sprintGrace + 1e-9;
 }
 
+/** A man's stance as a watcher sees it (AWARE.stance): 'crawl' | 'still' | 'walk' | 'run'. */
+export function stanceOf(fighter, config = AWARE) {
+  if (fighter.crawling || fighter.state !== 'up') return 'crawl';
+  const pace = Math.hypot(fighter.rootVelocity?.[0] ?? 0, fighter.rootVelocity?.[1] ?? 0);
+  if (fighter.runMode || pace >= config.stance.runFrom) return 'run';
+  return pace < config.stance.stillUnder ? 'still' : 'walk';
+}
+
 /** The first of the targets this man sees ahead of him or notices close by (any way he faces), or null. A sprinting player is not one of them. */
 function spot(world, aware, fighter, mind) {
   const range = rangeOf(aware, world, fighter);
   const cone = coneOf(aware, fighter, mind);
   const me = world.fighters[0];
   const player = sprintUnseen(world, aware) ? me : null;
+  const byStance = aware.config.sightByStance;
   for (const target of targetsOf(world, aware)) {
     if (target === fighter || target === player) continue;
     const low = target === me && me.crawling ? aware.config.crawlSight : 1;
-    if (sees(world, fighter, target, range * low, cone)) return target;
+    // (By stance, the stage's: how far for the way he moves, under his post's own cap if it has one.)
+    const ahead = byStance ? Math.min(byStance[stanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
+    if (sees(world, fighter, target, ahead, cone)) return target;
     if (Math.abs(floorOf(target) - floorOf(fighter)) < 1.5 && sees(world, fighter, target, aware.config.nearSense * low, 360)) return target;
   }
   return null;
@@ -576,11 +616,87 @@ function clashNear(aware, world, fighter, radius, seconds) {
     const clash = aware.clashes[index];
     if (world.time - clash.time > seconds) return null;
     const apart = Math.hypot(clash.x - x, clash.z - z);
-    if (Math.abs(clash.y - y) >= 3 || apart >= radius) continue;
+    // (A noise that carries its own reach, a scream, is heard as far as it carries.)
+    const reach = clash.reach ?? radius;
+    if (Math.abs(clash.y - y) >= 3 || apart >= reach) continue;
     // (Through a wall the noise carries a share of the way: AWARE.hear.through.)
-    if (apart < radius * aware.config.hear.through || !rayBlocked(world.arena.terrain, [x, z], [clash.x, clash.z], eyeY(fighter), clash.y + 1.5)) return clash;
+    if (apart < reach * aware.config.hear.through || !rayBlocked(world.arena.terrain, [x, z], [clash.x, clash.z], eyeY(fighter), clash.y + 1.5)) return clash;
   }
   return null;
+}
+
+// ---- The scream in flight -----------------------------------------------------------------------------
+
+/** The nearest guard aggro on the player (fighting him, or sent at him), awake and not out; null if none. */
+function chaserOf(world, aware) {
+  const me = world.fighters[0];
+  let nearest = null;
+  let nearestApart = Infinity;
+  for (const mind of aware.minds) {
+    if (!mind || mind.kind !== 'guard' || (mind.state !== 'aggro' && mind.state !== 'charge')) continue;
+    const guard = world.fighters[mind.id];
+    if (guard.dormant || guard.state === 'out') continue;
+    const apart = flatApart(guard, me);
+    if (apart < nearestApart) {
+      nearest = guard;
+      nearestApart = apart;
+    }
+  }
+  return nearest;
+}
+
+/** Whether he runs from `from`: at a run (stanceOf), his way over the ground taking him farther from him. */
+function runsFrom(aware, me, from) {
+  if (stanceOf(me, aware.config) !== 'run') return false;
+  const way = me.rootVelocity ?? [0, 0];
+  return way[0] * (hipX(me) - hipX(from)) + way[1] * (hipZ(me) - hipZ(from)) > 0;
+}
+
+/**
+ * A scream in flight begins (audio/cries.js FLIGHT_SCREAM): heard (a `flee` voice at his head, held and following him: engine.js), on his face
+ * (faceexpr.js reads `fighter.screaming`). A scene may start one itself (the other's scream as he runs off through the streets); it is his until
+ * `until`, or until `fighter.screaming` is let go. Returns it: { at, until }.
+ */
+export function startScream(world, fighter) {
+  fighter.screaming = { at: world.time, until: world.time + flightScreamSeconds(fighter) };
+  soundVoice(world, fighter, 'flee', 1);
+  return fighter.screaming;
+}
+
+/** The scream as a noise where he is now (AWARE.flee.heard): the unaware near it go to look. */
+function screamNoise(world, aware, fighter) {
+  aware.clashes.push({ x: hipX(fighter), z: hipZ(fighter), y: floorOf(fighter), time: world.time, by: fighter.id, reach: aware.config.flee.heard });
+  aware.screamNoiseAt = world.time;
+}
+
+/** Each step of a stage with `fleeScream` (AWARE.flee): his scream begun, kept up, cut short, or a breath drawn before the next. */
+function stepFleeScream(world, aware) {
+  const me = world.fighters[0];
+  const spec = aware.config.flee;
+  const time = world.time;
+  const dt = Math.max(0, time - (aware.fleeStepAt ?? time));
+  aware.fleeStepAt = time;
+  const chaser = me.state === 'out' || me.dormant ? null : chaserOf(world, aware);
+  const scream = me.screaming;
+  if (scream) {
+    // Cut short: he is out, or no one is after him now.
+    if (!chaser) {
+      me.screaming = null;
+      return;
+    }
+    if (time < scream.until) {
+      me.stamina = Math.max(Math.min(0, me.stamina), me.stamina - (spec.stamina * dt) / Math.max(0.2, me.body.aerobic));
+      if (time - (aware.screamNoiseAt ?? -Infinity) >= spec.noiseEvery) screamNoise(world, aware, me);
+      return;
+    }
+    // Done: a breath before the next.
+    me.screaming = null;
+    aware.screams = (aware.screams ?? 0) + 1;
+    aware.fleeNext = time + awBetween(spec.breath, awSteady(me.id, aware.screams));
+  }
+  if (!chaser || time < (aware.fleeNext ?? -Infinity) || !runsFrom(aware, me, chaser)) return;
+  startScream(world, me);
+  screamNoise(world, aware, me);
 }
 
 // ---- The player's route ----------------------------------------------------------------------------
@@ -613,6 +729,7 @@ export function updateAwareness(world) {
   const time = world.time;
   if (world.fighters[0]?.runMode) aware.sprintAt = time;
   readEvents(world, aware);
+  if (world.stage.def?.fleeScream) stepFleeScream(world, aware);
   keepTrail(world, aware);
   for (const mind of aware.minds) {
     if (mind?.state === 'rise' && !world.fighters[mind.id].dormant) stepRise(world, aware, mind, world.fighters[mind.id]);

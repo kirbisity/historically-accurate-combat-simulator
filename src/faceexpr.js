@@ -9,8 +9,9 @@
 //   fear    his fear (ai.js `fighter.fear`, the fear map's weighing behind it for the far men), more once he breaks (`panicked`),
 //           and the shock of a limb lost (maiming.js maimFear): brows up and in, wide eyes, the mouth tight or a little open
 //   shout   the mouth open, brows down, timed to the voice itself: an order he gives (command.js giveOrder: his side's or one arm's),
-//           the word to fire he calls (audio/firecall.js, noted by the sound engine), a cry he gives (audio/cries.js); it rises at
-//           once and falls away when the voice ends
+//           the word to fire he calls (audio/firecall.js, noted by the sound engine), a cry he gives (audio/cries.js), his scream in
+//           flight (levelmode/awareness.js `fighter.screaming`, the simulation's own: shouted heard or not, and shut the instant it is
+//           cut short); it rises at once and falls away when the voice ends
 //   pain    a blow just taken (anywhere: `hitAt`) and his wounds (ai.js hurtShare), the less with adrenaline in him: a squint and
 //           a grimace
 //   calm    nothing happening: the face at rest
@@ -197,7 +198,9 @@ export function situationTargets(state, fighter, world) {
   const pain = exprClamp(Math.max(blow, painSpec.wounds * hurtShare(fighter), painSpec.shock * shock) * (1 - painSpec.mask * adrenaline));
   // A voice: open while it sounds.
   hearVoice(state, fighter, world);
-  const shout = time >= state.voiceAt && time < state.voiceUntil ? state.voiceStrength : 0;
+  const scream = fighter.screaming;
+  const fleeing = scream && time >= scream.at && time < scream.until ? FACE_EXPRESSION.voice.strength.scream : 0;
+  const shout = Math.max(time >= state.voiceAt && time < state.voiceUntil ? state.voiceStrength : 0, fleeing);
   return { fury: fury * most.fury, fear: fear * most.fear, shout: shout * most.shout, pain: pain * most.pain };
 }
 

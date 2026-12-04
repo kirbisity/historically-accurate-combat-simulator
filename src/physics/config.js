@@ -457,6 +457,11 @@ export const WORLD = {
       // tables) less ~1 °C for the Little Ice Age's cold 1590s. Pyongyang, 8 February 1593: between January's mean
       // (-5.4 °C) and February's (-2.0), humidity ~67%; the Daedong was frozen hard enough to cross that night.
       pyongyang: { air: -4, humidity: 0.67 },
+      // The occupied town's last night (the story's night escape), early February 1593, before the Ming storm: the night's own cold, not
+      // the day's mean. Pyongyang's mean daily minimum (1991-2020) is -9.8 °C in January and -6.6 in February, about -8 in the first days
+      // of February; less ~1 °C for the Little Ice Age: about -9 °C, its hours before dawn; the Daedong frozen hard. The air damper than
+      // the day's ~67% as it cools toward its dew point: ~75%.
+      pyongyangNight: { air: -9, humidity: 0.75 },
       // Byeokjegwan, north of Hanseong (Seoul), 27 February 1593: Seoul's February mean 0.7 °C, rising to ~2 by its end;
       // the paddies thawing to mud. Humidity ~55-60%.
       byeokjegwan: { air: 1, humidity: 0.6 },

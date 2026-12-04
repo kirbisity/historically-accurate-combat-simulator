@@ -13,14 +13,18 @@
 //           his blood's and the air's (world.climate: physics/heat.js), with blood sent to them while his body has heat to spare (work,
 //           warm air) and kept from them when it has none (standing in cold air in thin clothes: the body keeps its core and lets the
 //           hands go). His kit holds them off the air by its cover (a padded coat, sleeves and skirts: heat.js kitHeat), so a brigandine
-//           is warmer than a shirt; water he stands in takes them toward its own cold many times faster. Cold muscles and numb hands
+//           is warmer than a shirt; water he stands in takes them toward its own cold many times faster; the ground he crawls or lies
+//           on (snow, ice, frozen earth, stone, mud: `ground`) faster than the air, slower than water. Cold muscles and numb hands
 //           are weak and slow (`strengthAt1`, in his muscles' drive: heat.js heatStrength); shivering is work (`shiver`, drawn from
 //           his stamina, and so heat: heat.js reads every draw); hands numb past `harmFrom` take harm (cold injury, frostbite past
-//           freezing) unannounced (`fighter.coldHarm`, in his health: physics.js bodyHarm). Exercise is the cure: a man fighting has
-//           heat to spare.
+//           freezing) unannounced (`fighter.coldHarm`, in his health: physics.js bodyHarm), to half his health; on the ground to all
+//           of it, and he freezes to death (`fatal`). Exercise is the cure: a man fighting has heat to spare; standing still makes
+//           none (heat.js: no work below WORLD.heat.still).
 
 import { WORLD } from './config.js';
+import { P } from '../body.js';
 import { soundVoice } from '../audio/log.js';
+import { surfaceAt } from '../audio/surface.js';
 
 export const AFFLICT = {
   nausea: {
@@ -86,6 +90,39 @@ export const AFFLICT = {
     frostFrom: 0,
     frostRate: 0.0006,
     harmMost: 0.5,
+    // Harm at `fatal` kills him (froze to death: physics.js). Only the ground's ceiling reaches it: numb hands alone go no further than
+    // `harmMost` (no one dies of his fingers), but a man lying or crawling in the snow gives the ground his body's heat as well.
+    fatal: 1,
+    // The ground (`ground`): a man crawling (his palms and knees on it) or lying on it loses heat to it by touch, faster than to the air
+    // and slower than in water (`wetTau`: water all round the hand). Standing, his soles are off it in his shoes, as now.
+    // - pose: the share of his hands' (and feet's) skin against it: crawling, a palm (about half a hand's skin) down most of each stride,
+    //   0.4; lying, hands and the side of him under him, 0.3.
+    // - kinds, each `tau` times faster than the air (as `wetTau`) on the touching share, the skin itself the limit, at `most`/`least` °C
+    //   whatever the air (else the air's: a night's ground is about its air). By thermal effusivity (sqrt(k rho c), W s^0.5/m^2/K) against
+    //   the air on bare skin (~10 W/m^2/K, still air with radiation): a hand placed on a solid draws ~e/sqrt(pi t) from it, ~1,000 W/m^2/K in
+    //   the first second for ice or stone (e ~2,000-2,500), ~150 after a minute; a cold palm's own skin passes no more than water does, so
+    //   the dense ones are a little under water's 6. Snow (e ~200-500, a fifth of ice's) conducts little, but it melts under a palm (334 J/g
+    //   at 0 °C) and wets it: 3. Frozen earth (ice in its pores, e ~2,000, dry to the touch) 5; stone 5; unfrozen earth or sand (e ~1,000)
+    //   3; mud, wet through and not frozen (it would be frozen earth), 5 and no colder than water (`waterFloor`); wood (e ~400, dry) 1.5.
+    //   Earth and mud under freezing air are frozen earth (`freezes`).
+    // - surfaces: audio/surface.js's names (a stage floor's style, a battle's place or its works' mud) to the kinds.
+    // - harmMost: the harm's ceiling while he is on the ground: all of him (`fatal`).
+    // - look: s between looks at what he is on (it changes only as he moves; a battle's men down are many).
+    ground: {
+      pose: { crawl: 0.4, lying: 0.3 },
+      kinds: {
+        snow: { tau: 3, most: 0 },
+        ice: { tau: 6, most: 0 },
+        frozen: { tau: 5, most: 0 },
+        stone: { tau: 5 },
+        earth: { tau: 3, freezes: 'frozen' },
+        mud: { tau: 5, least: 0.5, freezes: 'frozen' },
+        wood: { tau: 1.5 },
+      },
+      surfaces: { grass: 'earth', sand: 'earth', tile: 'stone' },
+      harmMost: 1,
+      look: 0.5,
+    },
   },
 };
 
@@ -168,8 +205,30 @@ export function chillOf(fighter) {
 export const coldStrength = (fighter) => 1 - (1 - AFFLICT.cold.strengthAt1) * chillOf(fighter);
 
 /**
+ * The ground he is against, crawling or lying (AFFLICT.cold.ground), in air at `air` °C: { share, tau, at } (`at` its °C), or null standing
+ * or on nothing it knows. What he is on is looked at every `look` s.
+ */
+export function groundContact(world, fighter, air) {
+  const spec = AFFLICT.cold.ground;
+  const pose = fighter.crawling ? 'crawl' : fighter.state === 'down' ? 'lying' : null;
+  if (!pose) return null;
+  const cold = fighter.cold;
+  const time = world.time ?? 0;
+  if (!(time < cold.groundUntil)) {
+    cold.groundUntil = time + spec.look;
+    const at = P.pelvis * 3;
+    cold.ground = surfaceAt(world, fighter.x[at], fighter.x[at + 1], fighter.x[at + 2]);
+  }
+  let kind = spec.kinds[spec.surfaces[cold.ground] ?? cold.ground];
+  if (!kind) return null;
+  if (kind.freezes && air <= 0) kind = spec.kinds[kind.freezes];
+  return { share: spec.pose[pose], tau: kind.tau, at: Math.max(kind.least ?? -Infinity, Math.min(kind.most ?? Infinity, air)) };
+}
+
+/**
  * Each step (from physics/heat.js stepHeat, with what it reckoned: `kit` his kit's heat, `made` the heat his body makes, `dry` what the air
- * takes off his skin, W): his hands toward where the blood and the air and his kit put them; his shivering; frostbite.
+ * takes off his skin, W): his hands toward where the blood and the air and his kit put them, and the ground under him if he is down on it;
+ * his shivering; frostbite.
  */
 export function stepCold(world, fighter, kit, made, dry, dt) {
   const spec = AFFLICT.cold;
@@ -182,16 +241,28 @@ export function stepCold(world, fighter, kit, made, dry, dt) {
   if (cold.hands === null) cold.hands = Math.min(spec.blood - 2, spec.startBlood * spec.blood + (1 - spec.startBlood) * held);
   let target = blood * spec.blood + (1 - blood) * held;
   let tau = spec.tau * (1 + (spec.keepTau - 1) * Math.min(1, wrapped));
+  const ground = fighter.wading ? null : groundContact(world, fighter, air);
   if (fighter.wading) {
     target = blood * spec.blood + (1 - blood) * Math.max(spec.waterFloor, air);
     tau /= spec.wetTau;
+  } else if (ground) {
+    // The skin on the ground goes to it bare (his clothes pressed thin under him), the rest to the air through what he wears: the two
+    // rates add, and he is held between the two by them.
+    const toAir = (1 - ground.share) / tau;
+    const toGround = (ground.share * ground.tau) / spec.tau;
+    target = blood * spec.blood + (1 - blood) * ((toAir * held + toGround * ground.at) / (toAir + toGround));
+    tau = 1 / (toAir + toGround);
   }
   cold.hands += (target - cold.hands) * (1 - Math.exp(-dt / tau));
   const chill = chillOf(fighter);
   if (chill > 0 && fighter.stamina > 0) fighter.stamina = Math.max(0, fighter.stamina - (spec.shiver * chill * dt) / Math.max(0.2, fighter.body.aerobic));
   if (chill > spec.harmFrom) {
     const rate = spec.harmRate * ((chill - spec.harmFrom) / (1 - spec.harmFrom)) + spec.frostRate * Math.max(0, spec.frostFrom - cold.hands);
-    cold.harm = Math.min(spec.harmMost, cold.harm + rate * dt);
+    // (On the ground the ceiling is all of him; back on his feet, what he took there is kept, and adds no more past the hands' own.)
+    cold.harm = Math.max(cold.harm, Math.min(ground ? spec.ground.harmMost : spec.harmMost, cold.harm + rate * dt));
     fighter.coldHarm = cold.harm;
   }
 }
+
+/** Whether the cold has killed him (its harm at AFFLICT.cold.fatal). */
+export const frozenToDeath = (fighter) => (fighter.coldHarm ?? 0) >= AFFLICT.cold.fatal;

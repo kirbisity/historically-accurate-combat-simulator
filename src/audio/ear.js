@@ -185,7 +185,8 @@ export function behindCutoff(azimuth) {
 
 /** Whether an event is heard over the whole map (thunder, a gun, a cannon, a grenade): never thinned, never cut off by the circle. */
 export function isMapWide(event) {
-  return event.type === 'thunder' || (event.type === 'shot' && (event.kind === 'matchlock' || event.kind === 'cannon' || event.kind === 'frag' || event.kind === 'flashbang'));
+  // (A scream in flight too: audio/cries.js FLIGHT_SCREAM, heard across a night town, faint and echoing far off.)
+  return event.type === 'thunder' || (event.type === 'shot' && (event.kind === 'matchlock' || event.kind === 'cannon' || event.kind === 'frag' || event.kind === 'flashbang')) || (event.type === 'voice' && event.kind === 'flee');
 }
 
 /** The level at the ear (dB SPL) of a level at 1 m heard `distance` m off (with the circle's floor). */

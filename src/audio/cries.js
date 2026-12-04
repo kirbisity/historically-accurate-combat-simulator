@@ -20,6 +20,7 @@
 //   - Grief (`grief` voices: a prisoner weeping, levelmode/awareness.js `mourn`) is heard as a sob (a moan) or now and then a wail (fear), rationed
 //     as the moans are; a `roar` (a thing rising out of the filth to fight, the same file's `lurk`) is always heard, a groan or a roar pitched low.
 //   - A `gag` (physics/afflictions.js: filth first smelt, a retch) is always heard, as a gag.
+//   - A scream in flight (`flee`: levelmode/awareness.js fleeScream) is always heard, at any distance, whole and held (FLIGHT_SCREAM).
 //
 // Pure (no context): `createCryDirector().tick(...)` takes the tick's logged events and the fighters and returns the events with the
 // voices replaced by the cries let through (each a voice event carrying its `cry`). Node tests run it on a battle.
@@ -41,7 +42,7 @@ export const CRIES = {
   // or run: the field's misery heard now and then, not as a chorus.
   ambientGap: { few: 2, battle: 5 },
   // After he cries, a man is silent this long (s) by what he cried (a death is never held back).
-  cooldown: { hurt: 2.5, scream: 4, moan: 5, fear: 3.5, dying: 0, gag: 1.5 },
+  cooldown: { hurt: 2.5, scream: 4, moan: 5, fear: 3.5, dying: 0, gag: 1.5, flee: 0 },
   // The cry comes a reaction's time after the blow (s, from..to): the blow's crack heard first, clear.
   delay: [0.07, 0.16],
   // A cry heard while a sound this much louder (dB at the ear) has just been heard is ducked by `duckDb` (engine.js): the fight first.
@@ -106,11 +107,26 @@ export const CRY_STRIKERS = {
  */
 export const CRY_VOICES = { grief: { wailFrom: 0.7 }, roar: { roarFrom: 0.7, pitch: 0.82 } };
 
+/**
+ * A scream in flight (levelmode/awareness.js fleeScream: a man running from a man aggro on him): the take for his sex played whole, at his
+ * own voice's pitch with none of a cry's drift from one to the next (cryRate with no jitter: the simulation times each scream to the take,
+ * and the two must agree), always heard, at any distance (the distance sound system makes a far one faint), never rationed (the simulation
+ * spaces them: a breath between). `held`: the engine holds it while the simulation's `fighter.screaming` lasts, cuts it when that ends, and
+ * keeps it at his head as he runs (engine.js). `seconds`: each take's length (s; samples/README.md, the twelfth batch).
+ */
+export const FLIGHT_SCREAM = { seconds: { male: 5.81, female: 2.44 } };
+
 /** A fighter's voice: { sex, height, mass, age, id, machine }. */
 export function voiceOfFighter(fighter) {
   const body = fighter.body ?? {};
   const inputs = body.inputs ?? {};
   return { sex: crySex(inputs.sex), height: body.heightM ?? (inputs.heightCm ?? 178) / 100, mass: body.bodyMassKg ?? body.massKg ?? 80, age: inputs.age ?? 30, strength: inputs.exercise ?? 0.5, id: fighter.id, machine: Boolean(body.gear?.machine) };
+}
+
+/** How long his scream in flight lasts (s): the take for his sex, at his voice's pitch. */
+export function flightScreamSeconds(fighter) {
+  const voice = voiceOfFighter(fighter);
+  return FLIGHT_SCREAM.seconds[crySex(voice.sex)] / cryRate(voice, 0);
 }
 
 /** How much a man takes (J at the flesh for pain 'reference'), from his body. */
@@ -181,7 +197,7 @@ export function createCryDirector({ random = Math.random } = {}) {
     const distanceTo = (at) => Math.hypot(at[0] - listener.x, at[1] - listener.y, at[2] - listener.z);
     const want = (fighter, kind, intensity, at, extra = {}) => {
       const distance = distanceTo(at);
-      if (distance > near) return;
+      if (distance > near && !extra.far) return;
       wanted.push({ fighter, kind, intensity, at, distance, ...extra });
     };
 
@@ -215,6 +231,9 @@ export function createCryDirector({ random = Math.random } = {}) {
         want(fighter, wail ? 'fear' : 'moan', event.strength ?? 0.5, at, { grief: true });
       } else if (event.kind === 'roar') {
         want(fighter, (event.strength ?? 1) >= CRY_VOICES.roar.roarFrom ? 'scream' : 'moan', event.strength ?? 1, at, { always: true, pitch: CRY_VOICES.roar.pitch });
+      } else if (event.kind === 'flee') {
+        // A scream in flight (FLIGHT_SCREAM): the simulation started it and spaces them.
+        want(fighter, 'flee', event.strength ?? 1, at, { always: true, far: true, held: true });
       } else if (event.kind === 'gag') {
         // Filth first smelt, or a retch (physics/afflictions.js): his own, always heard; the afflictions space them themselves.
         want(fighter, 'gag', event.strength ?? 0.5, at, { always: true });
@@ -275,13 +294,14 @@ export function createCryDirector({ random = Math.random } = {}) {
       if (ambient && now < lastAmbient + (battle ? CRIES.ambientGap.battle : CRIES.ambientGap.few)) continue;
       if (ambient) lastAmbient = now;
       const voice = voiceOfFighter(cry.fighter);
-      const rate = cry.pitch ? Math.max(CRY_VOICE.range[0], cryRate(voice, random() * 2 - 1) * cry.pitch) : cryRate(voice, random() * 2 - 1);
+      const rate = cry.held ? cryRate(voice, 0) : cry.pitch ? Math.max(CRY_VOICE.range[0], cryRate(voice, random() * 2 - 1) * cry.pitch) : cryRate(voice, random() * 2 - 1);
+      const seconds = (cry.held ? FLIGHT_SCREAM.seconds[crySex(voice.sex)] : CRY_KINDS[cry.kind].seconds) / rate;
       const intensity = Math.max(0, Math.min(1, cry.intensity));
       const delay = cry.delayed ? lerp(...CRIES.delay, random()) : 0;
       seen.quietUntil = now + delay + CRIES.cooldown[cry.kind];
       lastStart = now + delay;
-      sounding.push({ who: cry.fighter.id, ends: now + delay + CRY_KINDS[cry.kind].seconds / rate });
-      cries.push({ type: 'voice', t: now, x: cry.at[0], y: cry.at[1], z: cry.at[2], kind: cry.kind, who: cry.fighter.id, cry: { kind: cry.kind, sex: crySex(voice.sex), intensity, rate, delay, ...cryBody(voice) } });
+      sounding.push({ who: cry.fighter.id, ends: now + delay + seconds });
+      cries.push({ type: 'voice', t: now, x: cry.at[0], y: cry.at[1], z: cry.at[2], kind: cry.kind, who: cry.fighter.id, cry: { kind: cry.kind, sex: crySex(voice.sex), intensity, rate, delay, ...cryBody(voice), ...(cry.held ? { held: true, seconds } : {}) } });
     }
     return cries.length ? [...others, ...cries] : others;
   }

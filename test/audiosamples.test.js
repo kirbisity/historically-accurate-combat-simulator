@@ -25,7 +25,9 @@ const FILE_CAP = 25 * 1024;
 // (The one-shot takes ~300 KB, the cries and the charge ~170 KB, the three ambience beds ~230 KB.)
 // (1000 KB since the lamellar and mail steps and the deflects, 2026-11-18: was 900; the custom page has room, 12.98 of its 15.5 MB.)
 // (1100 KB since the word to fire, 2026-11-28: twelve short calls, 68 KB, three languages, a man's and a woman's.)
-const TOTAL_CAP = 1100 * 1024;
+// (1200 KB since the screams in flight, 2026-12-04: four takes, 72 KB, a man's 5.8 s and a woman's 2.4 s; the test page's size is no
+// reason to hold work back.)
+const TOTAL_CAP = 1200 * 1024;
 const half = () => 0.5;
 const plan = (event) => samplePlan(event.type, SOUND_FAMILIES[event.type].params(event), event, half);
 

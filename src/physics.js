@@ -42,7 +42,7 @@ import { displayPose, stepDisplay } from './physics/display.js';
 import { awayFromEdges, ceilingAt, floorAt, pushOut, solidAt } from './physics/terrain.js';
 import { overdraftDepth, drawStamina, overdraws, takeWind, fatigueScale, recoveryShare } from './physics/overdraft.js';
 import { climateOf, freshHeat, heatMark, heatRecovery, heatStrength, stepHeat } from './physics/heat.js';
-import { recoverUnder, stepNausea } from './physics/afflictions.js';
+import { frozenToDeath, recoverUnder, stepNausea } from './physics/afflictions.js';
 import { bowShotCost, strokeHeft, swingEffort } from './physics/effort.js';
 import { bigDeflect, breakOpen, deflecting, deflectsWith, deflectWindow, guardHold, noteGuard } from './physics/deflect.js';
 import { gatheredPast, guardCatch, guardShelters } from './physics/hilt.js';
@@ -6406,6 +6406,8 @@ function updateTimers(world, fighter, dt) {
   if (fighter.player || fighter.stamina < 0 || fighter.faintDue || fighter.fainted) overdraftStep(world, fighter, dt);
   // His heat: what he has drawn warms him, his armour costs breath to move in (physics/heat.js).
   stepHeat(world, fighter, dt);
+  // Frozen to death: lying or crawling in the snow, the cold's harm at its fatal mark (physics/afflictions.js).
+  if (fighter.state !== 'out' && frozenToDeath(fighter)) knockOut(world, fighter, { time: world.time, kind: 'cold', attacker: fighter.id, effects: [] }, 'froze to death', 'killed');
   // Filth smelt and stood in (physics/afflictions.js: its ceiling on his stamina, a heave now and then).
   stepNausea(world, fighter, dt);
   // A machine (gear.machine: a robot) does not tire: what an attack or a run costs a man costs it nothing.
