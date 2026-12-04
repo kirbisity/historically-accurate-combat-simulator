@@ -267,6 +267,11 @@ export const ENV = {
     dust: 0.012,
     // No beam is drawn longer than this (m): past it the opening's light is a patch on the ground, not a shaft.
     reach: 40,
+    // A beam is not drawn where the haze between it and the eye leaves less than this share of its light (times
+    // the opening's own gain): a hundredth is under one step of the display in the brightest beam. In clear air
+    // every beam is drawn; in a night's smoke with 16 m of sight only those within some 25 m, which is what lets a
+    // town have a beam at every gap of its walls for the cost of the few near the camera.
+    least: 0.01,
   },
 
   // ---- shadows ---------------------------------------------------------------------------------------------------

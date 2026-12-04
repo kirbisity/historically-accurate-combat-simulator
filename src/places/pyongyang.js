@@ -1075,6 +1075,12 @@ export const PYONGYANG_WEATHER = {
 // card, the drawing alone, ms a frame over 200 frames, twice): on the high tier 11.1 to 11.9 against the day
 // snow's 10.0 to 11.3, the moon's shadow map and the shade in the air being the day's own; on the low tier 8.9
 // against 9.5. The low tier draws no shade in the air and no shafts: its smoke is evenly moonlit, a little greyer.
+// With the gaps' shafts and the glare's side share (2026-12-04; the stage in play at two spots, a lane with a shaft
+// and the market street's gate, 844 x 390, the same card shared with other work, three runs of 200 frames): on the
+// high tier 10.4 to 11.4 against 8.9 to 13.0 before, on the low tier 7.4 to 10.0 against 7.2 to 10.2: nothing the
+// measure can tell apart. The shafts are 69 boxes of which the open air draws the few the smoke does not hide
+// (ENV.beams.least): 3 to 5 more draws a frame. They are drawn on every tier, so the low tier, which still has no
+// shade in its air, has the shafts through the gaps and its smoke paler by the glare's side share everywhere.
 export const PY_NIGHT = {
   moon: { bearing: 70, elevation: 16 },
   gapShafts: { gap: [1.2, 16], least: 1, at: 0.5, eaves: 1, roof: 0.3, step: 0.25, gain: 4 },

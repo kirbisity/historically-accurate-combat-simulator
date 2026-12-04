@@ -418,5 +418,9 @@ export function envBeamsLook(group, eye, margin = 0.4) {
     });
     mesh.material.side = inside ? THREE.BackSide : THREE.FrontSide;
     mesh.material.depthTest = !inside;
+    // (A beam whose light the haze between has taken is not drawn: ENV.beams.least.)
+    const reach = 0.5 * Math.hypot(e[0] + e[3] + e[6], e[1] + e[4] + e[7], e[2] + e[5] + e[8]);
+    const off = Math.max(0, Math.hypot(u.uAt.value.x + (e[0] + e[3] + e[6]) / 2 - eye.x, u.uAt.value.y + (e[1] + e[4] + e[7]) / 2 - eye.y, u.uAt.value.z + (e[2] + e[5] + e[8]) / 2 - eye.z) - reach);
+    mesh.visible = inside || u.uAir.value.z * Math.exp(-u.uEnvRayleigh.value.w * off) > ENV.beams.least;
   }
 }
