@@ -57,9 +57,55 @@ export const TK_STIR = {
   // A lit lantern's halo (weather.js TK_GLOW; the paper itself is the 'lamp' material): one faint camera-facing sheet
   // round the lantern's middle, swinging with it. Its colours: the light through red and through pale paper.
   glow: { colours: [TK_GLOW.paper.red, TK_GLOW.paper.pale].map((paper) => paper.map((part, k) => TK_GLOW.flame[k] * (part + (1 - part) * TK_GLOW.through))) },
+  // A burnt house the night after, still smouldering (stir.smoulder; shown as far as the weather's `smoulder` says:
+  // weather.js uTkFire.y). No lamp of the renderer's is lit for any of it: each part is one sheet that adds its
+  // light to the picture, so a town of them costs a few dozen small see-through sheets. Its lights are multiples of
+  // the display's white with the camera's exposure taken back out (a bed of coals is as bright at night as by day;
+  // it is the camera that opens). All by eye, against the aim: a dim red-orange glow seen through smoke, not a fire.
+  //   bed       the coals and the light they throw on the snow round them, one sheet lying on the ground `size` m
+  //             across: `coals` of its width is the heap itself, flecked with coals that breathe; the rest is its
+  //             light on the ground, falling off as a low source's does. `light`: [the coals, the thrown light].
+  //             `colours`: a coal (wood coals glow at some 600 to 800 C, a deep orange), and that light on snow.
+  //   smoulder  the glow in the smoke over the bed: one sheet facing the eye, `size` m across at a scale of 1,
+  //             standing `high` m over the bed, `light` at its middle, breathing at about `breath` rad/s as the
+  //             air draws through the coals. It is what is seen of a ruin from down the street: the smoke lit
+  //             from inside. (A stand-in for the light scattered by the smoke, which nothing here walks.)
+  //             `pierce`: the share of the air's dimming a ruin's red light suffers on its way to the eye (red
+  //             goes through smoke and haze far better than the white light things are seen by: a fire is seen
+  //             through smoke that hides the house it burns in), so a glow carries several times the range of sight;
+  //   ember     sparks let go by the bed: `count` of them, each living `life` s, rising at `rise` m/s from within
+  //             `spread` m of the middle and wandering as it goes, `size` m across (never less than a dot on the
+  //             screen), `light` when it leaves, cooling from the first of `colours` to the second;
+  //   reek      the bed's smoke: `count` puffs living `life` s, rising slowly (`rise` m/s: a smouldering heap has
+  //             little heat to lift it) and spreading from `size[0]` to `size[1]` m, `colour` with soot in it;
+  //             lit from under by the bed, `underlit` at the bed and less by 1/e each `reach` m above it (its
+  //             colour the second of `colours`): the column glows at its foot and goes dark as it climbs;
+  //   blaze     a ruin still burning (stir.smoulder's `burning`): `tongues` times the fire's own tongues, at
+  //             `scale` of their size; and the bed, the glow and the smoke's underlight `brighter` times over.
+  bed: { size: 7, coals: 0.3, light: [0.55, 0.16], colours: [[1, 0.42, 0.1], [1, 0.3, 0.08]] },
+  smoulder: { size: 6, high: 0.7, light: 0.3, breath: 0.9, pierce: 0.22, colour: [1, 0.3, 0.07] },
+  ember: { count: 9, life: 3.4, rise: 0.75, spread: 1.2, size: 0.03, light: 1.6, colours: [[1, 0.72, 0.3], [0.9, 0.2, 0.04]] },
+  reek: { count: 12, life: 16, rise: 0.38, drag: 3, size: [1.4, 6], colour: [0.3, 0.3, 0.32], alpha: 0.3, underlit: 0.34, reach: 2.2, colours: [[0.3, 0.3, 0.32], [1, 0.3, 0.07]] },
+  blaze: { tongues: 4, scale: 2.2, brighter: 2.2, life: 0.55, rise: 1.3, size: 0.32, light: 3.2, colours: [[1, 0.78, 0.3], [1, 0.3, 0.06]] },
+  // Smoke hanging in a street (stir.pall, with the weather's `smoulder`): banks of it `perMetre` along the line,
+  // each a sheet `size` [wide, high] m facing the eye with its middle between the two heights of `high` (m over the
+  // ground: under the eaves, where still cold air holds it), drifting down the wind at `drift` of its speed and
+  // back over `life` s, thinning to nothing at both ends of its life and within `near` m of the eye (a sheet the
+  // camera passes through must not be seen to end). `colour`: wood smoke with soot; it is lit as the land is, so
+  // by night it is a paler murk against the black of the walls and a darker one against the snow. Few and thin
+  // (`alpha`): each covers much of the screen, and the open air's own haze (the weather's visibility) does the
+  // hiding; these only give that haze its shape and its drift.
+  pall: { perMetre: 0.09, life: 46, drift: 0.5, size: [12, 3.4], high: [1.0, 2.4], near: [1.5, 7], colour: [0.36, 0.36, 0.38], alpha: 0.17 },
 };
 
-const TK_STIR_KINDS = ['smoke', 'fire', 'spindrift', 'drip', 'glow'];
+// How each kind is drawn (the shader's KIND), and which of the weather's switches shows it (weather.js uTkFire: `lit`,
+// the place's own fires and lamps; `smoulder`, its burnt ruins): none, always.
+const TK_STIR_DRAWN = {
+  smoke: { kind: 0 }, fire: { kind: 1, when: 'lit' }, spindrift: { kind: 2 }, drip: { kind: 3 }, glow: { kind: 4, when: 'lit' },
+  reek: { kind: 5, when: 'smoulder' }, ember: { kind: 6, when: 'smoulder' }, smoulder: { kind: 7, when: 'smoulder' }, bed: { kind: 8, when: 'smoulder' },
+  pall: { kind: 9, when: 'smoulder' }, blaze: { kind: 1, when: 'smoulder' },
+};
+const TK_STIR_KINDS = Object.keys(TK_STIR_DRAWN);
 
 const TK_STIR_AIR_VERTEX = /* glsl */ `
 attribute vec2 aCorner;
@@ -71,6 +117,7 @@ uniform float uTkSnow;
 uniform float uTkRain;
 uniform vec4 uTkBlow;
 uniform vec4 uTkAir;
+uniform vec2 uTkFire;
 uniform vec4 uHow;
 uniform vec4 uSize;
 uniform vec3 uColour;
@@ -135,6 +182,45 @@ void main() {
   right = normalize(cross(up, cameraPosition - middle));
   // (A drip only where the roof is wet enough for this one's share, and while it is in the air.)
   alpha *= step(t, fall) * step(r3, wet * 1.2) * min(1.0, uSize.x / least);
+#elif KIND == 5
+  // A smouldering heap's smoke: slow up, taken by the wind, spreading; lit from under by the bed (below).
+  float carried = t - uHow.z * (1.0 - exp(-t / uHow.z));
+  middle += vec3(0.0, uHow.y * t * (1.0 - 0.5 * age), 0.0) + down * blow * carried;
+  middle += (right * sin(r3 * 40.0 + t * 0.5) + vec3(0.0, 1.0, 0.0) * cos(r2 * 30.0 + t * 0.4)) * 0.1 * t * min(aSeed.w, 1.5);
+  size = vec2(mix(uSize.x, uSize.y, sqrt(age)) * min(aSeed.w, 1.6));
+  alpha *= smoothstep(0.0, 0.08, age) * pow(1.0 - age, 1.4) * uTkFire.y;
+#elif KIND == 6
+  // A spark: up from somewhere on the bed, wandering, cooling; a dot on the screen at the least.
+  middle += vec3(r3 - 0.5, 0.0, r2 - 0.5) * 2.0 * uHow.z * aSeed.w;
+  middle += vec3(0.0, uHow.y * t * (0.6 + 0.8 * r3), 0.0) + down * blow * 0.6 * t + (right * sin(r3 * 40.0 + t * 3.1) + down * cos(r2 * 30.0 + t * 2.3)) * 0.22 * t;
+  float least = distance(cameraPosition, middle) * 0.0016;
+  size = vec2(max(uSize.x, least));
+  colour = mix(uColour, uColourEnd, age) * uSize.w * (0.7 + 0.3 * sin(uTkTime * 17.0 + r * 60.0));
+  // (Not every spark's turn comes round: a share of them is in the air at a time.)
+  alpha *= (1.0 - age) * step(0.45, fract(r2 * 7.31 + floor(uTkTime / life + r) * 0.37)) * uTkFire.y;
+  lit = 0.0;
+#elif KIND == 7
+  // The glow in the smoke over a bed of coals: a sheet facing the eye, breathing.
+  middle.y += uHow.y * aSeed.w;
+  size = vec2(uSize.x * aSeed.w);
+  float breath = 0.78 + 0.22 * sin(uTkTime * uHow.x * (0.6 + 0.8 * r) + r2 * 40.0) * sin(uTkTime * 0.31 + r3 * 20.0);
+  colour = uColour * uSize.w * breath * aSeed.w;
+  alpha *= uTkFire.y;
+  lit = 0.0;
+#elif KIND == 8
+  // The bed of coals and its light on the ground: a sheet lying flat.
+  right = vec3(1.0, 0.0, 0.0);
+  up = vec3(0.0, 0.0, 1.0);
+  middle.y += 0.05;
+  size = vec2(uSize.x * aSeed.w);
+  colour = vec3(0.78 + 0.22 * sin(uTkTime * uHow.x * (0.6 + 0.8 * r) + r2 * 40.0) * sin(uTkTime * 0.31 + r3 * 20.0));
+  alpha *= uTkFire.y;
+  lit = 0.0;
+#elif KIND == 9
+  // A bank of smoke in a street: drifting down the wind and back, thin at both ends of its life and near the eye.
+  middle += down * uTkBlow.z * uHow.y * (age - 0.5) * life + vec3(0.0, 0.25 * sin(uTkTime * 0.11 + r3 * 30.0), 0.0);
+  size = uSize.xy * aSeed.w;
+  alpha *= sin(age * 3.14159) * smoothstep(uHow.z, uHow.w, distance(cameraPosition, middle)) * uTkFire.y;
 #else
   // A lit lantern's halo: its middle hangs under the hook as the hung things swing (weather.js TK_STIR_NORMAL: the lean
   // from the gust at the hook, swinging at the lantern's own rate and phase), drawn a lantern's radius toward the eye;
@@ -166,7 +252,20 @@ void main() {
   lit = 0.0;
 #endif
   colour *= mix(vec3(1.0), light, lit);
+  // (A smouldering heap's own light, in the display's measure: the camera's exposure taken back out of it, as far as
+  // the picture's curve counts it, so it is as bright in the frame whatever the hour; dimmed by the air between.)
+#if KIND >= 5 && KIND <= 8
+  float glowOut = pow(max(uTkAir.w, 1e-4), -1.0 / 2.2);
+  vec3 through = exp(-(uEnvRayleigh.rgb + uEnvHaze.rgb * envHazeColumn(max(cameraPosition.y, 0.0), max(middle.y, 0.0))) * distance(cameraPosition, middle) * ${TK_STIR.smoulder.pierce.toFixed(2)});
+#endif
+#if KIND == 5
+  colour = envHaze(colour, cameraPosition, middle) + uColourEnd * uSize.w * min(aSeed.w, 2.5) * exp(-max(middle.y - aAt.y, 0.0) / uHow.w) * glowOut * through;
+  vColour = vec4(colour, alpha);
+#elif KIND >= 6 && KIND <= 8
+  vColour = vec4(colour * glowOut * through, alpha);
+#else
   vColour = vec4(lit > 0.5 || KIND == 3 ? envHaze(colour, cameraPosition, middle) : colour, alpha);
+#endif
   vUv = aCorner;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }`;
@@ -174,17 +273,42 @@ void main() {
 const TK_STIR_AIR_FRAGMENT = /* glsl */ `
 varying vec2 vUv;
 varying vec4 vColour;
+uniform vec4 uSize;
+uniform vec3 uColour;
+uniform vec3 uColourEnd;
+uniform float uTkTime;
 void main() {
+#if KIND == 7
+  // (The glow in the smoke: densest at its middle, gone well inside the sheet's edge.)
+  float d = length(vUv);
+  float cover = exp(-d * d * 5.0) * (1.0 - smoothstep(0.7, 1.0, d));
+  gl_FragColor = vec4(vColour.rgb * cover, vColour.a);
+#elif KIND == 8
+  // The thrown light falls off as a low source's does on level ground; the heap in the middle is flecked with coals,
+  // each breathing at its own pace (cells of a hash: no texture).
+  float d = length(vUv);
+  float thrown = (1.0 / (1.0 + 18.0 * d * d) - 0.0526) * (1.0 - smoothstep(0.75, 1.0, d));
+  vec2 cell = floor(vUv * 26.0);
+  float pick = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+  float coal = step(0.62, pick) * (1.0 - smoothstep(uSize.y * 0.55, uSize.y, d + 0.25 * uSize.y * (fract(pick * 7.7) - 0.5)));
+  coal *= 0.55 + 0.45 * sin(uTkTime * (0.5 + 1.5 * fract(pick * 3.3)) + pick * 40.0);
+  coal *= 1.0 - smoothstep(0.25, 0.5, length(fract(vUv * 26.0) - 0.5));
+  gl_FragColor = vec4((uColour * uSize.z * coal + uColourEnd * uSize.w * max(thrown, 0.0)) * vColour.rgb, vColour.a);
+#else
 #if KIND == 3
   float cover = 1.0 - abs(vUv.x);
 #elif KIND == 4
   // (A soft halo, falling off from the lantern's middle and gone at its edge, TK_GLOW.halo lantern radii out.)
   float d = length(vUv) * ${TK_GLOW.halo.toFixed(2)};
   float cover = exp(-d * d * 1.2) * (1.0 - smoothstep(${(TK_GLOW.halo * 0.75).toFixed(2)}, ${TK_GLOW.halo.toFixed(2)}, d));
+#elif KIND == 9 || KIND == 5
+  // (Smoke has no edge: thinner all the way out than a puff's.)
+  float cover = pow(1.0 - smoothstep(0.0, 1.0, length(vUv)), 1.5);
 #else
   float cover = 1.0 - smoothstep(0.1, 1.0, length(vUv));
 #endif
   gl_FragColor = vec4(vColour.rgb, vColour.a * cover);
+#endif
   #include <tonemapping_fragment>
 }`;
 
@@ -197,7 +321,7 @@ export function tkStir(seed = 1) {
   // (Two layers of hung things: the cloth, and lit lanterns' paper, which gives light: weather.js 'lamp'.)
   const layers = { cloth: { builder: tkgBuilder(), pivots: [], stirs: [] }, lamp: { builder: tkgBuilder(), pivots: [], stirs: [] } };
   const builder = layers.cloth.builder;
-  const sources = { smoke: [], fire: [], spindrift: [], drip: [], glow: [] };
+  const sources = Object.fromEntries(TK_STIR_KINDS.map((kind) => [kind, []]));
   const world = tkgFrame();
   // Everything laid in either layer since the last call hangs from `pivotOf(point)` with these figures (TK_STIR_RULE's attributes).
   const hang = (pivotOf, figures) => {
@@ -321,6 +445,25 @@ export function tkStir(seed = 1) {
       sources.fire.push({ at: [x, y, z], count: TK_STIR.fire.count, w: () => scale * (0.7 + 0.6 * random()) });
       stir.smoke(x, y + 0.5 * scale, z, scale);
     },
+    /**
+     * A burnt house still smouldering at world (x, y, z) (y: the ground it lies on), `scale` of TK_STIR's sizes: its
+     * coals, their light on the ground, the glow in its smoke, its sparks and its smoke. `burning`: still in flames.
+     * Seen only under a weather with `smoulder` (weather.js tkSetWeather).
+     */
+    smoulder(x, y, z, scale = 1, { burning = false } = {}) {
+      const strength = scale * (burning ? TK_STIR.blaze.brighter : 1);
+      sources.bed.push({ at: [x, y, z], count: 1, w: () => scale, whole: true });
+      sources.smoulder.push({ at: [x, y, z], count: 1, w: () => strength, whole: true });
+      sources.ember.push({ at: [x, y + 0.15, z], count: Math.round(TK_STIR.ember.count * scale * (burning ? 2 : 1)), w: () => scale });
+      sources.reek.push({ at: [x, y + 0.3, z], count: TK_STIR.reek.count, w: () => strength * (0.8 + 0.4 * random()) });
+      if (burning) sources.blaze.push({ at: [x, y + 0.2, z], count: TK_STIR.fire.count * TK_STIR.blaze.tongues, w: () => TK_STIR.blaze.scale * scale * (0.6 + 0.8 * random()) });
+    },
+    /** Smoke hanging along a street: world points `a` to `b` on its ground (TK_STIR.pall). Seen only under a weather with `smoulder`. */
+    pall(a, b) {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const [low, high] = TK_STIR.pall.high;
+      sources.pall.push({ a: a.map((part, axis) => part + (axis === 1 ? low : 0)), b: b.map((part, axis) => part + (axis === 1 ? low : 0)), count: Math.max(1, Math.round(length * TK_STIR.pall.perMetre)), w: () => 0.75 + 0.5 * random(), lift: () => random() * (high - low), whole: true });
+    },
     /** An edge snow blows off (a wall's top, a ridge): world points `a` to `b`. */
     spindrift(a, b) {
       const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -361,11 +504,12 @@ export function tkStir(seed = 1) {
         const at = [];
         const seeds = [];
         for (const source of sources[kind]) {
-          const count = Math.max(1, Math.round(source.count * share));
+          // (`whole`: a thing there is one of, or few and each wide: not thinned on the low tier.)
+          const count = Math.max(1, Math.round(source.count * (source.whole ? 1 : share)));
           for (let k = 0; k < count; k += 1) {
             const s = source.a ? (k + random()) / count : 0;
             const p = source.a ? [0, 1, 2].map((axis) => source.a[axis] + (source.b[axis] - source.a[axis]) * s) : source.at;
-            at.push(p[0], p[1], p[2]);
+            at.push(p[0], p[1] + (source.lift?.() ?? 0), p[2]);
             seeds.push(...(source.seed ?? [random(), random(), random(), source.w(p[1])]));
           }
         }
@@ -377,22 +521,26 @@ export function tkStir(seed = 1) {
         geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 3));
         geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(seeds), 4));
         geometry.instanceCount = at.length / 3;
-        const how = { smoke: [spec.life, spec.rise, spec.drag, 0], fire: [spec.life, spec.rise, 0, 0], spindrift: [spec.life, spec.ride, spec.from, spec.full], drip: [spec.every?.[0], spec.every?.[1], spec.wetFrom, 0], glow: [TK_STIR.lantern.catch, TK_STIR.lantern.cord, 0, 0] }[kind];
-        const size = { smoke: [spec.size?.[0], spec.size?.[1], spec.alpha, 0], fire: [spec.size, 0, 1, spec.light], spindrift: [spec.size?.[0], spec.size?.[1], spec.alpha, spec.fall], drip: [spec.wide, spec.long, spec.alpha, 0], glow: [0, 0, 1, 0] }[kind];
+        const how = { smoke: [spec.life, spec.rise, spec.drag, 0], fire: [spec.life, spec.rise, 0, 0], spindrift: [spec.life, spec.ride, spec.from, spec.full], drip: [spec.every?.[0], spec.every?.[1], spec.wetFrom, 0], glow: [TK_STIR.lantern.catch, TK_STIR.lantern.cord, 0, 0],
+          reek: [spec.life, spec.rise, spec.drag, spec.reach], ember: [spec.life, spec.rise, spec.spread, 0], smoulder: [spec.breath, spec.high, 0, 0], bed: [TK_STIR.smoulder.breath, 0, 0, 0],
+          pall: [spec.life, spec.drift, spec.near?.[0], spec.near?.[1]], blaze: [spec.life, spec.rise, 0, 0] }[kind];
+        const size = { smoke: [spec.size?.[0], spec.size?.[1], spec.alpha, 0], fire: [spec.size, 0, 1, spec.light], spindrift: [spec.size?.[0], spec.size?.[1], spec.alpha, spec.fall], drip: [spec.wide, spec.long, spec.alpha, 0], glow: [0, 0, 1, 0],
+          reek: [spec.size?.[0], spec.size?.[1], spec.alpha, spec.underlit], ember: [spec.size, 0, 1, spec.light], smoulder: [spec.size, 0, 1, spec.light], bed: [spec.size, spec.coals, spec.light?.[0], spec.light?.[1]],
+          pall: [spec.size?.[0], spec.size?.[1], spec.alpha, 0], blaze: [spec.size, 0, 1, spec.light] }[kind];
         const material = new THREE.ShaderMaterial({
           vertexShader: TK_STIR_AIR_VERTEX,
           fragmentShader: TK_STIR_AIR_FRAGMENT,
-          defines: { KIND: TK_STIR_KINDS.indexOf(kind) },
+          defines: { KIND: TK_STIR_DRAWN[kind].kind },
           uniforms: {
             ...envUniforms(),
-            uTkTime: tkWeather.uTkTime, uTkWet: tkWeather.uTkWet, uTkSnow: tkWeather.uTkSnow, uTkRain: tkWeather.uTkRain, uTkBlow: tkWeather.uTkBlow, uTkAir: tkWeather.uTkAir,
+            uTkTime: tkWeather.uTkTime, uTkWet: tkWeather.uTkWet, uTkSnow: tkWeather.uTkSnow, uTkRain: tkWeather.uTkRain, uTkBlow: tkWeather.uTkBlow, uTkAir: tkWeather.uTkAir, uTkFire: tkWeather.uTkFire,
             uHow: { value: new THREE.Vector4(...how) },
             uSize: { value: new THREE.Vector4(...size) },
             uColour: { value: new THREE.Vector3(...(spec.colour ?? spec.colours?.[0] ?? [1, 1, 1])) },
             uColourEnd: { value: new THREE.Vector3(...(spec.colours?.[1] ?? [1, 1, 1])) },
           },
           side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false,
-          blending: kind === 'fire' || kind === 'glow' ? THREE.AdditiveBlending : THREE.NormalBlending,
+          blending: ['fire', 'glow', 'blaze', 'ember', 'smoulder', 'bed'].includes(kind) ? THREE.AdditiveBlending : THREE.NormalBlending,
         });
         material.userData.envOwn = true;
         const mesh = new THREE.Mesh(geometry, material);
@@ -403,6 +551,7 @@ export function tkStir(seed = 1) {
         mesh.renderOrder = 6;
         // (Not in the puddles' mirror: place.js.)
         mesh.userData.tkAir = true;
+        mesh.userData.tkWhen = TK_STIR_DRAWN[kind].when ?? null;
         mesh.visible = false;
         carried.push(mesh);
         group.add(mesh);
@@ -417,7 +566,9 @@ export function tkStir(seed = 1) {
       const tick = (time, wind, view, open) => {
         // What the air carries is lit and moved by the open air; without it the place is as it was built.
         // (The sheets of beams.js put right the open air's walk of each sight line: nothing to draw where it walks none.)
-        for (const mesh of carried) mesh.visible = open && !(mesh.userData.tkWalked && (view?.env?.airWalk ?? 'none') === 'none');
+        // (And a fire, a lamp or a smouldering ruin only under a weather that has it alight: weather.js uTkFire.)
+        const fire = tkWeather.uTkFire.value;
+        for (const mesh of carried) mesh.visible = open && !(mesh.userData.tkWalked && (view?.env?.airWalk ?? 'none') === 'none') && (!mesh.userData.tkWhen || (mesh.userData.tkWhen === 'lit' ? fire.x : fire.y) > 0);
       };
       return { group, tick };
     },

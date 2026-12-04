@@ -997,8 +997,58 @@ export const PYONGYANG_WEATHER = {
   overcast: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog },
   // (The same snow under the hazier sky the gate views had before: the open air's 'siegesnowhazy'.)
   hazy: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog },
+  // (The last night of the occupation, PY_NIGHT: the open air's 'siegenight'. `lit`: the share of the place's own
+  // fires and lanterns alight; `smoulder`: how much its burnt ruins still glow and smoke, townkit/stir.js.)
+  night: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog, lit: 0, smoulder: 1 },
   // (The same ground without its snow: for looking at the stone and the earth.)
   bare: { wet: 0.15, pool: 0, rain: 0, snow: 0, mist: [0.001, 0, 0.5], fog: PYONGYANG_PLACE.fog },
+};
+
+// The night of the story's last chapter in the town (the first month of 1593, the night before the Ming main body
+// comes up): no moon, a lid of cloud, the town burnt and sacked the night before, its fires and lamps out. What the
+// eye has is the cloud's own faint light on the snow, which throws nine tenths of it back, so the ground is the
+// brightest thing in the picture and everything else stands on it as a darker shape; and the smoke of the ruins,
+// which hides whatever is more than a few house-lengths off. Laid over the open air's 'snow' (a lid, snow lying) as
+// the weather 'siegenight'; each value with its reason. All by eye, against the aim: a man made out at 8 to 10 m, a
+// man in black armour barely at 5 m against the snow, walls and roofs dim shapes, nothing readable far off.
+//   sun         none of it: the light is the lid's alone, from all round, with no shadow (an overcast night's light
+//               falls as an overcast day's does, only some hundred thousand times weaker; the camera stands in for
+//               the dark-adapted eye, `ev`);
+//   gloom       the lid at its darkest: the sky must not outshine the snow under it;
+//   visibility  m of sight through the smoke hanging in the streets (the Koschmieder range: contrast down to a
+//               fiftieth; a shape is lost well short of it). 38 m puts a man's contrast against the snow at about a
+//               third by 10 m and a sixth by 17 m;
+//   hazeHeight  m the smoke thins by 1/e: it lies under the eaves in still cold air (an inversion over snow holds
+//               smoke down), and looked up through it is thick enough to close the sky;
+//   tint        the smoke's own colour, which the haze takes: wood smoke with soot in it throws back far less than
+//               snow does, so the distance closes to a dark the snow nearby stands out from, not to a grey wall;
+//   wind, gust  nearly still (times the place's own wind): the smoke hangs and drifts, it is not blown clear;
+//   fall        ash coming down through the smoke: the open air's 'ash' (env/config.js ENV.particles), grey flakes;
+//   grade.ev    stops under the meter's daylight picture: the snow close by at about a tenth of full scale;
+//   grade.saturation, warmth  the dark-adapted eye sees almost no colour and what it sees is cold (rod vision is
+//               blue-shifted, the Purkinje shift); the embers' red is added past the grade's balance by being bright;
+//   grade.contrast  a steeper curve, so the dark shapes go to black and the snow keeps its faint tone over them.
+export const PY_NIGHT = {
+  sun: 0, gloom: 1, visibility: 38, hazeHeight: 7, tint: 0x191a1d, fine: 0, wind: 0.2, gust: 0,
+  fall: { kind: 'ash', share: 1, colours: [0x5a5855, 0x3c3a38] },
+  grade: { contrast: 1.5, saturation: 0.4, warmth: -0.07, ev: -3.3 },
+};
+
+// What still burns in the town that night (townkit/stir.js `smoulder`, `pall`; drawn only under a weather with
+// `smoulder`, PYONGYANG_WEATHER.night). Places on the town's plan (places/pyongyang-city.js PY_CITY), [x, z]:
+//   ruins  heaps of coals where houses and stalls were fired the night before, each `scale` of the kit's sizes,
+//          put in the yards and at the street's sides where the town's own drawing leaves open ground (nothing is
+//          modelled for them: by night the heap is its glow). Few: one seen from most streets, never two close,
+//          so each is a landmark in the dark and the streets between them stay black. `burning`: two still in
+//          flames, their light on the smoke a bearing from far off;
+//   palls  the streets the smoke lies in, each a line [from, to]: the market street, the lanes that cross it and
+//          the streets either side of it.
+export const PY_NIGHT_FIRES = {
+  ruins: [
+    { at: [67.5, 14], scale: 0.9 }, { at: [42.5, 16], scale: 1.1 }, { at: [99.5, 16], scale: 1 }, { at: [80, 49], scale: 1 }, { at: [47, 48], scale: 0.9 },
+    { at: [134, 51], scale: 1.6, burning: true }, { at: [22, 72], scale: 1.4, burning: true },
+  ],
+  palls: [[[61, -44], [61, 33]], [[20, 0], [130, 0]], [[20, 33], [130, 33]], [[32, -45], [32, 65]], [[90, -5], [90, 65]], [[20, 67], [130, 67]]],
 };
 
 // The sun of the day: 8 February at Pyongyang, worked from the date and the place, not looked up: the town lies at
@@ -2036,6 +2086,9 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
   const layOf = (laid) => pyLayOf(laid, Object.values(skylines).map((each) => each.wide), tier);
   const stir = tkStir(3);
   const { lay, eave, pavilions, scattered, southEaves } = yield* pyDrawPlace(blocks, woods, plan, tier, pyStirFor(stir), layOf);
+  // What the sack left burning in the town (PY_NIGHT_FIRES): seen only under the night's weather.
+  for (const ruin of PY_NIGHT_FIRES.ruins) stir.smoulder(ruin.at[0], tkFieldAt(plan.inside, ruin.at[0], ruin.at[1]), ruin.at[1], ruin.scale ?? 1, { burning: !!ruin.burning });
+  for (const [from, to] of PY_NIGHT_FIRES.palls) stir.pall([from[0], tkFieldAt(plan.inside, from[0], from[1]), from[1]], [to[0], tkFieldAt(plan.inside, to[0], to[1]), to[1]]);
 
   // (The river's ice is frozen, not open water: no pool's mirror. The wind scours lying snow off smooth ice into drifts
   // and bare patches more than off rough ground: it holds `snow` 0.6 of the ground's share (by eye against photographs
@@ -2160,7 +2213,7 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
     //   siegeovercast  a grey snowy day: the open air's driving snow ('snow') eased to steady light snow (2.5 km of
     //                  sight, against its 700 m: the gate still reads across the field; approximate for light snow),
     //                  less wind, the lid lighter underneath.
-    weathers: { snow: 'siegesnow', dawn: 'siegedawn', morning: 'siegemorning', late: 'siegelate', overcast: 'siegeovercast', hazy: 'siegesnowhazy', bare: 'clear' },
+    weathers: { snow: 'siegesnow', dawn: 'siegedawn', morning: 'siegemorning', late: 'siegelate', overcast: 'siegeovercast', hazy: 'siegesnowhazy', night: 'siegenight', bare: 'clear' },
     first: 'snow',
     own: {
       siegesnow: ['flurries', { label: 'Snow showers on the wall', grade: { contrast: 1.55, white: 4, saturation: 1.0, warmth: 0.0, ev: -0.35, split: 0.2 }, cover: 0.32, deck: 0.7, sun: 1, gloom: 0.1, fine: 0.3, visibility: 1800, hazeHeight: 70, glare: [2.2, 9], shafts: 1.8, fall: { kind: 'snow', share: 1, under: [0.04, 0.16], least: 0.3, thick: 12000 } }],
@@ -2168,6 +2221,8 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
       siegemorning: ['flurries', { label: 'Mid-morning on the wall', grade: { contrast: 0.95, saturation: 0.95, warmth: 0, ev: 0.1 }, cover: 0.26, deck: 0.6, sun: 1, gloom: 0, fine: 1.6, visibility: 35000, hazeHeight: 800, fall: { kind: 'snow', share: 1, under: [0.04, 0.16], least: 0.12, thick: 12000 } }],
       siegelate: ['flurries', { label: 'Late afternoon on the wall', grade: { contrast: 1.75, white: 4, saturation: 0.95, warmth: 0.05, ev: -0.4 }, cover: 0.25, deck: 0.7, sun: 1, gloom: 0.1, fine: 0.6, visibility: 4000, hazeHeight: 150, glare: [2.5, 7], fall: { kind: 'snow', share: 1, under: [0.04, 0.16], least: 0.06, thick: 12000 } }],
       siegeovercast: ['snow', { label: 'Overcast, light snow on the wall', grade: { contrast: 1.2, saturation: 0.88, warmth: -0.02, ev: 0.3 }, gloom: 0.15, visibility: 2500, hazeHeight: 800, wind: 1.1, gust: 0.1 }],
+      // (The moonless night under smoke: PY_NIGHT.)
+      siegenight: ['snow', { label: 'Moonless night, smoke in the streets', ...PY_NIGHT }],
       siegesnowhazy: ['flurries', { label: 'Snow showers on the wall, hazier sky', grade: { contrast: 1.34, saturation: 0.92, warmth: -0.01, ev: -0.9 }, cover: 0.5, sun: 1, gloom: 0.85, visibility: 14000, fall: { kind: 'snow', share: 1, under: [0.04, 0.16], least: 0.12, thick: 4000 } }],
     },
   };

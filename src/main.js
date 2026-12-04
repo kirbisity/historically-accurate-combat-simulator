@@ -308,6 +308,8 @@ let watchCam = createWatchCam();
 
 // Scenery between the camera and the men it watches is never drawn see-through: the camera is moved clear of it instead (camerarig.js).
 const cameraRig = createCameraRig();
+// A camera held where a picture wants it (boxer.eye): { at, to }, or null for the game's own.
+let heldEye = null;
 
 // The marks of the player's blows in the fight (fightui/marker.js): where each goes, its way, how it went.
 const fightMarks = createFightUiMarks(scene);
@@ -2135,6 +2137,11 @@ function drawWorld(dt, drawIt = true) {
   if (!sheet) cameraRig.update(scene, { terrain: world.stage ? cameraTerrain(world) : null, room: world.stage ? null : cameraWalls, subject: own ? followView.subject : null, free: followed ? followCam.state.wasManual : watchCam.mode === 'free', dt: cameraDt });
   // The push-in is for the camera that frames the fight: the viewer's own zoom is left where he put it.
   if (followed || sheet || watchCam.mode === 'auto') dramaCamera(scene, state.drama, world, realSeconds());
+  // (A camera held for a picture: boxer.eye.)
+  if (heldEye) {
+    scene.camera.position.set(...heldEye.at);
+    scene.camera.lookAt(...heldEye.to);
+  }
   cutsceneDirector.jolt(scene.camera);
   // His charge on horseback at his man (chargefeel.js): the lens widened (before the blows' narrowing, which zooms the lens it finds) and the streaks; the lens only when it is his own camera.
   const ownLens = Boolean(followed) && !cutsceneDirector.active && !endingCam;
@@ -6073,15 +6080,21 @@ const boxer = window.boxer = {
     return state.world.stage.active;
   },
   // A story place walked freely, outside any chapter (places/storyplaces.js: 'canaltown', 'pyongyang'): `weather` a name of
-  // the place's weathers ('damp', 'rain', 'dry'...) or the kit's values. `?place=<key>&weather=<name>` in the address opens one.
-  roam: (key = 'canaltown', { weather = null, at = null, facing = null } = {}) => {
+  // the place's weathers ('damp', 'rain', 'dry'...) or the kit's values. `as`: a preset's name (body.js PRESETS) to walk as, for pictures; `?place=<key>&weather=<name>` in the address opens one.
+  roam: (key = 'canaltown', { weather = null, at = null, facing = null, as = null } = {}) => {
     skipIntro();
     menus.close();
     document.body.classList.remove('sheet');
     const entry = STORY_PLACES[key];
     if (!entry) throw new Error(`no story place called ${key} (${Object.keys(STORY_PLACES).join(', ')})`);
-    const { world } = enterStoryRoam(key, { inputs: story.heroInputs(), weather: typeof weather === 'string' && entry.weathers[weather] ? { name: weather, ...entry.weathers[weather] } : weather, at, facing });
+    const { world } = enterStoryRoam(key, { inputs: as && PRESETS[as] ? PRESETS[as] : story.heroInputs(), weather: typeof weather === 'string' && entry.weathers[weather] ? { name: weather, ...entry.weathers[weather] } : weather, at, facing });
     return { place: entry.place, terrain: world.arena.terrain.solids?.length ?? null };
+  },
+  // The camera held for a picture: its eye `at` [x, y, z] looking `to` [x, y, z], whatever the game's own camera would do;
+  // `eye(null)` lets go.
+  eye: (at = null, to = null) => {
+    heldEye = at && to ? { at, to } : null;
+    return heldEye;
   },
   // The weather of the town kit's place now (townkit/weather.js: wet, pool, snow, rain 0..1, mist, fog [near, far]): `placeWeather({ wet: 1, pool: 0.8, rain: 1 })`
   // sets the view's (the place follows it each frame); nothing given, what is drawn now.

@@ -31,6 +31,7 @@ const ENV_PARTICLE_DRAWN = {
   rain: { style: 'streak', alpha: 0.42, glow: false, low: false, through: 1.2, sizes: 1.5 },
   snow: { style: 'streak', alpha: 0.92, glow: false, low: false, through: 2.2, sizes: 2.6 },
   spindrift: { style: 'dot', alpha: 0.1, glow: false, low: true, through: 1.5, sizes: 1 },
+  ash: { style: 'flake', alpha: 0.9, glow: false, low: false, through: 0, sizes: 3 },
   leaves: { style: 'flake', alpha: 1, glow: false, low: false, through: 1.6, sizes: 2 },
   petals: { style: 'flake', alpha: 1, glow: false, low: false, through: 1.2, sizes: 1.4 },
   motes: { style: 'dot', alpha: 0.85, glow: true, low: false, through: 0, sizes: 1 },

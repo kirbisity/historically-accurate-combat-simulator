@@ -710,6 +710,10 @@ export const ENV = {
     // in sheets by 9 or 10 (approximate, from memory of the figures for dry new snow; wet or crusted snow needs
     // much more). Drawn wherever a weather leaves snow lying (particles.js envParticlesSet).
     spindrift: { box: [44, 3.2, 44], count: 1100, fall: 0.25, ride: 1, size: 0.6, streak: 0, wander: 0.4, gusts: [0, 5, 9.5] },
+    // Ash coming down out of smoke: flakes of burnt thatch and paper, a few mm to a cm across, light enough to sink at
+    // a hand's width a second and wander on every stir of the air (approximate; by eye). Few of them: they are seen
+    // one at a time close to the eye, which is what makes the air read as thick.
+    ash: { box: [18, 7, 18], count: 700, fall: 0.3, ride: 1, size: 0.016, streak: 0, wander: 0.8 },
     leaves: { box: [40, 12, 40], count: 260, fall: 0.9, ride: 0.9, size: 0.07, streak: 0, wander: 0.9 },
     petals: { box: [34, 9, 34], count: 420, fall: 0.5, ride: 0.95, size: 0.028, streak: 0, wander: 0.7 },
     motes: { box: [22, 7, 22], count: 900, fall: 0.02, ride: 1, size: 0.008, streak: 0, wander: 0.25 },

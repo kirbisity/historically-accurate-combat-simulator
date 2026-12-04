@@ -171,8 +171,8 @@ export const TK_WEATHER = {
  */
 export const TK_GLOW = { flame: [1, 0.7, 0.38], through: 0.3, halo: 1.5, hour: [-0.03, 0.17], day: [0.4, 0.025], dusk: [1.1, 0.2], paper: { red: [0.82, 0.16, 0.12], pale: [0.88, 0.8, 0.62] } };
 const tkGlsl = (value) => (Array.isArray(value) ? `vec${value.length}(${value.map((part) => part.toFixed(3)).join(', ')})` : value.toFixed(3));
-/** The lantern's strength now ([paper, halo]), from the sun's height: GLSL, needing uEnvSunDir. */
-export const TK_GLOW_GLSL = `mix(${tkGlsl(TK_GLOW.dusk)}, ${tkGlsl(TK_GLOW.day)}, smoothstep(${tkGlsl(TK_GLOW.hour[0])}, ${tkGlsl(TK_GLOW.hour[1])}, uEnvSunDir.y))`;
+/** The lantern's strength now ([paper, halo]), from the sun's height and whether the place's lamps are lit (uTkFire.x): GLSL, needing uEnvSunDir. */
+export const TK_GLOW_GLSL = `(mix(${tkGlsl(TK_GLOW.dusk)}, ${tkGlsl(TK_GLOW.day)}, smoothstep(${tkGlsl(TK_GLOW.hour[0])}, ${tkGlsl(TK_GLOW.hour[1])}, uEnvSunDir.y)) * uTkFire.x)`;
 
 export const TK_STIR_RULE = { tree: { bend: 6e-5, flutter: 0.004 }, flap: { wave: 4.5, rate: 7, fullAt: 6, down: { share: 0.6, wave: 5.2, rate: 4.1 } }, swing: 0.35, swell: [0.35, 0.7] };
 
@@ -189,6 +189,9 @@ export const tkWeather = {
   // The place's own share of three shared figures (tkSetLook): (TK_WEATHER.shade.street, TK_WEATHER.snow.caught,
   // TK_WEATHER.shade.most).
   uTkLook: { value: null },
+  // The place's fires (tkSetWeather): (`lit`, the share of its own fires and lamps alight; `smoulder`, how much its
+  // burnt ruins glow and smoke: stir.js).
+  uTkFire: { value: null },
   // The corners' values of the surfaces' noise (tkNoise in the shader).
   uTkNoiseMap: { value: null },
 };
@@ -220,18 +223,24 @@ function tkWeatherInit() {
   tkWeather.uTkLayH.value = new THREE.Vector3(0, 1, 0);
   tkWeather.uTkAir.value = new THREE.Vector4(0, 0, -1, 1);
   tkWeather.uTkBlow.value = new THREE.Vector4(1, 0, 0, 0);
+  tkWeather.uTkFire.value = new THREE.Vector2(1, 0);
   tkWeather.uTkLook.value = new THREE.Vector3(TK_WEATHER.shade.street, TK_WEATHER.snow.caught, TK_WEATHER.shade.most);
   ktShadowInit();
 }
 
-/** Set the weather: any of `wet`, `pool`, `snow`, `rain` (0..1 each), `mist` [density, top, falloff], `sky` [low, high] (colours). */
-export function tkSetWeather({ wet, pool, snow, rain, mist, sky } = {}) {
+/**
+ * Set the weather: any of `wet`, `pool`, `snow`, `rain` (0..1 each), `mist` [density, top, falloff], `sky` [low, high]
+ * (colours), `lit` (0..1: the place's own fires and lamps alight) and `smoulder` (0..1: its burnt ruins glowing).
+ */
+export function tkSetWeather({ wet, pool, snow, rain, mist, sky, lit, smoulder } = {}) {
   tkWeatherInit();
   const clamp = (value) => Math.max(0, Math.min(1, Number(value) || 0));
   if (wet !== undefined) tkWeather.uTkWet.value = clamp(wet);
   if (pool !== undefined) tkWeather.uTkPool.value = clamp(pool);
   if (snow !== undefined) tkWeather.uTkSnow.value = clamp(snow);
   if (rain !== undefined) tkWeather.uTkRain.value = clamp(rain);
+  if (lit !== undefined) tkWeather.uTkFire.value.x = clamp(lit);
+  if (smoulder !== undefined) tkWeather.uTkFire.value.y = clamp(smoulder);
   if (mist) tkWeather.uTkMist.value.set(mist[0], mist[1], mist[2]);
   if (sky) {
     tkWeather.uTkSkyLow.value.set(sky[0]);
@@ -304,6 +313,7 @@ uniform sampler2D uTkNoiseMap;
 uniform vec4 uTkLay;
 uniform vec3 uTkLayH;
 uniform vec4 uTkAir;
+uniform vec2 uTkFire;
 uniform vec4 uTkBlow;
 uniform vec3 uTkLook;
 ${ENV_GLSL}
@@ -697,6 +707,7 @@ uniform sampler2D uTkLayB;
 uniform vec4 uTkLay;
 uniform vec3 uTkLayH;
 uniform vec4 uTkAir;
+uniform vec2 uTkFire;
 uniform vec4 uTkBlow;
 uniform vec4 uTkSway;
 ${ENV_GLSL}
