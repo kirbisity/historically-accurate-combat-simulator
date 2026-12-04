@@ -182,7 +182,7 @@ export function roleColors(dress, skin) {
     block: base(top?.block, topColor.getHex()),
     belt: new THREE.Color(bottom?.kind === 'slacks' ? 0x151515 : 0x2a1d14),
     // A rope for a belt (rags).
-    rope: new THREE.Color(0x8a7650),
+    rope: base(dress.look?.rope, 0x8a7650),
     under: base(bottom?.under, 0x1c1c22),
     mawashi: kitColor,
     armor: armorColor,

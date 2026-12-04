@@ -846,6 +846,12 @@ export const OUTFITS = {
       // colour with its top over the navel (`rise`, `band`), roomy legs to mid-thigh (`reach`, `loose`), a stripe down each
       // side in the band's colour; high boxing boots laced up the calf (`high`).
       { label: 'Pro trunks', bottom: { kind: 'trunks', color: 'corner', trim: '#efece4', stripe: '#efece4', rise: 0.34, band: 0.15, reach: 0.5, loose: 1.16 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c', high: true } },
+      // Muay Thai shorts (8 WEAPONS Mongkol, Yokkao): satin, short, the legs cut very wide for the knee and the kick, worn at
+      // the navel on a narrow band of a second colour; prajioud tied round both arms (the mongkol is taken off before the
+      // first round, so it is not worn to fight). The kit's boots kept for now.
+      { label: 'Muay Thai shorts', bottom: { kind: 'trunks', color: 'corner', trim: '#f1d36a', rise: 0.27, band: 0.07, reach: 0.3, loose: 1.42 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c' }, prajioud: true, rope: '#b8302c' },
+      // Kickboxing trunks (K-1, Glory): satin, shorter and closer than a boxer's, a contrasting band at the waist.
+      { label: 'Kickboxing trunks', bottom: { kind: 'trunks', color: 'corner', trim: '#16161a', rise: 0.26, band: 0.08, reach: 0.34, loose: 1.16 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c' } },
     ],
   },
   // Mixed martial arts: fight trunks, barefoot, bare fists (or the thin open

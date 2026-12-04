@@ -5954,6 +5954,9 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     };
     if (topShape?.inner) sleeveOf(TOPS[topShape.inner], 'shirt');
     sleeveOf(topShape, 'top');
+    // Prajioud (a design's `prajioud`): a Muay Thai fighter's twisted cloth bands tied round each upper arm over the biceps, in
+    // the design's rope colour.
+    if (look.prajioud && !topShape?.sleeve) loft(mesh, upperArmRings(0.33, 0.45, 3), sides, { color: 'rope', inflate: 1.17, capStart: false, capEnd: false });
     // The arm slot's piece (outfits.js armPieceOf: `armor.arms`, another kit's arm guard or none), drawn from its own table in
     // place of the kit's sleeves of armour.
     const armKit = armor?.arms ?? null;
