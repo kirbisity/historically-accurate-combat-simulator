@@ -48,7 +48,8 @@ test('the stage is sound, registered, and has 6 to 8 samurai of the cast walking
     assert.equal(guard.preset, NIGHT_CAST.samurai);
     assert.ok(guard.patrol?.length >= 2, `${guard.id} walks a round`);
   }
-  assert.deepEqual(stage.aware, { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false });
+  // (Seen, he is run down: the chase, levelmode/awareness.js AWARE.chase.)
+  assert.deepEqual(stage.aware, { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true });
   assert.equal(stage.fleeScream, true);
   assert.equal(stage.place, 'pyongyang');
   assert.equal(stage.townWeather.name, 'night');
