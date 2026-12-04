@@ -35,6 +35,12 @@ import { TK_TEX, tkxTextures } from './tex.js';
 export const TK_WEATHER = {
   // A soaked stone's colour is this share of its dry colour, and its roughness this share of its dry roughness.
   wetDark: 0.58, wetRough: 0.42,
+  // Rime (a weather's `rime`, 0..1; tkSetWeather): the hoar frost a still, clear, cold night grows on bare faces, with
+  // the fine snow the wind leaves sticking to it. It shows on what is glossy and on nothing else (a rough face holds
+  // it unseen), by the face's own gloss (1 less its roughness): the face goes as matte as `rough` and `pale` of the
+  // way to `tone` times the lying snow's colour, so bare ice in the wind's lanes is a dull grey darker than the snow
+  // beside it and mirrors nothing. All by eye, against photographs of a snow-dusted frozen river by night.
+  rime: { rough: 0.92, pale: 0.8, tone: 0.4 },
   // An upright face takes this share of the wetness a level one does (rain runs off it; eaves shelter it); what is
   // under cover (the lie's map) keeps this share (damp trodden in, the air's own).
   wetUpright: 0.45, wetUnder: 0.3,
@@ -192,6 +198,8 @@ export const tkWeather = {
   // The place's fires (tkSetWeather): (`lit`, the share of its own fires and lamps alight; `smoulder`, how much its
   // burnt ruins glow and smoke: stir.js).
   uTkFire: { value: null },
+  // The night's rime on bare glossy faces, 0..1 (tkSetWeather `rime`; TK_WEATHER.rime).
+  uTkRime: { value: 0 },
   // The corners' values of the surfaces' noise (tkNoise in the shader).
   uTkNoiseMap: { value: null },
 };
@@ -230,9 +238,10 @@ function tkWeatherInit() {
 
 /**
  * Set the weather: any of `wet`, `pool`, `snow`, `rain` (0..1 each), `mist` [density, top, falloff], `sky` [low, high]
- * (colours), `lit` (0..1: the place's own fires and lamps alight) and `smoulder` (0..1: its burnt ruins glowing).
+ * (colours), `lit` (0..1: the place's own fires and lamps alight), `smoulder` (0..1: its burnt ruins glowing) and
+ * `rime` (0..1: hoar frost on bare glossy faces, TK_WEATHER.rime).
  */
-export function tkSetWeather({ wet, pool, snow, rain, mist, sky, lit, smoulder } = {}) {
+export function tkSetWeather({ wet, pool, snow, rain, mist, sky, lit, smoulder, rime } = {}) {
   tkWeatherInit();
   const clamp = (value) => Math.max(0, Math.min(1, Number(value) || 0));
   if (wet !== undefined) tkWeather.uTkWet.value = clamp(wet);
@@ -241,6 +250,7 @@ export function tkSetWeather({ wet, pool, snow, rain, mist, sky, lit, smoulder }
   if (rain !== undefined) tkWeather.uTkRain.value = clamp(rain);
   if (lit !== undefined) tkWeather.uTkFire.value.x = clamp(lit);
   if (smoulder !== undefined) tkWeather.uTkFire.value.y = clamp(smoulder);
+  if (rime !== undefined) tkWeather.uTkRime.value = clamp(rime);
   if (mist) tkWeather.uTkMist.value.set(mist[0], mist[1], mist[2]);
   if (sky) {
     tkWeather.uTkSkyLow.value.set(sky[0]);
@@ -314,6 +324,7 @@ uniform vec4 uTkLay;
 uniform vec3 uTkLayH;
 uniform vec4 uTkAir;
 uniform vec2 uTkFire;
+uniform float uTkRime;
 uniform vec4 uTkBlow;
 uniform vec3 uTkLook;
 ${ENV_GLSL}
@@ -576,6 +587,10 @@ const TK_COLOUR = `
     snow *= mix(vec3(1.0), vec3(${ENV_PRESS.packedColour.join(', ')}), tkPressPrint.w);
   }
   diffuseColor.rgb = mix(diffuseColor.rgb, snow, tkSnowHere);
+  // (Rime on what is bare and glossy: TK_WEATHER.rime.)
+  #ifdef STANDARD
+  if (uTkRime > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, snow * ${TK_WEATHER.rime.tone.toFixed(2)}, uTkRime * (1.0 - roughness) * (1.0 - tkSnowHere) * ${TK_WEATHER.rime.pale.toFixed(2)});
+  #endif
   }
 }
 `;
@@ -583,6 +598,7 @@ const TK_COLOUR = `
 const TK_ROUGH = `
 roughnessFactor = mix(roughnessFactor * mix(1.0, ${TK_WEATHER.wetRough.toFixed(2)}, tkWetHere), 0.06, tkPoolHere);
 roughnessFactor = mix(roughnessFactor, 0.85, tkSnowHere);
+roughnessFactor = mix(roughnessFactor, max(roughnessFactor, ${TK_WEATHER.rime.rough.toFixed(2)}), uTkRime);
 `;
 
 // Standing water lies flat whatever the stone under it does; rain rings and the wind break its face. Snow buries

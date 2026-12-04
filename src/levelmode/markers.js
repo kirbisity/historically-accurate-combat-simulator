@@ -20,6 +20,15 @@ export const MARKERS = {
   lift: { work: 0.9, rest: 1.6, take: 0.35 },
 };
 
+/**
+ * A kind's marker as a stage has it: MARKERS' own size and lift, at full strength (`dim` 1), unless the stage says
+ * otherwise for the kind (its definition's `markers`: { rest: { size, lift, dim } }; a night stage whose dark a glow
+ * at head height would break keeps its rests' low and faint).
+ */
+export function markerLook(stage, kind) {
+  return { size: MARKERS.size[kind], lift: MARKERS.lift[kind], dim: 1, ...stage?.def?.markers?.[kind] };
+}
+
 /** A soft round glow, a canvas map. */
 function glowTexture() {
   const canvas = document.createElement('canvas');
@@ -89,9 +98,11 @@ export function createLevelMarkers(parent) {
       const entry = picked[index];
       sprite.visible = Boolean(entry);
       if (!entry) return;
-      sprite.position.set(entry.at[0], entry.at[1] + MARKERS.lift[entry.kind], entry.at[2]);
+      const look = markerLook(world.stage, entry.kind);
+      entry.dim = look.dim;
+      sprite.position.set(entry.at[0], entry.at[1] + look.lift, entry.at[2]);
       sprite.material.color.setHex(MARKERS.color[entry.kind]);
-      sprite.scale.setScalar(MARKERS.size[entry.kind]);
+      sprite.scale.setScalar(look.size);
     });
   }
 
@@ -110,7 +121,7 @@ export function createLevelMarkers(parent) {
         const phase = now * (entry.kind === 'rest' ? 5 : 2.4) + entry.at[0] * 1.7 + entry.at[2];
         // Fades in toward the edge of its range (nothing pops), and breathes.
         const near = Math.min(1, (MARKERS.range - entry.distance) / 2.5);
-        sprites[index].material.opacity = near * (entry.kind === 'rest' ? 0.5 + 0.2 * Math.sin(phase) + 0.08 * Math.sin(phase * 3.7) : 0.34 + 0.2 * Math.sin(phase));
+        sprites[index].material.opacity = (entry.dim ?? 1) * near * (entry.kind === 'rest' ? 0.5 + 0.2 * Math.sin(phase) + 0.08 * Math.sin(phase * 3.7) : 0.34 + 0.2 * Math.sin(phase));
       });
     },
     dispose() {

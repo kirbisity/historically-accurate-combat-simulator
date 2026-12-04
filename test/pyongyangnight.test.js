@@ -198,3 +198,30 @@ test('the ruins are cover: their stubs, posts and roof slabs are the stage\'s so
     PY_SLAUGHTER_SWITCH.on = null;
   }
 });
+
+test('the moon\'s shafts: every opening is a gap of a yard wall the light passes, the same each time', async () => {
+  const { PY_NIGHT, pyGapOpenings, pyongyangPlan } = await import('../src/places/pyongyang.js');
+  // (The way to the moon as the place has it: 70 degrees west of south less the town's turn of 25, 16 degrees up.)
+  const [turn, up] = [((90 + PY_NIGHT.moon.bearing - 25) * Math.PI) / 180, (PY_NIGHT.moon.elevation * Math.PI) / 180];
+  const way = [Math.cos(turn) * Math.cos(up), Math.sin(up), Math.sin(turn) * Math.cos(up)];
+  const openings = pyGapOpenings(pyongyangPlan(), way, PY_NIGHT.gapShafts);
+  assert.ok(openings.length > 20, `${openings.length} openings`);
+  assert.deepEqual(pyGapOpenings(pyongyangPlan(), way, PY_NIGHT.gapShafts), openings);
+  for (const { a, b, gain, dust } of openings) {
+    // (The light passes the way of a x b: env/particles.js envBuildBeams makes no beam the other way.)
+    const cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    assert.ok(-(cross[0] * way[0] + cross[1] * way[1] + cross[2] * way[2]) > 0);
+    const wide = Math.hypot(a[0], a[2]);
+    assert.ok(wide >= PY_NIGHT.gapShafts.least - 1e-6 && wide <= PY_NIGHT.gapShafts.gap[1] + 1e-6, `${wide} m wide`);
+    assert.equal(gain, PY_NIGHT.gapShafts.gain);
+    assert.equal(dust, 0);
+  }
+});
+
+test('the hiding places\' markers are low and faint on this stage, and a stage that says nothing keeps the rest\'s own', async () => {
+  const { MARKERS, markerLook } = await import('../src/levelmode/markers.js');
+  const night = markerLook({ def: PYONGYANG_NIGHT }, 'rest');
+  assert.ok(night.lift < 0.3 && night.dim < 1);
+  assert.deepEqual(markerLook({ def: {} }, 'rest'), { size: MARKERS.size.rest, lift: MARKERS.lift.rest, dim: 1 });
+  assert.deepEqual(markerLook({ def: PYONGYANG_NIGHT }, 'work'), { size: MARKERS.size.work, lift: MARKERS.lift.work, dim: 1 });
+});

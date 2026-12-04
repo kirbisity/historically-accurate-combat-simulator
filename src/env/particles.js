@@ -329,8 +329,9 @@ ${ENV_GLSL}
 uniform vec3 uAt;
 // World to the box's own measures: 0..1 along the opening's two edges and down the ray.
 uniform mat3 uInto;
-// x: the floor the light lands on (m); y: the dust of the air inside, extinction per metre.
-uniform vec2 uAir;
+// x: the floor the light lands on (m); y: the dust of the air inside, extinction per metre; z: the opening's own
+// gain on its light (config.js openings).
+uniform vec3 uAir;
 varying vec3 vWorld;
 void main() {
   vec3 ray = normalize(vWorld - cameraPosition);
@@ -352,7 +353,7 @@ void main() {
   float lit = 1.0 - exp(-(uEnvRayleigh.w * exp(-max(mid.y, 0.0) * uEnvHaze.w) + uAir.y * drifts) * (leave - enter));
   // Thrown forward: brighter looking up the beam toward the sun, dimmer down it.
   float lobe = min(pow(${(1 + ENV.air.hazeForward ** 2).toFixed(4)} / (${(1 + ENV.air.hazeForward ** 2).toFixed(4)} - ${(2 * ENV.air.hazeForward).toFixed(4)} * dot(ray, uEnvSunDir)), 1.5), ${ENV.beams.most.toFixed(1)});
-  vec3 colour = uEnvSunColour * envSunShare(uAt) * ${ENV.beams.side.toFixed(2)} * lobe * lit;
+  vec3 colour = uEnvSunColour * envSunShare(uAt) * ${ENV.beams.side.toFixed(2)} * uAir.z * lobe * lit;
   vec3 gone = exp(-(uEnvRayleigh.rgb + uEnvHaze.rgb * envHazeColumn(max(cameraPosition.y, 0.0), max(mid.y, 0.0))) * enter);
   gl_FragColor = vec4(colour * gone, 1.0);
   #include <tonemapping_fragment>
@@ -384,7 +385,7 @@ export function envBuildBeams(openings, sun) {
         uAt: { value: new THREE.Vector3(...opening.at) },
         uEdges: { value: edges },
         uInto: { value: edges.clone().invert() },
-        uAir: { value: new THREE.Vector2(floor, opening.dust ?? ENV.beams.dust) },
+        uAir: { value: new THREE.Vector3(floor, opening.dust ?? ENV.beams.dust, opening.gain ?? 1) },
       },
       transparent: true,
       depthWrite: false,
@@ -417,5 +418,9 @@ export function envBeamsLook(group, eye, margin = 0.4) {
     });
     mesh.material.side = inside ? THREE.BackSide : THREE.FrontSide;
     mesh.material.depthTest = !inside;
+    // (A beam whose light the haze between has taken is not drawn: ENV.beams.least.)
+    const reach = 0.5 * Math.hypot(e[0] + e[3] + e[6], e[1] + e[4] + e[7], e[2] + e[5] + e[8]);
+    const off = Math.max(0, Math.hypot(u.uAt.value.x + (e[0] + e[3] + e[6]) / 2 - eye.x, u.uAt.value.y + (e[1] + e[4] + e[7]) / 2 - eye.y, u.uAt.value.z + (e[2] + e[5] + e[8]) / 2 - eye.z) - reach);
+    mesh.visible = inside || u.uAir.value.z * Math.exp(-u.uEnvRayleigh.value.w * off) > ENV.beams.least;
   }
 }
