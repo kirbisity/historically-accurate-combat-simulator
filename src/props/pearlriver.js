@@ -45,13 +45,19 @@ function paddies(cells, random, { water, rice, bund }) {
   const group = new THREE.Group();
   const sheet = new THREE.PlaneGeometry(1, 1);
   sheet.rotateX(-Math.PI / 2);
-  const ridge = new THREE.BoxGeometry(1, 0.28, 0.4);
-  ridge.translate(0, 0.1, 0);
+  // (Its foot carried on down, as a terrace's face, where the paddy is set level above the land's roll: env/index.js envSettle.)
+  const ridge = new THREE.BoxGeometry(1, 1.4, 0.4);
+  ridge.translate(0, -0.46, 0);
   const tuft = new THREE.ConeGeometry(0.07, 0.34, 4);
   tuft.translate(0, 0.2, 0);
   const at = new THREE.Object3D();
-  const instanced = (geometry, material, count, place) => {
+  // Each piece set level with its paddy's ground on the open air's land (`landSample`: its paddy, env/index.js envSettle).
+  const instanced = (geometry, material, count, place, paddyOf) => {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
+    mesh.userData.landSample = Array.from({ length: count }, (_, index) => {
+      const [x, z, w, d] = cells[paddyOf(index)];
+      return [x, z, w / 2, d / 2];
+    });
     for (let index = 0; index < count; index += 1) {
       place(index);
       at.updateMatrix();
@@ -66,25 +72,25 @@ function paddies(cells, random, { water, rice, bund }) {
     at.position.set(x, 0.07, z);
     at.rotation.set(0, 0, 0);
     at.scale.set(w - 0.3, 1, d - 0.3);
-  }));
+  }, (index) => index));
   const ridges = cells.flatMap(([x, z, w, d]) => [[x, z - d / 2, w, 0], [x - w / 2, z, d, Math.PI / 2]]);
   group.add(instanced(ridge, bund, ridges.length, (index) => {
     const [x, z, length, turn] = ridges[index];
     at.position.set(x, 0, z);
     at.rotation.set(0, turn, 0);
     at.scale.set(length + 0.4, 1, 1);
-  }));
+  }, (index) => index >> 1));
   // The rice in rows a quarter of a metre apart, a clump every 0.4 m (thinned: one in nine drawn, each a little bigger).
   const clumps = [];
-  for (const [x, z, w, d] of cells) {
-    for (let u = -w / 2 + 0.4; u < w / 2 - 0.3; u += 0.6) for (let v = -d / 2 + 0.4; v < d / 2 - 0.3; v += 0.6) clumps.push([x + u + (random() - 0.5) * 0.1, z + v + (random() - 0.5) * 0.1, 0.8 + random() * 0.5]);
-  }
+  cells.forEach(([x, z, w, d], cell) => {
+    for (let u = -w / 2 + 0.4; u < w / 2 - 0.3; u += 0.6) for (let v = -d / 2 + 0.4; v < d / 2 - 0.3; v += 0.6) clumps.push([x + u + (random() - 0.5) * 0.1, z + v + (random() - 0.5) * 0.1, 0.8 + random() * 0.5, cell]);
+  });
   group.add(instanced(tuft, rice, clumps.length, (index) => {
     const [x, z, scale] = clumps[index];
     at.position.set(x, 0, z);
     at.rotation.set(0, random() * 6, 0);
     at.scale.set(scale * 1.6, scale, scale * 1.6);
-  }));
+  }, (index) => clumps[index][3]));
   return group;
 }
 
@@ -427,10 +433,29 @@ export function buildPearlRiver(helpers, arena) {
   for (let index = 0; index < 4; index += 1) village.add(lingnanHouse(houseLook, { at: [front + 17 + (random() - 0.5) * 3, -23 + index * 14], turn: 0, length: 11, width: 9 }));
   place.add(village);
   // The temple banner before the village (Sanyuanli's three-star flag), on a tall pole.
-  const temple = banner(threeStarArt(paintedTexture), [2.6, 2.6], 9);
+  // (Big enough to read from the field: a temple's flag, carried at the head of the villages' men.)
+  const temple = banner(threeStarArt(paintedTexture), [4.2, 4.2], 12);
   temple.position.set(front - 6, 0, 4);
   temple.userData.onLand = true;
   place.add(temple);
+  // The village's banyan and its pond at its end, beyond the paddies, as every Lingnan village has them (the fengshui pond, 风水塘).
+  const banyan = classicTree('banyan', random, materials);
+  banyan.position.set(front - 9, 0, -47);
+  banyan.scale.setScalar(1.35);
+  banyan.userData.onLand = true;
+  banyan.userData.scenery = 'trees';
+  place.add(banyan);
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 28), paddyLook.water);
+  pond.rotation.x = -Math.PI / 2;
+  pond.scale.set(7, 4.5, 1);
+  pond.position.set(front, 0.06, -48);
+  pond.userData.onLand = true;
+  const pondBank = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.08, 28), paddyLook.bund);
+  pondBank.rotation.x = -Math.PI / 2;
+  pondBank.scale.set(7, 4.5, 1);
+  pondBank.position.set(front, 0.08, -48);
+  pondBank.userData.onLand = true;
+  place.add(pond, pondBank);
   // The hill forts north of the city (Canton): two of the four on their hills beyond the far side.
   const flags = [qingBannerArt(paintedTexture, '#d8b020', '#a01e1e'), qingBannerArt(paintedTexture, '#2a7a3a', '#e0d8c0'), qingBannerArt(paintedTexture, '#b01c1c', '#e8c830'), qingBannerArt(paintedTexture, '#e8e2d0', '#2a4a9a')];
   const forts = new THREE.Group();

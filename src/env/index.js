@@ -193,10 +193,22 @@ function envSettle(root, height) {
     if (object.isInstancedMesh) {
       const was = (object.userData.landWas ??= Float32Array.from({ length: object.count }, (_, index) => object.instanceMatrix.array[index * 16 + 13]));
       object.updateMatrixWorld();
+      // (A piece with a ground of its own to sit level on, `landSample` [x, z, half width, half depth] in its mesh's frame: a
+      // paddy's water, bunds and rice, all at the highest of that ground's corners, so the paddies step down the land as terraces.)
+      const sample = object.userData.landSample;
+      const highest = (index) => {
+        let top = -Infinity;
+        const [x, z, w, d] = sample[index];
+        for (const [u, v] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          at.set(x + u * w, 0, z + v * d).applyMatrix4(object.matrixWorld);
+          top = Math.max(top, height(at.x, at.z));
+        }
+        return top;
+      };
       for (let index = 0; index < object.count; index += 1) {
         object.getMatrixAt(index, matrix);
         at.setFromMatrixPosition(matrix).applyMatrix4(object.matrixWorld);
-        object.instanceMatrix.array[index * 16 + 13] = was[index] + (height ? height(at.x, at.z) : 0);
+        object.instanceMatrix.array[index * 16 + 13] = was[index] + (height ? (sample ? highest(index) : height(at.x, at.z)) : 0);
       }
       object.instanceMatrix.needsUpdate = true;
       return;
