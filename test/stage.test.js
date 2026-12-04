@@ -22,6 +22,8 @@ const QUIET = (() => {
   for (const section of stage.sections) section.portals = section.portals.filter((portal) => portal.to !== 'vault');
   stage.sections[0].spawns = [];
   stage.sections[0].ladders = [];
+  // (Its watch without the chase, on in every stage: here the sections and the gates, not guards running him down: nightchase.test.js.)
+  stage.aware = { ...stage.aware, chase: false };
   return stage;
 })();
 const BASE = QUIET;

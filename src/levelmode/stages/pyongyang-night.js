@@ -244,6 +244,8 @@ export const PYONGYANG_NIGHT = {
   townWeather: { name: 'night', ...PYONGYANG_WEATHER.night },
   drawnBy: 'place',
   climate: NIGHT_CLIMATE,
+  // Its frozen ground chills a man crawling or lying on it (physics/afflictions.js AFFLICT.cold.ground): the night's cost of keeping low.
+  groundChill: true,
   // The town's streets are no castle of theirs: the garrison has held it six months, but it is a hostile town, not home ground; they
   // may break (ai.js knowsNoFear is not given).
   // (Nothing in his hands and nothing to bind a wound with; on his feet at ease, no fighter's guard: levelmode/level.js `walking`.)

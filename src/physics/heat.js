@@ -8,7 +8,7 @@
 // out of him, which is no work): every cost in the game, wherever it is taken, warms him without each one knowing of it.
 
 import { WORLD } from './config.js';
-import { coldStrength, nauseaRecovery, stepCold } from './afflictions.js';
+import { coldStrength, nauseaRecovery, stepCold, tissueInsulation } from './afflictions.js';
 
 /** A fighter's heat state, fresh: at the resting core, nothing drawn yet. (Declared on every fighter: physics.js createFighter.) */
 export function freshHeat() {
@@ -43,7 +43,8 @@ function coverAt(protection, region) {
 /**
  * What his kit does to his heat and his breath, worked out once per kit (and again when his helmet is knocked off):
  * `cover` (0..1, the skin's share under armour, by area), `conductance` (W/K from skin to air), `breath` (his recovery's share),
- * `armourKg` and `carriedKg` (what moving costs: physics/heat.js loadWatts).
+ * `armourKg` and `carriedKg` (what moving costs: physics/heat.js loadWatts), `tissue` (his own fat and muscle's insulation in the cold,
+ * m²K/W: afflictions.js tissueInsulation).
  */
 export function kitHeat(fighter) {
   const body = fighter.body;
@@ -68,7 +69,7 @@ export function kitHeat(fighter) {
   const packKg = body.inputs?.outfit?.packKg ?? 0;
   const carriedKg = gear.assist ? 0 : Math.max(0, (gear.carriedShare ?? 0) * body.bodyMassKg);
   const armourKg = gear.assist ? 0 : Math.max(0, (body.gearKg ?? 0) - packKg - carriedKg);
-  fighter.heat.kit = { key, cover, area, conductance: area / (spec.airInsulation + clo * spec.clo), breath, armourKg, carriedKg };
+  fighter.heat.kit = { key, cover, area, conductance: area / (spec.airInsulation + clo * spec.clo), breath, armourKg, carriedKg, tissue: tissueInsulation(body, area) };
   return fighter.heat.kit;
 }
 

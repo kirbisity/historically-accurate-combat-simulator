@@ -45,7 +45,8 @@ function hold(world, seconds, { velocity = [-4, 0], run = true, each = null } = 
 test('seen, he turns and runs: the scream starts, for his sex\'s take at his pitch; standing, or running at the man, it does not', () => {
   const world = field([['g', 6, 0, Math.PI]]);
   hold(world, 0.3, { velocity: [0, 0], run: false });
-  assert.equal(mindState(world, guardOf(world, 'g').id), 'aggro', 'he is seen');
+  // (Seen: aggro on him, or running at him already, the chase being on in every stage.)
+  assert.ok(['aggro', 'charge'].includes(mindState(world, guardOf(world, 'g').id)), 'he is seen');
   assert.equal(world.fighters[0].screaming, null, 'standing: no scream');
   assert.equal(hold(world, 1, { velocity: [4, 0] }).length, 0, 'running at the man: none');
   const voices = hold(world, 0.2);
@@ -164,4 +165,39 @@ test('the face shouts while he screams, a scream\'s width, and shuts when it is 
   assert.ok(situationTargets(face, me, world).shout >= FACE_EXPRESSION.voice.strength.scream * 0.5);
   me.screaming = null;
   assert.equal(situationTargets(face, me, world).shout, 0);
+});
+
+test('a noise is heard across height: the sentry on the river wall\'s run hears a scream on the bank below him and comes down to look', async () => {
+  // (The night's third stretch, as the review's case had it, tools in the night's spec: the other one screaming on the bank 6 m from the
+  // wall run's bend and below it; the player far off in the market, no factor.)
+  const { thinkAll } = await import('../src/ai.js');
+  const { createLevelWorld, levelThink } = await import('../src/levelmode/level.js');
+  const { levelPreset } = await import('../src/levelmode/presets.js');
+  const { heldMen, releaseHeld, updateStage } = await import('../src/levelmode/stage.js');
+  const { NIGHT_CAST, PYONGYANG_NIGHT } = await import('../src/levelmode/stages/pyongyang-night.js');
+  const { advance } = await import('../src/physics.js');
+  const { floorAt } = await import('../src/physics/terrain.js');
+  const world = createLevelWorld(PYONGYANG_NIGHT, levelPreset(NIGHT_CAST.father), { seed: PYONGYANG_NIGHT.seed });
+  const me = world.fighters[0];
+  placeOnFloor(me, 40, 112, floorAt(world.arena.terrain, 40, 112, 2), 0);
+  updateStage(world, true);
+  const screamer = heldMen(world, 'decoy')[0];
+  const at = [16, 178];
+  const y = floorAt(world.arena.terrain, at[0], at[1], 2);
+  releaseHeld(world, screamer, { at: [at[0], y, at[1]], section: 'river' });
+  const sentry = guardOf(world, 'riverrun');
+  const height = () => sentry.x[1 * 3 + 1];
+  assert.ok(sentry.lift > 2, `the sentry is up on the wall's run, ${sentry.lift?.toFixed(1)} m`);
+  let heard = null;
+  for (let t = 0; t < 8 && heard === null; t += 1) {
+    if (!screamer.screaming || world.time >= screamer.screaming.until) startScream(world, screamer);
+    placeOnFloor(screamer, at[0], at[1], y, 0);
+    advance(world, 1, (current, dt) => {
+      updateStage(current);
+      levelThink(current, dt);
+      thinkAll(current, dt, new Set([0]));
+    });
+    if (mindState(world, sentry.id) === 'search') heard = world.time;
+  }
+  assert.notEqual(heard, null, `the sentry ${height().toFixed(1)} m up stays ${mindState(world, sentry.id)}`);
 });

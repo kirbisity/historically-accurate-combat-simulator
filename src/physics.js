@@ -2452,7 +2452,9 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   if (mounted) for (const fighter of fighters) if (riding(fighter.body.inputs)) horses.push(createHorse(fighter, horses.length, random));
   // The air of the place (`place`: its scene's key; WORLD.heat.climates): how fast a man sheds the heat of the fight there.
   // A battle fought in a scene another season shares (`climate`: its own key, the story's Liaodong battles on the Sarhu hills) gives its own air.
-  const world = { time: 0, fighters, events: [], rng, random, over: false, pendingImpulses: [], lastDt: 1 / 60, arena, props, debris: [], arrows: [], clashing: new Set(), rules, standards, horses, climate: climateOf(climate ?? place), screened: 0 };
+  // Its ground, by the place (`world.place`: audio/surface.js PLACE_SURFACE, what a step, a man down in the cold or a flame meets on the
+  // flat): the world's own from its making, never the view's, so it plays out the same drawn or headless, heard or not.
+  const world = { time: 0, fighters, events: [], rng, random, over: false, pendingImpulses: [], lastDt: 1 / 60, arena, props, debris: [], arrows: [], clashing: new Set(), rules, standards, horses, climate: climateOf(climate ?? place), place, screened: 0 };
   // A fight with weapons in it: someone came armed (a weapon in hand or a sidearm in his kit). A bout of bare hands (the ring, the
   // cage, a brawl) is not one, and no one in it draws a knife on a man who is down (finisher.js).
   world.armed = fighters.some((fighter) => fighter.weapon || fighter.body.gear.sidearm);
@@ -6414,7 +6416,8 @@ function updateTimers(world, fighter, dt) {
   // His heat: what he has drawn warms him, his armour costs breath to move in (physics/heat.js).
   stepHeat(world, fighter, dt);
   // Frozen to death: lying or crawling in the snow, the cold's harm at its fatal mark (physics/afflictions.js).
-  if (fighter.state !== 'out' && frozenToDeath(fighter)) knockOut(world, fighter, { time: world.time, kind: 'cold', attacker: fighter.id, effects: [] }, 'froze to death', 'killed');
+  // (No one's blow: nobody scores it, he least of all.)
+  if (fighter.state !== 'out' && frozenToDeath(fighter)) knockOut(world, fighter, { time: world.time, kind: 'cold', attacker: -1, effects: [] }, 'froze to death', 'killed');
   // Filth smelt and stood in (physics/afflictions.js: its ceiling on his stamina, a heave now and then).
   stepNausea(world, fighter, dt);
   // A machine (gear.machine: a robot) does not tire: what an attack or a run costs a man costs it nothing.

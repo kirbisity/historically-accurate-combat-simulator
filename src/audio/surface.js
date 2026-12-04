@@ -4,9 +4,9 @@
 //  - A level (world.stage): the floor part under the point (physics/terrain.js, the highest top within a stride of it) and the
 //    drawn `style` its stage gave it (stages/dnbuild.js: flags, cobble, rock, stone, boards, grass, path, ladder, timber); then the
 //    standing water over it (levelmode/water.js), whose depth is what a wading foot goes into.
-//  - A fight on the flat (no terrain): the place it is fought in, when whoever draws it says (`world.place`, a key of render.js
-//    PLACE_ARENAS, set beside world.ear by the audio engine, which knows the view's place); else what the arena itself shows: a ring
-//    (canvas over boards), a platform with a drop edge (the subway's concrete), or open ground.
+//  - A fight on the flat (no terrain): the place it is fought in (`world.place`, a key of render.js PLACE_ARENAS, the world's own from
+//    its making: physics.js createWorld's `place`); else what the arena itself shows: a ring (canvas over boards), a platform with a
+//    drop edge (the subway's concrete), or open ground.
 //
 // The names are the step event's: stone | earth | grass | sand | wood | mud | water | tile | snow.
 

@@ -518,8 +518,8 @@ export function createAudioEngine(env = typeof window === 'undefined' ? null : w
     world.ear.y = listener.circle.y;
     world.ear.z = listener.circle.z;
     world.ear.radius = EAR.radius;
-    // The place (a PLACE_ARENAS key): what the log asks for the surface under a foot in a flat fight (audio/surface.js).
-    if (info.place) world.place = info.place;
+    // (The place a flat fight's ground is read by, audio/surface.js, is the world's own, set as it is made: physics.js createWorld. The
+    // ear never writes it, so the ground is the same heard or not.)
     if (world !== state.world) {
       // A new world: what was recorded before the ear came to it is not played.
       state.world = world;

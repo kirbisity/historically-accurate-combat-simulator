@@ -270,6 +270,8 @@ export function createStageWorld(stage, playerInputs, { seed = 1, awareness = tr
   const arena = { halfX: FAR, halfZ: FAR, open: true, terrain: null };
   // (Its air, `climate`: a key of WORLD.heat.climates, the cold of a night town; temperate where it names none.)
   const world = createWorld(entries, { seed, arena, rules: { noStandards: true }, climate: stage.climate ?? null });
+  // (Its ground chills a man crawling or lying on it, `groundChill`: physics/afflictions.js AFFLICT.cold.ground, a stage that asks.)
+  world.groundChill = Boolean(stage.groundChill);
   world.fighters.forEach((fighter, index) => {
     const { at, facing, spawn } = posts[index];
     fighter.spawn = spawn ?? undefined;

@@ -17,8 +17,10 @@
 //           on (snow, ice, frozen earth, stone, mud: `ground`) faster than the air, slower than water. Cold muscles and numb hands
 //           are weak and slow (`strengthAt1`, in his muscles' drive: heat.js heatStrength); shivering is work (`shiver`, drawn from
 //           his stamina, and so heat: heat.js reads every draw); hands numb past `harmFrom` take harm (cold injury, frostbite past
-//           freezing) unannounced (`fighter.coldHarm`, in his health: physics.js bodyHarm), to half his health; on the ground to all
-//           of it, and he freezes to death (`fatal`). Exercise is the cure: a man fighting has heat to spare; standing still makes
+//           freezing) unannounced (`fighter.coldHarm`, in his health: physics.js bodyHarm), to half his health; on frozen ground to
+//           all of it, and he freezes to death (`fatal`). Short of heat, his body's shell cools (`shell`: its skin, fat and outer
+//           muscle give up what the core is held at its rest by), the faster the less of him there is and the less of it is fat and
+//           muscle, and his hands get the colder blood. Exercise is the cure: a man fighting has heat to spare; standing still makes
 //           none (heat.js: no work below WORLD.heat.still).
 
 import { WORLD } from './config.js';
@@ -72,9 +74,25 @@ export const AFFLICT = {
       secutor: 0.15, commodus: 0.2, lorarius: 0.2, maximus: 0.4, mexicaElite: 0.4,
       // (A coat of fur of his own.)
       silverback: 1.1, monkeyFur: 1.1,
+      // A Joseon civilian's hanbok in winter (outfits.js joseonCivilian): every layer he has, cotton and hemp (jeogori and baji, the
+      // father's dopo over them, the daughter's chima over her underskirts), but unpadded and worn thin by six months of occupation,
+      // stiff with soot: about 1 clo against the 1.5 of a wadded winter coat (ISO 9920's ensembles), so two thirds of ordinary
+      // dress's keep, more than a gladiator's tunic.
+      joseonCivilian: 0.7,
     },
     wetTau: 6,
     waterFloor: 0.5,
+    // The body's shell, cooled while he is short of heat (`fighter.cold.shell`, °C it has fallen; heat.js holds his core at its rest
+    // and the shortfall comes out of here). Its heat store is `share` of his body's: the skin's weight in the mean body temperature
+    // (0.35 skin to 0.65 core: Burton 1935), so a small body, with more skin for its mass, cools the faster. What it loses is his dry
+    // loss with his own tissue's insulation in series with his kit's: in the cold his vessels shut and the fat under his skin and his
+    // muscle, unperfused, insulate (Burton & Edholm 1955; Veicsteinas et al. 1982: tissue insulation rises with fat thickness), each
+    // as a layer over his skin (its kg over its `density`, over his skin's area), `k` W/m/K its conductivity (fat ~0.2, unperfused
+    // muscle ~0.42: Hensel 1981), `under` the share of the fat that is under the skin (most of a lean man's; the rest is round
+    // his organs). A starved body, little of either, loses the more for its size: the starving daughter (29.7 kg) cools faster
+    // than her father (45.5 kg). The blood that reaches his hands is the colder by as much (it crosses the cooled arm), and so
+    // is where they are held.
+    shell: { share: 0.35, fat: { k: 0.2, density: 900, under: 0.7 }, muscle: { k: 0.42, density: 1060 } },
     // Chill 0 with the hands at `from` °C, 1 at `full` (numb: grip and fine movement going; Heus et al. 1995, finger skin under ~15 °C).
     from: 20,
     full: 8,
@@ -90,8 +108,8 @@ export const AFFLICT = {
     frostFrom: 0,
     frostRate: 0.0006,
     harmMost: 0.5,
-    // Harm at `fatal` kills him (froze to death: physics.js). Only the ground's ceiling reaches it: numb hands alone go no further than
-    // `harmMost` (no one dies of his fingers), but a man lying or crawling in the snow gives the ground his body's heat as well.
+    // Harm at `fatal` kills him (froze to death: physics.js). Only frozen ground's ceiling reaches it: numb hands alone go no further
+    // than `harmMost` (no one dies of his fingers), but a man lying or crawling in the snow gives the ground his body's heat as well.
     fatal: 1,
     // The ground (`ground`): a man crawling (his palms and knees on it) or lying on it loses heat to it by touch, faster than to the air
     // and slower than in water (`wetTau`: water all round the hand). Standing, his soles are off it in his shoes, as now.
@@ -106,14 +124,19 @@ export const AFFLICT = {
     //   3; mud, wet through and not frozen (it would be frozen earth), 5 and no colder than water (`waterFloor`); wood (e ~400, dry) 1.5.
     //   Earth and mud under freezing air are frozen earth (`freezes`).
     // - surfaces: audio/surface.js's names (a stage floor's style, a battle's place or its works' mud) to the kinds.
-    // - harmMost: the harm's ceiling while he is on the ground: all of him (`fatal`).
+    // - harmMost: the harm's ceiling while he is on frozen ground (a kind that is water frozen, `frozen`: snow, ice, frozen earth,
+    //   under air at or below `freezeAt` °C): all of him (`fatal`). On any other ground, or in a thaw, the hands' own `harmMost`:
+    //   a man does not freeze to death above freezing.
     // - look: s between looks at what he is on (it changes only as he moves; a battle's men down are many).
+    // - everywhere: whether any world's ground chills a man down on it, or only a stage's that asks (`stage.groundChill`: the Last
+    //   Night). Off, an ordinary battle is fought as before the ground chilled; the owner's to decide whether it holds in every
+    //   battle (its winter battles' outcomes would move: the night's spec, Review).
     ground: {
       pose: { crawl: 0.4, lying: 0.3 },
       kinds: {
-        snow: { tau: 3, most: 0 },
-        ice: { tau: 6, most: 0 },
-        frozen: { tau: 5, most: 0 },
+        snow: { tau: 3, most: 0, frozen: true },
+        ice: { tau: 6, most: 0, frozen: true },
+        frozen: { tau: 5, most: 0, frozen: true },
         stone: { tau: 5 },
         earth: { tau: 3, freezes: 'frozen' },
         mud: { tau: 5, least: 0.5, freezes: 'frozen' },
@@ -121,7 +144,9 @@ export const AFFLICT = {
       },
       surfaces: { grass: 'earth', sand: 'earth', tile: 'stone' },
       harmMost: 1,
+      freezeAt: 0,
       look: 0.5,
+      everywhere: false,
     },
   },
 };
@@ -204,14 +229,18 @@ export function chillOf(fighter) {
 /** His muscles' drive for the cold: 1 warm, `strengthAt1` numb. */
 export const coldStrength = (fighter) => 1 - (1 - AFFLICT.cold.strengthAt1) * chillOf(fighter);
 
+/** Whether a world's ground chills a man down on it: every world's, or a stage's that asks (AFFLICT.cold.ground.everywhere). */
+export const groundChills = (world) => AFFLICT.cold.ground.everywhere || Boolean(world.groundChill);
+
 /**
- * The ground he is against, crawling or lying (AFFLICT.cold.ground), in air at `air` °C: { share, tau, at } (`at` its °C), or null standing
- * or on nothing it knows. What he is on is looked at every `look` s.
+ * The ground he is against, crawling or lying (AFFLICT.cold.ground), in air at `air` °C: { share, tau, at, frozen } (`at` its °C, `frozen`
+ * whether it is frozen ground, where the cold can kill), or null standing, on nothing it knows, or in a world whose ground does not chill.
+ * What he is on is looked at every `look` s.
  */
 export function groundContact(world, fighter, air) {
   const spec = AFFLICT.cold.ground;
   const pose = fighter.crawling ? 'crawl' : fighter.state === 'down' ? 'lying' : null;
-  if (!pose) return null;
+  if (!pose || !groundChills(world)) return null;
   const cold = fighter.cold;
   const time = world.time ?? 0;
   if (!(time < cold.groundUntil)) {
@@ -221,8 +250,35 @@ export function groundContact(world, fighter, air) {
   }
   let kind = spec.kinds[spec.surfaces[cold.ground] ?? cold.ground];
   if (!kind) return null;
-  if (kind.freezes && air <= 0) kind = spec.kinds[kind.freezes];
-  return { share: spec.pose[pose], tau: kind.tau, at: Math.max(kind.least ?? -Infinity, Math.min(kind.most ?? Infinity, air)) };
+  if (kind.freezes && air <= spec.freezeAt) kind = spec.kinds[kind.freezes];
+  return { share: spec.pose[pose], tau: kind.tau, at: Math.max(kind.least ?? -Infinity, Math.min(kind.most ?? Infinity, air)), frozen: Boolean(kind.frozen) && air <= spec.freezeAt };
+}
+
+/**
+ * His own tissue's insulation in the cold (m²K/W: AFFLICT.cold.shell): the fat under his skin and his muscle, each a layer over his skin's
+ * `area` (m²). Worked out once per body.
+ */
+export function tissueInsulation(body, area) {
+  const spec = AFFLICT.cold.shell;
+  const fat = ((body.fatKg ?? 0) * spec.fat.under) / spec.fat.density / area;
+  const muscle = (body.muscleKg ?? 0) / spec.muscle.density / area;
+  return fat / spec.fat.k + muscle / spec.muscle.k;
+}
+
+/**
+ * Each step: his body's shell toward its heat balance (AFFLICT.cold.shell): short of heat (what he makes, `made` W, under what his skin
+ * loses through his tissue and his kit), it cools by the shortfall over its heat store; with heat to spare it warms back, never past
+ * where it began. Returns its fall, °C.
+ */
+function stepShell(world, fighter, kit, made, air, dt) {
+  const cold = fighter.cold;
+  const heat = WORLD.heat;
+  // (His kit's insulation, skin to air, per m²: heat.js kitHeat's conductance is his area over it; his tissue's, kitHeat's `tissue`.)
+  const kitR = kit.area / kit.conductance;
+  const lost = (kit.area * (heat.skin - cold.shell - air)) / (kitR + kit.tissue);
+  const store = AFFLICT.cold.shell.share * heat.heatCapacity * fighter.body.bodyMassKg;
+  cold.shell = Math.max(0, cold.shell + ((lost - made) * dt) / store);
+  return cold.shell;
 }
 
 /**
@@ -233,24 +289,27 @@ export function groundContact(world, fighter, air) {
 export function stepCold(world, fighter, kit, made, dry, dt) {
   const spec = AFFLICT.cold;
   const air = world.climate?.air ?? WORLD.heat.reference.air;
-  const cold = (fighter.cold ??= { hands: null, harm: 0 });
+  const cold = (fighter.cold ??= { hands: null, harm: 0, shell: 0 });
+  cold.shell ??= 0;
   const blood = Math.max(spec.perfuseLeast, afflictClamp(spec.perfuseFrom + (made - dry) / spec.perfuseWatts));
+  // (The blood his hands get: the colder as his shell has cooled.)
+  const warm = spec.blood - stepShell(world, fighter, kit, made, air, dt);
   const clothes = spec.clothes * (spec.dress[fighter.body.inputs?.outfit?.kind ?? 'none'] ?? 1);
   const wrapped = Math.min(1.1, clothes + Math.max(0, 1 - clothes) * afflictClamp(kit.cover));
-  const held = air + (spec.blood - air) * spec.keep * wrapped;
+  const held = air + (warm - air) * spec.keep * wrapped;
   if (cold.hands === null) cold.hands = Math.min(spec.blood - 2, spec.startBlood * spec.blood + (1 - spec.startBlood) * held);
-  let target = blood * spec.blood + (1 - blood) * held;
+  let target = blood * warm + (1 - blood) * held;
   let tau = spec.tau * (1 + (spec.keepTau - 1) * Math.min(1, wrapped));
   const ground = fighter.wading ? null : groundContact(world, fighter, air);
   if (fighter.wading) {
-    target = blood * spec.blood + (1 - blood) * Math.max(spec.waterFloor, air);
+    target = blood * warm + (1 - blood) * Math.max(spec.waterFloor, air);
     tau /= spec.wetTau;
   } else if (ground) {
     // The skin on the ground goes to it bare (his clothes pressed thin under him), the rest to the air through what he wears: the two
     // rates add, and he is held between the two by them.
     const toAir = (1 - ground.share) / tau;
     const toGround = (ground.share * ground.tau) / spec.tau;
-    target = blood * spec.blood + (1 - blood) * ((toAir * held + toGround * ground.at) / (toAir + toGround));
+    target = blood * warm + (1 - blood) * ((toAir * held + toGround * ground.at) / (toAir + toGround));
     tau = 1 / (toAir + toGround);
   }
   cold.hands += (target - cold.hands) * (1 - Math.exp(-dt / tau));
@@ -258,8 +317,8 @@ export function stepCold(world, fighter, kit, made, dry, dt) {
   if (chill > 0 && fighter.stamina > 0) fighter.stamina = Math.max(0, fighter.stamina - (spec.shiver * chill * dt) / Math.max(0.2, fighter.body.aerobic));
   if (chill > spec.harmFrom) {
     const rate = spec.harmRate * ((chill - spec.harmFrom) / (1 - spec.harmFrom)) + spec.frostRate * Math.max(0, spec.frostFrom - cold.hands);
-    // (On the ground the ceiling is all of him; back on his feet, what he took there is kept, and adds no more past the hands' own.)
-    cold.harm = Math.max(cold.harm, Math.min(ground ? spec.ground.harmMost : spec.harmMost, cold.harm + rate * dt));
+    // (On frozen ground the ceiling is all of him; back on his feet, what he took there is kept, and adds no more past the hands' own.)
+    cold.harm = Math.max(cold.harm, Math.min(ground?.frozen ? spec.ground.harmMost : spec.harmMost, cold.harm + rate * dt));
     fighter.coldHarm = cold.harm;
   }
 }

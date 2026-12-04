@@ -154,9 +154,14 @@ export const AWARE = {
   // Why: the fight AI closes at a guarded walk (under a metre a second), so a man seen in the open walks away from four of them; a man
   // who sees another run from him runs after him, and the faster legs win. (Not to `chargeTo`, the hunt's: from 6 m the fight's walk
   // never catches a man running.)
-  // Off unless a stage asks (the night's do): Dunnottar's guards close at the fight's walk, as its fights were tuned and played; whether
-  // every stage's guards chase is the owner's call.
-  chase: false,
+  // On for every stage (the user's call, 2026-12-04); a stage may still turn it off (`aware.chase: false`).
+  chase: true,
+  // Once caught up (within chaseInto) he fights; he runs again only when his man is `chaseMargin` of that farther off again (beyond
+  // reachOf x AI.chargeInto x (1 + chaseMargin)), not the moment he is a hand's breadth out of it: a man backing away at a walk outpaces
+  // the fight's guarded walk by a few tenths of a metre a second, so at one edge he would be in and out of his run every second or two
+  // (five times in 12 s against a spearman backing off). Half his reach again is a stride or two for a long weapon, closed by a run in
+  // well under a second: a fighter closes at a run on a man a few strides off, and walks the last of it in his guard.
+  chaseMargin: 0.5,
   fleeSeconds: 8,
   calmRadius: 15,
   calmSeconds: 12,
@@ -513,12 +518,15 @@ function playerNoise(world, aware) {
   return noise;
 }
 
-/** Whether this man hears the player now: within his noise's reach on about the same floor, a wall between cutting it to `hear.through`. */
+/**
+ * Whether this man hears the player now: within his noise's reach, measured through the air (above or below him as well: a sentry on a
+ * wall hears the street under it), a solid between (a wall, a shut door, the floor he stands on) cutting it to `hear.through`.
+ */
 function heardPlayer(world, aware, fighter) {
   const me = world.fighters[0];
   const noise = playerNoise(world, aware);
-  if (!noise || Math.abs(floorOf(me) - floorOf(fighter)) > 3) return false;
-  const apart = flatApart(fighter, me);
+  if (!noise) return false;
+  const apart = Math.hypot(flatApart(fighter, me), floorOf(me) - floorOf(fighter));
   if (apart > noise) return false;
   return apart <= noise * aware.config.hear.through || lineBetween(world, fighter, me);
 }
@@ -635,7 +643,10 @@ function readEvents(world, aware) {
   if (aware.clashes.length && aware.clashes[0].time < keep) aware.clashes = aware.clashes.filter((clash) => clash.time >= keep);
 }
 
-/** The latest clash within `radius` m of a man (same floor), no older than `seconds`, or null. */
+/**
+ * The latest clash within `radius` m of a man, no older than `seconds`, or null. Heard through the air, above or below him as well; a solid
+ * between (a wall, the floor he stands on) cuts it to `hear.through` of the way.
+ */
 function clashNear(aware, world, fighter, radius, seconds) {
   const x = hipX(fighter);
   const z = hipZ(fighter);
@@ -645,10 +656,10 @@ function clashNear(aware, world, fighter, radius, seconds) {
     if (world.time - clash.time > seconds) return null;
     // (His own noise, a scream of his, is no alarm to him.)
     if (clash.by === fighter.id) continue;
-    const apart = Math.hypot(clash.x - x, clash.z - z);
+    const apart = Math.hypot(clash.x - x, clash.z - z, clash.y - y);
     // (A noise that carries its own reach, a scream, is heard as far as it carries.)
     const reach = clash.reach ?? radius;
-    if (Math.abs(clash.y - y) >= 3 || apart >= reach) continue;
+    if (apart >= reach) continue;
     // (Through a wall the noise carries a share of the way: AWARE.hear.through.)
     if (apart < reach * aware.config.hear.through || !rayBlocked(world.arena.terrain, [x, z], [clash.x, clash.z], eyeY(fighter), clash.y + 1.5)) return clash;
   }
@@ -1084,8 +1095,9 @@ function lookAggro(world, aware, mind, fighter) {
   if (nearest) {
     mind.seenAt = world.time;
     mind.lastSeen = { x: hipX(nearest), z: hipZ(nearest), y: floorOf(nearest) };
-    // Seen farther off than his weapon reaches, on his own floor, and no blow of his under way: he runs at him (AWARE.chase).
-    if (nearestSeen && nearestApart > chaseInto(fighter) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && chases(aware, mind, fighter)) {
+    // Seen farther off than his weapon reaches (and the margin past it: AWARE.chaseMargin), on his own floor, and no blow of his under
+    // way: he runs at him (AWARE.chase).
+    if (nearestSeen && nearestApart > chaseInto(fighter) * (1 + config.chaseMargin) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && chases(aware, mind, fighter)) {
       setState(world, aware, mind, fighter, 'charge', 'chase');
       mind.chase = nearest.id;
       mind.tracking = true;
@@ -1100,9 +1112,12 @@ function lookAggro(world, aware, mind, fighter) {
 
 // ---- The chase ------------------------------------------------------------------------------------------------------
 
-/** Whether this guard gives chase now (AWARE.chase): the stage's switch; fit to run and not winded; no missile to shoot, no horse, no pen. */
+/**
+ * Whether this guard gives chase now (AWARE.chase): the stage's switch; fit to run and not winded; no missile to shoot, no horse, no pen;
+ * not broken or crawling (a man in fear runs from the fight, ai.js, not at it).
+ */
 function chases(aware, mind, fighter) {
-  if (!aware.config.chase || mind.hunt || mind.winded || fighter.mount || fighter.spawn?.pen || cannotRun(fighter)) return false;
+  if (!aware.config.chase || mind.hunt || mind.winded || fighter.mount || fighter.spawn?.pen || fighter.panicked || fighter.crawling || cannotRun(fighter)) return false;
   const weapon = fighter.weapon;
   return !(weapon?.held && weapon.spec.ranged && !weapon.spent);
 }

@@ -10,10 +10,13 @@ import { createStageWorld } from '../src/levelmode/stage.js';
 
 const NIGHT = { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false };
 
-/** A flat field, the player at the origin facing +x, one guard at (x, 0) facing `facing`; `aware` the stage's watch settings. */
+/**
+ * A flat field, the player at the origin facing +x, one guard at (x, 0) facing `facing`; `aware` the stage's watch settings, always without
+ * the chase (on in every stage: seen, he would be 'charge' rather than 'aggro'; here only whether he is seen: nightchase.test.js).
+ */
 function field(x, facing, aware = null) {
   const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [200, 200] }], terrain: [slabOf([0, 0], [200, 200], 0, { id: 'floor' })], portals: [], spawns: [{ id: 'g', preset: 'knight', role: 'enemy', tier: 1, post: [x, 0, 0], facing }], items: [], levers: [], gates: [], ladders: [] };
-  const stage = { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 }, sections: [section], ...(aware ? { aware } : {}) };
+  const stage = { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 }, sections: [section], aware: { ...(aware ?? {}), chase: false } };
   return createStageWorld(stage, structuredClone(PRESETS.knight), { seed: 7 });
 }
 
