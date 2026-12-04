@@ -1016,22 +1016,24 @@ export const PYONGYANG_WEATHER = {
 //               the dark-adapted eye, `ev`);
 //   gloom       the lid at its darkest: the sky must not outshine the snow under it;
 //   visibility  m of sight through the smoke hanging in the streets (the Koschmieder range: contrast down to a
-//               fiftieth; a shape is lost well short of it). 38 m puts a man's contrast against the snow at about a
-//               third by 10 m and a sixth by 17 m;
-//   hazeHeight  m the smoke thins by 1/e: it lies under the eaves in still cold air (an inversion over snow holds
-//               smoke down), and looked up through it is thick enough to close the sky;
+//               fiftieth; a shape is lost well short of it). 32 m puts a man's contrast against the snow at about a
+//               third by 9 m and an eighth by 17 m;
+//   hazeHeight  m the smoke thins by 1/e: it lies low in still cold air (an inversion over snow holds smoke
+//               down) but over the roofs, so a gate tower's roof does not stand clear of it against the sky, and
+//               looked up through it is thick enough to close the sky;
 //   tint        the smoke's own colour, which the haze takes: wood smoke with soot in it throws back far less than
 //               snow does, so the distance closes to a dark the snow nearby stands out from, not to a grey wall;
 //   wind, gust  nearly still (times the place's own wind): the smoke hangs and drifts, it is not blown clear;
 //   fall        ash coming down through the smoke: the open air's 'ash' (env/config.js ENV.particles), grey flakes;
 //   grade.ev    stops under the meter's daylight picture: the snow close by at about a tenth of full scale;
-//   grade.saturation, warmth  the dark-adapted eye sees almost no colour and what it sees is cold (rod vision is
-//               blue-shifted, the Purkinje shift); the embers' red is added past the grade's balance by being bright;
+//   grade.saturation, warmth  the dark-adapted eye sees little colour and what it sees is cold (rod vision is
+//               blue-shifted, the Purkinje shift). The grade is the whole frame's, the embers' too: at 0.4 their
+//               red came out pink, so the saturation is held at 0.62 and the snow, near neutral, loses nothing by it;
 //   grade.contrast  a steeper curve, so the dark shapes go to black and the snow keeps its faint tone over them.
 export const PY_NIGHT = {
-  sun: 0, gloom: 1, visibility: 38, hazeHeight: 7, tint: 0x191a1d, fine: 0, wind: 0.2, gust: 0,
+  sun: 0, gloom: 1, visibility: 32, hazeHeight: 12, tint: 0x0d0e10, fine: 0, wind: 0.2, gust: 0,
   fall: { kind: 'ash', share: 1, colours: [0x5a5855, 0x3c3a38] },
-  grade: { contrast: 1.5, saturation: 0.4, warmth: -0.07, ev: -3.3 },
+  grade: { contrast: 1.5, saturation: 0.62, warmth: -0.07, ev: -3.3 },
 };
 
 // What still burns in the town that night (townkit/stir.js `smoulder`, `pall`; drawn only under a weather with

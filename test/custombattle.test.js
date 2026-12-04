@@ -141,7 +141,8 @@ test('the walls of Pyongyang: the battle\'s own wall, both sides drawn up before
   assert.equal(level.arena.works.placeDraws, true);
   for (const corner of ['red', 'blue']) for (const man of battle.sides[corner].men) assert.ok(man.at[0] < PYONGYANG_1593.wall.x - 5, `${corner} stands before the wall (${man.at})`);
   const weathers = customWeathersOf('pyongyang');
-  assert.deepEqual(weathers.map((weather) => weather.key).sort(), Object.keys(PYONGYANG_WEATHER).sort());
+  // (The night is the story's own, walked: not a weather of Battle Mode.)
+  assert.deepEqual(weathers.map((weather) => weather.key).sort(), Object.keys(PYONGYANG_WEATHER).filter((key) => key !== 'night').sort());
   assert.equal(battle.weather, weathers[0].key);
   assert.equal(level.weather.town.name, 'snow');
   const hazy = changeBattle(battle, { weather: 'hazy' });

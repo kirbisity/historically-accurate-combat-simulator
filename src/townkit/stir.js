@@ -81,12 +81,14 @@ export const TK_STIR = {
   //             lit from under by the bed, `underlit` at the bed and less by 1/e each `reach` m above it (its
   //             colour the second of `colours`): the column glows at its foot and goes dark as it climbs;
   //   blaze     a ruin still burning (stir.smoulder's `burning`): `tongues` times the fire's own tongues, at
-  //             `scale` of their size; and the bed, the glow and the smoke's underlight `brighter` times over.
-  bed: { size: 7, coals: 0.3, light: [0.55, 0.16], colours: [[1, 0.42, 0.1], [1, 0.3, 0.08]] },
-  smoulder: { size: 6, high: 0.7, light: 0.3, breath: 0.9, pierce: 0.22, colour: [1, 0.3, 0.07] },
+  //             `scale` of their size; and the glow and the smoke's underlight `brighter` times over. Its `light`
+  //             is under the fire's own (3.2), which is set for a day's exposure: the night's camera is wide open
+  //             and a flame at that strength is a white hole in the picture.
+  bed: { size: 11, coals: 0.2, light: [0.95, 0.9], colours: [[1, 0.36, 0.06], [1, 0.22, 0.04]] },
+  smoulder: { size: 8, high: 0.8, light: 0.85, breath: 0.9, pierce: 0.22, colour: [1, 0.22, 0.04] },
   ember: { count: 9, life: 3.4, rise: 0.75, spread: 1.2, size: 0.03, light: 1.6, colours: [[1, 0.72, 0.3], [0.9, 0.2, 0.04]] },
-  reek: { count: 12, life: 16, rise: 0.38, drag: 3, size: [1.4, 6], colour: [0.3, 0.3, 0.32], alpha: 0.3, underlit: 0.34, reach: 2.2, colours: [[0.3, 0.3, 0.32], [1, 0.3, 0.07]] },
-  blaze: { tongues: 4, scale: 2.2, brighter: 2.2, life: 0.55, rise: 1.3, size: 0.32, light: 3.2, colours: [[1, 0.78, 0.3], [1, 0.3, 0.06]] },
+  reek: { count: 12, life: 16, rise: 0.38, drag: 3, size: [1.4, 6], colour: [0.3, 0.3, 0.32], alpha: 0.3, underlit: 0.75, reach: 2.4, colours: [[0.3, 0.3, 0.32], [1, 0.22, 0.04]] },
+  blaze: { tongues: 4, scale: 2.2, brighter: 2.2, life: 0.55, rise: 1.3, size: 0.32, light: 1.5, colours: [[1, 0.6, 0.16], [1, 0.2, 0.03]] },
   // Smoke hanging in a street (stir.pall, with the weather's `smoulder`): banks of it `perMetre` along the line,
   // each a sheet `size` [wide, high] m facing the eye with its middle between the two heights of `high` (m over the
   // ground: under the eaves, where still cold air holds it), drifting down the wind at `drift` of its speed and
