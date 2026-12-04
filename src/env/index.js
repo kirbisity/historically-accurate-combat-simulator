@@ -25,7 +25,7 @@
 /* global THREE */
 
 import { ENV, ENV_PLACE_PLAIN, ENV_WEATHER, PLACE_ENV } from './config.js';
-import { envAirState, envAirToUniforms, envInstallTone, envSkyAt, envSunWay, envToneExposure, envUniforms } from './air.js';
+import { envAirState, envAirToUniforms, envInstallTone, envKeyOf, envSkyAt, envSunWay, envToneExposure, envUniforms } from './air.js';
 import { envNoiseAt } from './noise.js';
 import { envBuildSky } from './sky.js';
 import { shadowCacheAlong } from '../shadowcache.js';
@@ -240,7 +240,7 @@ function envFill(group, place, view, spec, own) {
 /** envFill in steps: a yield between its big pieces (the trees planted, the near map, the land, the grass...), the same work in the same order. */
 function* envFillSteps(group, place, view, spec, own) {
   const arena = view.floor ?? PLACE_ARENAS[place];
-  const sun = envSunWay(own.sun);
+  const sun = envSunWay(envKeyOf(own));
   group.userData.envMap?.dispose();
   group.userData.envMap?.envCover?.dispose();
   group.userData.envMap?.envSkyline?.dispose();

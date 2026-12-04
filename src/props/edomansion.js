@@ -30,7 +30,7 @@ export const EDO_MANSION_PLAN = {
 };
 
 /** The lamps' strength: in the older look, and in the open air, where the moon's frame is held two stops and more down (render.js buildEdoMansion sets it). */
-export const EDO_LAMP = { classic: 2.2, open: 9 };
+export const EDO_LAMP = { classic: 2.2, open: 6 };
 
 /** A seeded generator (mulberry32). */
 function edoRandom(seed) {

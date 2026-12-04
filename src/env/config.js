@@ -403,6 +403,25 @@ export const ENV = {
     overcast: 1.15,
   },
 
+  // ---- night: a place's `night` (air.js envNightOf), laid over these ---------------------------------------------
+  // The moon is worked as the sun is (its light is the sun's off grey rock, near enough the same colour) and then
+  // the frame is put down to night as the eye and film see one: `light`, the moon's light on the land, cooled
+  // (by eye: the eye's rods take a moonlit night as blue, and film paints it so); `fill`, the sky's light in the
+  // shade, kept near what the moon's sky gives (it is the same blue sky, a million times dimmer, and the
+  // meter opens for both alike) but bluer; `sky`, the sky as looked at, put down far below the land it lights so
+  // it reads deep blue going to black overhead, as a camera exposed for moonlit snow draws it (by eye: at a
+  // tenth the sky still read as dusk); `clouds`, the cloud sheet under the moon, grey on the dark. The moon:
+  // `phase` 0 new, 0.5 full; `size` its radius as drawn (rad; three times its real 0.26 degrees, as the eye makes a
+  // low moon large and the frame is small); `bright` its face, times the sky's ceiling. `stars`: their brightness.
+  night: {
+    light: [0.62, 0.8, 1.15],
+    fill: [0.7, 0.85, 1.25],
+    sky: [0.07, 0.1, 0.22],
+    clouds: 0.3,
+    moon: { phase: 0.5, size: 0.013, bright: 8 },
+    stars: 1,
+  },
+
   // ---- clouds: one sheet of noise, drifting with the wind ------------------------------------------------------
   clouds: {
     // The sheet's height (m) and the size of its largest masses (m). Fair-weather cumulus base is 600-2000 m and a
@@ -1147,17 +1166,17 @@ export const PLACE_ENV = {
     drift: [{ kind: 'motes', share: 0.5, colours: [0xf2e2c0] }],
   },
   // Kira's mansion at Honjo before dawn on 30 January 1703 (render.js buildEdoMansion, props/edomansion.js): the
-  // rōnin came in the dark after a day of snow, the moon up (the twelfth month's fourteenth night, about full). Drawn
-  // as a film draws night by day: the moon stands as the sun, high to the left of the fight as it is first watched,
-  // cold and weak through thin cloud, the frame held two stops and more down and cooled, so the snow reads blue-grey,
-  // the shadows soft but there, and the warm lanterns and lit screens are the brightest things in it (by eye). A light
-  // snow still falling, a third of the snow weather's flakes; snow lying on everything.
+  // rōnin came in the dark after a day of snow, the moon up (the twelfth month's fourteenth night, about full).
+  // A night (ENV.night): the moon high to the left of the fight as it is first watched, cold and weak through thin
+  // cloud, the sky deep blue going black with stars in the gaps, the frame held down and cooled so the snow reads
+  // moonlit blue, the shadows soft but there, and the warm lanterns and lit screens the brightest things in it (by
+  // eye). A light snow still falling, a third of the snow weather's flakes; snow lying on everything.
   edoMansion: {
     ...ENV_PLACE_PLAIN,
     own: true,
     weather: 'snow',
-    weatherHere: { grade: { contrast: 1.3, saturation: 0.75, warmth: -0.16, ev: -2.8, bloom: 1.4 }, cover: 0.32, gloom: 0.2, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
-    sun: { azimuth: -2.2, elevation: 34 },
+    weatherHere: { grade: { contrast: 1.3, saturation: 0.85, warmth: -0.04, ev: -2.8, bloom: 1.4 }, cover: 0.32, gloom: 0.2, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
+    night: { moon: { azimuth: -2.2, elevation: 34, phase: 0.47 } },
     air: { visibility: 8000, hazeHeight: 400 },
     clouds: { cover: 0.5 },
     ground: { ...ENV_PLACE_PLAIN.ground, albedo: 0.7, cast: [0.96, 0.98, 1.04] },
