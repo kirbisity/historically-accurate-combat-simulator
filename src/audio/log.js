@@ -36,7 +36,8 @@ export function soundEvent(world, type, data) {
   const z = at ? at[2] : data.z;
   // (A point that is no point, a NaN from a part that has none, is nowhere to be heard.)
   if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-  const mapWide = type === 'thunder' || (type === 'shot' && MAP_WIDE_SHOTS.has(data.kind));
+  // (A scream in flight carries across a silent town as a shot does: audio/cries.js FLIGHT_SCREAM.)
+  const mapWide = type === 'thunder' || (type === 'shot' && MAP_WIDE_SHOTS.has(data.kind)) || (type === 'voice' && data.kind === 'flee');
   if (!mapWide && Math.hypot(x - ear.x, z - ear.z) > ear.radius) return;
   const event = { type, t: world.time, ...data, x, y, z };
   if (at) delete event.at;
