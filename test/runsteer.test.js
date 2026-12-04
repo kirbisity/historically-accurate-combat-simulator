@@ -24,9 +24,13 @@ const hips = (fighter) => [fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 2]]
 
 // ---- The test yard, a player on open ground ----------------------------------------------------------------------
 
-/** The yard (Level Mode) with only the player awake, standing at `at` facing `yaw`; `keys` sets the orders' key stick each step. */
+/**
+ * The yard (Level Mode) with only the player awake, standing at `at` facing `yaw`; `keys` sets the orders' key stick each step. (Its watch
+ * without the chase, on in every stage: the yard's practice men would run at a man running past them; here his run, not theirs.)
+ */
+const CALM_YARD = { ...TESTYARD, aware: { ...TESTYARD.aware, chase: false } };
 function yard(body = 'forger', at = [0, 0], yaw = 0) {
-  const world = createLevelWorld(TESTYARD, levelPreset(body), { seed: 3 });
+  const world = createLevelWorld(CALM_YARD, levelPreset(body), { seed: 3 });
   const me = world.fighters[0];
   world.fighters.slice(1).forEach((fighter) => { fighter.dormant = true; });
   placeOnFloor(me, at[0], at[1], 0, yaw);
@@ -102,9 +106,13 @@ test('stamina: a drain that matters over minutes: a man in plate who sprints for
 
 // ---- 2. Sprinting past ----------------------------------------------------------------------------------------------
 
+/**
+ * A one-section field. Its watch without the chase (on in every stage): here whether a runner is seen, not a run at him once he is
+ * (nightchase.test.js). With it on, a guard who saw him would be running at him, 'charge', and 'not aggro' would not tell that he was unseen.
+ */
 function field({ spawns = [], player = [0, 0], facing = 0 } = {}) {
   const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [200, 200] }], terrain: [slabOf([0, 0], [200, 200], 0, { id: 'floor' })], portals: [], spawns, items: [], levers: [], gates: [], ladders: [] };
-  return { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [player[0], 0, player[1]], facing }, sections: [section] };
+  return { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [player[0], 0, player[1]], facing }, aware: { chase: false }, sections: [section] };
 }
 const guard = (id, x, z, facing) => ({ id, preset: 'knight', role: 'enemy', tier: 1, post: [x, 0, z], facing });
 const think = (current, dt) => thinkAll(current, dt, new Set([0]));

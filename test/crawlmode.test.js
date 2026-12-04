@@ -146,8 +146,10 @@ test('the AI still fights a man crawling by choice (not one crawling away)', asy
 
 // ---- Level mode ----------------------------------------------------------------------------------------
 
+// (Its watch without the chase, on in every stage: here whether he is seen, not a run at him once he is: nightchase.test.js. With it on, a
+// guard who saw him would be running at him, 'charge', and 'not aggro' would not tell that he was unseen.)
 const field = (spawns, extra = []) => ({
-  id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 },
+  id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 }, aware: { chase: false },
   sections: [{ id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [200, 200] }], terrain: [slabOf([0, 0], [200, 200], 0, { id: 'floor' }), ...extra], portals: [], spawns, items: [], levers: [], gates: [], ladders: [] }],
 });
 const guard = (id, x, z, facing) => ({ id, preset: 'knight', role: 'enemy', tier: 1, post: [x, 0, z], facing });
