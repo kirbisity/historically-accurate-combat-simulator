@@ -1,8 +1,8 @@
 // The interlude before chapter 3, "The Last Night" (最后一夜): the night before the Ming army came up to Pyongyang, about the fifth of
 // the first month of 1593, played as a civilian of the town (the stage levelmode/stages/pyongyang-night.js; story/interlude.js plays it).
 // The father is a yangban the occupiers made keep their rice ledgers, and he has written down what he knows of their stores and their
-// guns; the daughter is fourteen. The sack of the night before has left the town burnt; at midnight a patrol stands at their door, and
-// one of them runs out screaming to draw it off. The player is the other. Written lightly: what is said is what happened, not what it
+// guns; the daughter is twenty-two and unmarried (the cast's: levelmode/presets.js pyDaughter). The sack of the night before has left
+// the town burnt; at midnight a patrol stands at their door, and one of them runs out screaming to draw it off. The player is the other. Written lightly: what is said is what happened, not what it
 // meant. The ending is the record's own irony: the city fell to the cannon on the eighth whatever anyone knew (03-pyongyang.js), and
 // the paper is the kind of thing an army's files are full of. Chen Er is the story's hero (family.js STORY_HERO); he cannot read
 // (01-suppression.js: his own name only). The names of the two are not given: nobody wrote them down.
@@ -23,8 +23,8 @@ export const INTERLUDE_LAST_NIGHT = {
       en: 'He was a yangban, made to keep the occupiers\' rice ledgers for half a year. How much they ate, how many guns were on the walls, where the powder was kept: he knew it all. He wrote it down on one sheet of paper.',
     },
     {
-      zh: '他的女儿十四岁。父女俩四天没吃东西了。半夜，门外站着巡夜的武士。',
-      en: 'His daughter was fourteen. Neither of them had eaten in four days. At midnight there was a patrol at the door.',
+      zh: '他的女儿二十二岁，还没出嫁，梳着姑娘的单辫。父女俩四天没吃东西了。半夜，门外站着巡夜的武士。',
+      en: 'His daughter was twenty-two, unmarried, her hair still in a single braid. Neither of them had eaten in four days. At midnight there was a patrol at the door.',
     },
   ],
   begin: { zh: '点击开始', en: 'Tap to begin' },
@@ -37,12 +37,12 @@ export const INTERLUDE_LAST_NIGHT = {
       {
         who: 'father',
         label: { zh: '父亲走', en: 'The father goes' },
-        note: { zh: '纸上写的东西，他讲得清。他四十五岁，饿得只剩一把骨头。是女儿替他拿的主意。', en: 'He can explain what is on the paper. He is forty-five and starved to the bone. His daughter makes the choice for him.' },
+        note: { zh: '纸上写的东西，他讲得清。他四十九岁，饿得只剩一把骨头。是女儿替他拿的主意。', en: 'He can explain what is on the paper. He is forty-nine and starved to the bone. His daughter makes the choice for him.' },
       },
       {
         who: 'daughter',
         label: { zh: '女儿走', en: 'The daughter goes' },
-        note: { zh: '她轻，跑得快，可这样的冷她未必熬得过。纸上的字她认不全。是父亲把她推出去的。', en: 'She is light and quick, but the cold may be too much for her. She cannot read all of the paper. Her father sends her.' },
+        note: { zh: '她轻，跑得快，可身上几乎没剩什么肉，这样的冷她未必熬得过。纸上的字她认不全。是父亲把她推出去的。', en: 'She is light and quick, but there is almost nothing left of her, and the cold may be too much. She cannot read all of the paper. Her father sends her.' },
       },
     ],
   },

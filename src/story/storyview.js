@@ -355,6 +355,7 @@ export function installStory(hooks) {
   function playInterlude(def, { alone = false, then = null } = {}) {
     if (!hooks.interlude) return then?.();
     storyInterludeNote(hooks.storage(), def.id, 'reached');
+    hooks.closeMenus?.();
     show(null);
     hooks.pause(false);
     return hooks.interlude(def, {
