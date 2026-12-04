@@ -5,7 +5,7 @@
 //
 // Stage data it reads (all optional, see stage.js for the rest):
 //   section.items:   [{ id, kind: 'bandage' | 'tonic' | 'note' | 'key', at: [x, y, z], note?: NOTES key (default: the id), label? }]
-//   section.rest:    { at: [x, y, z], id?, name? }
+//   section.rest:    { at: [x, y, z], id?, name?, label? }   (`label`: the button's word, 'Rest' if none: the Last Night's 'Hide')
 //   section.levers:  [{ id, at, target, state, label? }]        pulled from within `leverReach` of `at`
 //   section.gates:   [{ id, at, ..., opensFrom?: region, key?: item id, frees?: [spawn ids], label? }]
 //                    opened by hand from anywhere within `mechanismReach` of the gate's leaf (its whole width, not one point), only from
@@ -122,7 +122,7 @@ export function interactions(world) {
     }
     if (section.rest) {
       const distance = nearAt(me, section.rest.at);
-      if (distance !== null) found.push({ id: `rest:${section.rest.id ?? section.id}`, kind: 'rest', label: 'Rest', icon: 'rest', distance, run: (w) => restAtPoint(w, { id: section.rest.id ?? section.id, at: section.rest.at, name: section.rest.name ?? section.name }) });
+      if (distance !== null) found.push({ id: `rest:${section.rest.id ?? section.id}`, kind: 'rest', label: section.rest.label ?? 'Rest', icon: 'rest', distance, run: (w) => restAtPoint(w, { id: section.rest.id ?? section.id, at: section.rest.at, name: section.rest.name ?? section.name }) });
     }
   }
   const { reach, height, bodyHeight } = LEVEL_CONFIG.interact;

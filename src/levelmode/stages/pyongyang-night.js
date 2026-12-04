@@ -84,8 +84,8 @@ function pnSolids() {
 }
 
 // A samurai of the night's rounds: the cast's samurai, unaware until he sees or hears the player (levelmode/awareness.js). Tier 2: a
-// garrison's ordinary man under arms. Named plainly (the roster's own name would be over his head when near).
-const pnSamurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, inputs: { name: 'Samurai' }, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
+// garrison's ordinary man under arms.
+const pnSamurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
 
 // The chase's sight in the smoke (m): PY_NIGHT's visibility (see the sections' `vision`).
 const PN_SIGHT = PY_NIGHT.visibility;
@@ -133,8 +133,9 @@ const PN_BURNT = {
     // (x 33, 9 m from it) and to the gate's own mouth.
     pnSamurai('block', [61, 0, 30], PN_NORTH, [[61, 30], [61, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
     // The other one, held out of the world but for the dark at the start (story/interlude.js: NIGHT_DECOY).
-    { id: 'decoyFather', preset: NIGHT_CAST.father, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
-    { id: 'decoyDaughter', preset: NIGHT_CAST.daughter, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
+    // (In the style that covers up and gets away, as the cast's civilians not played: levelmode/presets.js.)
+    { id: 'decoyFather', preset: NIGHT_CAST.father, inputs: { style: 'passive' }, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
+    { id: 'decoyDaughter', preset: NIGHT_CAST.daughter, inputs: { style: 'passive' }, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
   ],
 };
 
@@ -148,7 +149,7 @@ const PN_MARKET = {
   vision: PN_SIGHT,
   // Hide 1: the cellar of the burnt house in the yard west of Hamgumun's mouth (x 35.3..50.9, z 43.3..63.7; its gate x 37.5..40.4 on the
   // lane under the wall), by its ruin (PY_NIGHT_FIRES [47, 48]: the coals over it keep the cold off).
-  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house' },
+  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house', label: 'Hide' },
   spawns: [
     // The market street's own round, its whole length (z 50 to 117), down its middle: starts at the river end, so the first stretch of
     // the street is quiet and he is heard coming up it.
@@ -169,7 +170,7 @@ const PN_RIVER = {
   bounds: [{ at: [17.5, 110], size: [55, 30] }, { at: [-45, 382], size: [210, 516] }],
   vision: PN_SIGHT,
   // Hide 2: under the river pavilion's floor, in its yard (x 35.3..50.9, z 101..121, its gate x 39.5..41.2 on the lane at z 99).
-  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion' },
+  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion', label: 'Hide' },
   spawns: [
     // The west wall's walk (its middle x 3.3, y 4.2: places/pyongyang.js), from over the lane at z 99 to its south end (z 123, where a wall
     // closes it off from the run that goes on to the river): he looks down on the west strip, the back alley's end and the gap.
@@ -231,6 +232,9 @@ export const PYONGYANG_NIGHT = {
   aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false },
   // Chased and running, he screams (the night-mechanics' flight scream): his voice the player's sex's.
   fleeScream: true,
+  // A hiding place reached (a rest: levelmode/checkpoints.js): what is said. Out of the cold a while, the rounds walking on; he is whole
+  // again there (the rest's own: warmed, his breath back), and a death wakes him there.
+  restText: 'You hide, and get your breath back. Outside, the rounds go on.',
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,
   sections: [PN_BURNT, PN_MARKET, PN_RIVER, PN_TOWN],

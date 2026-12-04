@@ -135,7 +135,8 @@ export function restAtPoint(world, point) {
   level.rests += 1;
   world.events.push({ time: world.time, kind: 'rested', fighter: 0, effects: [`rests${point.name ? ` at ${point.name}` : ''}`] });
   say(world, { type: 'rested', name: point.name ?? null });
-  say(world, { type: 'toast', text: 'You rest. The world stirs again.' });
+  // (A stage's own words for it, `restText`: the Last Night's hiding places.)
+  say(world, { type: 'toast', text: world.stage.def.restText ?? 'You rest. The world stirs again.' });
   return true;
 }
 
