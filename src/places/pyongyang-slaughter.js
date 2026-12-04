@@ -101,7 +101,7 @@ export const PY_SLAUGHTER = {
     { at: [61.8, 21.5], head: -1.45, who: 'man' },
     { at: [59.4, 31.2], head: -1.75, who: 'woman' },
     { at: [61.6, 37.2], head: 2.3, who: 'old', up: true, cut: { joint: 'elbow', side: 'r', away: [-0.8, 0.7] } },
-    { at: [60.3, 45.8], head: -1.6, who: 'boy' },
+    { at: [60.3, 45.8], head: -1.6, who: 'woman' },
     { at: [61.6, 63.5], head: -1.4, who: 'man', cut: { joint: 'knee', side: 'l', away: [-1.1, -0.6] } },
     { at: [60.2, 89.0], head: -1.65, who: 'woman' },
     // The broad street.
