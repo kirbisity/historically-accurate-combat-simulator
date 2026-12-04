@@ -178,6 +178,8 @@ export const UI_BUILDER = {
   'builder.hair.queue': { en: 'Manchu queue', zh: '满族辫子（剃发留辫）' },
   'builder.hair.mongolBraid': { en: 'braid over a shaved head (screen style)', zh: '剃侧单辫（影视造型）' },
   'builder.hair.kegul': { en: 'Mongol kegül (shaved band, two braids)', zh: '蒙古婆焦（剃顶、双辫）' },
+  'builder.hair.sangtuLoose': { en: 'Joseon topknot, loosened', zh: '朝鲜发髻（松散）' },
+  'builder.hair.daenggi': { en: 'Joseon girl\'s braid', zh: '朝鲜少女长辫' },
   'builder.hair.vikingUndercut': { en: 'Viking braided undercut (screen style)', zh: '维京编辫侧剃（影视造型）' },
   'builder.hair.nativeBraids': { en: 'two braids before the shoulders', zh: '胸前双辫' },
   'builder.hair.shieldmaiden': { en: 'shieldmaiden braids', zh: '盾女细辫' },

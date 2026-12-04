@@ -123,6 +123,11 @@ export const LOFT = {
     tiered: { hem: 0.62, flare: 0.75, depthFlare: 0.9, tiers: 3, hips: 0.2 },
     // A mini draped skirt, falling straight from the hips (a train behind it makes a high-low hem).
     drape: { hem: 0.3, flare: 0.5, depthFlare: 0.55, hips: 0.2, flutes: [11, 0.1], rings: 8, sides: 66, hemBand: 0.035 },
+    // The chima (치마), the Korean wrap skirt of the sixteenth century: gathered in fine pleats to a band at the waist and
+    // falling full to the ankle (`hem`, short of the walking skirt's instep: a skirt walked in through snow), no cage under
+    // it, so it hangs (`bell` near straight) and is let out over the hips for the stride (`hips`); its pleats many and shallow
+    // (`flutes`), the band a darker strip at the foot (`hemBand`: the hem worn and soiled).
+    chima: { hem: 1.8, flare: 0.85, depthFlare: 1.2, hips: 0.3, bell: 0.85, flutes: [16, 0.06], rings: 12, sides: 64, hemBand: 0.06 },
   },
   // Belly: fat layer thickness (m) past which the abdomen bulges and hangs;
   // how far forward it bulges, and how far below the waistband it hangs,

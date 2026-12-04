@@ -57,7 +57,7 @@ export const KIT_REGIONS = {
   // The Jurchen: the Jin's iron pagoda, the Later Jin's banners.
   ironPagoda: ['jurchen'], bannerArmour: ['jurchen'], bayara: ['jurchen'],
   // Korea
-  dobok: ['korean'],
+  dobok: ['korean'], joseonCivilian: ['korean'],
   judogi: ['japanese'],
   // The steppe
   steppeLight: ['mongolian', 'uzbek'], steppeMedium: ['mongolian', 'uzbek'], kheshig: ['mongolian'],

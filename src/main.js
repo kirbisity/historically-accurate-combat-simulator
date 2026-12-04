@@ -6080,14 +6080,14 @@ const boxer = window.boxer = {
     return state.world.stage.active;
   },
   // A story place walked freely, outside any chapter (places/storyplaces.js: 'canaltown', 'pyongyang'): `weather` a name of
-  // the place's weathers ('damp', 'rain', 'dry'...) or the kit's values. `as`: a preset's name (body.js PRESETS) to walk as, for pictures; `?place=<key>&weather=<name>` in the address opens one.
+  // the place's weathers ('damp', 'rain', 'dry'...) or the kit's values. `as`: a preset's name (body.js PRESETS, else Level Mode's LEVEL_PRESETS) to walk as, for pictures; `?place=<key>&weather=<name>` in the address opens one.
   roam: (key = 'canaltown', { weather = null, at = null, facing = null, as = null } = {}) => {
     skipIntro();
     menus.close();
     document.body.classList.remove('sheet');
     const entry = STORY_PLACES[key];
     if (!entry) throw new Error(`no story place called ${key} (${Object.keys(STORY_PLACES).join(', ')})`);
-    const { world } = enterStoryRoam(key, { inputs: as && PRESETS[as] ? PRESETS[as] : story.heroInputs(), weather: typeof weather === 'string' && entry.weathers[weather] ? { name: weather, ...entry.weathers[weather] } : weather, at, facing });
+    const { world } = enterStoryRoam(key, { inputs: as && (PRESETS[as] ?? LEVEL_PRESETS[as]) ? PRESETS[as] ?? LEVEL_PRESETS[as] : story.heroInputs(), weather: typeof weather === 'string' && entry.weathers[weather] ? { name: weather, ...entry.weathers[weather] } : weather, at, facing });
     return { place: entry.place, terrain: world.arena.terrain.solids?.length ?? null };
   },
   // The camera held for a picture: its eye `at` [x, y, z] looking `to` [x, y, z], whatever the game's own camera would do;

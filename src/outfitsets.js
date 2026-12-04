@@ -359,7 +359,8 @@ export const OUTFIT_SETS = {
   // half a kilogram less (Bottomley and Hopson, Arms and Armour of the Samurai, 1988; the Met's and the British Museum's).
   samuraiTosei: [
     {
-      key: 'sujiBachi', designs: [0, 1, 2, 3, 4, 5], name: 'Tōsei gusoku — suji-bachi kabuto',
+      // (9: the black patrols of Pyongyang's last night, Level Mode's own: in this set as its kabuto is, never offered.)
+      key: 'sujiBachi', designs: [0, 1, 2, 3, 4, 5, 9], name: 'Tōsei gusoku — suji-bachi kabuto',
       blurb: { en: 'Tōsei gusoku. Armour of the age of guns; a single iron plate across the chest.\nWhen it was finished it was tested with a musket, and the dent was left on the front like a brand.\nArmour that could stop a musket could not stop peace. Through two and a half centuries of Tokugawa rule it lay sealed in storerooms, until no one remembered what it had been made for.', zh: '当世具足。铁炮时代的武者之甲，胸前一整块铁板。\n甲成之日，以铁炮试射，弹痕留在正面，如同烙下的印记。\n然而挡得住铁炮的甲，终究挡不住太平。德川治世两百五十年，具足尽数封入库中，再无人记得它为何而造。' },
       patch: {},
     },

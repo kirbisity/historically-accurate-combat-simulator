@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBody, PRESETS } from '../src/body.js';
+import { buildBody, normaliseInputs, PRESETS } from '../src/body.js';
 import { thinkAll } from '../src/ai.js';
 import { STYLE_KEYS, STYLES } from '../src/moves.js';
 import { OUTFITS, PICKABLE_OUTFIT_KEYS } from '../src/outfits.js';
@@ -26,8 +26,30 @@ test('the cast: every preset builds, in a known style and kit, with a weapon tha
     if (style.weapon) assert.ok(WEAPONS[style.weapon], `${key}: weapon ${style.weapon}`);
     if (style.shield) assert.ok(SHIELDS[style.shield], `${key}: shield`);
     const body = buildBody(inputs);
-    assert.ok(body.massKg > 40 && body.massKg < 300, `${key}: ${body.massKg}`);
+    // (From 30 kg: Pyongyang's starving girl of fourteen is ~32.)
+    assert.ok(body.massKg > 30 && body.massKg < 300, `${key}: ${body.massKg}`);
   }
+});
+
+test('Pyongyang\'s last night: the black samurai is the odachi samurai\'s body and kit; the father and daughter starved, unarmed, out of every list', () => {
+  const demon = levelPreset('demonOdachi');
+  const odachi = normaliseInputs(structuredClone(PRESETS.odachi));
+  for (const key of ['style', 'heightCm', 'frame', 'age', 'exercise', 'calories', 'skill']) assert.equal(demon[key], odachi[key], key);
+  assert.equal(demon.outfit.kind, odachi.outfit.kind, 'the same tōsei gusoku, so the same protection');
+  const look = OUTFITS.samuraiTosei.designs[demon.outfit.design];
+  assert.ok(look.levelOnly, 'never dealt nor offered');
+  assert.equal(look.head.crest, 'buffalo');
+  assert.ok(look.head.eyeGlow, 'its eyes can glow, when the switch asks');
+  for (const key of ['pyFather', 'pyDaughter']) {
+    const inputs = levelPreset(key);
+    const body = buildBody(inputs);
+    const bmi = body.massKg / (inputs.heightCm / 100) ** 2;
+    assert.ok(bmi > 14 && bmi < 16.5, `${key}: BMI ${bmi.toFixed(1)}`);
+    assert.equal(STYLES[inputs.style].weapon, undefined, `${key} carries nothing`);
+    assert.equal(OUTFITS[inputs.outfit.kind].designs[inputs.outfit.design].feet.kind, 'jipsin', `${key}: straw shoes`);
+    assert.ok(OUTFITS[inputs.outfit.kind].levelOnly && !PICKABLE_OUTFIT_KEYS.includes(inputs.outfit.kind));
+  }
+  assert.ok(levelPreset('pyDaughter').age < 18 && levelPreset('pyFather').age >= 40);
 });
 
 test('Vaelen: 210 cm, a body of 150 kg, the jousting harness with its helm, a two-handed poleaxe, very skilled', () => {

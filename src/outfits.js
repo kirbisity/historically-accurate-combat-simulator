@@ -406,6 +406,17 @@ function toseiBowlDesign(label, bowl, steel, lace, crest, under, more = {}) {
   return { ...design, chosen: true, head: { ...design.head, design: bowl, ...more } };
 }
 
+// The demon samurai's blacks (samuraiTosei's last design): `lacquer` black urushi over the iron, as near black as lacquer goes
+// (it shines: its highlights, not its colour, show it in the dark); `lace` black silk cord; `fittings` shakudō, the copper
+// and gold alloy pickled blue-black, the period's black metal for a helmet's fittings; `cloth` the black robe and hakama
+// under it; `eyes` the glow's red (helmstyle.js `eyes`).
+const DEMON_LACQUER = { lacquer: '#0c0c0e', lace: '#131316', fittings: '#1b1c21', cloth: '#141416', eyes: '#ff2a14' };
+
+// The Pyongyang civilians' hanbok (OUTFITS.joseonCivilian), greyed: undyed and white cotton (the white the Koreans were known
+// by, the yangban's dopo with it) and the girl's dyed skirt, worn for months and sooted by the burning town, the outer layers
+// darkest; the sash and the skirt's pleated band darker still; the cotton socks (beoseon) in the straw shoes the palest left.
+const JOSEON_SOOT = { jacket: '#67645d', trousers: '#57534c', robe: '#5d5a53', band: '#3d3b37', blouse: '#6c665c', skirt: '#47433d', socks: '#77736a' };
+
 function toseiDesign(label, steel, lace, crest, mask, under) {
   return { label, top: { kind: 'longsleeve', color: under }, bottom: { kind: 'pants', color: under }, armor: { kind: 'toseiDo', color: steel, lace, gold: '#d6a743' }, head: { kind: 'kabuto', color: steel, crest, mask, lace, gold: '#d6a743' }, feet: { kind: 'kogake', color: '#1a1b22' } };
 }
@@ -1601,6 +1612,15 @@ export const OUTFITS = {
       // copy of one, lacquered russet and worn with the Japanese kote, kusazuri and suneate; under the Nanban kabuto dressed
       // in white yak hair, a black menpo (the Tokyo National Museum's and Kunōzan Tōshōgū's, c. 1600).
       { ...toseiBowlDesign('Nanban dō: russet iron', 'nanban', '#5b3b2a', '#1d2a4f', null, '#1c1d26', { mask: 'black', plume: '#e9e3d2' }), armor: { kind: 'nanbanDo', color: '#5b3b2a', lace: '#1d2a4f', mail: '#2a2a2e', gold: '#d6a743' } },
+      // The night patrols of occupied Pyongyang, the last night before the Ming came (levelmode/presets.js demonOdachi): the
+      // same tōsei gusoku, the same protection, all of it black. The dō and kabuto in black lacquer (DEMON_LACQUER), laced
+      // black (kuro-ito odoshi) with blackened fittings for the gilt, the clothes under it black; on the bowl's sides a pair of
+      // black-lacquered water buffalo horns (wakidate: KAWARI_CRESTS.buffalo in the fittings' colour), as on the black
+      // momonari kabuto with great buffalo horns held as Kuroda Nagamasa's (Fukuoka City Museum), whose Third Division held
+      // Hwanghae, the next province south, that winter; the menpō in the helmet's own lacquer (`mask: 'red'`, the bowl's
+      // colour). `eyeGlow`: the red eyes of the owner's reference picture, drawn only when the switch asks
+      // (helmstyle.js `eyes`, dark by default). Level Mode's own (`levelOnly`): no builder offers it and no deal gives it.
+      { label: 'Black lacquer, buffalo horns', levelOnly: true, top: { kind: 'longsleeve', color: DEMON_LACQUER.cloth }, bottom: { kind: 'pants', color: DEMON_LACQUER.cloth }, armor: { kind: 'toseiDo', color: DEMON_LACQUER.lacquer, lace: DEMON_LACQUER.lace, gold: DEMON_LACQUER.fittings }, head: { kind: 'kabuto', color: DEMON_LACQUER.lacquer, crest: 'buffalo', mask: 'red', lace: DEMON_LACQUER.lace, gold: DEMON_LACQUER.fittings, eyeGlow: DEMON_LACQUER.eyes }, feet: { kind: 'kogake', color: DEMON_LACQUER.cloth } },
     ],
   },
   // Ashigaru: a foot soldier's plain lacquered okegawa-do, short skirt,
@@ -3364,6 +3384,26 @@ export const OUTFITS = {
     designs: [
       { label: 'Torn shirt, bare feet', top: { kind: 'rags', color: '#b9ad8e' }, bottom: { kind: 'ragTrousers', color: '#5a4a36' }, feet: { kind: 'bare' }, extras: [{ kind: 'tatters' }] },
       { label: 'Torn shirt, wrapped feet', top: { kind: 'rags', color: '#b9ad8e' }, bottom: { kind: 'ragTrousers', color: '#5a4a36' }, feet: { kind: 'footRags', color: '#8a7f66' }, extras: [{ kind: 'tatters' }] },
+    ],
+  },
+  // The people of occupied Pyongyang, the last night of the occupation (February 1593; levelmode/presets.js pyFather,
+  // pyDaughter): the hanbok of the late sixteenth century, everything they had on in a winter of hunger, worn for months,
+  // slept in, and greyed with the soot of the burnt town (JOSEON_SOOT). Straw shoes (footwear.js jipsin) over cotton socks.
+  // No traits: cloth worn thin turns nothing. Level Mode's own (`levelOnly`): no builder offers it and no deal gives it.
+  // - The man (a yangban): the jeogori (jacket) with its long sleeves, the baji (the wide trousers) under the dopo, the
+  //   scholar's long outer robe crossed over the breast to the shins and tied with a cord (ARMOR_KINDS.wuxiaRobe's cut: the
+  //   same crossed robe and sash); strips of it torn and hanging at the hips (`tatters`, outfit.tear).
+  // - The girl: the jeogori, long in this century (to the hip, over the skirt's band), and the chima, the wrap skirt gathered
+  //   in pleats to a band at the waist and falling to the ankle (loftbody.js LOFT.gowns.chima).
+  joseonCivilian: {
+    // Trained: civilians: never trained to fight (`skill`: OUTFITS' tiers).
+    skill: 0.1,
+    levelOnly: true,
+    faction: 'street',
+    label: 'Joseon civilian — hanbok', movement: 'good', fists: 'bare',
+    designs: [
+      { label: 'Dopo, soot-grey', sex: 'male', top: { kind: 'tunic', color: JOSEON_SOOT.jacket }, bottom: { kind: 'pants', color: JOSEON_SOOT.trousers }, armor: { kind: 'wuxiaRobe', color: JOSEON_SOOT.robe, cloth: JOSEON_SOOT.robe, cloth2: JOSEON_SOOT.band }, feet: { kind: 'jipsin', color: JOSEON_SOOT.socks }, extras: [{ kind: 'tatters' }] },
+      { label: 'Jeogori and chima, soot-grey', sex: 'female', top: { kind: 'tunic', color: JOSEON_SOOT.blouse }, bottom: { kind: 'gown', shape: 'chima', color: JOSEON_SOOT.skirt, trim: JOSEON_SOOT.band }, feet: { kind: 'jipsin', color: JOSEON_SOOT.socks } },
     ],
   },
   // Beasts and machines. A silverback: nothing worn; his black fur is his

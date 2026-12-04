@@ -19,7 +19,8 @@ test('every style has a shape, no two shapes are the same, and every old key sti
   assert.equal(new Set(drawn).size, drawn.length, 'each drawn style differs');
   for (const old of OLD) assert.ok(hairShapeOf(old), `${old} resolves`);
   for (const [alias, key] of Object.entries(HAIR_ALIASES)) assert.ok(HAIR_SHAPES[key] && !HAIR_SHAPES[alias], `${alias} is ${key}`);
-  assert.equal(HAIR_STYLE_KEYS.length, 42);
+  // (44: the Joseon topknot let down and the girl's braid added for Pyongyang's last night.)
+  assert.equal(HAIR_STYLE_KEYS.length, 44);
   for (const sex of ['male', 'female']) assert.equal(hairStylesFor(sex).length, HAIR_STYLE_KEYS.length, 'every style offered to each sex');
 });
 
