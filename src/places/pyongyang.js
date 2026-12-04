@@ -32,6 +32,7 @@ import { TK_GLOW, TK_MATERIALS } from '../townkit/weather.js';
 import { TK_THINGS, tkArrows, tkBasket, tkBrazier, tkCampfire, tkCart, tkDrift, tkFirewood, tkIcicles, tkLadder, tkMantlet, tkPoles, tkSacks, tkScatterSteps, tkStack, tkTub, tkTuft } from '../townkit/things.js';
 import { PY_CITY, PY_FAR_TOWN, PY_SOUTH_GATES, PY_TOWN_FIGHT, pyCityDraw, pyCityPlan, pyCitySolids, pyFarTownPlan, pyInFarTown } from './pyongyang-city.js';
 import { tkSkyline, tkSkylineGateTower, tkSkylinePavilion } from '../townkit/skyline.js';
+import { PY_SLAUGHTER_MATERIALS, pySlaughterMeshes } from './pyongyang-slaughter.js';
 import { TK_WORKS, tkBarricade, tkBarricadeGate, tkBarricadeGateSolids, tkBarricadeSolids, tkGatehouse, tkGatehouseSolids, tkPavilion, tkPavilionSolids, tkRampart, tkRampartSolids, tkWatchStand, tkWatchStandSolid, tkWorksStair, tkWorksStairSolid } from '../townkit/works.js';
 
 /** The place's plan (m). Choices for the game's ground, set against the battle's field and a walker's reach; none is a measurement of the real town. */
@@ -2123,7 +2124,7 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
   // is glossy, `rough` 0.15 (by eye). The reeds standing in its edge
   // are dead stems: snow does not lie on their blades, only on the ground at their feet.)
   // (The stone and the timber as a northern winter has them: PY_WEATHERED.)
-  const materials = tkMaterialsFor(tier, { extra: { ice: { sheet: 'plaster', colour: [0.72, 0.8, 0.84], blotch: 0.5, plain: true, snow: 0.6, rough: 0.15, scour: 1 }, reed: { ...TK_MATERIALS.tuft, snow: 0 }, bare: { sheet: 'earth', blotch: 1.4, snow: 0.12, dirt: [0, 0.5, 0.3, 0] }, ...PY_WEATHERED, track: { sheet: 'earth', blotch: 1.2, snow: t.trodden }, street: { sheet: 'cobble', snow: t.trodden * 1.3 } } });
+  const materials = tkMaterialsFor(tier, { extra: { ice: { sheet: 'plaster', colour: [0.72, 0.8, 0.84], blotch: 0.5, plain: true, snow: 0.6, rough: 0.15, scour: 1 }, reed: { ...TK_MATERIALS.tuft, snow: 0 }, bare: { sheet: 'earth', blotch: 1.4, snow: 0.12, dirt: [0, 0.5, 0.3, 0] }, ...PY_WEATHERED, track: { sheet: 'earth', blotch: 1.2, snow: t.trodden }, street: { sheet: 'cobble', snow: t.trodden * 1.3 }, ...PY_SLAUGHTER_MATERIALS } });
   yield;
   const meshes = pyDistrictMeshes(blocks, skylines, materials, tier);
   yield;
@@ -2158,7 +2159,9 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
     boards.push(named);
   });
   const moved = stir.make(materials, tier);
-  root.add(meshes, woodMeshes, moved.group, sky, warm, ...boards);
+  // The night after the slaughter: the ruins, the blood, what was dropped (places/pyongyang-slaughter.js), shown only by night.
+  const slaughter = pySlaughterMeshes(plan, PY_NIGHT_FIRES, materials, tier);
+  root.add(meshes, woodMeshes, moved.group, sky, warm, ...boards, slaughter.group);
   // The open air (env/): the day's sun, a continental winter's clear cold air (a visibility of about 25 km:
   // approximate), a third of the sky in cloud; in snow, the open air's snow showers ('flurries': a flurry out of each
   // cloud that passes, the low sun between them on the new snow); without it, its clear day. The ground's own
@@ -2359,6 +2362,7 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
   let shadowOf = meshes.userData.version;
   root.userData.tick = (time) => {
     keptTick(time);
+    slaughter.tick();
     // (A district taken up is thrown into the baked shadow by keptTick on the next frame, 4 to 8 ms on an M1 Pro: that
     // frame builds nothing more, so the two are never one frame's work.)
     const baking = shadowOf !== meshes.userData.version;

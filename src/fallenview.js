@@ -56,12 +56,19 @@ function skinnedCorners(mesh) {
 /**
  * A mesh as drawn now, in world space: its used corners only, with the attributes kept (KEPT) and its own index, and
  * `envBare` for each corner: the share of it carried by the `bare` bones where `mesh` is one of the body's `skins` (its bare
- * skin there), else 0.
+ * skin there), else 0. `bones` (a bone index => kept): of a skinned mesh, only the triangles whose every corner's first
+ * bone is kept (a limb cut off, or the body without it, as weaponview.js severView lifts a piece).
  */
-function bakedPiece(mesh, skinnedOf, bare = null) {
+function bakedPiece(mesh, skinnedOf, bare = null, bones = null) {
   const geometry = mesh.geometry;
   const material = mesh.material;
-  const source = geometry.index ? geometry.index.array : Array.from({ length: geometry.attributes.position.count }, (_, i) => i);
+  let source = geometry.index ? geometry.index.array : Array.from({ length: geometry.attributes.position.count }, (_, i) => i);
+  const carried = bones && mesh.isSkinnedMesh ? geometry.attributes.skinIndex : null;
+  if (carried) {
+    const kept = [];
+    for (let i = 0; i + 2 < source.length; i += 3) if (bones(component(carried, source[i], 0)) && bones(component(carried, source[i + 1], 0)) && bones(component(carried, source[i + 2], 0))) kept.push(source[i], source[i + 1], source[i + 2]);
+    source = kept;
+  }
   const remap = new Map();
   const index = new Uint32Array(source.length);
   for (let i = 0; i < source.length; i += 1) {
@@ -145,13 +152,14 @@ function stillMaterial(mesh) {
 
 /**
  * Merge `bodies` ([{ view: a fighter view posed where he lies, share: anything that must keep his materials apart, as the
- * `dress` options for them, bare: { skins: his skin meshes, bones: bone indices } where his skin is bare (envBare) }]) into one group of still meshes added to `scene`. `dress(material, share)` may change a merged
+ * `dress` options for them, bare: { skins: his skin meshes, bones: bone indices } where his skin is bare (envBare), bones: a bone index => kept,
+ * to bake only part of him (bakedPiece) }]) into one group of still meshes added to `scene`. `dress(material, share)` may change a merged
  * material (the open air's envDress). The fighter views are left as they are (the caller disposes them).
  * Returns { group, draws, triangles, dispose }.
  */
 export function mergeFallen(scene, bodies, { dress = null } = {}) {
   const groups = new Map();
-  for (const { view, share = null, bare = null } of bodies) {
+  for (const { view, share = null, bare = null, bones = null } of bodies) {
     view.group.updateMatrixWorld(true);
     const skinnedMemo = new Map();
     const skinnedOf = (mesh) => {
@@ -164,7 +172,7 @@ export function mergeFallen(scene, bodies, { dress = null } = {}) {
       if (!mesh.isMesh || mesh.isInstancedMesh || Array.isArray(mesh.material) || mesh.material.visible === false || mesh.userData.rigidMerge) return;
       const key = signature(mesh, share === null ? '' : JSON.stringify(share));
       if (!groups.has(key)) groups.set(key, { mesh, share, pieces: [] });
-      groups.get(key).pieces.push(bakedPiece(mesh, skinnedOf, bare));
+      groups.get(key).pieces.push(bakedPiece(mesh, skinnedOf, bare, bones));
     });
   }
   const group = new THREE.Group();
