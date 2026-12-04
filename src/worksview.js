@@ -47,6 +47,9 @@ export const WORKS_VIEW = {
   // A stone curtain wall (`kind` 'stone': The Last Gate's): `thick` m through, merlons `merlon` [wide, high] every `every` m along its top;
   // the courses painted on it (`course` m high, blocks `block` m long), its stone `colour` and mortar, and damp darkening its foot.
   // Weathered and wet: a grey-brown stone darkened by the rain, `streaks` of it run down the face, `moss` in the joints low down; its sheen (`rough`).
+  // The same wall in a dry country's pale limestone (the Order's walls at Rhodes and Malta: render.js buildHospitallerFort), by place (`stoneLooks`).
+  limestone: { thick: 0.7, merlon: [0.6, 0.65], every: 1.15, course: 0.4, block: [0.6, 1.2], colour: [214, 192, 146], mortar: [168, 150, 112], damp: 0.08, metres: 3.2, streaks: 20, moss: 0.02, rough: 0.88 },
+  stoneLooks: { hospitallerFort: 'limestone' },
   stone: { thick: 0.7, merlon: [0.6, 0.65], every: 1.15, course: 0.42, block: [0.7, 1.2], colour: [84, 82, 76], mortar: [44, 43, 40], damp: 0.45, metres: 3.2, streaks: 70, moss: 0.5, rough: 0.78 },
   // A gatehouse over a gateway (works `gatehouse`): a tower either side `tower` m square, the arch's beam over the way, the
   // doors of oak standing open inside it (`door`: thickness, share of the gateway's height).
@@ -101,8 +104,9 @@ export function showWorks(view, arena, place = null) {
   const envDrawsWoods = Boolean(PLACE_ENV[place] && !PLACE_ENV[place].own);
   const stakes = worksStakeMeshes(works.stakes);
   group.add(stakes.group);
-  if (!spec.placeDraws) for (const wall of works.walls) group.add(wall.kind === 'wood' ? (envDrawsWoods ? new THREE.Group() : worksWoodEdge(wall, random, arena)) : wall.kind === 'stone' ? worksStoneWall(wall) : worksPalisade(wall));
+  if (!spec.placeDraws) for (const wall of works.walls) group.add(wall.kind === 'wood' ? (envDrawsWoods ? new THREE.Group() : worksWoodEdge(wall, random, arena)) : wall.kind === 'stone' ? worksStoneWall(wall, WORKS_VIEW.stoneLooks[place] ?? 'stone') : worksPalisade(wall));
   if (spec.gatehouse) group.add(worksGatehouse(spec.gatehouse));
+  if (spec.breach) group.add(worksBreach(spec.breach, WORKS_VIEW.stoneLooks[place] ?? 'stone'));
   // Siege ladders at the gaps of a wall to storm (story mode: story/ground/walls.js).
   if (spec.ladders?.length) group.add(storyLadders(works, spec.ladders));
   // A story scene's set pieces (story/ground/props.js: a flagpole, lanterns, a house front …).
@@ -296,12 +300,12 @@ function worksBloodWater(works) {
 
 // ---- Stone: a curtain wall and a gatehouse (The Last Gate) ----
 
-let stoneCanvas = null;
+const stoneCanvases = new Map();
 
-/** The stone's face, painted once: courses of blocks, each its own shade, the mortar between, damp at the foot. */
-function stoneFace() {
-  if (stoneCanvas) return stoneCanvas;
-  const spec = WORKS_VIEW.stone;
+/** The stone's face (`look`: WORKS_VIEW.stone, .limestone), painted once: courses of blocks, each its own shade, the mortar between, damp at the foot. */
+function stoneFace(look = 'stone') {
+  if (stoneCanvases.has(look)) return stoneCanvases.get(look);
+  const spec = WORKS_VIEW[look];
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -350,16 +354,16 @@ function stoneFace() {
   damp.addColorStop(1, 'rgba(36,40,30,0)');
   g.fillStyle = damp;
   g.fillRect(0, 0, size, size);
-  stoneCanvas = canvas;
+  stoneCanvases.set(look, canvas);
   return canvas;
 }
 
-let stoneBumps = null;
+const stoneBumps = new Map();
 
 /** The face's relief as a normal map: the painted shade as height (the mortar sunk, each block's face uneven), by its slope. */
-function stoneNormal() {
-  if (stoneBumps) return stoneBumps;
-  const face = stoneFace();
+function stoneNormal(look = 'stone') {
+  if (stoneBumps.has(look)) return stoneBumps.get(look);
+  const face = stoneFace(look);
   const size = face.width;
   const pixels = face.getContext('2d').getImageData(0, 0, size, size).data;
   const height = (x, y) => {
@@ -384,21 +388,21 @@ function stoneNormal() {
     }
   }
   g.putImageData(out, 0, 0);
-  stoneBumps = canvas;
+  stoneBumps.set(look, canvas);
   return canvas;
 }
 
 /** The stone's material for a face `wide` × `high` m (the painted courses kept to their size in metres). */
-function stoneLit(wide, high) {
-  const metres = WORKS_VIEW.stone.metres;
-  const map = new THREE.CanvasTexture(stoneFace());
+function stoneLit(wide, high, look = 'stone') {
+  const metres = WORKS_VIEW[look].metres;
+  const map = new THREE.CanvasTexture(stoneFace(look));
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(Math.max(0.25, wide / metres), Math.max(0.25, high / metres));
   if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
-  const normalMap = new THREE.CanvasTexture(stoneNormal());
+  const normalMap = new THREE.CanvasTexture(stoneNormal(look));
   normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
   normalMap.repeat.copy(map.repeat);
-  return worksLit(0xffffff, { map, normalMap, normalScale: new THREE.Vector2(1.2, 1.2), roughness: WORKS_VIEW.stone.rough });
+  return worksLit(0xffffff, { map, normalMap, normalScale: new THREE.Vector2(1.2, 1.2), roughness: WORKS_VIEW[look].rough });
 }
 
 let oakCanvas = null;
@@ -449,11 +453,11 @@ function stoneBlock(x0, z0, x1, z1, high, base = 0) {
 }
 
 /** Merlons along a line from `a` to `b` ([x, z]) on a top at `top` m: the crenellation, one instanced mesh. */
-function stoneMerlons(a, b, top, thick) {
-  const spec = WORKS_VIEW.stone;
+function stoneMerlons(a, b, top, thick, look = 'stone') {
+  const spec = WORKS_VIEW[look];
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const count = Math.max(1, Math.floor(length / spec.every));
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(spec.merlon[0], spec.merlon[1], thick), stoneLit(spec.merlon[0], spec.merlon[1]), count);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(spec.merlon[0], spec.merlon[1], thick), stoneLit(spec.merlon[0], spec.merlon[1], look), count);
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2, 0));
   for (let k = 0; k < count; k += 1) {
@@ -465,21 +469,94 @@ function stoneMerlons(a, b, top, thick) {
   return mesh;
 }
 
+/** The stone's material for geometry whose UVs run in metres (an extruded profile's): the courses kept to their size. */
+function stoneLitMetres(look = 'stone') {
+  const material = stoneLit(WORKS_VIEW[look].metres, WORKS_VIEW[look].metres, look);
+  material.map.repeat.set(1 / WORKS_VIEW[look].metres, 1 / WORKS_VIEW[look].metres);
+  material.normalMap.repeat.copy(material.map.repeat);
+  return material;
+}
+
+/**
+ * A breach's broken ends (the works' `breach`: scenarios.js breachWorks): the curtain either side of the gap as thick as it
+ * is (`thick` m back from its face at `x`) on its battered foot, out to `out` either way; its end stepped down where the guns
+ * and the mines brought it down, the blocks thrown down from it heaped against the end and spilt into the gap and out over
+ * the ditch, low enough to step over (drawn only: the physics has the stub's outline).
+ */
+function worksBreach(breach, look = 'stone') {
+  const { x, gap, height, thick, out } = breach;
+  const group = new THREE.Group();
+  const material = stoneLitMetres(look);
+  const random = worksRandom(Math.round(gap * 1000 + height * 37));
+  const piece = (z0, z1, high, talus) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(x + talus[0], 0);
+    shape.lineTo(x, Math.min(talus[1], high));
+    shape.lineTo(x, high);
+    shape.lineTo(x - thick, high);
+    shape.lineTo(x - thick, 0);
+    shape.lineTo(x + talus[0], 0);
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(z1 - z0), bevelEnabled: false });
+    geometry.translate(0, 0, Math.min(z0, z1));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  const blocks = [];
+  const end = gap / 2;
+  for (const sign of [1, -1]) {
+    const along = (from, to) => [sign * from, sign * to];
+    // The standing stub, then the end broken down in two ragged steps to the gap.
+    group.add(piece(...along(end + 1.9, out), height, [0.45, 1.3]));
+    group.add(piece(...along(end + 0.9, end + 1.9), height * 0.66, [0.45, 1.3]));
+    group.add(piece(...along(end, end + 0.9), height * 0.34, [0.45, 1.2]));
+    // Loose blocks along the broken tops (the courses torn up), and a few hanging over the step's edge.
+    for (let k = 0; k < 9; k += 1) {
+      const z = end + 0.2 + random() * 2.6;
+      const top = z > end + 1.9 ? height : z > end + 0.9 ? height * 0.66 : height * 0.34;
+      blocks.push([x - random() * thick, top + 0.1, sign * z, 0.45 + random() * 0.5]);
+    }
+    // The heap against the end: high at the foot of the stub, sloping down into the gap and out over the ditch.
+    for (let k = 0; k < 70; k += 1) {
+      const into = random() ** 1.6 * 1.6;
+      const across = x - thick + random() * (thick + 2.6);
+      const slope = Math.max(0, 1 - into / 1.7) * Math.max(0.15, 1 - Math.max(0, across - x) / 2.8);
+      blocks.push([across, slope * height * 0.2 * random(), sign * (end - into + 0.3), 0.3 + random() * 0.6 * slope + 0.1]);
+    }
+  }
+  const block = new THREE.DodecahedronGeometry(0.5, 0);
+  block.scale(1.25, 0.7, 1);
+  const rubble = new THREE.InstancedMesh(block, material, blocks.length);
+  const at = new THREE.Object3D();
+  blocks.forEach(([bx, by, bz, size], index) => {
+    at.position.set(bx, by + size * 0.25, bz);
+    at.rotation.set(random() * 0.7, random() * 6.3, random() * 0.7);
+    at.scale.setScalar(size);
+    at.updateMatrix();
+    rubble.setMatrixAt(index, at.matrix);
+  });
+  rubble.castShadow = true;
+  rubble.receiveShadow = true;
+  group.add(rubble);
+  return group;
+}
+
 /** A stone curtain wall along a wall's line: `thick` m through, its height, crenellated along the top. */
-function worksStoneWall(wall) {
-  const spec = WORKS_VIEW.stone;
+function worksStoneWall(wall, look = 'stone') {
+  const spec = WORKS_VIEW[look];
   const group = new THREE.Group();
   const half = spec.thick / 2;
   // Across the line (its normal), half the thickness either side.
   const n = [-wall.u[1] * half, wall.u[0] * half];
-  const body = new THREE.Mesh(new THREE.BoxGeometry(wall.length, wall.height, spec.thick), stoneLit(wall.length, wall.height));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(wall.length, wall.height, spec.thick), stoneLit(wall.length, wall.height, look));
   body.position.set(wall.a[0] + (wall.u[0] * wall.length) / 2, wall.height / 2, wall.a[1] + (wall.u[1] * wall.length) / 2);
   body.rotation.y = -Math.atan2(wall.u[1], wall.u[0]);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
   // Merlons on the outer and the inner edge of the walk along the top.
-  const edge = (sign) => stoneMerlons([wall.a[0] + n[0] * sign * 0.7, wall.a[1] + n[1] * sign * 0.7], [wall.b[0] + n[0] * sign * 0.7, wall.b[1] + n[1] * sign * 0.7], wall.height, spec.thick * 0.3);
+  const edge = (sign) => stoneMerlons([wall.a[0] + n[0] * sign * 0.7, wall.a[1] + n[1] * sign * 0.7], [wall.b[0] + n[0] * sign * 0.7, wall.b[1] + n[1] * sign * 0.7], wall.height, spec.thick * 0.3, look);
   group.add(edge(1), edge(-1));
   return group;
 }

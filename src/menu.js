@@ -35,6 +35,7 @@ import { firstOptions, resolveArms, secondOptions, thirdOptions } from './loadou
 import { boltedOn, breedOf, canRide, mountOf } from './horses.js';
 import { shadeGradient, shadeTone, toneShade } from './skintones.js';
 import { FIGHT_UI_DESIGNS, fightUiChoose, fightUiPreferred } from './fightui/index.js';
+import { fightUiLegend } from './fightui/kit.js';
 import { STAGE_LIST } from './levelmode/story.js';
 import { audioMixer } from './audio/controls.js';
 import { hitFeelPanel } from './hitfeelview.js';
@@ -252,7 +253,60 @@ export function installMenus(game) {
       draw();
       panel.append(el('section', { className: 'audio-mixer quality-row dynres-row', ariaLabel: t('settings.dynres') }, el('h2', { textContent: t('settings.dynres') }), seg, note));
     }
-    // How the player attacks (fightui/): tapping his man or the buttons; kept in this browser, and the fight's footer flips it too.
+    // The camera's shutter (motionblur.js): off, subtle or cinematic; and its breath, on or off. Each kept in this browser.
+    if (game.motionBlur) {
+      const note = el('p', { className: 'quality-note' });
+      const seg = el('div', { className: 'seg motionblur-seg', role: 'radiogroup' });
+      const draw = () => {
+        const held = game.motionBlur.get();
+        note.textContent = t(`settings.motionblur.${held}.text`);
+        seg.replaceChildren(...game.motionBlur.levels.map((level) => {
+          const on = level === held;
+          const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: t(`settings.motionblur.${level}`), role: 'radio', ariaChecked: String(on) });
+          button.dataset.motionblur = level;
+          button.onclick = () => { game.motionBlur.set(level); draw(); };
+          return button;
+        }));
+      };
+      draw();
+      panel.append(el('section', { className: 'audio-mixer quality-row motionblur-row', ariaLabel: t('settings.motionblur') }, el('h2', { textContent: t('settings.motionblur') }), seg, note));
+    }
+    if (game.cameraBreath) {
+      const note = el('p', { className: 'quality-note' });
+      const seg = el('div', { className: 'seg breath-seg', role: 'radiogroup' });
+      const draw = () => {
+        const held = game.cameraBreath.get();
+        note.textContent = t(`settings.breath.${held ? 'on' : 'off'}.text`);
+        seg.replaceChildren(...[true, false].map((value) => {
+          const on = value === held;
+          const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: t(`settings.breath.${value ? 'on' : 'off'}`), role: 'radio', ariaChecked: String(on) });
+          button.dataset.breath = value ? 'on' : 'off';
+          button.onclick = () => { game.cameraBreath.set(value); draw(); };
+          return button;
+        }));
+      };
+      draw();
+      panel.append(el('section', { className: 'audio-mixer quality-row breath-row', ariaLabel: t('settings.breath') }, el('h2', { textContent: t('settings.breath') }), seg, note));
+    }
+    // The follow camera's viewpoint (followcam.js): he on the left of the picture (as it always was), straight behind him, or on the right.
+    if (game.cameraView) {
+      const note = el('p', { className: 'quality-note' });
+      const seg = el('div', { className: 'seg controls-seg view-seg', role: 'radiogroup' });
+      const draw = () => {
+        const held = game.cameraView.get();
+        note.textContent = t(`settings.view.${held}.text`);
+        seg.replaceChildren(...game.cameraView.views.map((id) => {
+          const on = id === held;
+          const button = el('button', { type: 'button', className: on ? 'on' : '', textContent: t(`settings.view.${id}`), role: 'radio', ariaChecked: String(on) });
+          button.dataset.view = id;
+          button.onclick = () => { game.cameraView.set(id); draw(); };
+          return button;
+        }));
+      };
+      draw();
+      panel.append(el('section', { className: 'audio-mixer quality-row view-row', ariaLabel: t('settings.view') }, el('h2', { textContent: t('settings.view') }), seg, note));
+    }
+    // How the player attacks (fightui/): tapping his man or the buttons, kept in this browser; and the colours of the blows (only here, not in the fight).
     const attackNames = { target: t('menu.controls.body'), buttons: t('menu.controls.buttons') };
     const controlsSeg = el('div', { className: 'seg controls-seg', role: 'radiogroup' });
     const drawControls = () => controlsSeg.replaceChildren(...Object.keys(FIGHT_UI_DESIGNS).map((id) => {
@@ -263,7 +317,8 @@ export function installMenus(game) {
       return button;
     }));
     drawControls();
-    panel.append(el('section', { className: 'audio-mixer controls-row', ariaLabel: t('settings.controls') }, el('h2', { textContent: t('settings.controls') }), controlsSeg, el('p', { className: 'quality-note', textContent: t('menu.controls.title') })));
+    panel.append(el('section', { className: 'audio-mixer controls-row', ariaLabel: t('settings.controls') }, el('h2', { textContent: t('settings.controls') }), controlsSeg, el('p', { className: 'quality-note', textContent: t('menu.controls.title') }),
+      el('h3', { className: 'fu-legend-head', textContent: t('menu.controls.legend') }), el('div', { className: 'fu-legend fu-legend-settings', innerHTML: fightUiLegend() })));
     // The face customizer (faceui/): the face the Deadliest Warrior creator's fighter wears, kept in this browser.
     panel.append(el('section', { className: 'audio-mixer faces-row', ariaLabel: t('face.home') }, el('h2', { textContent: t('face.home') }),
       el('p', { className: 'quality-note', textContent: t('face.homeTitle') }),

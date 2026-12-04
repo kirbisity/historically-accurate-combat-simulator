@@ -100,6 +100,7 @@
 
 import { TOON_LOOK } from './looks/toon.js';
 import { PROBE_LITE_LOOK } from './looks/probe-lite.js';
+import { motionBlurBegin, motionBlurEnd } from './motionblurview.js';
 import { loadScripts, releaseOwned, replaceEnvironment, scriptsLoaded, setRenderer, sweepMaterials } from './looks/kit.js';
 
 /** The looks, in the order of the selector. */
@@ -319,13 +320,27 @@ export function applyLook(view, place) {
 
 /** The frame of a view: the look's own (a composer), or the plain render. Keeps a linear look's late-built materials decoded. */
 export function drawFrame(view) {
+  // (The camera's shutter, motionblurview.js: the frame drawn to its target and streaked onto the canvas. Not under a look
+  // that draws its own frame to the canvas, a composer.)
+  const streaked = !view.look?.renderFrame && motionBlurBegin(view);
+  try {
+    drawFrameOnce(view);
+  } finally {
+    if (streaked) motionBlurEnd(view);
+  }
+}
+
+function drawFrameOnce(view) {
   const look = view.look;
+  // (Where the frame is drawn: the canvas, or the shutter's target.)
+  if (view.frameTarget) view.renderer.setRenderTarget(view.frameTarget);
   if (!look) {
     view.renderer.render(view.scene, view.camera);
     return;
   }
   if (look.linear) keepLinear(view);
   look.beforeFrame?.(view);
+  if (view.frameTarget) view.renderer.setRenderTarget(view.frameTarget);
   // (An open-air place draws its own frame: env/index.js.)
   if (view.drawOver?.(view)) return;
   if (look.renderFrame) look.renderFrame(view);

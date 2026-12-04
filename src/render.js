@@ -37,6 +37,7 @@ import { harbourPort } from './props/harbour.js';
 import { subwayPuddleFilm, subwayStation } from './props/subway.js';
 import { PLACE_ARENAS } from './props/arenasize.js';
 import { AIR_NOW, CLOTH_WIND, swayGrass } from './clothwind.js';
+import { HOSPITALLER_PLAN, hospitallerPlants, hospitallerWalls } from './props/hospitaller.js';
 import { coastFarPlaneGuard, coastFort, coastGabions, coastHouses, coastNetRacks, coastPalms, coastPier, coastSampans, coastShip, coastShipMaterials } from './props/coast.js';
 import { buildHarness, buildLionPelt, buildRomanKit, buildScaleShirt, netCord } from './arenaview.js';
 import { ankleFit, footFit } from './footwear.js';
@@ -63,11 +64,14 @@ import { disposeMaterialTextures, disposeObject, doubleSided, outlineFor, surfac
 import { townSquare } from './props/town.js';
 import { JIANGNAN_PLAN, jiangnanTown } from './props/jiangnan.js';
 import { cajamarcaTown } from './props/cajamarca.js';
+import { EDO_LAMP, edoMansion } from './props/edomansion.js';
 import { CAMERA_NEAR } from './depthrange.js';
 import { applyLook, captureViewDefaults, drawFrame, resetForLook, resizeLook } from './looks.js';
+import { breathBegin, breathEnd } from './motionblurview.js';
 import { prepareScenery, updateSceneryLod } from './scenerylod.js';
 import { ruralFieldRail, ruralMeadowProps, ruralSengokuCamps } from './props/rural.js';
 import { plainsCamelTrain, plainsRidge, plainsWagonCamp } from './props/plains.js';
+import { buildPearlRiver } from './props/pearlriver.js';
 import { buildStormPlace, stormRelease } from './levelmode/storm.js';
 import { showWorks, updateWorksView } from './worksview.js';
 import { worksOf } from './physics/fieldworks.js';
@@ -221,7 +225,7 @@ export function* setPlaceSteps(view, place, arena, weather = null) {
   view.floor = floor;
   if (!swapped && place === view.place && weather === (view.weather ?? null)) return;
   view.weatherBrought = brought;
-  const builders = { ring: buildRing, subway: buildSubway, colosseum: buildColosseum, meadow: buildMeadow, stadium: buildStadium, town: buildTown, port: buildPort, sengoku: buildSengoku, canaltown: buildCanalTown, pyongyang: buildPyongyang, pyongyangtown: buildPyongyangTown, plain: buildPlain, field: buildField, coastFort: () => buildCoast({ fort: true }), coastVillage: () => buildCoast({ fort: false }), jiangnan: buildJiangnan, cajamarca: buildCajamarca, mobei: () => buildOpenPlain('mobei', arena), catalaunian: () => buildOpenPlain('catalaunian', arena), carrhae: () => buildOpenPlain('carrhae', arena), sarhu: () => buildOpenPlain('sarhu', arena), agincourt: buildAgincourt, cerignola: buildCerignola, lastgate: buildLastGateField, stage: buildStageSky, dunnottar: () => buildStormPlace({ buildRain }) };
+  const builders = { ring: buildRing, subway: buildSubway, colosseum: buildColosseum, meadow: buildMeadow, stadium: buildStadium, town: buildTown, port: buildPort, sengoku: buildSengoku, canaltown: buildCanalTown, pyongyang: buildPyongyang, pyongyangtown: buildPyongyangTown, plain: buildPlain, field: buildField, coastFort: () => buildCoast({ fort: true }), coastVillage: () => buildCoast({ fort: false }), hospitallerFort: buildHospitallerFort, jiangnan: buildJiangnan, cajamarca: buildCajamarca, edoMansion: buildEdoMansion, mobei: () => buildOpenPlain('mobei', arena), catalaunian: () => buildOpenPlain('catalaunian', arena), carrhae: () => buildOpenPlain('carrhae', arena), sarhu: () => buildOpenPlain('sarhu', arena), agincourt: buildAgincourt, cerignola: buildCerignola, pearlRiver: () => buildPearlRiver({ daySky, paintedTexture, scatterRandom, fieldLitter, buildRain }, arena ?? PLACE_ARENAS.pearlRiver), lastgate: buildLastGateField, stage: buildStageSky, dunnottar: () => buildStormPlace({ buildRain }) };
   if (!view.places[place] && builders[place]) {
     // (A builder with steps of its own, a town's, is built a step at a time: places/pyongyang.js buildPyongyangSteps.)
     const builder = builders[place];
@@ -568,6 +572,8 @@ const PLACE_LIGHT = {
   field: { background: 0x939ea6, fog: [32, 125], key: 0xdce4ea, keyIntensity: 0.2, rim: 0xb4c0cc, sun: 0.55, hemi: 0.74 },
   // A tropical shore: bright, hazy over the sea.
   coastFort: { background: 0xc6e0f2, fog: [35, 130], key: 0xfff4e0, keyIntensity: 0.1, rim: 0xd6e6ff, sun: 0.95 },
+  // The Order's walls at dawn: a clear dry Mediterranean morning, the stone warm in the low sun, a pale haze over the sea.
+  hospitallerFort: { background: 0xd2e2ee, fog: [40, 150], key: 0xffeccc, keyIntensity: 0.12, rim: 0xd6e6ff, sun: 0.95 },
   coastVillage: { background: 0xc8dcee, fog: [35, 120], key: 0xfff4e0, keyIntensity: 0.1, rim: 0xd6e6ff, sun: 0.95 },
   // A water town south of the Yangtze: soft bright sky, damp air, the wooded hills 50–80 m out in the haze.
   jiangnan: { background: 0xc6d6e0, fog: [30, 110], far: 112, key: 0xfff4e0, keyIntensity: 0.1, rim: 0xd6e6ff, sun: 1.0 },
@@ -577,11 +583,15 @@ const PLACE_LIGHT = {
   pyongyangtown: PYONGYANG_LIGHT,
   // A highland valley at 2,700 m late in the afternoon: thin clear air, the haze warm toward evening, the hills 90 m out and more.
   cajamarca: { background: 0xd8d0bc, fog: [60, 190], far: 200, key: 0xffe2b8, keyIntensity: 0.12, rim: 0xffd6a0, sun: 0.95 },
+  // Kira's mansion before dawn in January 1703: a winter moon over new snow, cold and blue; the lanterns and the lit screens do the rest.
+  edoMansion: { background: 0x0c1324, fog: [26, 110], far: 130, key: 0xb4c4ff, keyIntensity: 0.95, rim: 0x7090d8, hemi: 0.42 },
   // Agincourt: a low grey October sky after rain, the light flat, the woods dark.
   agincourt: { background: 0x9aa0a2, fog: [25, 100], key: 0xe8ecf0, keyIntensity: 0.2, rim: 0xb8c4d0, sun: 0.5, hemi: 0.78 },
   // The Last Gate: a cold grey dawn after rain, the sun a pale disc low in the mist behind the horde, the light flat and blue, the shadows soft.
   lastgate: { background: 0x8e979e, fog: [6, 60], key: 0xc8d4e2, keyIntensity: 0.22, rim: 0xa6b8cc, sun: 0.6, hemi: 0.7 },
   // Cerignola at dusk: the sun low and warm across the slope, a golden haze.
+  // The hills north of Canton in late May: a humid, hazy green.
+  pearlRiver: { background: 0xc4d0c8, fog: [40, 160], key: 0xfff0d8, keyIntensity: 0.12, rim: 0xe0ead8, sun: 1.0, hemi: 0.6 },
   cerignola: { background: 0xe6c8a0, fog: [30, 120], key: 0xffd8a8, keyIntensity: 0.15, rim: 0xffc890, sun: 0.85, hemi: 0.55 },
   // Night on the quay: moonlight from above, faint; the lamps do the rest.
   // Rain on the quay: a little more moonlight and fill than a clear night, so the wet reads.
@@ -1307,6 +1317,99 @@ function buildCoast({ fort }) {
   return place;
 }
 
+/**
+ * The breach in the Order of St John's walls (Rhodes 1522, Senglea 1565): dry Mediterranean ground before a curtain of pale
+ * limestone with its bastion, tower and ditch (props/hospitaller.js), the town's houses behind it, the sea calm and blue off
+ * to the side, cypress, olive and garrigue about the country. The fight is in the ditch at the foot of the breach; the
+ * breach's stubs are the level's works (scenarios.js breachWorks), standing in the curtain's line.
+ */
+function buildHospitallerFort(arena = PLACE_ARENAS.hospitallerFort) {
+  const place = new THREE.Group();
+  const lit = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...options });
+  place.add(daySky());
+  const earth = paintedTexture(1024, 1024, (g, w, h) => {
+    g.fillStyle = '#a8916a';
+    g.fillRect(0, 0, w, h);
+    for (let index = 0; index < 18000; index += 1) {
+      const shade = Math.random();
+      g.fillStyle = `rgba(${150 + shade * 50},${128 + shade * 44},${90 + shade * 34},${0.2 + Math.random() * 0.3})`;
+      g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3);
+    }
+  }, [8, 8]);
+  const seaZ = -HOSPITALLER_PLAN.reach - 2;
+  const span = 150 + HOSPITALLER_PLAN.reach;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, span), lit(0xffffff, { map: earth }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.z = seaZ + span / 2;
+  ground.receiveShadow = true;
+  ground.userData.scenery = 'ground';
+  place.add(ground);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), new THREE.MeshStandardMaterial({ color: 0x24668e, roughness: 0.2, metalness: 0.1 }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(0, -0.05, seaZ - 100);
+  place.add(sea);
+  const walls = hospitallerWalls();
+  place.add(walls.group);
+  // The town behind the walls: limestone houses under low roofs, a church (hillTown).
+  place.add(...hillTown({ at: [-120, 10], seed: 1522 }));
+  // The country: none on the fight's floor, in the ditch, under the walls or in the sea.
+  const random = scatterRandom(1565);
+  const face = HOSPITALLER_PLAN.line;
+  const keep = { halfX: Math.max(arena.halfX, 26), halfZ: Math.max(arena.halfZ, 10) + 2 };
+  const clear = (x, z) => {
+    if (z < seaZ + 3) return false;
+    if (Math.abs(x) < keep.halfX && Math.abs(z) < keep.halfZ) return false;
+    // The walls, the ditch and the counterscarp's bank; the bastion out at +z.
+    if (x > face - 12 && x < face + HOSPITALLER_PLAN.ditch + 10) return false;
+    if (x > face - 12 && x < face + HOSPITALLER_PLAN.salient + 4 && Math.abs(z - HOSPITALLER_PLAN.bastion) < 14) return false;
+    // The town's ground behind the walls is its own.
+    return x > -60 || Math.abs(z) > 60;
+  };
+  const spots = (count, half, [from, to]) => {
+    const out = [];
+    let tries = 0;
+    while (out.length < count && tries < count * 40) {
+      tries += 1;
+      const x = (random() * 2 - 1) * half[0];
+      const z = (random() * 2 - 1) * half[1];
+      if (clear(x, z)) out.push([x, z, from + random() * (to - from), random() * Math.PI * 2]);
+    }
+    return out;
+  };
+  const cypress = spots(26, [80, 70], [0.7, 1.2]);
+  // A row of cypress along a garden wall out in the country, as they were planted by a chapel or a villa.
+  for (let index = 0; index < 7; index += 1) cypress.push([32 + index * 4.2, 24 + (index % 2) * 0.3, 0.9 + random() * 0.2, 0]);
+  place.add(...hospitallerPlants({ cypress, olive: spots(40, [90, 70], [0.7, 1.15]), scrub: spots(420, [70, 60], [0.6, 1.5]) }));
+  place.add(...fieldLitter(1522, keep, { grass: 0xa49a5c, stone: 0xc8b890, tufts: 500, stones: 140, half: [60, 55], allowed: (x, z) => z > seaZ + 2 }).map((mesh) => Object.assign(mesh, { userData: { ...mesh.userData, scenery: 'litter' } })));
+  // Low hills inland, dry and stony.
+  for (let index = 0; index < 8; index += 1) {
+    const angle = -0.2 + (index / 8) * Math.PI * 1.1;
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(14 + random() * 8, 4 + random() * 4, 8), lit(0xa09068));
+    hill.position.set(Math.cos(angle) * 85, 1, Math.sin(angle) * 70);
+    hill.userData.scenery = 'hills';
+    place.add(hill);
+  }
+  // Under the open air (env/config.js PLACE_ENV.hospitallerFort) the camera sees to the horizon: the land runs on inland and
+  // the sea out to it there (drawn only then).
+  const farLandPlane = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), lit(0xa8916a));
+  farLandPlane.rotation.x = -Math.PI / 2;
+  farLandPlane.position.set(0, -0.03, seaZ + 4500);
+  farLandPlane.receiveShadow = true;
+  const farSea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), sea.material);
+  farSea.rotation.x = -Math.PI / 2;
+  farSea.position.set(0, -0.06, seaZ - 4500);
+  const beyond = [farLandPlane, farSea];
+  for (const mesh of beyond) mesh.visible = false;
+  place.add(...beyond);
+  const shownIn = joinOpenAir(place, 'hospitallerFort');
+  place.userData.tick = (time) => {
+    const open = Boolean(shownIn()?.env?.on);
+    for (const mesh of beyond) mesh.visible = open;
+    walls.tick(time);
+  };
+  return place;
+}
+
 function buildSengoku(arena = PLACE_ARENAS.sengoku) {
   const place = new THREE.Group();
   // On a floor wider than its own (a battle map's) the ground, mountains and pines stand that much further out.
@@ -2007,6 +2110,56 @@ function buildCajamarca() {
   cajamarcaTown(place);
   // (The valley's floor, green in November, and the cordillera's bare ranges round it, 800 to 1,000 m over the town.)
   joinOpenAir(place, 'cajamarca', { land: { seed: 233, from: 60, to: 9000, foot: 900, height: 1000, length: 2600, ridged: true, fields: 0x66783a, wood: 0x6a7044, rock: 0x7a6a54 } });
+  return place;
+}
+
+/**
+ * Kira's mansion at Honjo, Edo, before dawn on 30 January 1703 (the Forty-seven Rōnin): built in src/props/edomansion.js;
+ * here the night sky with its winter moon, and the older look's falling snow (the open air brings its own).
+ */
+function buildEdoMansion() {
+  const place = new THREE.Group();
+  const night = paintedTexture(1024, 512, (g, w, h) => {
+    const gradient = g.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, '#03050c');
+    gradient.addColorStop(0.4, '#0e1730');
+    gradient.addColorStop(0.5, '#26304a');
+    gradient.addColorStop(1, '#0a0d14');
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, w, h);
+    for (let index = 0; index < 500; index += 1) {
+      g.fillStyle = `rgba(255,255,255,${0.2 + Math.random() * 0.6})`;
+      g.fillRect(Math.random() * w, Math.random() * h * 0.44, 1, 1);
+    }
+    // Thin cloud drifting under the moon (the snow falls from it).
+    for (let index = 0; index < 40; index += 1) {
+      g.fillStyle = `rgba(90,104,140,${0.05 + Math.random() * 0.08})`;
+      g.beginPath();
+      g.ellipse(Math.random() * w, h * (0.15 + Math.random() * 0.3), 60 + Math.random() * 140, 10 + Math.random() * 20, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    const moon = g.createRadialGradient(w * 0.62, h * 0.22, 0, w * 0.62, h * 0.22, 70);
+    moon.addColorStop(0, 'rgba(244,246,255,1)');
+    moon.addColorStop(0.16, 'rgba(236,240,252,1)');
+    moon.addColorStop(0.22, 'rgba(150,170,220,0.4)');
+    moon.addColorStop(1, 'rgba(50,70,120,0)');
+    g.fillStyle = moon;
+    g.fillRect(w * 0.62 - 70, h * 0.22 - 70, 140, 140);
+  });
+  night.wrapT = THREE.ClampToEdgeWrapping;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(52, 32, 16), new THREE.MeshBasicMaterial({ map: night, side: THREE.BackSide, fog: false, depthWrite: false }));
+  sky.userData.paintedSky = true;
+  sky.renderOrder = -1;
+  place.add(sky);
+  edoMansion(place);
+  const flakes = place.children.find((child) => child.userData.classicSnow);
+  const lamps = place.children.filter((child) => child.userData.edoLamp);
+  const shown = joinOpenAir(place, 'edoMansion');
+  place.userData.tick = (time) => {
+    flakes.visible = !shown()?.env?.on;
+    for (const lamp of lamps) lamp.intensity = flakes.visible ? EDO_LAMP.classic : EDO_LAMP.open;
+    if (flakes.visible) flakes.userData.tick(time);
+  };
   return place;
 }
 
@@ -2772,6 +2925,11 @@ function detailedView(view, fighter, simple) {
     fighter, group, layers, bones, built, skinMesh, skinOutline, muscle: null, skeleton, skeletonBuilt: false, attachments, shells, slosh: skin.slosh,
     baseColors, vertexSegment, damageVersion: -1, headProps, dangles, swings: headgear?.swings ?? [], steelMesh, steelOutline: skin.steelOutline, detailMeshes: skin.detailMeshes, detailOutlines: skin.detailOutlines,
     ...physicsLayer, head: headView, layer: 'skin', frames: built.bindFrames, lacquer, rigid, machine, bodyStyle,
+    // (Never posed yet: his first pose is taken whole, not turned from the bind pose by at most RIG.maxTurnPerFrame a bone,
+    // coherentFrames. A man built facing well away from the bind pose's front, a portrait from behind or a fighter placed
+    // facing back, had his trunk's bones held near the bind pose's heading while his limbs took the pose: his chest and
+    // shorts drawn inside out, torn across where the trunk's skin met the limbs'.)
+    stale: true,
     // The helmet as worn (lifted off and thrown when a blow knocks it off: updateProps), and whether it hid the face.
     helmetWorn: headgear?.group ?? null, headTuck, faceHidden, armourBack, armourShell,
     // (For a crowd template: what its baked helmet does to the head under it, faceCrowdMan.)
@@ -5228,8 +5386,14 @@ export function render(view) {
   updateSceneryLod(view);
   // (A man's merged pieces are posed once a frame, however many times a look draws the scene: rigidmerge.js.)
   rigidNextFrame(view);
-  if (view.skinHolds?.size || view.rigidHolds?.size) drawHoldingSkins(view);
-  else drawFrame(view);
+  // (The camera's breath on for the drawing only, and off after: motionblurview.js.)
+  breathBegin(view, performance.now() / 1000);
+  try {
+    if (view.skinHolds?.size || view.rigidHolds?.size) drawHoldingSkins(view);
+    else drawFrame(view);
+  } finally {
+    breathEnd(view);
+  }
   // The warmers have done their work once drawn a few times; seven calls a frame for nothing after that.
   if (view.warmFrames > 0 && (view.warmFrames -= 1) === 0 && view.warmers) {
     view.warmers.visible = false;

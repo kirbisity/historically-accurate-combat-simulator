@@ -24,7 +24,9 @@ export function detailMapsWanted(hash = '') {
 // `sideShare`: the share of each picture's side the card is given (detailtex.js detailSized; main.js sets it from the device's
 // class, deviceclass.js `detailSide`): 1, the pictures as packed; 0.5, each drawn down to half its side before it is uploaded,
 // a quarter of its memory (the cloth atlas, 2048 a side, is 22 MB with its mipmaps, each armour tile at 1024 is 5.6).
-export const DETAIL_MAPS = { on: detailMapsWanted(typeof location !== 'undefined' ? location.hash ?? '' : ''), polish: 0.55, sideShare: 1 };
+// `folds`: the octaves of the cloth's folds drawn (CLOTH_FOLDS; deviceclass.js `clothFolds`): 2 the drape's ripples and a finer
+// set within them, 1 the ripples alone (a phone), 0 none.
+export const DETAIL_MAPS = { on: detailMapsWanted(typeof location !== 'undefined' ? location.hash ?? '' : ''), polish: 0.55, sideShare: 1, folds: 2 };
 
 /**
  * The armour tiles. `band`: each kind's texture coordinates are offset by its band in u (a whole number of tiles, so the picture
@@ -383,6 +385,52 @@ export const CLOTH_FAMILIES = {
   aluminized: { cell: 19, metres: 0.06, metal: true },
   aluminizedQuilt: { cell: 20, metres: 0.1, metal: true },
 };
+/**
+ * The cloth's folds: the relief between the weave and the garment's cut, drawn in the cloth's shader (detailtex.js
+ * clothDetailMaterial) from noise fixed to the body in its bind pose, so it moves with the cloth and costs no texture. The weave's
+ * tile is a centimetre or two of real threads and is gone into its mean past arm's length (a pixel of a portrait or a battle is
+ * 3 to 15 mm of cloth); what a garment shows there is its folds: the soft ripples of a cloth hanging under its own weight, and
+ * the sharp creases where it bunches over a bent joint (an elbow, a knee, the waist), found where the body's skinning blends two
+ * bones. By family (CLOTH_FAMILIES): `depth` (m) of the drape's ripples and `size` (m) across one, longer up and down than round
+ * (a hanging cloth's folds fall); `joint` (m) the depth of the creases at a joint, ringing the limb; `crease` how sharp they are
+ * (0 a soft ripple, 1 a ridge with a knife-edge valley); `sheen` how much the roughness swings over a fold (a silk's highlight
+ * runs along its folds, a wool's hardly shows). A light, soft cloth (linen, silk) ripples and creases most; a thick or stiff one
+ * (felt, quilting, tapestry, the jack) holds its shape; fur, feathers and straw have none of their own.
+ * Figures by eye against photographs of the cloths worn (fold widths about 3-10 cm, creases a few mm deep).
+ */
+export const CLOTH_FOLDS = {
+  plain: { depth: 0.0022, size: 0.055, joint: 0.0045, crease: 0.7, sheen: 0.08 },
+  twill: { depth: 0.0018, size: 0.07, joint: 0.004, crease: 0.5, sheen: 0.06 },
+  denim: { depth: 0.002, size: 0.055, joint: 0.005, crease: 0.8, sheen: 0.05 },
+  quilt: { depth: 0.0012, size: 0.11, joint: 0.003, crease: 0.3, sheen: 0.05 },
+  diamondQuilt: { depth: 0.0012, size: 0.1, joint: 0.003, crease: 0.3, sheen: 0.05 },
+  felt: { depth: 0.0012, size: 0.09, joint: 0.003, crease: 0.3, sheen: 0.04 },
+  damask: { depth: 0.0024, size: 0.085, joint: 0.004, crease: 0.4, sheen: 0.35 },
+  leather: { depth: 0.001, size: 0.045, joint: 0.004, crease: 0.9, sheen: 0.3 },
+  fur: { depth: 0, size: 0.06, joint: 0, crease: 0, sheen: 0 },
+  feathers: { depth: 0, size: 0.06, joint: 0, crease: 0, sheen: 0 },
+  straw: { depth: 0.0005, size: 0.06, joint: 0.001, crease: 0.5, sheen: 0.05 },
+  cordura: { depth: 0.0015, size: 0.05, joint: 0.0035, crease: 0.8, sheen: 0.12 },
+  ripstop: { depth: 0.002, size: 0.04, joint: 0.0045, crease: 0.9, sheen: 0.15 },
+  knit: { depth: 0.0014, size: 0.065, joint: 0.003, crease: 0.2, sheen: 0.04 },
+  jack: { depth: 0.001, size: 0.11, joint: 0.0025, crease: 0.3, sheen: 0.04 },
+  camo: { depth: 0.002, size: 0.05, joint: 0.0045, crease: 0.8, sheen: 0.06 },
+  kikko: { depth: 0.0014, size: 0.1, joint: 0.003, crease: 0.4, sheen: 0.25 },
+  cloudDamask: { depth: 0.0024, size: 0.085, joint: 0.004, crease: 0.4, sheen: 0.3 },
+  tapestry: { depth: 0.0008, size: 0.11, joint: 0.002, crease: 0.3, sheen: 0.04 },
+  aluminized: { depth: 0.0015, size: 0.05, joint: 0.0035, crease: 0.9, sheen: 0.2 },
+  aluminizedQuilt: { depth: 0.001, size: 0.1, joint: 0.0025, crease: 0.4, sheen: 0.15 },
+};
+/** The folds of the atlas's cells, cell by cell ([depth, size, joint, crease, sheen]; none in a cell no family draws). */
+export function clothFoldCells(cells = CLOTH_GRID * CLOTH_GRID) {
+  const out = Array.from({ length: cells }, () => [0, 0.06, 0, 0, 0]);
+  for (const [name, family] of Object.entries(CLOTH_FAMILIES)) {
+    const fold = CLOTH_FOLDS[name];
+    if (fold && family.cell < cells) out[family.cell] = [fold.depth, fold.size, fold.joint, fold.crease, fold.sheen];
+  }
+  return out;
+}
+
 /** The atlas's flat cell: the faces of a cloth loft whose own material has no tile (skin through lace, satin). */
 export const CLOTH_FLAT_CELL = 63;
 // The atlas's cells to a side, and the span of a cell's band in cloth's u (counted down from 0: column k in -(k + 1) bands) and v.
@@ -468,7 +516,7 @@ export const CLOTH_GARMENTS = {
   top: {
     sportsBra: 'jersey', tank: 'jersey', tee: 'jersey', longsleeve: 'linen', compression: 'jersey', jacket: 'ripstop', hoodie: 'fleece',
     puffer: 'ripstop', flannel: 'flannel', suit: 'worsted', waistcoat: 'worsted', aloha: 'cotton', haramaki: 'rib', bodice: 'silk', basque: 'silk', gigot: 'broadcloth',
-    kosode: 'cotton', tunic: 'woolTabby', rags: 'hemp', turnout: 'aluminized', dopo: 'cotton', jeogori: 'cotton',
+    kosode: 'cotton', gi: 'canvas', dobok: 'cotton', tunic: 'woolTabby', rags: 'hemp', turnout: 'aluminized', dopo: 'cotton', jeogori: 'cotton',
   },
   bottom: {
     bloomers: 'cotton', cargo: 'ripstop', gown: 'silk', hakama: 'hemp', jeans: 'denim', joggers: 'fleece', loincloth: 'linen',

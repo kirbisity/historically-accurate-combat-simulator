@@ -854,7 +854,16 @@ export const OUTFITS = {
     // A padded glove spreads the blow: 10% less harm from punches.
     damageDealt: { hand: 0.9 },
     designs: [
-      { label: 'Pro trunks', bottom: { kind: 'trunks', color: 'corner' }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c' } },
+      // A pro's satin trunks (Title's and Ringside's pro trunks): cut high, a broad 3.5-4 in. elastic waistband of a contrasting
+      // colour with its top over the navel (`rise`, `band`), roomy legs to mid-thigh (`reach`, `loose`), a stripe down each
+      // side in the band's colour; high boxing boots laced up the calf (`high`).
+      { label: 'Pro trunks', bottom: { kind: 'trunks', color: 'corner', trim: '#efece4', stripe: '#efece4', rise: 0.34, band: 0.15, reach: 0.5, loose: 1.16 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c', high: true } },
+      // Muay Thai shorts (8 WEAPONS Mongkol, Yokkao): satin, short, the legs cut very wide for the knee and the kick, worn at
+      // the navel on a narrow band of a second colour; prajioud tied round both arms (the mongkol is taken off before the
+      // first round, so it is not worn to fight). The kit's boots kept for now.
+      { label: 'Muay Thai shorts', bottom: { kind: 'trunks', color: 'corner', trim: '#f1d36a', rise: 0.27, band: 0.07, reach: 0.3, loose: 1.42 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c' }, prajioud: true, rope: '#b8302c' },
+      // Kickboxing trunks (K-1, Glory): satin, shorter and closer than a boxer's, a contrasting band at the waist.
+      { label: 'Kickboxing trunks', bottom: { kind: 'trunks', color: 'corner', trim: '#16161a', rise: 0.26, band: 0.08, reach: 0.34, loose: 1.16 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c' } },
     ],
   },
   // Mixed martial arts: fight trunks, barefoot, bare fists (or the thin open
@@ -864,7 +873,9 @@ export const OUTFITS = {
     label: 'MMA', movement: 'excellent', fists: 'bare',
     palette: [[null, 'black'], [null, 'navy'], [null, 'red'], [null, 'white'], [null, 'charcoal']],
     designs: [
-      { label: 'Fight trunks', bottom: { kind: 'trunks', color: '#16161a' }, top: { kind: 'sportsBra', color: '#16161a', female: true }, feet: { kind: 'bare' } },
+      // Fight shorts (UFC Fight Night and Hayabusa fight shorts): board-short cut, loose, to just above the knee, a low narrow
+      // waistband, a contrasting panel down each side over the slits.
+      { label: 'Fight trunks', bottom: { kind: 'trunks', color: '#16161a', trim: '#5a5d66', stripe: '#5a5d66', rise: 0.22, band: 0.06, reach: 0.74, loose: 1.2 }, top: { kind: 'sportsBra', color: '#16161a', female: true }, feet: { kind: 'bare' }, drawnGloves: 'mma', gloves: '#141416' },
     ],
   },
   sports: {
@@ -881,7 +892,8 @@ export const OUTFITS = {
     label: 'Sumo', movement: 'excellent', fists: 'bare',
     palette: [[null, 'black'], [null, 'purple'], [null, 'wine'], [null, 'navy'], [null, 'brown']],
     designs: [
-      { label: 'Black mawashi', bottom: { kind: 'mawashi', color: '#1a1a1d' }, extras: [{ kind: 'sagari', color: '#1a1a1d' }], feet: { kind: 'bare' } },
+      // A sekitori's silk shimekomi, with its sagari: an odd number (13 to 25), stiffened with glue so they hang straight.
+      { label: 'Black mawashi', bottom: { kind: 'mawashi', color: '#1a1a1d' }, extras: [{ kind: 'sagari', color: '#1a1a1d', count: 17, sag: 0.3 }], feet: { kind: 'bare' } },
     ],
   },
   hiking: {
@@ -922,8 +934,10 @@ export const OUTFITS = {
     label: 'Street thug', movement: 'good', fists: 'bare',
     palette: [['black', 'black'], ['navy', 'charcoal'], ['maroon', 'black']],
     designs: [
-      { label: 'Black track jacket', top: { kind: 'jacket', color: '#16171b', zip: true, trim: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#1c1c20' }, head: { kind: 'beanie', color: '#26262b' }, feet: { kind: 'trainer', color: '#e9e9ec' } },
-      { label: 'Red track jacket', top: { kind: 'jacket', color: '#7a1a20', zip: true, trim: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#26262b' }, head: { kind: 'beanie', color: '#16171b' }, feet: { kind: 'trainer', color: '#16171b' } },
+      // A tracksuit top of polyester tricot: zipped, ribbed cuffs and hem, piping down the outside of each sleeve; joggers
+      // piped to match down the outside of each leg.
+      { label: 'Black track jacket', top: { kind: 'jacket', color: '#16171b', zip: true, trim: '#e9e9ec', stripe: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#1c1c20', stripe: '#e9e9ec' }, head: { kind: 'beanie', color: '#26262b' }, feet: { kind: 'trainer', color: '#e9e9ec' } },
+      { label: 'Red track jacket', top: { kind: 'jacket', color: '#7a1a20', zip: true, trim: '#e9e9ec', stripe: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#26262b', stripe: '#7a1a20' }, head: { kind: 'beanie', color: '#16171b' }, feet: { kind: 'trainer', color: '#16171b' } },
     ],
   },
   business: {
@@ -2966,7 +2980,9 @@ export const OUTFITS = {
     faction: 'ring',
     label: 'Taekwondo dobok', movement: 'excellent', fists: 'bare',
     designs: [
-      { label: 'Dobok', top: { kind: 'jacket', color: '#f2f2f0' }, bottom: { kind: 'pants', color: '#f2f2f0' }, feet: { kind: 'bare' } },
+      // World Taekwondo's dobok: a white V-neck jacket to the hip, its collar black for a dan holder, white trousers; the
+      // black belt wrapped twice and knotted square in front, its ends hanging.
+      { label: 'Dobok', top: { kind: 'dobok', color: '#f2f2f0', trim: '#141416' }, bottom: { kind: 'pants', color: '#f2f2f0', trim: '#141416' }, feet: { kind: 'bare' }, belt: '#141416', extras: [{ kind: 'sashEnds', color: '#141416', middle: true }] },
     ],
   },
   // A judogi: the heavy double-woven jacket made to be gripped and thrown in, white or blue, bare feet.
@@ -2974,8 +2990,10 @@ export const OUTFITS = {
     faction: 'ring',
     label: 'Judogi', movement: 'excellent', fists: 'bare',
     designs: [
-      { label: 'White', top: { kind: 'jacket', color: '#f0efe8' }, bottom: { kind: 'pants', color: '#f0efe8' }, feet: { kind: 'bare' } },
-      { label: 'Blue', top: { kind: 'jacket', color: '#1f3f8a' }, bottom: { kind: 'pants', color: '#1f3f8a' }, feet: { kind: 'bare' } },
+      // (IJF rules: the jacket covers the buttocks, the sleeves the wrist bone, the lapel up to 1 cm thick and 4 cm wide, crossed
+      // left over right; the trousers clear the ankle bone; a black belt knotted square in front.)
+      { label: 'White', top: { kind: 'gi', color: '#f0efe8', trim: '#e2e0d6' }, bottom: { kind: 'pants', color: '#f0efe8', trim: '#141416' }, feet: { kind: 'bare' }, belt: '#141416', extras: [{ kind: 'sashEnds', color: '#141416', middle: true }] },
+      { label: 'Blue', top: { kind: 'gi', color: '#1f3f8a', trim: '#1a3576' }, bottom: { kind: 'pants', color: '#1f3f8a', trim: '#141416' }, feet: { kind: 'bare' }, belt: '#141416', extras: [{ kind: 'sashEnds', color: '#141416', middle: true }] },
     ],
   },
   // A conquistador of the 1510s–20s: a steel breastplate with mail sleeves

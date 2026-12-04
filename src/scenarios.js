@@ -86,6 +86,9 @@ const SEKIGAHARA_WEST = { tint: { armor: '#1c2030', lace: '#2a4a9a' }, banner: '
 const SEKIGAHARA_HORSE = { spear: 2, archerYumi: 1 };
 // Sekigahara's morning: the valley's fog still lying low, the sun coming through it (Agincourt is fought in the same place and light).
 const SEKIGAHARA_WEATHER = { fog: WEATHER_MIST.sekigahara, sky: 0.65, pale: 0.6, mistLine: [-1, 6], sun: 0.85 };
+// A dawn mist on open ground, as Sekigahara's, the place seen as that battle saw it (`variant`: env/config.js `variants`,
+// the field at first light and in spring).
+const dawnMist = (variant) => ({ ...SEKIGAHARA_WEATHER, variant });
 
 function sekigaharaSide(random, army, colours) {
   const warriors = [];
@@ -704,6 +707,10 @@ const RHODES = {
   // smaller core of Janissaries and heavy men in mail-and-plate behind and among them. (Two in three azaps; was seventeen
   // azaps, eighteen Janissaries and seven heavy men: the user's call, 2026-11-30.)
   ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 7, matchlock: 5 }, azap: { spear: 21, steppeBow: 13 } },
+  // The breach (as Malta's, `breachWorks`): the curtain's line at `x`, broken for `gap` m (the Bastion of Aragon's breach was
+  // wider than Senglea's: the Ottoman mines had brought down a stretch of it), the stubs `height` m high. The same line as
+  // Malta's, so the place's curtain (props/hospitaller.js HOSPITALLER_PLAN.line) carries on from them either way.
+  breach: { x: -3.5, gap: 8, height: 4.5 },
 };
 
 /**
@@ -1192,11 +1199,11 @@ const AGINCOURT_LEVEL = {
   title: 'Agincourt',
   place: 'Agincourt, Artois · 25 October 1415',
   blurb: { en: "King Henry's archers stand behind their stakes at the narrow end of a ploughed field, soaked by a night's rain, between two woods. The French men-at-arms come on across it on foot in plate, sinking to the knee, crowded together as the woods close in; their horse rides first at the archers. Thirty archers and five men-at-arms against twenty-eight men-at-arms, three lances and four crossbows.", zh: '亨利王的弓手守在田地窄头的木桩后面：地刚犁过，夹在两片树林中间，昨夜一场雨浇了个透。法国重甲兵披着板甲徒步过来，一脚泥陷到膝盖，林子越往前越收，人越挤越紧；他们的骑兵先朝弓手冲。弓手三十、重甲兵五，对重甲兵二十八、骑枪三、弩手四。' },
-  // Drawn in Sekigahara's valley and its morning (the wooded place built for that battle), the field's mud over it: the works'.
-  scene: 'sengoku',
-  weather: SEKIGAHARA_WEATHER,
-  // (Sekigahara's valley without its two camps' curtains and banners: render.js buildSengoku `camps`.)
-  arena: { ...AGINCOURT.arena, works: agincourtWorks(), camps: false },
+  // Its own place: flat plough between the two woods (the works' edges, planted by the open air) on a grey wet October
+  // morning (env/config.js PLACE_ENV.agincourt; the older looks, render.js buildAgincourt and PLACE_LIGHT). The field's
+  // mud lies level over the floor (lie.js envLieOf), which is what Sekigahara's valley was borrowed for.
+  scene: 'agincourt',
+  arena: { ...AGINCOURT.arena, works: agincourtWorks() },
   spread: 1,
   // From behind the English line, looking down the field between the woods (further round, the woods stand in the way).
   camera: { yaw: 1.25, pitch: 1.0, distance: 44, maxDistance: 46 },
@@ -1270,7 +1277,8 @@ const NAGASHINO = {
 const NAGASHINO_ODA = SEKIGAHARA_EAST;
 const NAGASHINO_TAKEDA = { tint: { armor: '#a3241c', lace: '#1a1a1d' }, banner: '#b3161b' };
 // A rainy-season morning in Mikawa: the night's rain over, a low haze over the stream.
-const NAGASHINO_WEATHER = { fog: [14, 110], sky: 0.7, pale: 0.55, sun: 0.8 };
+// (The valley out of autumn: no leaves falling, its maples green: env/config.js PLACE_ENV.sengoku.variants.)
+const NAGASHINO_WEATHER = { fog: [14, 110], sky: 0.7, pale: 0.55, sun: 0.8, variant: 'summer' };
 
 /** Nagashino's works: the horse fence before the allies' line, and the stream before it. */
 function nagashinoWorks() {
@@ -1411,8 +1419,6 @@ const RONIN47 = {
   // Woken in the dark by the noise (WORLD.surprise): each man comes to it in his own time, within this many seconds.
   surprised: 20,
 };
-// Night in the snow (the older look's dark: render.js applyWeather): the lanterns the rōnin carried, the snow's pale light.
-const RONIN47_WEATHER = { fog: [6, 45], colour: 0x141a26, sky: 0.25, pale: 0.45, sun: 0.08, dim: 0.45 };
 
 const RONIN47_LEVEL = {
   title: 'The Forty-seven Rōnin',
@@ -1421,8 +1427,8 @@ const RONIN47_LEVEL = {
     en: "Two years after their lord was made to cut himself open, his rōnin come over the walls of Kira Yoshinaka's mansion before dawn, in the snow: Ōishi Kuranosuke's men by the front gate, his son Chikara's by the back. They wear mail and iron hoods under their black coats. Kira's household wakes in the dark to the noise, in its nightclothes, and comes out with what it can find. Twenty-four rōnin against thirty of the household.\nNot one rōnin died that night. The shogunate praised their loyalty, and ordered them all to cut themselves open.",
     zh: '主公被迫切腹两年后，他的浪人们在雪夜黎明前翻进了吉良义央的宅邸：大石内藏助带人走正门，他的儿子主税带人走后门。他们黑色外衣下贴身穿着锁甲，头戴铁钵卷。吉良家的人在黑暗里被喊杀声惊醒，穿着睡衣，摸到什么就拿什么冲出来。浪人二十四人，对吉良家三十人。\n那一夜，没有一个浪人死去。幕府赞其忠义，随后命他们全数切腹。',
   },
-  scene: 'sengoku',
-  weather: RONIN47_WEATHER,
+  // (Kira's mansion: its own night, moon and falling snow, render.js buildEdoMansion and env/config.js PLACE_ENV.)
+  scene: 'edoMansion',
   climate: 'edo1703',
   arena: { ...RONIN47.arena, camps: false },
   // (The back gate's men stand beyond the house, where they came in.)
@@ -1464,14 +1470,15 @@ const SHIROYAMA = {
   front: { satsuma: 14, imperial: 6 },
 };
 // The grey after the night's bombardment: smoke and the morning's mist on the hill.
-const SHIROYAMA_WEATHER = { fog: [12, 100], sky: 0.6, pale: 0.65, sun: 0.6 };
+// (A subtropical September: the wood green, no autumn leaves: env/config.js PLACE_ENV.sengoku.variants.)
+const SHIROYAMA_WEATHER = { fog: [12, 100], sky: 0.6, pale: 0.65, sun: 0.6, variant: 'summer' };
 
 const SHIROYAMA_LEVEL = {
   title: 'Shiroyama',
   place: 'Shiroyama, Kagoshima · 24 September 1877',
   blurb: {
     en: "The last of Saigō Takamori's rebels hold the hill above Kagoshima. The night's bombardment is over and the Imperial Army is coming up: conscripts, farmers' sons in dark blue with breech-loading rifles, three ranks deep. The samurai have no cartridges left. Saigō leads eighteen of them down the hill with the sword against forty-eight.\nThe men who had stood beside Saigō ten years before made the conscript army to end the samurai. By seven in the morning it had.",
-    zh: '西乡隆盛最后的叛军守在鹿儿岛城上的山上。一夜的炮击停了，政府军正爬上山来：征来的兵，农家子弟，深蓝军服，后膛步枪，列成三排。武士们的子弹早已打光。西乡率十八人持刀冲下山，迎着四十八人。\n十年前与西乡并肩的人，建起了这支征兵制的军队，为的是终结武士。到早上七点，它做到了。',
+    zh: '西乡隆盛最后的叛军守在鹿儿岛城后的城山上。一夜的炮击停了，政府军正爬上山来：征来的兵，农家子弟，深蓝军服，后膛步枪，列成三排。武士们的子弹早已打光。西乡率十八人持刀冲下山，迎着四十八人。\n十年前与西乡并肩的人，建起了这支征兵制的军队，为的是终结武士。到早上七点，它做到了。',
   },
   scene: 'sengoku',
   weather: SHIROYAMA_WEATHER,
@@ -1538,7 +1545,8 @@ const CANTON = {
 const ADVANCE_HOLDING_FIRE = { advance: true, holdFire: true };
 // The garrison holds where it stands and fires as it likes, each man when he is ready (`atWill`: formation.js volleyDue).
 const HOLD_AT_WILL = { advance: false, atWill: true };
-const CANTON_WEATHER = { fog: [14, 120], sky: 0.8, pale: 0.55, sun: 0.85 };
+// (`env`: in the open air, the place's own humid clear day, not the classic look's haze drawn as mist.)
+const CANTON_WEATHER = { fog: [14, 120], sky: 0.8, pale: 0.55, sun: 0.85, env: 'clear' };
 
 // Sanyuanli, 30 May 1841: the villagers of a hundred and three villages north of Canton (the 三元里 temple's banner), after
 // the British dug into their graves and plundered the villages, came out in thousands; in a storm of rain a company of the
@@ -1546,14 +1554,16 @@ const CANTON_WEATHER = { fog: [14, 120], sky: 0.8, pale: 0.55, sun: 0.85 };
 // the bayonet until two companies of marines with percussion muskets brought it out (Bingham 1842; Ouchterlony 1844; the
 // villagers' proclamations, as given in Wakeman, Strangers at the Gate, 1966). Here the marines do not come: fourteen
 // sepoys and two of the line in the rain (`rules.rain`: weapons.js `rainMisfire`), close together, holding their ground,
-// against forty-three villagers and a banner officer with spear, hoe, sword and carrying pole.
+// against forty-three villagers with spear, hoe, sword and carrying pole and a gentry militia leader at their head (the
+// local gentry raised and led the militia; the Qing officials, treating with the British, had it disperse).
 const SANYUANLI = {
   arena: { halfX: 20, halfZ: 11 },
   british: { sepoy: { flintlock: 14 }, line: { flintlock: 2 } },
   villagers: { spear: 15, pitchfork: 12, dao: 8, staff: 8 },
   front: { british: 7, villagers: 8 },
 };
-const SANYUANLI_WEATHER = { fog: [5, 50], sky: 0.38, pale: 0.8, sun: 0.2 };
+// The storm: in the open air the rain itself (`env`: env/config.js ENV_WEATHER.rain), the older looks a close grey fog.
+const SANYUANLI_WEATHER = { env: 'rain', fog: [5, 50], sky: 0.38, pale: 0.8, sun: 0.2 };
 
 /**
  * The Qing side with its general (cast.js qingGeneral) among its hand-to-hand men, in the middle of them: the shooters
@@ -1563,6 +1573,14 @@ function withGeneral(men, general) {
   const fighting = men.filter((man) => !STYLES[man.style]?.ranged);
   const at = men.indexOf(fighting[Math.floor(fighting.length / 2)]);
   return [...men.slice(0, at), general, ...men.slice(at)];
+}
+
+/**
+ * Sanyuanli's leader: He Yucheng, a juren of the local gentry, who called the villages out and led their militia (团练),
+ * in a villager's clothes with the sword; he leads and charges as the Qing general does (cast.js qingGeneral).
+ */
+function sanyuanliLeader(random) {
+  return { ...qingMan(random, 'dao', 'villager'), name: 'He Yucheng', age: 40, leads: true, charging: 2.5 };
 }
 
 /** Gough's men at Canton or Sanyuanli, the British line first (`styles`: { rank: { style: count } }). */
@@ -1577,10 +1595,11 @@ const CANTON_LEVEL = {
     en: "Gough's force has landed up the river and comes up the heights north of the city against its forts. Fourteen of the British line in red and four Madras sepoys walk on in two ranks, their muskets levelled and unfired. Thirty-six of the Green Standard wait on the slope: matchlocks in front, spears and swords behind, thin men on a short ration, many of them smokers of the opium the red coats came to sell. The matchlocks go off at sixty paces. The line does not answer until it is close enough to hit.\nThe city paid six million dollars not to be stormed.",
     zh: "郭富的部队溯江登岸，攻上广州城北的高地，直取城外诸炮台。英军线列步兵十四人、马德拉斯土兵四人，分作两列向前，枪口平端，一枪不发。绿营三十六人守在坡上：鸟枪在前，长矛、腰刀在后；都是口粮短少的瘦弱之人，许多人抽的鸦片，正是这些红衣兵来卖的。鸟枪在六十步外就放了。英军的队列一枪不回，直到近得打得中。\n广州城付了六百万元，免于被攻。",
   },
-  scene: 'sengoku',
+  scene: 'pearlRiver',
   weather: CANTON_WEATHER,
   climate: 'jiangnan',
-  arena: { ...CANTON.arena, camps: false },
+  // (The hills north of the city with two of its forts on them: props/pearlriver.js `forts`.)
+  arena: { ...CANTON.arena, forts: true },
   camera: { yaw: -0.5, pitch: 0.42, distance: 20, maxDistance: 27 },
   roster: { en: 'Fourteen of the British line and four Madras sepoys · a banner officer and thirty-six of the Green Standard: twenty matchlocks, ten spears, six swords', zh: '英军线列步兵十四人、马德拉斯土兵四人 · 八旗军官一名、绿营三十六人：鸟枪二十、长矛十、腰刀六' },
   formation: {
@@ -1599,23 +1618,24 @@ const SANYUANLI_LEVEL = {
   title: 'Sanyuanli',
   place: 'Sanyuanli, north of Canton · 30 May 1841',
   blurb: {
-    en: "The British on the heights have dug into the villagers' family graves and plundered their villages. The gong has gone round a hundred and three of them, and the men have come out under the temple's banner with spears, hoes, swords and carrying poles. A storm breaks over the paddies. Fourteen sepoys of the 37th Madras Native Infantry and two of the line are cut off in it, and close up together. Their powder is wet: most of their muskets will not fire. Forty-four villagers come on through the rain.\nIn 1841 two companies of marines with percussion muskets came and brought the sepoys out. Not here.",
-    zh: "高地上的英军掘了乡民的祖坟，又抢了村子。铜锣传遍一百零三乡，各乡男丁聚到古庙的旗下，拿着长矛、锄头、刀和扁担出来。水田上空下起暴雨。马德拉斯第三十七土著步兵团的土兵十四人、英军两人被困在雨里，挤成一团。他们的火药湿了：多半的枪打不响。四十四个乡民冒雨围了上来。\n一八四一年，两连带着火帽枪的英国海军陆战队赶来，把这队土兵接了出去。这里没有。",
+    en: "The British on the heights have dug into the villagers' family graves and plundered their villages. The gong has gone round a hundred and three of them, and the men have come out under the temple's banner with spears, hoes, swords and carrying poles. A storm breaks over the paddies. Fourteen sepoys of the 37th Madras Native Infantry and two of the line are cut off in it, and close up together. Their powder is wet: most of their muskets will not fire. He Yucheng, of the local gentry, brings forty-three villagers on through the rain.\nIn 1841 two companies of marines with percussion muskets came and brought the sepoys out. Not here.",
+    zh: "高地上的英军掘了乡民的祖坟，又抢了村子。铜锣传遍一百零三乡，各乡男丁聚到古庙的旗下，拿着长矛、锄头、刀和扁担出来。水田上空下起暴雨。马德拉斯第三十七土著步兵团的土兵十四人、英军两人被困在雨里，挤成一团。他们的火药湿了：多半的枪打不响。乡绅何玉成领着四十三个乡民冒雨围了上来。\n一八四一年，两连带着火帽枪的英国海军陆战队赶来，把这队土兵接了出去。这里没有。",
   },
-  scene: 'sengoku',
+  scene: 'pearlRiver',
   weather: SANYUANLI_WEATHER,
   climate: 'jiangnan',
   rules: { rain: true },
-  arena: { ...SANYUANLI.arena, camps: false },
+  // (Paddies round the field, the temple's banner, and rain: props/pearlriver.js `paddies`, `storm`.)
+  arena: { ...SANYUANLI.arena, paddies: true, storm: true },
   camera: { yaw: -0.5, pitch: 0.42, distance: 18, maxDistance: 25 },
-  roster: { en: 'Fourteen Madras sepoys and two of the British line, in the rain · a banner officer and forty-three villagers: spears, hoes, swords and carrying poles', zh: '马德拉斯土兵十四人、英军线列步兵两人，困于雨中 · 八旗军官一名、乡民四十三人：长矛、锄头、刀、扁担' },
+  roster: { en: 'Fourteen Madras sepoys and two of the British line, in the rain · a gentry militia leader and forty-three villagers: spears, hoes, swords and carrying poles', zh: '马德拉斯土兵十四人、英军线列步兵两人，困于雨中 · 士绅团练首领一名、乡民四十三人：长矛、锄头、刀、扁担' },
   formation: {
     red: { front: SANYUANLI.front.british, spacing: 0.75, rowSpacing: 0.9, perRow: 4, loose: 0.05, drill: HOLD_GROUND },
     blue: { front: SANYUANLI.front.villagers, spacing: 1.1, rowSpacing: 1.3, perRow: 13, loose: 0.6 },
   },
   cast: (random) => ({
     red: goughsMen(random, SANYUANLI.british),
-    blue: withGeneral(company(SANYUANLI.villagers, (style) => qingMan(random, style, 'villager')), qingGeneral(random)),
+    blue: withGeneral(company(SANYUANLI.villagers, (style) => qingMan(random, style, 'villager')), sanyuanliLeader(random)),
   }),
   armies: { red: ['british1841'], blue: ['qing1841'] },
   fighters: [],
@@ -1762,6 +1782,8 @@ const MOHI_LEVEL = {
     zh: '拔都和速不台翻过了喀尔巴阡山。匈牙利国王贝拉四世的大军驻在绍约河边的平原上，营外一圈车阵；夜里蒙古人用抛石机打下了桥，速不台又从下游渡了河。天一亮，营地四面都是放箭的骑兵。贝拉的骑士六人披锁甲骑马，步兵三十人——长枪手、弓手、弩手——出营迎战三十二名蒙古兵：穿蒙古袍的骑射手，还有披皮札甲、带弓提枪的。\n一二四一年，蒙古人在包围圈上留了一道口子，匈牙利人从那里逃，一路被追杀了两天。',
   },
   scene: 'field',
+  // First light in April: the field in spring, under a dawn mist.
+  weather: dawnMist('spring'),
   climate: 'mohi',
   arena: MOHI.arena,
   spread: 1,
@@ -1807,7 +1829,10 @@ const TUMU_LEVEL = {
     en: "The Zhengtong Emperor marched out against the Oirats at his eunuch Wang Zhen's urging, and is marching home. The army has camped on the dry rise at Tumu, short of the walls of Huailai; the wells dug there found no water, and the river is held by the enemy. On the second morning Esen offers a truce, and the army breaks camp for the river. Fifty of the Ming — garrison spearmen, crossbowmen and swordsmen, regulars in brigandine with three-eyed guns, the emperor among his guard — straggle down off the rise, thirsty and out of order. Twenty-five Oirat riders come at them out of the hills.\nIn 1449 the army was destroyed and the emperor taken. Esen held him for a year.",
     zh: '正统皇帝听了太监王振的话，御驾亲征瓦剌，这会儿正往回撤。大军扎在土木堡的高岗上，离怀来城只差一步；营里掘井两丈不见水，河又在敌人手里。第二天早上，也先遣使议和，大军拔营往河边去。明军五十人——卫所的长枪手、弩手、刀手，穿布面甲、拿三眼铳的京营兵，皇帝在亲兵当中——渴着嗓子，乱哄哄地走下高岗。瓦剌骑兵二十五人从山里冲了出来。\n一四四九年，这支大军全军覆没，皇帝被俘。也先把他扣了一年。',
   },
-  scene: 'sarhu',
+  // The dry, bare rise and the hills round the Huailai basin (the wells found no water): the steppe's edge, not green pasture.
+  scene: 'mobei',
+  // (A clear September day, not the Gobi's dust storm that is the place's own.)
+  weather: { env: 'clear' },
   climate: 'tumu',
   arena: TUMU.arena,
   spread: 1,
@@ -2157,7 +2182,7 @@ const THIRTY_LEVEL = {
   place: 'The oak of Mi-Voie, between Josselin and Ploërmel, Brittany · 26 March 1351',
   blurb: {
     en: "Jean de Beaumanoir, captain of Josselin, has challenged Robert Bemborough, captain of Ploërmel, over his men's plundering of the country: thirty a side, at the oak halfway between their castles, on foot in harness, before a crowd that has come to watch. Bemborough's thirty are English, a few Germans and Bretons of the other party. Swords, hammers and axes, lances cut down for the foot. There are no archers and no horse: only armoured men, and how hard it is to kill one.\nThe day was remembered as the finest feat of arms of the age.",
-    zh: '若瑟兰城的守将让·德·博马努瓦，为对方部下劫掠乡里，向普洛埃梅勒的守将罗伯特·本伯勒下了战书：每边三十人，在两座城堡中间的那棵橡树下，徒步披甲，当着赶来观看的人群一决高下。本伯勒的三十人里有英格兰人，也有几个德意志人和另一派的布列塔尼人。刀剑、战锤、斧头，骑枪截短了步战用。没有弓手，没有马：只有披甲的人，和杀死一个披甲的人有多难。\n这一天被后人传为那个时代最壮丽的武功。',
+    zh: '若斯兰城的守将让·德·博马努瓦，为对方部下劫掠乡里，向普洛埃梅勒的守将罗伯特·本伯勒下了战书：每边三十人，在两座城堡中间的那棵橡树下，徒步披甲，当着赶来观看的人群一决高下。本伯勒的三十人里有英格兰人，也有几个德意志人和另一派的布列塔尼人。刀剑、战锤、斧头，骑枪截短了步战用。没有弓手，没有马：只有披甲的人，和杀死一个披甲的人有多难。\n这一天被后人传为那个时代最壮丽的武功。',
   },
   scene: 'field',
   climate: 'josselin',
@@ -2204,11 +2229,20 @@ const MALTA = {
   breach: { x: -3.5, gap: 6, height: 4.5 },
 };
 
-/** Malta's works: the curtain wall either side of the breach. */
-function maltaWorks() {
-  const { x, gap, height } = MALTA.breach;
-  const out = MALTA.arena.halfZ + 1;
-  return { walls: [1, -1].map((sign) => ({ points: [[x, sign * (gap / 2)], [x, sign * out]], height, kind: 'stone' })) };
+// How thick the curtain is through at a breach (m: the Order's land walls, props/hospitaller.js HOSPITALLER_PLAN.thick).
+const BREACH_THICK = 3.6;
+
+/**
+ * A breach's works (Rhodes', Malta's): the curtain's broken ends either side of it, out past the floor's sides, as thick as
+ * the wall (`thick` m back from its outer face at `x`): each stub's outline its face, its broken end and its inner face, so
+ * no man stands inside the masonry. Drawn by the works as the wall's broken ends (worksview.js worksBreach: stepped down,
+ * their rubble spilt), not as a thin wall (`placeDraws`).
+ */
+function breachWorks({ x, gap, height }, arena) {
+  const out = arena.halfZ + 1;
+  const back = x - BREACH_THICK;
+  const walls = [1, -1].map((sign) => ({ points: [[x, sign * out], [x, sign * (gap / 2)], [back, sign * (gap / 2)], [back, sign * out]], height, kind: 'stone' }));
+  return { walls, placeDraws: true, breach: { x, gap, height, thick: BREACH_THICK, out } };
 }
 
 const MALTA_LEVEL = {
@@ -2218,8 +2252,8 @@ const MALTA_LEVEL = {
     en: "Forty-three years after Rhodes, the Order of St John and the Sultan's army meet again. Mustafa Pasha's guns have opened the walls of Senglea, and the general assault goes up the rubble: azaps first, then the Janissaries and the heavy men. Behind the gap stand knights of the Order in plate, their sergeants, Spanish soldiers with arquebus and buckler, and Maltese militia with spears. The wall either side of the breach is still standing; the gap is all the Ottomans have to come through.\nThe Ottomans lost perhaps two in three of their army that summer. Malta held.",
     zh: '罗得岛之后四十三年，圣约翰骑士团与苏丹的大军再度交锋。穆斯塔法帕夏的炮轰开了森格莱阿的城墙，总攻顺着瓦砾往上涌：先是阿扎普，再是耶尼切里和重兵。缺口后面站着披板甲的骑士团骑士、他们的军士、拿火绳枪和圆盾的西班牙兵，还有执长矛的马耳他民兵。缺口两边的城墙还立着；奥斯曼人只能从这道缺口进来。\n那个夏天，奥斯曼大军折损了大约三分之二。马耳他守住了。',
   },
-  scene: 'coastFort',
-  arena: { ...MALTA.arena, works: maltaWorks() },
+  scene: 'hospitallerFort',
+  arena: { ...MALTA.arena, works: breachWorks(MALTA.breach, MALTA.arena) },
   camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
   roster: { en: 'Twenty-five at the breach: thirteen of the Order, seven Spanish soldiers, five Maltese · a wave of fifty Ottomans', zh: '缺口守军二十五人：骑士团十三、西班牙兵七、马耳他民兵五 · 奥斯曼军一波五十人' },
   formation: {
@@ -2582,6 +2616,8 @@ export const SCENARIOS = {
     place: 'The hills outside Nanjing · 9 September 1659',
     blurb: { en: "Koxinga's army has sat before Nanjing for a fortnight, waiting for the city to yield. At dawn the garrison comes out: Manchu horse round the flank, the banners up the hill. In front of his line, his iron men in scale and iron faces with their long sabres and rattan shields; behind them the coast's levies.", zh: '郑成功大军围南京半月，坐等开城。拂晓，城中守军杀出：满洲骑兵绕侧翼，八旗步卒上山。阵前是他的铁人，鳞甲铁面，长柄斩马刀，大藤牌；身后是沿海的乡兵。' },
     scene: 'field',
+    // The sortie at dawn: the field at first light under a mist.
+    weather: dawnMist('dawn'),
     // The lower Yangzi in early September: hot and close.
     climate: 'nanjing1659',
     arena: { halfX: 14, halfZ: 9 },
@@ -2608,11 +2644,13 @@ export const SCENARIOS = {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',
     blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet a wave of azaps, levied foot in tunics and iron caps with spear and bow, and behind them a core of Janissaries with yatagan and gun and a few heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面先涌上来一波阿扎普，征来的步卒，穿布袍、戴铁盔，拿长矛和弓；后面是挥弯刀、放火枪的耶尼切里骨干，和几个披锁子连板甲的重兵。' },
-    scene: 'coastFort',
-    arena: { halfX: 15, halfZ: 10 },
+    // The breach in the Order's walls (render.js buildHospitallerFort), its stubs the level's works.
+    scene: 'hospitallerFort',
+    arena: { halfX: 15, halfZ: 10, works: breachWorks(RHODES.breach, { halfX: 15, halfZ: 10 }) },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
     roster: { en: 'Fifteen of the Order · a wave of fifty Ottomans', zh: '骑士团十五人 · 奥斯曼军一波五十人' },
-    formation: { red: { front: 5, spacing: 1.2, rowSpacing: 1.5, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.15 }, blue: { front: 5, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
+    // In the breach as Malta's garrison is (MALTA.front): their first rank in the gap, holding it; the wave drawn up in the ditch.
+    formation: { red: { front: MALTA.front.garrison, spacing: 1.1, rowSpacing: 1.3, shootersFront: SHOOTERS_FRONT_GAP, perRow: 7, loose: 0.1, drill: HOLD_GROUND }, blue: { front: MALTA.front.ottomans, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
     cast: (random) => ({
       red: shootersBehind([...company(RHODES.hospitallers.knight, (style) => hospitaller(random, style, 'knight')), ...company(RHODES.hospitallers.sergeant, (style) => hospitaller(random, style, 'sergeant'))]),
       blue: shootersBehind([...company(RHODES.ottomans.heavy, (style) => ottomanSoldier(random, style, 'heavy')), ...company(RHODES.ottomans.janissary, (style) => ottomanSoldier(random, style, 'janissary')), ...company(RHODES.ottomans.azap, (style) => ottomanSoldier(random, style, 'azap'))]),

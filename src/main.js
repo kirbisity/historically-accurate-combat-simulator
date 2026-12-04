@@ -37,8 +37,7 @@ import { installBattleBar } from './battlebarview.js';
 import { canCommand, canFinalCharge, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FINAL_CHARGE_KEY, FIRE_ORDER_KEY, giveFireOrder, giveOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
-import { fightUiWireToggle } from './fightui/toggle.js';
-import { cameraRoom, createFollowCam } from './followcam.js';
+import { CAMERA_VIEWS, cameraRoom, createFollowCam } from './followcam.js';
 import { createCameraRig } from './camerarig.js';
 import { BONE } from './rig.js';
 import { ADAPTIVE_RESOLUTION, adaptiveSize, createAdaptiveResolution, readDynamicResolution, writeDynamicResolution } from './adaptres.js';
@@ -86,6 +85,7 @@ import { DETAIL_MAPS } from './detailmaps.js';
 import { setHelmStyle } from './helmstyle.js';
 import { applyPictureTier, CROWD_BATCH, fillCrowdBodies, PICTURE_NOW } from './crowdbatch.js';
 import { deviceClassOf, PICTURE_TIERS, pictureTierOf, readDeviceSignals } from './deviceclass.js';
+import { MOTION_BLUR, MOTION_BLUR_LEVELS, breathDefault, motionBlurDefault, motionBlurLevelOf } from './motionblur.js';
 import { holdFighterView, bareCrowdHead, faceCrowdMan, unfaceCrowdMan, warmCrowdFaces, BODY_STYLE, CROWD_BATCH_PAINT, FULL_MODELS, BODY_STYLES, buildFighterView, clearCrowdTemplates, releaseUnusedCrowdTemplates, prefetchSkins, pumpSkinBuilds, setBodyStyle, setSkinQuality, SKIN_BUILD, skinBuildStats, PLACE_ARENAS, createScene, disposeFighterView, groundHeightAt, forgetPlaces, placeCamera, reapplyPlace, render, resize, selectCrowdDraw, selectHorseDraw, selectLooseDraw, setLayer, setPlace, setPlaceSteps, showImpact, updateFighterView, updateProps, updateSpray, warmSevered } from './render.js';
 import { buildHorseView, disposeHorseView, updateHorseView, batchFarHorses } from './horseview.js';
 import { releaseSkinTextures } from './skintex.js';
@@ -305,6 +305,9 @@ const battleTut = { active: false, watch: null, restartKey: null, held: [], guid
 let cameraWalls = null;
 const cameraRoomTest = (x, z, y) => !cameraWalls || cameraWalls(x, z, y);
 const followCam = createFollowCam(undefined, { reduced: Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) });
+// The player's viewpoint (Settings: left, behind or right of him), kept in this browser.
+const CAMERA_VIEW_KEY = 'hacs.cameraView';
+try { followCam.setView(globalThis.localStorage?.getItem(CAMERA_VIEW_KEY)); } catch { /* the default */ }
 
 // The camera when watching (watchcam.js): framing everyone, or taken over by the viewer's zoom and tap.
 let watchCam = createWatchCam();
@@ -321,6 +324,17 @@ const generalMarks = createGeneralMarks(scene);
 // The side rings round each man's feet in Battle Mode (siderings.js), and the HUD's small toggle for them, by the sound button.
 const sideRings = createSideRings(scene);
 const ringToggle = installRingToggle($('.arena'));
+// In a fight the player plays, the speaker and the rings' toggle go down into the footer (where the controls' pick was,
+// now in Settings only): the top keeps only the bars. In the menus and when watching, they are back in the corner.
+const cornerButtons = [$('#rings-toggle'), $('#sound-toggle')];
+let cornerDocked = false;
+function dockCornerButtons(docked) {
+  if (docked === cornerDocked) return;
+  cornerDocked = docked;
+  if (docked) $('#pause').before(...cornerButtons);
+  else $('.arena').append(...cornerButtons);
+  document.body.classList.toggle('corner-docked', docked);
+}
 /** The floor the rings sit on, as drawn: the land, the field works' banks, a battle's mud (raised over the field, so it would hide a ring at the field's level) and a level's floors. */
 function ringFloor(world) {
   const land = groundHeightAt(scene);
@@ -391,7 +405,6 @@ const fightControls = installFightControls($('#fight-ui'), {
   // In a stage the man he is on is one near or aware of him, not the nearest of the garrison.
   opponent: (world, me) => (world.stage?.level ? levelOpponent(world, me) : opponentFor(world, me)),
 });
-fightUiWireToggle($('#fightui-pick'));
 // Level mode's own controls on top of the fight's: the context pill, the items, the action bar (levelmode/hud.js).
 // The boss's cutscene (levelmode/cutsceneview.js): the page's hooks to the camera, the storm and the flash.
 const cutsceneDirector = createCutsceneDirector({
@@ -1154,10 +1167,18 @@ const resolution = createAdaptiveResolution(resolutionConfig);
 envSetDevice(null, device);
 // (The detail pictures' size on the card, read as each is decoded: set before the first has loaded.)
 DETAIL_MAPS.sideShare = device.detailSide;
+DETAIL_MAPS.folds = device.clothFolds ?? DETAIL_MAPS.folds;
 /** The tier a battle's men are drawn on now: the quality held in the settings, else the device's own start. */
 const pictureTier = () => pictureTierOf(device, qualityMode);
 // The view budget's tier (viewbudget.js): a battle's men by the device's picture tier, a stage's by the stage's own (as its blood and marks).
 const viewTier = () => (state.world?.stage ? combatFxTier() : pictureTier());
+// The camera's shutter and its breath (motionblur.js, drawn by motionblurview.js): each the player's choice in the settings, kept,
+// else the device's. Only the page's own frames have them (`live`); a test hook's frames, a capture, a portrait, and a page driven by a
+// tool (navigator.webdriver: the posters, the thumbnails, the trailer) are stills.
+const motionStore = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+const reducedMotion = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const motionKept = (key) => { try { return motionStore()?.getItem(key) ?? null; } catch { return null; } };
+scene.motion = { level: motionBlurLevelOf(motionKept(MOTION_BLUR.storageKey), device), breathe: motionKept(MOTION_BLUR.breathKey) === null ? breathDefault(device, reducedMotion) : motionKept(MOTION_BLUR.breathKey) === 'on', live: false, hooks: false, held: false, automated: Boolean(globalThis.navigator?.webdriver), dt: 1 / 60, tier: 'high' };
 resolution.set(readDynamicResolution(typeof localStorage === 'undefined' ? null : localStorage));
 // The quality of a stage's picture (levelmode/quality.js): 'auto' (the frame times pick the rung of the ladder: pixels, then tiers), or one held: 'high', 'low'. Remembered.
 let qualityMode = readQuality(typeof localStorage === 'undefined' ? null : localStorage);
@@ -1266,9 +1287,11 @@ function frame(now) {
     resolution.gpuBegin(scene.renderer);
     const drawing = performance.now();
     frameParts.render = 0;
+    scene.motion.live = true;
     try {
       draw(dt);
     } finally {
+      scene.motion.live = false;
       resolution.gpuEnd();
     }
     // (This frame's parts, for the profiling tools: boxer.frameLog.)
@@ -2007,6 +2030,10 @@ function draw(dt, { render: drawIt = true } = {}) {
   if (record && !record.remote) fillDrawn(record, 'now', state.world);
   const restore = blendDrawn(record, state.world, since);
   drawnNow.set(record, since, state.world);
+  // (The shutter's time is the real frame's, a hit-stop's slowed fight or not: what moved on the screen in it is streaked.)
+  scene.motion.dt = dt;
+  scene.motion.held = Boolean(state.captureHeld);
+  scene.motion.tier = state.world?.stage ? resolution.tier ?? 'high' : pictureTier();
   const restoreProxies = smoothProxies(state.world, since);
   try {
     drawWorld(dt, drawIt);
@@ -2066,6 +2093,46 @@ function expressionSeen(fighter, budget, pixels, eye) {
  * rider by its own size on the screen. Its mane, tail, skirts, stirrups and reins swung only on the VIEW_BUDGET horseHang
  * nearest horses tall enough on the screen (`settled` on the rest).
  */
+/**
+ * The men and horses whose own motion the camera's shutter draws (motionblurview.js): the nearest drawn in full, as many of
+ * each as the level says (MOTION_BLUR movers); every other thing is streaked by the camera's motion alone. The weapons of a
+ * man whose blades trail are not among them: that streak is the trail's (combatfx.js), and a blade streaked twice would smear.
+ */
+const moverPool = [];
+function pickMovers(eye) {
+  const most = MOTION_BLUR.levels[scene.motion.level]?.movers ?? 0;
+  const movers = (scene.motion.movers ??= []);
+  const skip = (scene.motion.moverSkip ??= new Set());
+  movers.length = 0;
+  skip.clear();
+  if (!most || !(scene.motion.live || scene.motion.hooks)) return;
+  const nearest = (views, place) => {
+    moverPool.length = 0;
+    for (const view of views) {
+      if (view.disposed || !view.group?.visible) continue;
+      const at = place(view);
+      if (!at) continue;
+      moverPool.push({ view, distance: Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z) });
+    }
+    moverPool.sort((a, b) => a.distance - b.distance);
+    for (let index = 0; index < Math.min(most, moverPool.length); index += 1) {
+      const { view } = moverPool[index];
+      movers.push(view.group);
+      // (A man whose blades trail (combatfx.js: the man played and his man, the trails on) has his weapons drawn sharp, the
+      // trail their streak; every other man's weapons streak with the shutter as his body does.)
+      const trailed = hitFeel.settings.trail?.on && view.fighter && (view.fighter === trailMen[0] || view.fighter === trailMen[1]);
+      const arms = trailed ? view.arms : null;
+      for (const piece of [arms?.weapon, arms?.second?.weapon, arms?.pistol?.weapon]) if (piece) skip.add(piece);
+    }
+  };
+  nearest(state.views ?? [], (view) => {
+    if (view.baked && !view.faced) return null;
+    drawnNow.particle(view.fighter.id, P.pelvis, readAt);
+    return readAt;
+  });
+  nearest(state.horseViews ?? [], (view) => [view.horse.at[0], view.horse.withers ?? 1.5, view.horse.at[1]]);
+}
+
 function keepHorseViews(world, budget, pixels, eye, safe, horseDt) {
   const views = state.horseViews ?? [];
   let hung = 0;
@@ -2255,12 +2322,15 @@ function drawWorld(dt, drawIt = true) {
   // the stride between them), its hanging parts swung for the nearest few (VIEW_BUDGET horseHang).
   keepHorseViews(world, budget, pixels, eye, safe, dt * (state.paused ? 0 : state.speed * fightPace()));
   // The streak behind a fast blade (combatfx.js): the man played's and his man's, or both men of a duel watched; never a crowd's.
-  if (story.filming) combatFx.trails(NO_MEN, drawnTime);
-  else {
+  if (story.filming) {
+    trailMen[0] = trailMen[1] = null;
+    combatFx.trails(NO_MEN, drawnTime);
+  } else {
     trailMen[0] = followed ?? (duel ? world.fighters[0] : null);
     trailMen[1] = followed ? lockedTarget() ?? opponentFor(world, followed) : duel ? world.fighters[1] ?? null : null;
     combatFx.trails(trailMen, drawnTime, combatFxTier());
   }
+  pickMovers(eye);
   updateProps(scene, state.views, world);
   updateDebris(scene, world);
   selectLooseDraw(scene);
@@ -2298,6 +2368,7 @@ function drawWorld(dt, drawIt = true) {
   // (The toggle only where the rings belong; the rings only when it is on.)
   const battleRings = ringsBelong(world, { filming: story.filming });
   ringToggle.show(battleRings);
+  dockCornerButtons(document.body.classList.contains('playing') && !document.body.dataset.overlay);
   sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt, us: usCorner() });
   // The red "!" over a man whose blow at the man played cannot be deflected (perilmark.js).
   perilMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
@@ -2422,6 +2493,8 @@ function renderHud() {
   const battle = Boolean(world?.battleMode);
   $('.hud').classList.toggle('battle', battle);
   document.body.classList.toggle('battle-bar', battle);
+  // More than two men on the field: no clock (boxer.css body.crowd-fight), its room given to the order bar; a duel keeps it.
+  document.body.classList.toggle('crowd-fight', (world?.fighters?.length ?? 0) > 2);
   for (const corner of ['red', 'blue']) {
     const team = (world?.fighters ?? []).filter((fighter) => fighter.corner === corner);
     if (!team.length) continue;
@@ -5639,6 +5712,11 @@ const menuGame = {
   quality: { modes: QUALITY_MODES, get: () => qualityMode, set: (mode) => boxer.quality(mode) },
   // The adaptive resolution (adaptres.js), for the settings: on or off, remembered.
   dynamicResolution: { get: () => resolution.enabled, set: (on) => boxer.adaptiveResolution(on) },
+  // The camera's shutter and its breath (motionblur.js), for the settings.
+  motionBlur: { levels: MOTION_BLUR_LEVELS, get: () => scene.motion.level, set: (level) => boxer.motionBlur(level) },
+  cameraBreath: { get: () => scene.motion.breathe, set: (on) => boxer.cameraBreath(on) },
+  // The follow camera's viewpoint (followcam.js CAMERA_VIEWS), for the settings.
+  cameraView: { views: CAMERA_VIEWS, get: () => followCam.view(), set: (id) => boxer.cameraView(id) },
 };
 const menus = installMenus(menuGame);
 // The sound bench straight from the address (?bench=sound).
@@ -6019,6 +6097,32 @@ const boxer = window.boxer = {
     return { ...state.world.detailLoad, share: state.world.detailShare ?? 1, pinned: detailPinned, on: tableOn(state.world), quality: state.world.simQuality, counts: { ...state.world.stepLoad } };
   },
   // Adaptive resolution (adaptres.js): on or off (off: the full pixel ratio, kept; remembered), and what it is doing now; no argument: just that.
+  // The camera's shutter (motionblur.js): 'off', 'subtle' or 'cinematic', kept as the settings keep it; `{ hooks: true }` streaks the
+  // frames the test hooks play too (playFrames: for shots and timings of it), which are stills otherwise. Returns what is in force.
+  motionBlur: (level, { hooks } = {}) => {
+    if (MOTION_BLUR_LEVELS.includes(level)) {
+      scene.motion.level = level;
+      try { motionStore()?.setItem(MOTION_BLUR.storageKey, level); } catch { /* kept for the session only */ }
+    }
+    if (hooks !== undefined) scene.motion.hooks = Boolean(hooks);
+    return { level: scene.motion.level, hooks: scene.motion.hooks, breathe: scene.motion.breathe, device: motionBlurDefault(device) };
+  },
+  // The follow camera's viewpoint ('left', 'behind', 'right': followcam.js CAMERA_VIEWS), kept.
+  cameraView: (id) => {
+    if (id !== undefined) {
+      followCam.setView(id);
+      try { globalThis.localStorage?.setItem(CAMERA_VIEW_KEY, followCam.view()); } catch { /* kept for the session only */ }
+    }
+    return followCam.view();
+  },
+  // The camera's breath (motionblur.js breathOffset): on or off, kept.
+  cameraBreath: (on) => {
+    if (on !== undefined) {
+      scene.motion.breathe = Boolean(on);
+      try { motionStore()?.setItem(MOTION_BLUR.breathKey, on ? 'on' : 'off'); } catch { /* kept for the session only */ }
+    }
+    return scene.motion.breathe;
+  },
   adaptiveResolution: (on) => {
     if (on !== undefined) {
       resolution.set(on, scene);

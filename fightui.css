@@ -42,25 +42,16 @@
 .fu-danger.on { animation: fu-danger 0.5s ease-out; }
 @keyframes fu-danger { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
 
-/* The colours of the blows: a column at the left in his first fights; a box over the footer when the footer's key asks for it. */
+/* The colours of the blows: a column at the left in his first fights; a grid in Settings' Controls, the one place it is kept. */
 .fu-legend { display: grid; gap: 4px; font: 600 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #fbf1d9; }
 .fu-key { display: flex; align-items: center; gap: 6px; color: #fbf1d9; text-shadow: 0 1px 2px rgba(var(--pit), 0.9); }
 .fu-key i { width: 30px; height: 30px; flex: none; padding: 2px; border-radius: var(--r); color: var(--fu-col); background: rgba(var(--pit), 0.7); border: 2px solid var(--fu-col); }
 .fu-legend-first { position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); top: 38%; translate: 0 -50%; padding: 8px 10px; border-radius: var(--r-plate); background: rgba(var(--pit), 0.55); pointer-events: none; animation: fu-legend 7s ease-in-out forwards; }
+/* (Settings: three columns, two on a narrow phone.) */
+.fu-legend-head { margin: 14px 0 8px; font: 700 12px var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.fu-legend-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; row-gap: 8px; }
+@media (max-width: 420px) { .fu-legend-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @keyframes fu-legend { 0% { opacity: 0; } 6%, 85% { opacity: 1; } 100% { opacity: 0; } }
-.fu-legend-pop { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--controls-height, 56px) + 10px); translate: -50% 0; grid-template-columns: repeat(3, auto); column-gap: 14px; row-gap: 8px; padding: 10px 14px 12px; border-radius: var(--r-plate); background: rgba(var(--pit), 0.92); border: 1px solid rgba(var(--ink), 0.22); box-shadow: 0 8px 24px rgba(var(--pit), 0.5); cursor: pointer; }
-.fu-legend-pop > b { grid-column: 1 / -1; font: 700 12px var(--mono); letter-spacing: 0.1em; color: var(--muted); }
-body:not(.playing) .fu-legend-pop { display: none; }
-
-/* The switch in the footer, in a fight only. */
-.fu-pick { align-items: stretch; }
-body:not(.playing) .fu-pick { display: none; }
-.fu-pick-label { display: flex; align-items: center; padding: 0 8px 0 12px; font: 600 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.fu-pick button { min-height: 44px; min-width: 44px; }
-.fu-pick button.on { background: var(--gold); color: var(--on-gold); }
-.fu-pick .fu-pick-key { padding-inline: 10px; }
-.fu-pick .fu-pick-key.on { background: rgba(var(--ink), 0.18); color: var(--fg); }
-@media (max-width: 520px) { .fu-pick-label { display: none; } }
 
 /* ---- Buttons: one for each kind of blow round the Guard, ringed in its colour ---- */
 .fu-buttons { --fu-s: 1; position: absolute; inset: 0; pointer-events: none; }
@@ -250,8 +241,6 @@ body[data-hud-off~="timer"] #clock { visibility: hidden; }
 .fu-key { gap: 8px; color: #fff; }
 .fu-key i { border-width: 1.5px; border-radius: 0; background: rgb(var(--pit)); box-shadow: inset 0 0 0 3px rgb(var(--pit)), inset 0 0 0 4px color-mix(in srgb, var(--fu-col) 35%, transparent); }
 .fu-legend-first { padding: 9px 12px 9px 9px; border-radius: 0; background: rgba(var(--pit), 0.4); border: 0; border-top: 1px solid rgba(var(--gilt), 0.7); }
-.fu-legend-pop { border-radius: 0; border: 1px solid var(--line-strong); border-top: 1px solid var(--gold); }
-.fu-legend-pop > b { font: 700 12px var(--display); letter-spacing: 0.16em; color: var(--gold); }
 .fu-btn { box-shadow: inset 0 0 0 4px rgba(var(--pit), 0.55), inset 0 0 0 5px color-mix(in srgb, var(--fu-col) 45%, transparent), 0 2px 10px rgba(var(--pit), 0.5); }
 .fu-btn-name { font: 700 9.5px/1.05 var(--display); letter-spacing: 0.08em; color: #fff; }
 .fu-toast { border-radius: 0; border-width: 1.5px; background: rgba(var(--pit), 0.86); }
@@ -301,4 +290,10 @@ html:lang(zh) :is(.fu-legend, .fu-toast-name, .fu-toast-outcome, .fu-btn-name) {
   .fu-orders .fu-fire { width: 62px; }
   /* Eight orders and the fire order are wider than a phone held upright: the row runs on to a second line, never off the screen. */
   .fu-order-row { flex-wrap: wrap; max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+}
+/* A battle with no clock (boxer.css body.crowd-fight): the bar comes up into its row, straight under the strength bar, and the
+   items with it. */
+@media (max-width: 520px) {
+  body.battle-bar.crowd-fight:not(.ghost-walk, .sandbox-real) .fu-orders { top: calc(14px + env(safe-area-inset-top, 0px)); }
+  body.battle-bar.crowd-fight:not(.ghost-walk, .sandbox-real) .fight-ui:has(.fu-orders:not([hidden])) .lv-items { top: calc(156px + env(safe-area-inset-top, 0px)); }
 }

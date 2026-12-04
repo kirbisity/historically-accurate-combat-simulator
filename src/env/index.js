@@ -25,7 +25,7 @@
 /* global THREE */
 
 import { ENV, ENV_PLACE_PLAIN, ENV_WEATHER, PLACE_ENV } from './config.js';
-import { envAirState, envAirToUniforms, envInstallTone, envSkyAt, envSunWay, envToneExposure, envUniforms } from './air.js';
+import { envAirState, envAirToUniforms, envInstallTone, envKeyOf, envSkyAt, envSunWay, envToneExposure, envUniforms } from './air.js';
 import { envNoiseAt } from './noise.js';
 import { envBuildSky } from './sky.js';
 import { shadowCacheAlong } from '../shadowcache.js';
@@ -55,18 +55,22 @@ function envWeatherOf(view, place) {
   const own = PLACE_ENV[place];
   if (envChosen.weather) return { name: envChosen.weather, ...ENV_WEATHER[envChosen.weather] };
   const level = view.weatherBrought ? view.weather : null;
+  // (The place as the level saw it, config.js `variants`: carried on the weather to envPlaceIn.)
+  const variant = level?.variant && own?.variants?.[level.variant] ? { variant: level.variant } : {};
   if (level) {
+    // A weather named from ENV_WEATHER (`env`: rain, snow), whatever the level says for the older looks beside it.
+    if (level.env && ENV_WEATHER[level.env]) return { name: level.env, ...ENV_WEATHER[level.env], ...variant };
     // Dusk, night and lamp-lit fog are another light altogether: the look draws them as it did.
     if (level.dim !== undefined || level.colour !== undefined || level.halos) return null;
     if (level.fog) {
       // The level's fog was linear from fog[0] to fog[1] m, half gone midway; the haze here is exponential, and is as
       // thick at that midpoint when its visibility is midway x ln 50 / ln 2 (Koschmieder's 2 % against one half).
       const midway = (level.fog[0] + level.fog[1]) / 2;
-      return { name: 'mist', ...ENV_WEATHER.mist, visibility: (midway * ENV.air.koschmieder) / Math.LN2, sun: level.sun ?? ENV_WEATHER.mist.sun };
+      return { name: 'mist', ...ENV_WEATHER.mist, visibility: (midway * ENV.air.koschmieder) / Math.LN2, sun: level.sun ?? ENV_WEATHER.mist.sun, ...variant };
     }
   }
   // (The place's own weather, as it is on this place: config.js `weatherHere`.)
-  return { name: own.weather, ...ENV_WEATHER[own.weather], ...(own.weatherHere ?? {}) };
+  return { name: own.weather, ...ENV_WEATHER[own.weather], ...(own.weatherHere ?? {}), ...variant };
 }
 
 /**
@@ -79,6 +83,17 @@ function envWeatherOf(view, place) {
 const envPlacesOther = new WeakMap();
 const envPlacesDay = new WeakMap();
 function envPlaceIn(place, weather) {
+  const base = envPlaceDay(place, weather);
+  const variant = weather?.variant && PLACE_ENV[place]?.variants?.[weather.variant];
+  if (!variant) return base;
+  if (!envPlacesVariant.has(base)) envPlacesVariant.set(base, new Map());
+  const made = envPlacesVariant.get(base);
+  if (!made.has(weather.variant)) made.set(weather.variant, { ...base, ...variant });
+  return made.get(weather.variant);
+}
+
+const envPlacesVariant = new WeakMap();
+function envPlaceDay(place, weather) {
   const own = PLACE_ENV[place];
   // (A place with a day of its own for this weather, config.js `days`: that day's sun, air and cloud.)
   const day = weather && own?.days?.[weather.name];
@@ -178,10 +193,22 @@ function envSettle(root, height) {
     if (object.isInstancedMesh) {
       const was = (object.userData.landWas ??= Float32Array.from({ length: object.count }, (_, index) => object.instanceMatrix.array[index * 16 + 13]));
       object.updateMatrixWorld();
+      // (A piece with a ground of its own to sit level on, `landSample` [x, z, half width, half depth] in its mesh's frame: a
+      // paddy's water, bunds and rice, all at the highest of that ground's corners, so the paddies step down the land as terraces.)
+      const sample = object.userData.landSample;
+      const highest = (index) => {
+        let top = -Infinity;
+        const [x, z, w, d] = sample[index];
+        for (const [u, v] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          at.set(x + u * w, 0, z + v * d).applyMatrix4(object.matrixWorld);
+          top = Math.max(top, height(at.x, at.z));
+        }
+        return top;
+      };
       for (let index = 0; index < object.count; index += 1) {
         object.getMatrixAt(index, matrix);
         at.setFromMatrixPosition(matrix).applyMatrix4(object.matrixWorld);
-        object.instanceMatrix.array[index * 16 + 13] = was[index] + (height ? height(at.x, at.z) : 0);
+        object.instanceMatrix.array[index * 16 + 13] = was[index] + (height ? (sample ? highest(index) : height(at.x, at.z)) : 0);
       }
       object.instanceMatrix.needsUpdate = true;
       return;
@@ -213,7 +240,7 @@ function envFill(group, place, view, spec, own) {
 /** envFill in steps: a yield between its big pieces (the trees planted, the near map, the land, the grass...), the same work in the same order. */
 function* envFillSteps(group, place, view, spec, own) {
   const arena = view.floor ?? PLACE_ARENAS[place];
-  const sun = envSunWay(own.sun);
+  const sun = envSunWay(envKeyOf(own));
   group.userData.envMap?.dispose();
   group.userData.envMap?.envCover?.dispose();
   group.userData.envMap?.envSkyline?.dispose();

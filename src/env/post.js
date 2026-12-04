@@ -77,7 +77,7 @@ export function envMeter(tone, air, x, z) {
     const left = Math.min(across - 2, Math.floor(column));
     for (let channel = 0; channel < 3; channel += 1) {
       const a = air.table[left * 4 + channel];
-      envSeen[channel] = (a + (air.table[left * 4 + 4 + channel] - a) * (column - left)) / 255 * ENV.sky.most;
+      envSeen[channel] = (a + (air.table[left * 4 + 4 + channel] - a) * (column - left)) / 255 * ENV.sky.most * (air.night ? air.night.sky[channel] : 1);
     }
     sky = Math.pow(envLuma(envSeen), 2.2);
     if (tone.hazed > 0.01) haze = Math.pow(envLuma(envSeen) * (1 - ENV.air.shadeBeam * (1 - (tone.airShare ?? 1))), 2.2);
@@ -439,6 +439,8 @@ export function envPostDraw(view, tone, level, shafts, air) {
   u.uGrade.value.set(tone.saturation, tone.warmth, tune.bloom * (tone.bloom ?? 1), tune.vignette);
   const tangent = Math.tan((camera.fov * Math.PI) / 360);
   u.uLens.value.set(tangent * camera.aspect, tangent, rays);
-  run(post.frame, scene, null);
+  // (The canvas, or the camera shutter's target, which reads the scene's depth: motionblurview.js.)
+  run(post.frame, scene, view.frameTarget ?? null);
+  if (view.frameTarget) view.frameDepth = post.main.depthTexture;
   return true;
 }
