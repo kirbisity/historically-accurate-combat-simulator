@@ -846,6 +846,8 @@ export const ENV_TREES = {
 // (Sampled over an hour of drift at covers near 0.65, the depth over one spot has a median near 0.1 and is past
 // 0.25 a tenth of the time: `under` [0.09, 0.17] falls a little under half the time, in spells of one to five
 // minutes at a 9 to 15 m/s wind aloft, which is what a showery day does: approximate.)
+// `beam` [r, g, b], left out on all but a night: the direct light's colour as a multiple of the sun's own there,
+// where the light that stands at the place's `sun` is not the sun (a moon).
 // `grade` what the weather's picture differs by from ENV.tone.grade (all by eye:
 // a clear day a little warm and full; a lid flat light, so the curve is steepened to keep a picture, and cooler
 // and greyer; mist bright and pale, held up half a stop as a camera's meter is fooled by fog, its darks left in).

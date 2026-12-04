@@ -997,44 +997,69 @@ export const PYONGYANG_WEATHER = {
   overcast: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog },
   // (The same snow under the hazier sky the gate views had before: the open air's 'siegesnowhazy'.)
   hazy: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog },
-  // (The last night of the occupation, PY_NIGHT: the open air's 'siegenight'. `lit`: the share of the place's own
+  // (The last night of the occupation, under a young moon, PY_NIGHT: the open air's 'siegenight'. `lit`: the share of the place's own
   // fires and lanterns alight; `smoulder`: how much its burnt ruins still glow and smoke, townkit/stir.js.)
   night: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog, lit: 0, smoulder: 1 },
   // (The same ground without its snow: for looking at the stone and the earth.)
   bare: { wet: 0.15, pool: 0, rain: 0, snow: 0, mist: [0.001, 0, 0.5], fog: PYONGYANG_PLACE.fog },
 };
 
-// The night of the story's last chapter in the town (the first month of 1593, the night before the Ming main body
-// comes up): no moon, a lid of cloud, the town burnt and sacked the night before, its fires and lamps out. What the
-// eye has is the cloud's own faint light on the snow, which throws nine tenths of it back, so the ground is the
-// brightest thing in the picture and everything else stands on it as a darker shape; and the smoke of the ruins,
-// which hides whatever is more than a few house-lengths off. Laid over the open air's 'snow' (a lid, snow lying) as
-// the weather 'siegenight'; each value with its reason. All by eye, against the aim: a man made out at 8 to 10 m, a
-// man in black armour barely at 5 m against the snow, walls and roofs dim shapes, nothing readable far off.
-//   sun         none of it: the light is the lid's alone, from all round, with no shadow (an overcast night's light
-//               falls as an overcast day's does, only some hundred thousand times weaker; the camera stands in for
-//               the dark-adapted eye, `ev`);
-//   gloom       the lid at its darkest: the sky must not outshine the snow under it;
+// The night of the story's last chapter in the town (about 5 February 1593, the fifth of the first lunar month, the
+// night before the Ming main body comes up): the town burnt and sacked the night before, its fires and lamps out.
+// What the eye has is a young moon low behind broken cloud and the cloud's own faint light on the snow, which throws
+// nine tenths of it back, so the ground is the brightest thing in the picture and everything else stands on it as a
+// darker shape; and the smoke of the ruins, which hides whatever is more than a few house-lengths off. Laid over
+// the open air's 'snow' (snow lying) as the weather 'siegenight'; each value with its reason. The moon stands where
+// the open air has its sun (the place's day for this weather), so the shade in the air, the cloud's rays and the
+// camera's shafts (townkit/beams.js, env/post.js: what lights Sekigahara's fog) are the moon's, with nothing new
+// made for them. All by eye, against the aim: a black, frightening night; a man lost in the smoke at 12 to 15 m, a
+// man in black armour hard to see at 5 m against the snow, walls and roofs dim shapes, nothing readable far off.
+//   moon        where it stands (the user's call, 2026-12-03): five days old, about a quarter lit, so it follows
+//               the sun down by some four hours and in the early night is low in the west-south-west, setting
+//               before midnight. `bearing` degrees west of south, `elevation` degrees up: approximate, not worked
+//               from an ephemeris. Low, so the roofs' shade lies long across the snow and through the smoke;
+//   sun         the moon's share of a sun's light on the ground, in the open air's measure, against the sky's
+//               fill: a crescent's light is weak beside even an overcast night's sky glow on snow, and the smoke
+//               takes most of it on the way down (at this height and visibility about nine tenths). What is left
+//               gives the snow in the open a little more tone than the shade and puts a few faint shafts in the
+//               smoke; at 0.5 over a thinner smoke the moon was a bright blob and the night a grey one;
+//   beam        the moon's colour over the low sun's the open air works out (which is reddened as a setting sun's
+//               is): moonlight reads cold to a dark-adapted eye;
+//   cover, deck thin broken cloud in slabs, short of a lid (0.7): the gaps are what let the light down in rays;
+//   gloom       the cloud at its darkest: the sky must not outshine the snow under it;
+//   glare       [strength, half-width in degrees]: the moon's glow in the smoke round its place, small and tight,
+//               so it is found in the sky as a pale patch and no more;
+//   shafts      the camera's shafts a little over the open air's own (1 is its day's): faint, where the moon is
+//               in the picture;
 //   visibility  m of sight through the smoke hanging in the streets (the Koschmieder range: contrast down to a
-//               fiftieth; a shape is lost well short of it). 32 m puts a man's contrast against the snow at about a
-//               third by 9 m and an eighth by 17 m;
+//               fiftieth, which no eye holds in the dark; a dark shape on dim snow is lost near a twentieth, at
+//               about three quarters of the range). 16 m loses a man at about 12 m and leaves him a third of his
+//               contrast at 5 m and a half at 3 m; it was 32 m, which lost him near 25 m;
 //   hazeHeight  m the smoke thins by 1/e: it lies low in still cold air (an inversion over snow holds smoke
-//               down) but over the roofs, so a gate tower's roof does not stand clear of it against the sky, and
-//               looked up through it is thick enough to close the sky;
+//               down), over the house roofs but thin enough upward that the low moon still comes down through
+//               it; at 12 m none of the moon reached the ground, at 4 m a gate tower stood clear of the smoke;
 //   tint        the smoke's own colour, which the haze takes: wood smoke with soot in it throws back far less than
 //               snow does, so the distance closes to a dark the snow nearby stands out from, not to a grey wall;
+//               cold, a little lighter than black, so the smoke itself shows faintly where the moon is on it;
 //   wind, gust  nearly still (times the place's own wind): the smoke hangs and drifts, it is not blown clear;
 //   fall        ash coming down through the smoke: the open air's 'ash' (env/config.js ENV.particles), grey flakes;
 //   grade.ev    stops under the meter's daylight picture: the snow close by at about a tenth of full scale;
 //   grade.saturation, warmth  the dark-adapted eye sees little colour and what it sees is cold (rod vision is
 //               blue-shifted, the Purkinje shift). The grade is the whole frame's, the embers' too: at 0.4 their
-//               red came out pink, so the saturation is held at 0.62 and the snow, near neutral, loses nothing by it;
+//               red came out pink, so the saturation is held at 0.62 and the snow, near neutral, loses nothing by
+//               it. The warmth is far down because the open air lights its haze by a low sun's reddened beam,
+//               which drew the moonlit smoke olive at -0.07; at -0.25 it is a cold grey and the coals still red;
 //   grade.contrast  a steeper curve, so the dark shapes go to black and the snow keeps its faint tone over them.
 export const PY_NIGHT = {
-  sun: 0, gloom: 1, visibility: 32, hazeHeight: 12, tint: 0x0d0e10, fine: 0, wind: 0.2, gust: 0,
+  moon: { bearing: 70, elevation: 16 },
+  sun: 0.45, beam: [0.55, 0.75, 1], cover: 0.62, deck: 0.8, gloom: 1, glare: [0.5, 5], shafts: 1.2,
+  visibility: 16, hazeHeight: 6, tint: 0x10151e, fine: 0, wind: 0.2, gust: 0,
   fall: { kind: 'ash', share: 1, colours: [0x5a5855, 0x3c3a38] },
-  grade: { contrast: 1.5, saturation: 0.62, warmth: -0.07, ev: -3.3 },
+  grade: { contrast: 1.5, saturation: 0.62, warmth: -0.25, ev: -3.3 },
 };
+// (The weather's own values: all of PY_NIGHT but where the moon stands, which is the place's day for it.)
+const { moon: pyNightMoon, ...pyNightWeather } = PY_NIGHT;
+const pyMoon = ({ bearing, elevation }) => ({ azimuth: Math.PI / 2 + ((bearing - PY_DAY.turn) * Math.PI) / 180, elevation });
 
 // What still burns in the town that night (townkit/stir.js `smoulder`, `pall`; drawn only under a weather with
 // `smoulder`, PYONGYANG_WEATHER.night). Places on the town's plan (places/pyongyang-city.js PY_CITY), [x, z]:
@@ -2158,6 +2183,8 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
         siegesnow: { meter: PY_SHADE },
         siegemorning: { sun: pySunAt({ ...PY_DAY, hour: PY_HOURS.morning }) },
         siegelate: { sun: pySunAt({ ...PY_DAY, hour: PY_HOURS.late }) },
+        // (The night's light is the moon: PY_NIGHT.moon.)
+        siegenight: { sun: pyMoon(pyNightMoon) },
       },
     },
     // 'siegesnow', over the open air's snow showers ('flurries'), set for this ground and this sun: a pale winter sky
@@ -2224,7 +2251,7 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
       siegelate: ['flurries', { label: 'Late afternoon on the wall', grade: { contrast: 1.75, white: 4, saturation: 0.95, warmth: 0.05, ev: -0.4 }, cover: 0.25, deck: 0.7, sun: 1, gloom: 0.1, fine: 0.6, visibility: 4000, hazeHeight: 150, glare: [2.5, 7], fall: { kind: 'snow', share: 1, under: [0.04, 0.16], least: 0.06, thick: 12000 } }],
       siegeovercast: ['snow', { label: 'Overcast, light snow on the wall', grade: { contrast: 1.2, saturation: 0.88, warmth: -0.02, ev: 0.3 }, gloom: 0.15, visibility: 2500, hazeHeight: 800, wind: 1.1, gust: 0.1 }],
       // (The moonless night under smoke: PY_NIGHT.)
-      siegenight: ['snow', { label: 'Moonless night, smoke in the streets', ...PY_NIGHT }],
+      siegenight: ['snow', { label: 'Night of a young moon, smoke in the streets', ...pyNightWeather }],
       siegesnowhazy: ['flurries', { label: 'Snow showers on the wall, hazier sky', grade: { contrast: 1.34, saturation: 0.92, warmth: -0.01, ev: -0.9 }, cover: 0.5, sun: 1, gloom: 0.85, visibility: 14000, fall: { kind: 'snow', share: 1, under: [0.04, 0.16], least: 0.12, thick: 4000 } }],
     },
   };

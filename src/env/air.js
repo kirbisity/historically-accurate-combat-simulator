@@ -102,7 +102,8 @@ export function envAirState(place, weather) {
   // a 15 degree sun through 26 m of mist came down at a fifth of itself and lit nothing: no shadow under a
   // fighter and none from a trunk, under a mist that showed shafts.
   const wide = 1 - tune.hazeForward * tune.hazeForward;
-  air.sunColour = [0, 1, 2].map((channel) => tune.sunGain * weather.sun
+  // (`beam`: the light's own colour where it is not the sun's, as a multiple of it: config.js ENV_WEATHER.)
+  air.sunColour = [0, 1, 2].map((channel) => tune.sunGain * weather.sun * (weather.beam?.[channel] ?? 1)
     * Math.pow(tune.sunPower * Math.exp(-(tune.rayleighDepth[channel] + air.hazeDepth * wide) * air.sunMass), 1 / 2.2));
   // The share of the beam the haze has thrown wide by the time it is down: that light comes from all round.
   air.strewn = 1 - Math.exp(-air.hazeDepth * wide * air.sunMass);

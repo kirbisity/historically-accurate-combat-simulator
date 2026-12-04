@@ -11,9 +11,10 @@ test('the night of Pyongyang: a weather of the place by name, its lamps out and 
   assert.equal(night.smoulder, 1);
   assert.equal(night.snow, PYONGYANG_WEATHER.snow.snow, 'the same snow lies');
   for (const roll of [0, 0.5, 0.999]) assert.equal(storyPlaceWeather('pyongyang', roll).name, 'snow');
-  // No sun, a short sight, and the camera well under the day's.
-  assert.equal(PY_NIGHT.sun, 0);
-  assert.ok(PY_NIGHT.visibility < 60 && PY_NIGHT.grade.ev < -2);
+  // A weak low moon in the west, a short sight, and the camera well under the day's.
+  assert.ok(PY_NIGHT.sun > 0 && PY_NIGHT.sun < 0.6);
+  assert.ok(PY_NIGHT.moon.elevation > 5 && PY_NIGHT.moon.elevation < 30 && PY_NIGHT.moon.bearing > 45 && PY_NIGHT.moon.bearing < 90, 'low in the west-south-west');
+  assert.ok(PY_NIGHT.visibility <= 20 && PY_NIGHT.grade.ev < -2);
 });
 
 test('the night\'s fires: few, apart from one another, on the town\'s ground', () => {
