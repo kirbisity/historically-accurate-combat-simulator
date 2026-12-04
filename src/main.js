@@ -143,6 +143,7 @@ import { envDress } from './env/air.js';
 import { updateGroundDust } from './grounddust.js';
 import { mergeFallen } from './fallenview.js';
 import { townfolkFrame, townfolkInfo, townfolkReset } from './townfolkview.js';
+import { slaughterFrame, slaughterInfo } from './slaughterview.js';
 import { disposeObject } from './toon.js';
 import { installStory } from './story/storyview.js';
 import { STORY_MUSTER_RADIUS, STORY_PLACES, storyPlaceWeather } from './places/storyplaces.js';
@@ -2276,6 +2277,8 @@ function drawWorld(dt, drawIt = true) {
   wetUpdate(scene, world, state.views, dt * (state.paused ? 0 : state.speed));
   // The canal town's own people (townfolkview.js): about on an ordinary day, indoors or in their doorways once a fight starts.
   townfolkFrame(scene, world, dt * (state.paused ? 0 : state.speed));
+  // Pyongyang's dead the night after the slaughter (slaughterview.js): baked still, shown with the night's dressing.
+  slaughterFrame(scene);
   envUpdate(scene, world, state.mode === 'play' ? player() : null);
   updateShots(scene, dt * (state.paused ? 0 : state.speed));
   updateSpray(scene, dt * (state.paused ? 0 : state.speed));
@@ -6104,6 +6107,8 @@ const boxer = window.boxer = {
   },
   storyPlaces: STORY_PLACES,
   // The canal town's people (townfolkview.js): what each is doing; `seconds` steps them alone that long first (for pictures).
+  // Pyongyang's dead by night (slaughterview.js): what is drawn of them.
+  slaughter: () => slaughterInfo(scene),
   townfolk: (seconds = 0) => {
     for (let left = seconds; left > 1e-9; left -= 1 / 30) townfolkFrame(scene, state.world, Math.min(1 / 30, left));
     return townfolkInfo(scene);
