@@ -29,6 +29,8 @@ export const STORY = {
   // The save and the language, in this browser (localStorage, each read and write in try/catch).
   storageKey: 'gladiator.story.v1',
   languageKey: 'gladiator.story.lang',
+  // The interludes reached (chapters/index.js INTERLUDES), in this browser: each on the Story screen from then on, to play alone.
+  interludesKey: 'gladiator.story.interludes',
   version: 1,
   languages: ['zh', 'en'],
   // The kit by command (outfits.js): the garrison man's padded coat, the brigandine of a squad leader, an officer's elite coat.
@@ -100,6 +102,8 @@ export function storyNewLife(previous = null, { seed = null, family = {}, hero =
     family: Object.fromEntries(Object.entries(family).filter(([, entry]) => (entry.born ?? -Infinity) < (hero?.born ?? STORY.born)).map(([who, entry]) => [who, { ...clone(entry), alive: true, diedAt: null }])),
     flags: {},
     passed: [],
+    // The interludes this life has passed (played through, or left on their stage: storyInterludePassed): each played once a life.
+    interludes: [],
     // The enemy he cut down himself, all his battles (runner.js storyBattleDone adds each battle's): his heads (首级), the
     // count the Ming paid and promoted by (ranks.js).
     heads: 0,
@@ -410,10 +414,53 @@ export function storySave(storage, life) {
   }
 }
 
-/** Forget the saved life (the record with it). */
+/** Forget the saved life (the record with it), and the interludes reached with it (storyInterludesReached). */
 export function storyForget(storage) {
   try {
     storage?.removeItem(STORY.storageKey);
+    storage?.removeItem(STORY.interludesKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---- Interludes ----------------------------------------------------------------------------------------------------------------
+
+/**
+ * The interlude due before chapter `n` in this life: the first of `interludes` (chapters/index.js INTERLUDES) to come before it that the
+ * life has not passed. Once a life: a new life (storyNewLife) plays it again; a retry (the chapter's checkpoint, made after it) does not.
+ */
+export function storyInterludeDue(life, n, interludes) {
+  return interludes.find((each) => each.before === n && !(life?.interludes ?? []).includes(each.id)) ?? null;
+}
+
+/**
+ * An interlude passed in this life: played through, or left on its stage (the menu, the Story screen: story/interlude.js stop). The
+ * chapter after it goes on; it is never a lock on the story.
+ */
+export function storyInterludePassed(life, id) {
+  life.interludes ??= [];
+  if (!life.interludes.includes(id)) life.interludes.push(id);
+  return life;
+}
+
+/** The interludes reached in this browser (ids), each on the Story screen to play alone. Never throws. */
+export function storyInterludesReached(storage) {
+  try {
+    const seen = JSON.parse(storage?.getItem(STORY.interludesKey) ?? 'null');
+    return Array.isArray(seen?.reached) ? seen.reached : [];
+  } catch {
+    return [];
+  }
+}
+
+/** An interlude reached (storyInterludesReached). Never throws: a page denied its storage lists it again when it is next reached. */
+export function storyInterludeReached(storage, id) {
+  const reached = storyInterludesReached(storage);
+  if (!reached.includes(id)) reached.push(id);
+  try {
+    storage?.setItem(STORY.interludesKey, JSON.stringify({ reached }));
     return true;
   } catch {
     return false;
