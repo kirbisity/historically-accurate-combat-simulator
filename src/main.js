@@ -37,7 +37,6 @@ import { installBattleBar } from './battlebarview.js';
 import { canCommand, canFinalCharge, chooseGroup, chosenGroup, clearOrders, COMMAND_ORDERS, FINAL_CHARGE_KEY, FIRE_ORDER_KEY, giveFireOrder, giveOrder, hasShot, holdingFire } from './command.js';
 import { createFightUiMarks } from './fightui/marker.js';
 import { fightUiChoose } from './fightui/index.js';
-import { fightUiWireToggle } from './fightui/toggle.js';
 import { cameraRoom, createFollowCam } from './followcam.js';
 import { createCameraRig } from './camerarig.js';
 import { BONE } from './rig.js';
@@ -317,6 +316,17 @@ const generalMarks = createGeneralMarks(scene);
 // The side rings round each man's feet in Battle Mode (siderings.js), and the HUD's small toggle for them, by the sound button.
 const sideRings = createSideRings(scene);
 const ringToggle = installRingToggle($('.arena'));
+// In a fight the player plays, the speaker and the rings' toggle go down into the footer (where the controls' pick was,
+// now in Settings only): the top keeps only the bars. In the menus and when watching, they are back in the corner.
+const cornerButtons = [$('#rings-toggle'), $('#sound-toggle')];
+let cornerDocked = false;
+function dockCornerButtons(docked) {
+  if (docked === cornerDocked) return;
+  cornerDocked = docked;
+  if (docked) $('#pause').before(...cornerButtons);
+  else $('.arena').append(...cornerButtons);
+  document.body.classList.toggle('corner-docked', docked);
+}
 /** The floor the rings sit on, as drawn: the land, the field works' banks, a battle's mud (raised over the field, so it would hide a ring at the field's level) and a level's floors. */
 function ringFloor(world) {
   const land = groundHeightAt(scene);
@@ -387,7 +397,6 @@ const fightControls = installFightControls($('#fight-ui'), {
   // In a stage the man he is on is one near or aware of him, not the nearest of the garrison.
   opponent: (world, me) => (world.stage?.level ? levelOpponent(world, me) : opponentFor(world, me)),
 });
-fightUiWireToggle($('#fightui-pick'));
 // Level mode's own controls on top of the fight's: the context pill, the items, the action bar (levelmode/hud.js).
 // The boss's cutscene (levelmode/cutsceneview.js): the page's hooks to the camera, the storm and the flash.
 const cutsceneDirector = createCutsceneDirector({
@@ -2340,6 +2349,7 @@ function drawWorld(dt, drawIt = true) {
   // (The toggle only where the rings belong; the rings only when it is on.)
   const battleRings = ringsBelong(world, { filming: story.filming });
   ringToggle.show(battleRings);
+  dockCornerButtons(document.body.classList.contains('playing') && !document.body.dataset.overlay);
   sideRings.update(world, { shown: battleRings && SIDE_RINGS.on, floor: battleRings ? ringFloor(world) : null, dt, us: usCorner() });
   // The red "!" over a man whose blow at the man played cannot be deflected (perilmark.js).
   perilMarks.update(story.filming || state.mode !== 'play' ? null : world, player(), realSeconds());
