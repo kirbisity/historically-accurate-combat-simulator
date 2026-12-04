@@ -1,5 +1,5 @@
-// The canal town's own people on an ordinary day (places/canaltown.js): about ten of the game's plain men, women and
-// children (story/scenes/sets.js setCivilian: the commoner's tunic) about the square and the quay, standing, sitting on
+// The canal town's own people on an ordinary day (places/canaltown.js): about ten of the game's plain men and women
+// (story/scenes/sets.js setCivilian: the commoner's tunic) about the square and the quay, standing, sitting on
 // their heels, washing at the water steps, two strolling; when a fight starts in the square they turn and walk to the
 // nearest door and go in, and a few stop in their doorways to watch it.
 //
@@ -13,18 +13,16 @@
 import { advance, createWorld, seededRandom } from './physics.js';
 import { P, PARTICLES } from './body.js';
 import { stageSetFigures, poseSetFigures } from './story/scenes/stage.js';
-import { setCivilian, setYaw, STORY_SET, storyChildHeight } from './story/scenes/sets.js';
+import { setCivilian, setYaw, STORY_SET } from './story/scenes/sets.js';
 
 const FOLK_POINTS = PARTICLES.length;
 
 // Who they are (age, height cm, hair, clothes): the town's people as the story's sets make them; a man of the south
-// ~163 cm (as the sets' men), a woman ~150 cm (STORY_SET.womanHeight), children by age (STORY_SET.childHeight).
+// ~163 cm (as the sets' men), a woman ~150 cm (STORY_SET.womanHeight). No children: the game shows none (the user's call, 2026-12-04).
 const FOLK_WHO = {
   man: { sex: 'male', age: 34, heightCm: 168, hair: 'topknot' },
   woman: { sex: 'female', age: 30, heightCm: STORY_SET.womanHeight, hair: 'bun' },
   old: { sex: 'male', age: 62, heightCm: 166, hair: 'topknot' },
-  boy: { sex: 'male', age: 10, hair: 'topknot' },
-  girl: { sex: 'female', age: 9, hair: 'bun' },
 };
 // The men's clothes: undyed and indigo hemp, faded (STORY_SET.clothes, and two more of the same cloth).
 const FOLK_CLOTHES = [STORY_SET.clothes.old, { top: '#5e5648', bottom: '#2f2c28' }, { top: '#3e4a5c', bottom: '#4a4034' }];
@@ -47,14 +45,14 @@ export const TOWNFOLK = {
     // Two men talking under the shops on the west side.
     { who: 'man', at: [-23.4, -6.4], face: [-22.4, -6.1] },
     { who: 'man', at: [-22.4, -6.1], face: [-23.4, -6.4] },
-    // A woman washing at the water steps, a boy at the rail looking at the boats.
+    // A woman washing at the water steps, an old man at the rail looking at the boats.
     { who: 'woman', at: [9.0, 11.0], pose: 'crouch', face: [9.0, 14] },
-    { who: 'boy', at: [13.4, 10.6], face: [13.6, 14] },
+    { who: 'old', at: [13.4, 10.6], face: [13.6, 14] },
     // A man walking the quay, a woman the shopfronts.
     { who: 'man', at: [-15, 10.0], stroll: { to: [4, 10.1], rest: 4 } },
     { who: 'woman', at: [9, -9.6], stroll: { to: [15.6, -9.6], rest: 6 } },
-    // A girl on the east side, and a porter resting by the east shops.
-    { who: 'girl', at: [20.4, -3.5], face: [10, -2] },
+    // A woman on the east side, and a porter resting by the east shops.
+    { who: 'woman', at: [20.4, -3.5], face: [10, -2] },
     { who: 'man', at: [20.8, -6.8], face: [0, -4] },
   ],
   seed: 7,
@@ -106,12 +104,12 @@ export const TOWNFOLK = {
   lane: [[5.75, -9.6], [5.75, -21.5]],
 };
 
-/** One of them made: a plain man, woman or child (sets.js setCivilian), seeded by his place in the list. */
+/** One of them made: a plain man or woman (sets.js setCivilian), seeded by his place in the list. */
 export function townfolkInputs(person, index, seed = TOWNFOLK.seed) {
   const random = seededRandom(seed * 1009 + index * 7919);
   const kind = FOLK_WHO[person.who];
-  const heightCm = (kind.heightCm ?? storyChildHeight(kind.age)) + Math.round((random() - 0.5) * 8);
-  const clothes = person.who === 'woman' ? STORY_SET.clothes.woman : person.who === 'girl' ? STORY_SET.clothes.girl : person.who === 'boy' ? STORY_SET.clothes.boy : FOLK_CLOTHES[Math.floor(random() * FOLK_CLOTHES.length)];
+  const heightCm = kind.heightCm + Math.round((random() - 0.5) * 8);
+  const clothes = person.who === 'woman' ? STORY_SET.clothes.woman : FOLK_CLOTHES[Math.floor(random() * FOLK_CLOTHES.length)];
   return setCivilian(random, { sex: kind.sex, age: kind.age + Math.round((random() - 0.5) * 10), heightCm, clothes, hair: kind.hair });
 }
 
