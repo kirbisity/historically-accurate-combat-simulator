@@ -27,7 +27,7 @@ export const STYLE_SURFACE = {
  */
 export const PLACE_SURFACE = {
   ring: 'wood', stadium: 'wood', colosseum: 'sand', subway: 'stone', meadow: 'grass', field: 'grass', town: 'stone', port: 'stone',
-  sengoku: 'earth', plain: 'earth', coastFort: 'sand', coastVillage: 'sand', hospitallerFort: 'earth', jiangnan: 'stone', cajamarca: 'earth',
+  sengoku: 'earth', plain: 'earth', coastFort: 'sand', coastVillage: 'sand', hospitallerFort: 'earth', jiangnan: 'stone', cajamarca: 'earth', edoMansion: 'snow',
   // The horse-archer plains: the Gobi's gravel steppe and the dry plain below Harran are earth underfoot and hoof; Champagne's summer grass, grass.
   mobei: 'earth', catalaunian: 'grass', carrhae: 'earth', sarhu: 'grass',
   // Agincourt's ploughland (its mud is the works': surfaceUnder); Cerignola's vineyard earth.

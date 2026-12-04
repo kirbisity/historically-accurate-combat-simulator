@@ -906,6 +906,9 @@ export const ENV_WEATHER = {
 // days: a place's own day for a named weather, { [ENV_WEATHER name]: any of sun, air, clouds, meter }, laid over its
 //   description while that weather is on it (before `other`): one place seen at several hours, each hour a weather
 //   of its own (the walls of Pyongyang's morning and evening).
+// variants: a place as a battle fought in it saw it, { [name]: any of the description's own keys }, laid over it (after
+//   `days` and `other`) where a level's weather names one (scenarios.js `weather.variant`): the field at dawn, the
+//   valley in summer without its autumn leaves. The place is not built again for it; its open air is.
 // sun: `azimuth` rad round from +x toward +z (scenery.js's convention: -pi/2 is the far side of the floor),
 //   `elevation` degrees above the horizon.
 // air: `visibility` m on this place's clear day, `hazeHeight` m.
@@ -1134,6 +1137,27 @@ export const PLACE_ENV = {
     litAt: [0, 30, 0],
     drift: [{ kind: 'motes', share: 0.5, colours: [0xf2e2c0] }],
   },
+  // Kira's mansion at Honjo before dawn on 30 January 1703 (render.js buildEdoMansion, props/edomansion.js): the
+  // rōnin came in the dark after a day of snow, the moon up (the twelfth month's fourteenth night, about full). Drawn
+  // as a film draws night by day: the moon stands as the sun, high to the left of the fight as it is first watched,
+  // cold and weak through thin cloud, the frame held two stops and more down and cooled, so the snow reads blue-grey,
+  // the shadows soft but there, and the warm lanterns and lit screens are the brightest things in it (by eye). A light
+  // snow still falling, a third of the snow weather's flakes; snow lying on everything.
+  edoMansion: {
+    ...ENV_PLACE_PLAIN,
+    own: true,
+    weather: 'snow',
+    weatherHere: { grade: { contrast: 1.3, saturation: 0.75, warmth: -0.16, ev: -2.8, bloom: 1.4 }, cover: 0.32, gloom: 0.2, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
+    sun: { azimuth: -2.2, elevation: 34 },
+    air: { visibility: 8000, hazeHeight: 400 },
+    clouds: { cover: 0.5 },
+    ground: { ...ENV_PLACE_PLAIN.ground, albedo: 0.7, cast: [0.96, 0.98, 1.04] },
+    shadowBox: { half: 34, depth: 80, size: 2048 },
+    far: 900,
+    meter: { sky: 0.8, frame: 0.15 },
+    litAt: [0, 30, 0],
+    drift: [],
+  },
   // A village green on the brow of a down late on a summer afternoon under heavy broken cloud, the sun low over the
   // left shoulder: the grass uncut beyond the fence, the land in shade with light crossing it and falling away to
   // wooded hills that fade ridge behind ridge into the haze (the first reference).
@@ -1312,6 +1336,65 @@ export const PLACE_ENV = {
   },
 };
 
+// The wooded valley out of autumn (a level's `weather.variant`: Nagashino in the rainy season, Shiroyama in a Kagoshima
+// September): the maples and zelkova green among the pines, no leaves falling, the litter in the air brown and green.
+PLACE_ENV.sengoku.variants = {
+  summer: {
+    trees: PLACE_ENV.sengoku.trees.map((stand) => (stand.kind === 'autumn' ? { ...stand, kind: 'broadleaf' } : stand)),
+    drift: [{ kind: 'motes', share: 0.6, colours: [0xfff0c8] }, { kind: 'litter', share: 0.6, colours: [0x6a5a2a, 0x5a6a30, 0x7a6a3a] }],
+  },
+};
+
+// The field at first light (a level's `weather.variant`: Mohi and Nanjing were fought from dawn): the sun just up on the
+// far side of the floor's left, low through the mist the level brings, no evening in it. `spring`: Mohi in April, the
+// pasture fresh and green, short, nothing gone to straw yet, the hedges and woods in new leaf.
+PLACE_ENV.field.variants = {
+  dawn: { sun: { azimuth: -1.0, elevation: 6 }, clouds: { cover: 0.3 } },
+  spring: {
+    sun: { azimuth: -1.0, elevation: 6 },
+    clouds: { cover: 0.3 },
+    ground: { ...PLACE_ENV.field.ground, grass: 0x4c6e2c, dry: 0x7a8040, soil: 0x5e4c34, wear: 0.12 },
+    grass: { height: [0.14, 0.34], grazed: 0.35, kept: 0.08, dry: 0.05, flowers: 0.05, flowerColours: [0xf2efe0, 0xe8c83a] },
+    woods: { cover: 0.4, colour: 0x44622e },
+    drift: [{ kind: 'motes', share: 0.4, colours: [0xe8e4d0] }],
+  },
+};
+
+// Agincourt, 25 October 1415 (render.js buildAgincourt): a flat open field of fresh plough between the woods of
+// Agincourt and Tramecourt, soaked by the night's rain, under a low grey sky on a cold morning. The fought ground is
+// flat (its mud is the works' and lies level: lie.js); the woods' edges along it are the works' (trees.js
+// envPlantWoodEdges), oak and ash with hazel under them, and more of the same beyond; low bare downs far off. The
+// battle was joined in the morning after the armies had stood for hours: the sun barely shows through the cloud.
+PLACE_ENV.agincourt = {
+  weather: 'overcast',
+  weatherHere: { visibility: 5000, hazeHeight: 300, wet: 1, gloom: 0.5, wind: 1.1, grade: { contrast: 1.38, saturation: 0.82, warmth: -0.03, ev: -0.2 } },
+  sun: { azimuth: -2.0, elevation: 14 },
+  air: { visibility: 9000, hazeHeight: 500 },
+  clouds: { cover: 1, deck: 1 },
+  terrain: {
+    seed: 141,
+    layers: [
+      { from: 1, full: 60, height: 0.8, length: 90, shape: 'roll' },
+      { from: 1, full: 15, height: 0.1, length: 6, shape: 'roll' },
+      { from: 200, full: 1200, height: 18, length: 900, shape: 'roll' },
+      { from: 1800, full: 5000, height: 60, length: 2600, shape: 'roll' },
+    ],
+  },
+  // Ploughland: dark wet earth over most of it, last summer's stubble and weeds in what the plough missed.
+  ground: { grass: 0x4a5a2c, dry: 0x7a6e44, soil: 0x4a3c2c, rock: 0x6e6a62, wear: 0.9, paths: [], worn: [] },
+  grass: { height: [0.15, 0.4], grazed: 0.2, kept: 0.08, dry: 0.5, flowers: 0, flowerColours: [], share: 0.5 },
+  rocks: [{ count: 140, from: 0, to: 60, clump: 0.4, size: [0.03, 0.09] }],
+  trees: [
+    { kind: 'shrub', count: 40, from: 14, to: 110, clump: 0.6 },
+    { kind: 'dock', count: 30, from: 12, to: 90, clump: 0.5 },
+    { kind: 'broadleaf', count: 160, from: 60, to: 220, clump: 0.85 },
+    { kind: 'broadleaf', count: 900, from: 220, to: 900, clump: 0.95 },
+    { kind: 'broadleaf', count: 1600, from: 900, to: 2600, clump: 0.97 },
+  ],
+  woods: { cover: 0.45, colour: 0x3a4a2c },
+  drift: [{ kind: 'litter', share: 0.5, colours: [0x6a5a3a, 0x8a7a4a, 0x5a4a2a] }],
+};
+
 // The Gobi's northern edge (Mobei, 119 BC; render.js OPEN_PLAINS.mobei): a gravel plain, level where the armies met and
 // lying in long low swells that rise to dark bare ridges, thin steppe grass in clumps and nothing taller. Its day is the
 // battle's: late in the afternoon a great wind got up and drove sand and gravel into the men's faces until neither
@@ -1396,9 +1479,25 @@ PLACE_ENV.carrhae = {
 // were made on level ground; here they begin a metre past the floor's level margin and grow to their whole height
 // over the same distance, so the floor is flat (envLieOf finds no near rolls and the physics is as it was) and the
 // land rolls beyond it.
+// Its land is its own, not the field's late summer: early spring in Liaodong (April 1619), the ground thawing to mud
+// under last year's dead grass, the hillsides pine and larch (the larch still bare: drawn as the pines, darker), the
+// air colder. Its day stays the field's April dusk (the story's Hun River is fought in it): the sun 7 degrees up.
 PLACE_ENV.sarhu = {
   ...PLACE_ENV.field,
+  weatherHere: { grade: { contrast: 1.36, saturation: 0.9, warmth: -0.02 } },
+  air: { visibility: 16000, hazeHeight: 800 },
+  clouds: { cover: 0.5, deck: 1 },
   terrain: { ...PLACE_ENV.field.terrain, layers: PLACE_ENV.field.terrain.layers.map((layer) => (layer.from === 0 ? { ...layer, from: 1 } : layer)) },
+  ground: { grass: 0x6a6a3c, dry: 0x8e7c52, soil: 0x5a4a36, rock: 0x7a7870, wear: 0.3, paths: PLACE_ENV.field.ground.paths, worn: [] },
+  grass: { height: [0.2, 0.45], grazed: 0.2, kept: 0.1, dry: 0.85, flowers: 0, flowerColours: [] },
+  trees: [
+    { kind: 'shrub', count: 14, from: 40, to: 200, clump: 0.85 },
+    { kind: 'pine', count: 40, from: 62, to: 240, clump: 0.85 },
+    { kind: 'pine', count: 360, from: 240, to: 700, clump: 0.9 },
+    { kind: 'pine', count: 1800, from: 650, to: 2600, clump: 0.97 },
+  ],
+  woods: { cover: 0.45, colour: 0x2c3a2c },
+  drift: [{ kind: 'litter', share: 0.5, colours: [0x8e7c52, 0x6a5a3a] }],
 };
 
 // The Catalaunian Plains (20 June 451; OPEN_PLAINS.catalaunian): the chalk downs of Champagne at midsummer, open and

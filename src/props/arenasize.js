@@ -47,6 +47,8 @@ export const PLACE_ARENAS = {
   pyongyangtown: { halfX: 26, halfZ: 15, own: true },
   // The square of Cajamarca between its long halls (props/cajamarca.js CAJAMARCA_PLAN).
   cajamarca: { halfX: 16, halfZ: 11 },
+  // Kira's mansion's yard between the hall and the row-houses, the gates at either end (props/edomansion.js EDO_MANSION_PLAN).
+  edoMansion: { halfX: 18, halfZ: 10 },
   // The battlefields of 1415 and 1503, their floors as their levels have them (scenarios.js AGINCOURT, CERIGNOLA).
   agincourt: { halfX: 50, halfZ: 11.5 },
   cerignola: { halfX: 32, halfZ: 11 },

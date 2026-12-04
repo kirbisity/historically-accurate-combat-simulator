@@ -94,7 +94,8 @@ export const SCENE_MUSIC = {
   qiJiguang: 'shinobi',
   rhodes: 'ottoman',
   malta: 'ottoman',
-  hattin: 'ottoman',
+  // (The Ayyubids' war band, a century and more before the Ottoman mehter: the steppe horse's cue.)
+  hattin: 'mongol',
   thirty: 'medieval',
   port: 'modern',
   pride: 'modern',
