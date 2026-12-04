@@ -166,5 +166,8 @@
   "map-subway": {},
   "map-stadium": {},
   "map-canaltown": {},
+  "map-hospitallerFort": {},
+  "map-edoMansion": {},
+  "map-pearlRiver": {},
   "map-pyongyang": { "mapYaw": 2.75, "mapPitch": 0.16, "mapDistance": 1.1 }
 }
