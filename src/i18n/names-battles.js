@@ -262,6 +262,9 @@ export const NAMES_BATTLES = {
   'Agincourt field': '阿金库尔战场',
   'Cerignola slope': '切里尼奥拉山坡',
   'Coast village': '海边村落',
+  'Breach in the walls': '城墙缺口',
+  'Edo mansion': '江户宅邸',
+  'Pearl River': '珠江',
   'Catalaunian plains': '卡太隆尼平原',
   'Desert': '沙漠',
 

@@ -403,6 +403,25 @@ export const ENV = {
     overcast: 1.15,
   },
 
+  // ---- night: a place's `night` (air.js envNightOf), laid over these ---------------------------------------------
+  // The moon is worked as the sun is (its light is the sun's off grey rock, near enough the same colour) and then
+  // the frame is put down to night as the eye and film see one: `light`, the moon's light on the land, cooled
+  // (by eye: the eye's rods take a moonlit night as blue, and film paints it so); `fill`, the sky's light in the
+  // shade, kept near what the moon's sky gives (it is the same blue sky, a million times dimmer, and the
+  // meter opens for both alike) but bluer; `sky`, the sky as looked at, put down far below the land it lights so
+  // it reads deep blue going to black overhead, as a camera exposed for moonlit snow draws it (by eye: at a
+  // tenth the sky still read as dusk); `clouds`, the cloud sheet under the moon, grey on the dark. The moon:
+  // `phase` 0 new, 0.5 full; `size` its radius as drawn (rad; three times its real 0.26 degrees, as the eye makes a
+  // low moon large and the frame is small); `bright` its face, times the sky's ceiling. `stars`: their brightness.
+  night: {
+    light: [0.62, 0.8, 1.15],
+    fill: [0.7, 0.85, 1.25],
+    sky: [0.07, 0.1, 0.22],
+    clouds: 0.3,
+    moon: { phase: 0.5, size: 0.013, bright: 8 },
+    stars: 1,
+  },
+
   // ---- clouds: one sheet of noise, drifting with the wind ------------------------------------------------------
   clouds: {
     // The sheet's height (m) and the size of its largest masses (m). Fair-weather cumulus base is 600-2000 m and a
@@ -823,6 +842,15 @@ export const ENV_TREES = {
   // An olive in an Apulian grove: 4 to 7 m, a broad low crown of small grey-green leaves on a short thick trunk that
   // divides low (old trees are a metre through at the foot: approximate).
   olive: { height: [4, 7], crown: { wide: 0.5, tall: 0.34, at: 0.64 }, shape: 'round', limbs: 6, fork: 1.1, card: 0.15, leaf: [0x6e7c5c, 0x8a9678, 0x566448], bark: 0x5a5042, trunk: 0.05, picture: 'leaf' },
+  // South China's village trees (approximate, by eye against photographs). A banyan (Ficus microcarpa) by a village's
+  // pond or temple: 10-18 m, a crown far broader than tall on long low limbs, small dark glossy leaves, a grey trunk
+  // thick with the aerial roots grown into it. A camphor (Cinnamomum camphora): 12-20 m, a rounder, brighter crown.
+  banyan: { height: [10, 18], crown: { wide: 0.68, tall: 0.3, at: 0.6 }, shape: 'round', limbs: 9, fork: 1.3, card: 0.1, leaf: [0x2a4a1e, 0x365a24, 0x203c18], bark: 0x6a665c, trunk: 0.06, picture: 'leaf' },
+  camphor: { height: [12, 20], crown: { wide: 0.46, tall: 0.38, at: 0.6 }, shape: 'round', limbs: 8, fork: 0.9, card: 0.12, leaf: [0x3e6a26, 0x527e30, 0x2e5420], bark: 0x4a3e30, trunk: 0.035, picture: 'leaf' },
+  // A clump of bamboo (Bambusa) at a village's edge: 6-12 m of culms arching out from one foot, a feathery plume of
+  // fine leaf sprays the whole way up (drawn as a spire of boughs nearly as long at the top as low down).
+  bamboo: { height: [6, 12], crown: { wide: 0.26, tall: 0.42, at: 0.56 }, shape: 'boughs', limbs: 16, fork: 0, card: 0.1, leaf: [0x5a8a34, 0x6a9a3c, 0x46742a], bark: 0x7a8a3e, trunk: 0.008, picture: 'leaf',
+    vary: { tall: [0.9, 1.1], wide: [0.85, 1.15], other: 0, otherTall: [1, 1], otherWide: [1, 1], taper: [0.2, 0.4, 0.3, 0.3] } },
   // Autumn broadleaf among the pines (maple, zelkova): the valley's colour in October.
   autumn: { height: [8, 14], crown: { wide: 0.42, tall: 0.34, at: 0.62 }, shape: 'round', limbs: 6, fork: 0.85, card: 0.125, leaf: [0xa8642a, 0xb8862e, 0x8a3a22], bark: 0x43352a, trunk: 0.027, picture: 'leaf' },
 };
@@ -1042,6 +1070,25 @@ export const PLACE_ENV = {
     far: 9000,
     drift: [{ kind: 'motes', share: 0.3, colours: [0xf2e8d0] }],
   },
+  // The breach in the Order of St John's walls (render.js buildHospitallerFort, props/hospitaller.js): Rhodes on 24 September
+  // 1522 and Senglea on 7 August 1565, both general assaults that went in at first light. A dry, clear Mediterranean dawn: the
+  // sun 12 degrees up (an hour or so after sunrise), raking across the limestone so its courses and the rubble stand out; the
+  // air clear but for a pale sea haze (18 km: by eye), no cloud to speak of; the grade warm on the honey stone, the sea blue.
+  hospitallerFort: {
+    ...ENV_PLACE_PLAIN,
+    own: true,
+    weather: 'clear',
+    weatherHere: { grade: { contrast: 1.35, saturation: 1.06, warmth: 0.05, split: 0.1, bloom: 1.4 } },
+    sun: { azimuth: 0.9, elevation: 12 },
+    air: { visibility: 18000, hazeHeight: 700 },
+    clouds: { cover: 0.15, deck: 1 },
+    // (Pale dry earth and limestone rubble: metered as pale ground is, PLACE_ENV.coastFort.)
+    ground: { ...ENV_PLACE_PLAIN.ground, albedo: 0.36, cast: [1.07, 0.99, 0.92] },
+    meter: { albedo: 0.36 },
+    shadowBox: { half: 36, depth: 110, size: 2048 },
+    far: 9000,
+    drift: [{ kind: 'motes', share: 0.4, colours: [0xf0e4c8] }, { kind: 'litter', share: 0.2, colours: [0xa89858] }],
+  },
   // The fishing village on the Zhejiang shore (render.js buildCoast, the wokou's landing): Zeelandia's beach and sea
   // in a morning's light, the sun 26 degrees up over the water to the right of a fight as it is first watched (the
   // coast faces east), a sea haze on the junks and the far headlands, the whitewash of the houses taking the sun.
@@ -1119,17 +1166,17 @@ export const PLACE_ENV = {
     drift: [{ kind: 'motes', share: 0.5, colours: [0xf2e2c0] }],
   },
   // Kira's mansion at Honjo before dawn on 30 January 1703 (render.js buildEdoMansion, props/edomansion.js): the
-  // rōnin came in the dark after a day of snow, the moon up (the twelfth month's fourteenth night, about full). Drawn
-  // as a film draws night by day: the moon stands as the sun, high to the left of the fight as it is first watched,
-  // cold and weak through thin cloud, the frame held two stops and more down and cooled, so the snow reads blue-grey,
-  // the shadows soft but there, and the warm lanterns and lit screens are the brightest things in it (by eye). A light
-  // snow still falling, a third of the snow weather's flakes; snow lying on everything.
+  // rōnin came in the dark after a day of snow, the moon up (the twelfth month's fourteenth night, about full).
+  // A night (ENV.night): the moon high to the left of the fight as it is first watched, cold and weak through thin
+  // cloud, the sky deep blue going black with stars in the gaps, the frame held down and cooled so the snow reads
+  // moonlit blue, the shadows soft but there, and the warm lanterns and lit screens the brightest things in it (by
+  // eye). A light snow still falling, a third of the snow weather's flakes; snow lying on everything.
   edoMansion: {
     ...ENV_PLACE_PLAIN,
     own: true,
     weather: 'snow',
-    weatherHere: { grade: { contrast: 1.25, saturation: 0.7, warmth: -0.1, ev: -2.3, bloom: 1.2 }, cover: 0.5, gloom: 0.3, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
-    sun: { azimuth: -2.2, elevation: 34 },
+    weatherHere: { grade: { contrast: 1.3, saturation: 0.85, warmth: -0.04, ev: -2.8, bloom: 1.4 }, cover: 0.32, gloom: 0.2, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
+    night: { moon: { azimuth: -2.2, elevation: 34, phase: 0.47 } },
     air: { visibility: 8000, hazeHeight: 400 },
     clouds: { cover: 0.5 },
     ground: { ...ENV_PLACE_PLAIN.ground, albedo: 0.7, cast: [0.96, 0.98, 1.04] },
@@ -1619,4 +1666,48 @@ PLACE_ENV.lastgate = {
   ],
   woods: { cover: 0.85, colour: 0x283c26 },
   drift: [{ kind: 'leaves', share: 0.5, colours: [0x6a5a2a, 0x7a6a3a, 0x5a4a22] }, { kind: 'litter', share: 0.6, colours: [0x6a5a2a, 0x5a4a22] }],
+};
+
+// The low hills north of Canton in late May (props/pearlriver.js: Canton's heights, 25 May 1841, and Sanyuanli's paddies,
+// 30 May): subtropical South China at 23 degrees north, a few weeks before the summer solstice. Rounded hills of red
+// laterite under grass and scrub, the White Cloud hills (Baiyun Shan, some 380 m) beyond, banyan, camphor and bamboo
+// about the villages. A hot humid forenoon: the sun already high (about 60 degrees at ten in the morning: approximate),
+// the air thick with water, so the far hills go grey-green at a few kilometres and the near ones keep their colour;
+// cumulus building. The fight stands on the land as it lies, gently (as on Sengoku's, where these levels were fought
+// before). Sanyuanli's storm is the level's (scenarios.js SANYUANLI_WEATHER `env`: the open air's rain).
+PLACE_ENV.pearlRiver = {
+  weather: 'clear',
+  weatherHere: { grade: { contrast: 1.32, saturation: 1.04, warmth: 0.02, split: 0.08, bloom: 1.3 } },
+  sun: { azimuth: -2.2, elevation: 58 },
+  air: { visibility: 9000, hazeHeight: 800 },
+  clouds: { cover: 0.38 },
+  terrain: {
+    seed: 141,
+    layers: [
+      { from: 0, full: 50, height: 1.0, length: 44, shape: 'roll' },
+      { from: 0, full: 15, height: 0.14, length: 6, shape: 'roll' },
+      { from: 60, full: 320, height: 34, length: 240, shape: 'roll' },
+      { from: 700, full: 2600, height: 330, length: 1800, shape: 'roll' },
+    ],
+  },
+  // Red earth (laterite) where the grass is worn through; wet green grass and scrub elsewhere.
+  ground: {
+    grass: 0x3c6a24, dry: 0x7a8a3a, soil: 0x9a4a2c, rock: 0x8a5a44, wear: 0.28, cast: [1.06, 0.98, 0.92],
+    paths: [{ points: [[-140, 30], [-40, 8], [0, 2], [60, -2], [160, -20]], width: 1.8, by: 0.85 }],
+    worn: [{ x: 0, z: 0, rx: 18, rz: 8, turn: 0, by: 0.45 }],
+  },
+  grass: { height: [0.3, 0.75], grazed: 0.25, kept: 0.14, dry: 0.06, flowers: 0.02, flowerColours: [0xf2efe0, 0xe8c83a] },
+  rocks: [{ count: 10, from: 24, to: 200, clump: 0.5, size: [0.2, 0.6] }, { count: 160, from: 0, to: 60, clump: 0.4, size: [0.03, 0.09] }],
+  trees: [
+    { kind: 'rosette', count: 120, from: 0, to: 60, clump: 0.5 },
+    { kind: 'dock', count: 40, from: 14, to: 90, clump: 0.6 },
+    { kind: 'shrub', count: 60, from: 22, to: 200, clump: 0.7 },
+    { kind: 'bamboo', count: 50, from: 30, to: 160, clump: 0.85 },
+    { kind: 'banyan', count: 10, from: 34, to: 160, clump: 0.7 },
+    { kind: 'camphor', count: 30, from: 40, to: 300, clump: 0.8 },
+    { kind: 'camphor', count: 700, from: 300, to: 1600, clump: 0.95 },
+    { kind: 'shrub', count: 600, from: 200, to: 1200, clump: 0.9 },
+  ],
+  woods: { cover: 0.45, colour: 0x2e5426 },
+  drift: [{ kind: 'motes', share: 0.6, colours: [0xf2ecd0] }],
 };

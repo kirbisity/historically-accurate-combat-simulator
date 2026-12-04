@@ -707,6 +707,10 @@ const RHODES = {
   // smaller core of Janissaries and heavy men in mail-and-plate behind and among them. (Two in three azaps; was seventeen
   // azaps, eighteen Janissaries and seven heavy men: the user's call, 2026-11-30.)
   ottomans: { heavy: { maceShield: 3, kilijShield: 1 }, janissary: { yatagan: 7, matchlock: 5 }, azap: { spear: 21, steppeBow: 13 } },
+  // The breach (as Malta's, `breachWorks`): the curtain's line at `x`, broken for `gap` m (the Bastion of Aragon's breach was
+  // wider than Senglea's: the Ottoman mines had brought down a stretch of it), the stubs `height` m high. The same line as
+  // Malta's, so the place's curtain (props/hospitaller.js HOSPITALLER_PLAN.line) carries on from them either way.
+  breach: { x: -3.5, gap: 8, height: 4.5 },
 };
 
 /**
@@ -1541,7 +1545,8 @@ const CANTON = {
 const ADVANCE_HOLDING_FIRE = { advance: true, holdFire: true };
 // The garrison holds where it stands and fires as it likes, each man when he is ready (`atWill`: formation.js volleyDue).
 const HOLD_AT_WILL = { advance: false, atWill: true };
-const CANTON_WEATHER = { fog: [14, 120], sky: 0.8, pale: 0.55, sun: 0.85 };
+// (`env`: in the open air, the place's own humid clear day, not the classic look's haze drawn as mist.)
+const CANTON_WEATHER = { fog: [14, 120], sky: 0.8, pale: 0.55, sun: 0.85, env: 'clear' };
 
 // Sanyuanli, 30 May 1841: the villagers of a hundred and three villages north of Canton (the 三元里 temple's banner), after
 // the British dug into their graves and plundered the villages, came out in thousands; in a storm of rain a company of the
@@ -1590,10 +1595,11 @@ const CANTON_LEVEL = {
     en: "Gough's force has landed up the river and comes up the heights north of the city against its forts. Fourteen of the British line in red and four Madras sepoys walk on in two ranks, their muskets levelled and unfired. Thirty-six of the Green Standard wait on the slope: matchlocks in front, spears and swords behind, thin men on a short ration, many of them smokers of the opium the red coats came to sell. The matchlocks go off at sixty paces. The line does not answer until it is close enough to hit.\nThe city paid six million dollars not to be stormed.",
     zh: "郭富的部队溯江登岸，攻上广州城北的高地，直取城外诸炮台。英军线列步兵十四人、马德拉斯土兵四人，分作两列向前，枪口平端，一枪不发。绿营三十六人守在坡上：鸟枪在前，长矛、腰刀在后；都是口粮短少的瘦弱之人，许多人抽的鸦片，正是这些红衣兵来卖的。鸟枪在六十步外就放了。英军的队列一枪不回，直到近得打得中。\n广州城付了六百万元，免于被攻。",
   },
-  scene: 'sengoku',
+  scene: 'pearlRiver',
   weather: CANTON_WEATHER,
   climate: 'jiangnan',
-  arena: { ...CANTON.arena, camps: false },
+  // (The hills north of the city with two of its forts on them: props/pearlriver.js `forts`.)
+  arena: { ...CANTON.arena, forts: true },
   camera: { yaw: -0.5, pitch: 0.42, distance: 20, maxDistance: 27 },
   roster: { en: 'Fourteen of the British line and four Madras sepoys · a banner officer and thirty-six of the Green Standard: twenty matchlocks, ten spears, six swords', zh: '英军线列步兵十四人、马德拉斯土兵四人 · 八旗军官一名、绿营三十六人：鸟枪二十、长矛十、腰刀六' },
   formation: {
@@ -1615,11 +1621,12 @@ const SANYUANLI_LEVEL = {
     en: "The British on the heights have dug into the villagers' family graves and plundered their villages. The gong has gone round a hundred and three of them, and the men have come out under the temple's banner with spears, hoes, swords and carrying poles. A storm breaks over the paddies. Fourteen sepoys of the 37th Madras Native Infantry and two of the line are cut off in it, and close up together. Their powder is wet: most of their muskets will not fire. He Yucheng, of the local gentry, brings forty-three villagers on through the rain.\nIn 1841 two companies of marines with percussion muskets came and brought the sepoys out. Not here.",
     zh: "高地上的英军掘了乡民的祖坟，又抢了村子。铜锣传遍一百零三乡，各乡男丁聚到古庙的旗下，拿着长矛、锄头、刀和扁担出来。水田上空下起暴雨。马德拉斯第三十七土著步兵团的土兵十四人、英军两人被困在雨里，挤成一团。他们的火药湿了：多半的枪打不响。乡绅何玉成领着四十三个乡民冒雨围了上来。\n一八四一年，两连带着火帽枪的英国海军陆战队赶来，把这队土兵接了出去。这里没有。",
   },
-  scene: 'sengoku',
+  scene: 'pearlRiver',
   weather: SANYUANLI_WEATHER,
   climate: 'jiangnan',
   rules: { rain: true },
-  arena: { ...SANYUANLI.arena, camps: false },
+  // (Paddies round the field, the temple's banner, and rain: props/pearlriver.js `paddies`, `storm`.)
+  arena: { ...SANYUANLI.arena, paddies: true, storm: true },
   camera: { yaw: -0.5, pitch: 0.42, distance: 18, maxDistance: 25 },
   roster: { en: 'Fourteen Madras sepoys and two of the British line, in the rain · a gentry militia leader and forty-three villagers: spears, hoes, swords and carrying poles', zh: '马德拉斯土兵十四人、英军线列步兵两人，困于雨中 · 士绅团练首领一名、乡民四十三人：长矛、锄头、刀、扁担' },
   formation: {
@@ -2222,11 +2229,20 @@ const MALTA = {
   breach: { x: -3.5, gap: 6, height: 4.5 },
 };
 
-/** Malta's works: the curtain wall either side of the breach. */
-function maltaWorks() {
-  const { x, gap, height } = MALTA.breach;
-  const out = MALTA.arena.halfZ + 1;
-  return { walls: [1, -1].map((sign) => ({ points: [[x, sign * (gap / 2)], [x, sign * out]], height, kind: 'stone' })) };
+// How thick the curtain is through at a breach (m: the Order's land walls, props/hospitaller.js HOSPITALLER_PLAN.thick).
+const BREACH_THICK = 3.6;
+
+/**
+ * A breach's works (Rhodes', Malta's): the curtain's broken ends either side of it, out past the floor's sides, as thick as
+ * the wall (`thick` m back from its outer face at `x`): each stub's outline its face, its broken end and its inner face, so
+ * no man stands inside the masonry. Drawn by the works as the wall's broken ends (worksview.js worksBreach: stepped down,
+ * their rubble spilt), not as a thin wall (`placeDraws`).
+ */
+function breachWorks({ x, gap, height }, arena) {
+  const out = arena.halfZ + 1;
+  const back = x - BREACH_THICK;
+  const walls = [1, -1].map((sign) => ({ points: [[x, sign * out], [x, sign * (gap / 2)], [back, sign * (gap / 2)], [back, sign * out]], height, kind: 'stone' }));
+  return { walls, placeDraws: true, breach: { x, gap, height, thick: BREACH_THICK, out } };
 }
 
 const MALTA_LEVEL = {
@@ -2236,8 +2252,8 @@ const MALTA_LEVEL = {
     en: "Forty-three years after Rhodes, the Order of St John and the Sultan's army meet again. Mustafa Pasha's guns have opened the walls of Senglea, and the general assault goes up the rubble: azaps first, then the Janissaries and the heavy men. Behind the gap stand knights of the Order in plate, their sergeants, Spanish soldiers with arquebus and buckler, and Maltese militia with spears. The wall either side of the breach is still standing; the gap is all the Ottomans have to come through.\nThe Ottomans lost perhaps two in three of their army that summer. Malta held.",
     zh: '罗得岛之后四十三年，圣约翰骑士团与苏丹的大军再度交锋。穆斯塔法帕夏的炮轰开了森格莱阿的城墙，总攻顺着瓦砾往上涌：先是阿扎普，再是耶尼切里和重兵。缺口后面站着披板甲的骑士团骑士、他们的军士、拿火绳枪和圆盾的西班牙兵，还有执长矛的马耳他民兵。缺口两边的城墙还立着；奥斯曼人只能从这道缺口进来。\n那个夏天，奥斯曼大军折损了大约三分之二。马耳他守住了。',
   },
-  scene: 'coastFort',
-  arena: { ...MALTA.arena, works: maltaWorks() },
+  scene: 'hospitallerFort',
+  arena: { ...MALTA.arena, works: breachWorks(MALTA.breach, MALTA.arena) },
   camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
   roster: { en: 'Twenty-five at the breach: thirteen of the Order, seven Spanish soldiers, five Maltese · a wave of fifty Ottomans', zh: '缺口守军二十五人：骑士团十三、西班牙兵七、马耳他民兵五 · 奥斯曼军一波五十人' },
   formation: {
@@ -2628,11 +2644,13 @@ export const SCENARIOS = {
     title: 'Siege of Rhodes',
     place: 'Bastion of Aragon, Rhodes · 24 September 1522',
     blurb: { en: "Süleyman's general assault on the breaches. The Knights of St John in plate, with their sergeants and gunners, meet a wave of azaps, levied foot in tunics and iron caps with spear and bow, and behind them a core of Janissaries with yatagan and gun and a few heavy men in mail-and-plate.", zh: '苏莱曼对城墙缺口发起总攻。圣约翰骑士团的骑士披板甲，带军士和炮手迎战：对面先涌上来一波阿扎普，征来的步卒，穿布袍、戴铁盔，拿长矛和弓；后面是挥弯刀、放火枪的耶尼切里骨干，和几个披锁子连板甲的重兵。' },
-    scene: 'coastFort',
-    arena: { halfX: 15, halfZ: 10 },
+    // The breach in the Order's walls (render.js buildHospitallerFort), its stubs the level's works.
+    scene: 'hospitallerFort',
+    arena: { halfX: 15, halfZ: 10, works: breachWorks(RHODES.breach, { halfX: 15, halfZ: 10 }) },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
     roster: { en: 'Fifteen of the Order · a wave of fifty Ottomans', zh: '骑士团十五人 · 奥斯曼军一波五十人' },
-    formation: { red: { front: 5, spacing: 1.2, rowSpacing: 1.5, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.15 }, blue: { front: 5, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
+    // In the breach as Malta's garrison is (MALTA.front): their first rank in the gap, holding it; the wave drawn up in the ditch.
+    formation: { red: { front: MALTA.front.garrison, spacing: 1.1, rowSpacing: 1.3, shootersFront: SHOOTERS_FRONT_GAP, perRow: 7, loose: 0.1, drill: HOLD_GROUND }, blue: { front: MALTA.front.ottomans, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
     cast: (random) => ({
       red: shootersBehind([...company(RHODES.hospitallers.knight, (style) => hospitaller(random, style, 'knight')), ...company(RHODES.hospitallers.sergeant, (style) => hospitaller(random, style, 'sergeant'))]),
       blue: shootersBehind([...company(RHODES.ottomans.heavy, (style) => ottomanSoldier(random, style, 'heavy')), ...company(RHODES.ottomans.janissary, (style) => ottomanSoldier(random, style, 'janissary')), ...company(RHODES.ottomans.azap, (style) => ottomanSoldier(random, style, 'azap'))]),

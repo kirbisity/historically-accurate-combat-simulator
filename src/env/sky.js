@@ -49,6 +49,42 @@ vec4 envSkyCloud(vec3 dir, float lift) {
   return vec4(mix(uEnvCloudDark, uEnvCloudLit, lit), smoothstep(-0.07 * uEnvCloudForm.z, 0.11 * uEnvCloudForm.z, depth));
 }
 
+// By night (uEnvNight.w): the stars, points of a hash over cells of direction, a few in each hundred cells
+// bright and most faint, as the eye counts them; each a pixel or two wide, twinkling a little.
+vec3 envSkyStars(vec3 dir) {
+  vec3 scaled = dir * 260.0;
+  vec3 cell = floor(scaled);
+  vec3 seed = fract(cell * vec3(0.1031, 0.1030, 0.0973));
+  seed += dot(seed, seed.yxz + 33.33);
+  vec3 jitter = fract((seed.xxy + seed.yzz) * seed.zyx);
+  float pick = fract(jitter.x * 7.13 + jitter.y * 3.71);
+  if (pick < 0.8) return vec3(0.0);
+  vec3 centre = normalize((cell + 0.15 + 0.7 * jitter) / 260.0);
+  float apart = length(dir - centre) * 260.0;
+  float magnitude = pow((pick - 0.8) / 0.2, 5.0);
+  float twinkle = 0.75 + 0.25 * sin(uEnvTime * (2.0 + 3.0 * jitter.z) + jitter.y * 40.0);
+  vec3 hue = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.75), jitter.z);
+  return hue * (0.12 + 2.5 * magnitude) * twinkle * smoothstep(0.42, 0.12, apart);
+}
+
+// The moon by night, where the sun would be: its disc, lit on the side its phase says (uEnvMoon.x: 0 new, 0.5
+// full), its grey seas from the noise, and the earthshine on its dark part.
+vec3 envSkyMoon(vec3 dir) {
+  vec3 toward = normalize(uEnvSunDir);
+  vec3 right = normalize(cross(toward, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));
+  vec3 up = cross(right, toward);
+  vec2 face = vec2(dot(dir, right), dot(dir, up)) / uEnvMoon.y;
+  float out2 = dot(face, face);
+  if (dot(dir, toward) < 0.0 || out2 > 1.2) return vec3(0.0);
+  float edge = smoothstep(1.0, 0.9, out2);
+  vec3 normal = vec3(face, sqrt(max(1.0 - out2, 0.0)));
+  float turn = 6.2831853 * uEnvMoon.x;
+  vec3 light = vec3(sin(turn), 0.0, -cos(turn));
+  float lit = smoothstep(-0.06, 0.08, dot(normal, light));
+  float seas = 0.72 + 0.28 * smoothstep(0.35, 0.65, texture2D(uEnvNoise, face * 0.22 + vec2(0.31, 0.77)).a);
+  return vec3(1.0, 0.97, 0.9) * uEnvMoon.z * edge * (lit * seas + 0.015);
+}
+
 void main() {
   vec3 dir = normalize(vDir);
   vec3 colour = envSky(dir);
@@ -76,7 +112,8 @@ void main() {
   // The sun: its disc and the glare round it, behind the cloud.
   float disc = smoothstep(cos(${(ENV.sky.discRadius * 1.25).toFixed(5)}), cos(${ENV.sky.discRadius.toFixed(5)}), toSun);
   float glare = ${ENV.sky.glowGain.toFixed(3)} * pow(max(toSun, 0.0), 900.0) + 0.12 * pow(max(toSun, 0.0), 90.0) + uEnvGlare.x * pow(max(toSun, 0.0), uEnvGlare.y);
-  vec3 sun = sunTint * sunPower * (disc * ${ENV.sky.discGain.toFixed(1)} * (1.0 - uEnvMirrorShot) + glare);
+  vec3 sun = sunTint * sunPower * (disc * ${ENV.sky.discGain.toFixed(1)} * (1.0 - uEnvMirrorShot) * (1.0 - uEnvNight.w) + glare);
+  if (uEnvNight.w > 0.5) sun += (envSkyMoon(dir) + envSkyStars(dir) * uEnvMoon.w) * (1.0 - uEnvMirrorShot);
   colour += sun * (1.0 - density) * step(0.0, dir.y + 0.01);
 
   colour = mix(colour, cloud, density);

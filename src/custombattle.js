@@ -63,6 +63,11 @@ export const CUSTOM_BATTLE = {
     coastVillage: { label: 'Coast village', icon: 'hut', arena: { halfX: 12, halfZ: 8 }, camera: { yaw: -0.5, pitch: 0.42, distance: 13, maxDistance: 17 } },
     subway: { label: 'Subway', icon: 'train', arena: SUBWAY_ARENA, camera: { yaw: -0.25, pitch: 0.3, distance: 8, maxDistance: 10 } },
     stadium: { label: 'Stadium', icon: 'arena', arena: { halfX: 10, halfZ: 7 }, camera: { yaw: -0.35, pitch: 0.36, distance: 12, maxDistance: 15 } },
+    // The ditch before the breach in the Order's walls (Rhodes, Malta), the gap open its whole width without their stubs;
+    // Kira's mansion in the snow (the forty-seven rōnin); the Pearl River country by Canton (Canton, Sanyuanli).
+    hospitallerFort: { label: 'Breach in the walls', icon: 'castle', arena: { halfX: 15, halfZ: 10 }, camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 } },
+    edoMansion: { label: 'Edo mansion', icon: 'moon', arena: { halfX: 18, halfZ: 10 }, camera: { yaw: -0.5, pitch: 0.5, distance: 17, maxDistance: 22 } },
+    pearlRiver: { label: 'Pearl River', icon: 'pagoda', arena: { halfX: 22, halfZ: 11 }, camera: { yaw: -0.5, pitch: 0.42, distance: 20, maxDistance: 27 } },
     // The level strip before the walls of Pyongyang (places/pyongyang.js), the wall itself standing at the floor's east
     // end as chapter 3's battle has it (story/battles/03-pyongyang.js: its height and foot), without that day's ladders:
     // both sides draw up before it (`zones`, facing each other across `middle`), the gate and the wall behind the
