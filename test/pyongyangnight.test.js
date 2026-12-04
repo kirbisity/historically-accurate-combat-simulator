@@ -55,6 +55,8 @@ test('the stage is sound, registered, and has 6 to 8 samurai of the cast walking
   assert.equal(stage.townWeather.name, 'night');
   // (Three stretches, a hiding place between each: the second and the third begin at one.)
   assert.deepEqual(stage.sections.filter((section) => section.rest).map((section) => section.rest.id), ['hide1', 'hide2']);
+  // (A civilian's screen: no fighting controls, no run clock, no item row: levelmode/hud.js LEVEL_HUD.parts.)
+  assert.deepEqual(stage.hud, { combat: false, timer: false, items: false });
 });
 
 test('every post stands on the town\'s floor, and every round and the route are walkable on it', () => {

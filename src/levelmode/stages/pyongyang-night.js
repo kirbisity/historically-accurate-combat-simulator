@@ -237,6 +237,10 @@ export const PYONGYANG_NIGHT = {
   // A hiding place reached (a rest: levelmode/checkpoints.js): what is said. Out of the cold a while, the rounds walking on; he is whole
   // again there (the rest's own: warmed, his breath back), and a death wakes him there.
   restText: 'You hide, and get your breath back. Outside, the rounds go on.',
+  // The screen of a man with nothing to fight with (levelmode/hud.js LEVEL_HUD.parts): no fighting controls (unarmed and starved, he
+  // cannot win a fight, only keep out of one), no run clock (the night is crept through, not raced), no item row (nothing to use: `start`
+  // above). What is left: the stick, Crawl, the hiding place's prompt, the menu bar and his bars (the user's call, 2026-12-04).
+  hud: { combat: false, timer: false, items: false },
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,
   sections: [PN_BURNT, PN_MARKET, PN_RIVER, PN_TOWN],

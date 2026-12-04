@@ -194,6 +194,11 @@ body[data-game="tutorial"] .fu-orders, body[data-game="tutorial"] .fu-order-said
 /* The toast and the look hint share the top (the middle under the clock; on a phone on its side, one row): while a line is told the
    hint makes way, and is back when the line is gone. */
 .fight-ui:has(.lv-toast:not([hidden])) .zone-hints { visibility: hidden; }
+/* A stage's parts of the screen turned off (its `hud`: levelmode/hud.js LEVEL_HUD.parts, on the page as data-hud-off): not drawn; their
+   keys stay bound. The clock keeps its place in the header's grid. */
+body[data-hud-off~="combat"] :is(.guard-button, .lock-button, .jump-button, .step-button, .action-button, .art-button, .swap-button, .horse-button, .target-marker, .tap-mark, .fu-reticle, .fu-buttons, .fu-toast, .fu-legend, .player-status .bar.adrenaline, #fightui-pick, #deflect-cue),
+body[data-hud-off~="items"] .lv-items { display: none !important; }
+body[data-hud-off~="timer"] #clock { visibility: hidden; }
 /* A phone held upright: the attack buttons fan out over the middle, so the pill and the action bar keep to the left, over the
    stick, the player's status and the art (clear of the fan, the thumb's other side). */
 @media (max-width: 520px) {

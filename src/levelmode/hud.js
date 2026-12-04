@@ -6,7 +6,8 @@
 //  - a toast line for what just happened (the look hint under the clock makes way while it shows: the two share the top);
 //  - the boss's bar (story.js) kept at his health, while he is in the fight;
 //  - the kit button beside them (I): a sheet of what the player wears, its card and charts (setcard.js), over the fight;
-//  - the team (teamview.js): the comrades' names and health above the player's card, a pip over each one's head.
+//  - the team (teamview.js): the comrades' names and health above the player's card, a pip over each one's head;
+//  - which parts of the fight's screen the stage goes without (its `hud`: LEVEL_HUD.parts), on the page as data-hud-off.
 // Plain DOM over the fight; nothing here knows the physics beyond level.js's answers.
 
 import { bossStatus, contextFor, interact, useItem } from './level.js';
@@ -21,7 +22,21 @@ export const LEVEL_HUD = {
   toastSeconds: 2.6,
   // The keys: E the context button, 1 a bandage, 2 a tonic.
   keys: { context: 'e', bandage: '1', tonic: '2', kit: 'i' },
+  // The parts of the screen a stage may go without (its `hud`, levelmode/stage.js), each shown unless the stage turns it off: a stage
+  // whose player is no fighter (the Last Night's starving civilian) shows only what he uses. A part off is not drawn (fightui.css,
+  // under "a stage's parts"); its keys stay bound (the body can still throw its weak punch).
+  //   combat  the fighting controls: Guard, Lock, Jump, Step out, the Action button, the attack controls (fightui/) and their switch
+  //           in the footer, the art, sidearm and horse buttons, the marker over the man he is on, the adrenaline line, the deflect's flash
+  //   timer   the run's clock at the top
+  //   items   the item row at the top left (a bandage, a tonic, the kit)
+  parts: { combat: true, timer: true, items: true },
 };
+
+/** The parts a stage turns off (LEVEL_HUD.parts, its `hud` laid over them), by name, as the page's data-hud-off says them: '' for none. */
+export function levelHudOff(stage) {
+  const parts = { ...LEVEL_HUD.parts, ...(stage?.hud ?? {}) };
+  return Object.keys(parts).filter((part) => !parts[part]).join(' ');
+}
 
 // Each icon: plain strokes in the control's colour (16 px).
 const LEVEL_ICONS = {
@@ -155,9 +170,18 @@ export function installLevelHud(root, hooks) {
     toastUntil = hooks.now() + LEVEL_HUD.toastSeconds;
   }
 
+  /** The parts its stage turns off, on the page for the stylesheet (the clock and the footer are outside `root`); written only when they change. */
+  function showParts(off) {
+    if ((document.body.dataset.hudOff ?? '') === off) return;
+    if (off) document.body.dataset.hudOff = off;
+    else delete document.body.dataset.hudOff;
+  }
+
   function update() {
     const world = hooks.world();
     const on = hooks.active() && Boolean(world?.stage?.level);
+    // (Kept while the stage's world is up, paused or between cards, not only while it is played.)
+    showParts(levelHudOff(world?.stage?.level ? world.stage.def : null));
     team.update();
     if (!on) {
       if (pill.hidden === false || items.hidden === false || bar.hidden === false) reset();
@@ -216,5 +240,5 @@ export function installLevelHud(root, hooks) {
     }
   }
 
-  return { update, reset, toast, destroy: () => { offLang(); window.removeEventListener('keydown', onKey, true); team.destroy(); for (const node of [pill, items, bar, toastLine]) node.remove(); } };
+  return { update, reset, toast, destroy: () => { offLang(); window.removeEventListener('keydown', onKey, true); team.destroy(); showParts(''); for (const node of [pill, items, bar, toastLine]) node.remove(); } };
 }

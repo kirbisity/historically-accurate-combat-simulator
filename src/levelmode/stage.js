@@ -11,6 +11,7 @@
 //     title: 'The Test Yard',
 //     homeGround: ['blue'],               // the corners on their own ground (a garrison in its castle): they know no fear and never break (ai.js knowsNoFear)
 //     sea: -8,                            // y below which a body is lost to the sea (default: none)
+//     hud: { combat: false },             // parts of the screen it goes without: combat, timer, items (levelmode/hud.js LEVEL_HUD.parts; default all shown)
 //     start: { section: 'yard', at: [x, y, z], facing: yaw },   // where the player begins
 //     sections: [ section, ... ],
 //   }

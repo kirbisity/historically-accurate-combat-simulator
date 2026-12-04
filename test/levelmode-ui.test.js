@@ -9,6 +9,8 @@ import { WARRIORS } from '../src/roster.js';
 import { SHIELDS, WEAPONS } from '../src/weapons.js';
 import { LEVEL_PRESET_KEYS, LEVEL_PRESETS, levelPreset } from '../src/levelmode/presets.js';
 import { endingLines, NOTE_KEYS, NOTES, STAGE_LIST, STAGE_ONE, STORY_TIMING } from '../src/levelmode/story.js';
+import { LEVEL_HUD, levelHudOff } from '../src/levelmode/hud.js';
+import { STAGES } from '../src/levelmode/stages.js';
 
 const words = (text) => text.trim().split(/\s+/).length;
 const sentences = (text) => text.split(/[.!?]["']?(?:\s|$)/).filter((part) => part.trim()).length;
@@ -133,6 +135,15 @@ test('the story: the lore is about 150 words and names who it should; nine notes
   assert.notEqual(endingLines({ outcome: 'fell' }).join(), endingLines({ outcome: 'cleared' }).join());
   for (const lines of [spared, harmed, before]) assert.ok(!/cell stood open|shards|walked out|rescue/i.test(lines.join(' ')), lines.join(' '));
   assert.ok(STORY_TIMING.deathIn > 0);
+});
+
+test('a stage\'s screen: every part shown unless its `hud` turns it off; the Last Night goes without combat, timer and items', () => {
+  for (const part of Object.keys(LEVEL_HUD.parts)) assert.equal(LEVEL_HUD.parts[part], true, part);
+  assert.equal(levelHudOff(null), '');
+  for (const key of ['dunnottar', 'testyard']) assert.equal(levelHudOff(STAGES[key]), '', key);
+  assert.equal(levelHudOff(STAGES.pyongyangNight), 'combat timer items');
+  // (One part off, the rest as they were.)
+  assert.equal(levelHudOff({ hud: { timer: false } }), 'timer');
 });
 
 test('Level Mode lists Stage 1 (playable) and Stage 2 (coming soon)', () => {
