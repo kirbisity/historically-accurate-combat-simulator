@@ -516,7 +516,7 @@ export const CLOTH_GARMENTS = {
   top: {
     sportsBra: 'jersey', tank: 'jersey', tee: 'jersey', longsleeve: 'linen', compression: 'jersey', jacket: 'ripstop', hoodie: 'fleece',
     puffer: 'ripstop', flannel: 'flannel', suit: 'worsted', waistcoat: 'worsted', aloha: 'cotton', haramaki: 'rib', bodice: 'silk', basque: 'silk', gigot: 'broadcloth',
-    kosode: 'cotton', tunic: 'woolTabby', rags: 'hemp', turnout: 'aluminized',
+    kosode: 'cotton', gi: 'canvas', dobok: 'cotton', tunic: 'woolTabby', rags: 'hemp', turnout: 'aluminized',
   },
   bottom: {
     bloomers: 'cotton', cargo: 'ripstop', gown: 'silk', hakama: 'hemp', jeans: 'denim', joggers: 'fleece', loincloth: 'linen',

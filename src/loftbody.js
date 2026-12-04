@@ -63,6 +63,12 @@ export const TOPS = {
   // neck to the middle `cross` up the trunk and on to the waist at `foot`; the under-robe's collar showing `under` (m)
   // inside it.
   kosode: { hem: -0.1, neck: 0.97, loose: 1.07, sleeve: 1.62, sleeveLoose: 1.16, sleeveFlare: 1.15, sleeveHang: 0.24, sleeveHangFrom: [0.02, 0.42], collar: { wide: 0.05, side: 1.45, cross: 0.7, foot: 0.16, under: 0.016 } },
+  // A judogi's jacket (IJF judogi rules): heavy double-woven cotton, wrapped left over right, its skirt covering the buttocks
+  // (`skirt`), the sleeves to the wrist, the lapel a thick stiff band (`collar`); belted, the knot in front (outfits.js `belt`).
+  gi: { hem: -0.1, neck: 0.97, loose: 1.1, sleeve: 1.8, sleeveLoose: 1.3, skirt: 0.3, skirtFlare: 0.12, beltOver: true, collar: { wide: 0.045, side: 1.35, cross: 0.62, foot: 0.16, under: 0 } },
+  // (`skirtFlare`: how far its skirt flares to the hem, the tunic's 0.45 else; `beltOver`: its belt tied over the jacket.)
+  // A taekwondo dobok's jacket (World Taekwondo): lighter cotton, a V-neck (a dan holder's collar black), to the hip.
+  dobok: { hem: -0.1, neck: 0.97, loose: 1.09, sleeve: 1.8, sleeveLoose: 1.26, skirt: 0.14, skirtFlare: 0.12, beltOver: true, collar: { wide: 0.04, side: 1.3, cross: 0.66, foot: 0.17, under: 0 } },
   // A medieval tunic: to the waist as a shirt, then a skirt to mid-thigh (`skirt`, thigh shares), belted.
   tunic: { hem: -0.1, neck: 0.97, loose: 1.12, sleeve: 1.7, sleeveLoose: 1.26, skirt: 0.5 },
   // A shirt worn to rags (outfits.js RAGS: where it is torn away, each man's own): a piece of cloth wrapped round the trunk, lofted
@@ -5539,8 +5545,8 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
   // The top, over any layer beneath it; then body armour over both.
   if (topShape?.inner) loft(mesh, trunkRings(-0.02, 0.99, count(12)), trunkSides, { color: 'shirt', inflate: TOPS[topShape.inner].loose, capStart: false, capEnd: false, bones: abdomen, ...bendTrunk });
   if (topShape?.skirt) {
-    loft(mesh, hungSkirt(skirtRings(skirtTo(topShape.skirt), count(5), 0.45)), sides, { color: 'top', inflate: 1.2, capStart: false, capEnd: false, bones: () => hanging3 });
-    if (!topShape.unbelted) loft(mesh, shortsRings(0.1, 0.16, 1), sides, { color: 'belt', inflate: 1.16, capStart: false, capEnd: false, bones: abdomen });
+    loft(mesh, hungSkirt(skirtRings(skirtTo(topShape.skirt), count(5), topShape.skirtFlare ?? 0.45)), sides, { color: 'top', inflate: 1.2, capStart: false, capEnd: false, bones: () => hanging3 });
+    if (!topShape.unbelted && !topShape.beltOver) loft(mesh, shortsRings(0.1, 0.16, 1), sides, { color: 'belt', inflate: 1.16, capStart: false, capEnd: false, bones: abdomen });
   }
   // A tailored coat's skirt (`cut.skirt`): hung from the pelvis and both thighs as any skirt, flared to its hem, open in front
   // (an open sheet round the rest of each ring, its fronts sloping apart down it), its hem lowered in front or behind or on one
@@ -5606,6 +5612,8 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     if (topShape.jabot && !lowDetail) jabotOn(mesh, topRings, topShape.loose, topShape.jabot, abdomen, DETAIL_MAPS.on);
     // A wrapped robe's collar bands and the under-robe in its opening (not in a crowd, nor under armour, where they are not seen).
     if (topShape.collar && !lowDetail && !armoured) wrappedCollarOn(mesh, topPiece, topShape.collar, { neckR, role: 'trim', inner: 'shirt' }, abdomen);
+    // A martial-arts belt, about 4-5 cm wide round the jacket at the hips (`beltOver`), lofted after it so it is held outside it.
+    if (topShape.beltOver) loft(mesh, shortsRings(0.05, 0.15, 2), sides, { color: 'trim2', inflate: topShape.loose + 0.15, capStart: false, capEnd: false, bones: abdomen });
     // Over long hakama, their koshi-ita: a board in the cloth, one stiff body on the small of the back above the cords.
     if (bottom?.kind === 'hakama' && bottom.long && !skirted && !lowDetail && !armoured) {
       const { cords, board } = LOFT.hakama;

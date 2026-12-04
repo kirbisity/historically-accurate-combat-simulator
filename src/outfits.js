@@ -2956,7 +2956,9 @@ export const OUTFITS = {
     faction: 'ring',
     label: 'Taekwondo dobok', movement: 'excellent', fists: 'bare',
     designs: [
-      { label: 'Dobok', top: { kind: 'jacket', color: '#f2f2f0' }, bottom: { kind: 'pants', color: '#f2f2f0' }, feet: { kind: 'bare' } },
+      // World Taekwondo's dobok: a white V-neck jacket to the hip, its collar black for a dan holder, white trousers; the
+      // black belt wrapped twice and knotted square in front, its ends hanging.
+      { label: 'Dobok', top: { kind: 'dobok', color: '#f2f2f0', trim: '#141416' }, bottom: { kind: 'pants', color: '#f2f2f0', trim: '#141416' }, feet: { kind: 'bare' }, belt: '#141416', extras: [{ kind: 'sashEnds', color: '#141416', middle: true }] },
     ],
   },
   // A judogi: the heavy double-woven jacket made to be gripped and thrown in, white or blue, bare feet.
@@ -2964,8 +2966,10 @@ export const OUTFITS = {
     faction: 'ring',
     label: 'Judogi', movement: 'excellent', fists: 'bare',
     designs: [
-      { label: 'White', top: { kind: 'jacket', color: '#f0efe8' }, bottom: { kind: 'pants', color: '#f0efe8' }, feet: { kind: 'bare' } },
-      { label: 'Blue', top: { kind: 'jacket', color: '#1f3f8a' }, bottom: { kind: 'pants', color: '#1f3f8a' }, feet: { kind: 'bare' } },
+      // (IJF rules: the jacket covers the buttocks, the sleeves the wrist bone, the lapel up to 1 cm thick and 4 cm wide, crossed
+      // left over right; the trousers clear the ankle bone; a black belt knotted square in front.)
+      { label: 'White', top: { kind: 'gi', color: '#f0efe8', trim: '#e2e0d6' }, bottom: { kind: 'pants', color: '#f0efe8', trim: '#141416' }, feet: { kind: 'bare' }, belt: '#141416', extras: [{ kind: 'sashEnds', color: '#141416', middle: true }] },
+      { label: 'Blue', top: { kind: 'gi', color: '#1f3f8a', trim: '#1a3576' }, bottom: { kind: 'pants', color: '#1f3f8a', trim: '#141416' }, feet: { kind: 'bare' }, belt: '#141416', extras: [{ kind: 'sashEnds', color: '#141416', middle: true }] },
     ],
   },
   // A conquistador of the 1510s–20s: a steel breastplate with mail sleeves
