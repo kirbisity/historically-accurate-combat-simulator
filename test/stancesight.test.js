@@ -1,11 +1,11 @@
-// Level mode, sight by stance (src/levelmode/awareness.js AWARE.sightByStance, stanceOf): a stage's own distances for a man running,
+// Level mode, sight by stance (src/levelmode/awareness.js AWARE.sightByStance, sightStanceOf): a stage's own distances for a man running,
 // walking, standing still or crawling, in place of the light's range; and a stage with none behaves as before.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS } from '../src/body.js';
 import { slabOf } from '../src/physics/terrain.js';
-import { AWARE, mindState, stanceOf, updateAwareness } from '../src/levelmode/awareness.js';
+import { AWARE, mindState, sightStanceOf, updateAwareness } from '../src/levelmode/awareness.js';
 import { createStageWorld } from '../src/levelmode/stage.js';
 
 const NIGHT = { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false };
@@ -41,7 +41,7 @@ function watched(world, stance, seconds = 0.6) {
 
 test('stance: crawling (or down) whatever his speed; running in run mode or past 2.2 m/s; still under 0.3 m/s; else walking', () => {
   const me = field(20, 0).fighters[0];
-  const as = (velocity, extra = {}) => stanceOf({ ...me, rootVelocity: velocity, runMode: false, crawling: false, state: 'up', ...extra });
+  const as = (velocity, extra = {}) => sightStanceOf({ ...me, rootVelocity: velocity, runMode: false, crawling: false, state: 'up', ...extra });
   assert.equal(as([0, 0]), 'still');
   assert.equal(as([0.2, 0.1]), 'still');
   assert.equal(as([0.6, 0]), 'walk');

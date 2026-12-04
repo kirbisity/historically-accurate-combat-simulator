@@ -89,12 +89,12 @@ export const AWARE = {
   // The player crawling (his own crawl: control.js toggleCrawl) is low and slow: a man not yet aware of him makes him out only within
   // `crawlSight` of his usual range (and his head is low: a parapet or a cart hides him the sooner, as the sight line says).
   crawlSight: 0.5,
-  // Sight by stance (a stage's `aware.sightByStance`, m by stanceOf: { run, walk, still, crawl }): a man facing him (inside his cone, the
+  // Sight by stance (a stage's `aware.sightByStance`, m by sightStanceOf: { run, walk, still, crawl }): a man facing him (inside his cone, the
   // sight line clear) makes him out at the distance for the way he is moving, in place of the light's range and crawlSight (a post's own
   // `vision` still caps it). A night stage says how far (the Pyongyang night: 14 m running, 10 walking, 5 still, 2 crawling). From behind
   // only the near sense and hearing, as anywhere. Null: the light's range, as in every stage before.
   sightByStance: null,
-  // The stances (stanceOf), by his state and his speed over the ground (m/s):
+  // The stances (sightStanceOf), by his state and his speed over the ground (m/s):
   //   crawl  on his hands and knees, or lying, or getting up: a low shape on the ground, whatever his speed, hidden by any rubble;
   //   run    in his run (the player's run mode) or past `runFrom` (2.2 m/s, the walk-run switch: WORLD.heat.runFrom, gait.js): arms and legs
   //          flung, the quickest thing in the dark;
@@ -103,7 +103,7 @@ export const AWARE = {
   //   walk   the rest: an upright man moving.
   stance: { stillUnder: 0.3, runFrom: 2.2 },
   // The scream in flight (a stage's `fleeScream: true`): while any guard is aggro on the player (fighting him, or sent at him) and he runs
-  // (stanceOf 'run') away from the nearest of them (his way over the ground taking him farther off), he screams: the take for his sex
+  // (sightStanceOf 'run') away from the nearest of them (his way over the ground taking him farther off), he screams: the take for his sex
   // (audio/cries.js FLIGHT_SCREAM, its length at his voice's pitch), then a breath (`breath` s, from..to: a gasp to fill the lungs) before
   // the next. It stops at once when he is out or no guard is aggro on him; a scream begun plays out if he only stops running. It costs
   // breath: `stamina` a second over his aerobic (half a sprint's own CONTROL.run cost again: the air the run wants goes into the scream).
@@ -439,7 +439,7 @@ export function sprintUnseen(world, aware = world.stage?.aware) {
 }
 
 /** A man's stance as a watcher sees it (AWARE.stance): 'crawl' | 'still' | 'walk' | 'run'. */
-export function stanceOf(fighter, config = AWARE) {
+export function sightStanceOf(fighter, config = AWARE) {
   if (fighter.crawling || fighter.state !== 'up') return 'crawl';
   const pace = Math.hypot(fighter.rootVelocity?.[0] ?? 0, fighter.rootVelocity?.[1] ?? 0);
   if (fighter.runMode || pace >= config.stance.runFrom) return 'run';
@@ -457,7 +457,7 @@ function spot(world, aware, fighter, mind) {
     if (target === fighter || target === player) continue;
     const low = target === me && me.crawling ? aware.config.crawlSight : 1;
     // (By stance, the stage's: how far for the way he moves, under his post's own cap if it has one.)
-    const ahead = byStance ? Math.min(byStance[stanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
+    const ahead = byStance ? Math.min(byStance[sightStanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
     if (sees(world, fighter, target, ahead, cone)) return target;
     if (Math.abs(floorOf(target) - floorOf(fighter)) < 1.5 && sees(world, fighter, target, aware.config.nearSense * low, 360)) return target;
   }
@@ -645,9 +645,9 @@ function chaserOf(world, aware) {
   return nearest;
 }
 
-/** Whether he runs from `from`: at a run (stanceOf), his way over the ground taking him farther from him. */
+/** Whether he runs from `from`: at a run (sightStanceOf), his way over the ground taking him farther from him. */
 function runsFrom(aware, me, from) {
-  if (stanceOf(me, aware.config) !== 'run') return false;
+  if (sightStanceOf(me, aware.config) !== 'run') return false;
   const way = me.rootVelocity ?? [0, 0];
   return way[0] * (hipX(me) - hipX(from)) + way[1] * (hipZ(me) - hipZ(from)) > 0;
 }
