@@ -42,8 +42,8 @@
 // Besides sight: a blow that lands on or is blocked by an unaware man makes him aggro; a clash of arms
 // within AWARE.noiseRadius sends an idle man to search where it was; an aggro man shouts, and any
 // unaware man within AWARE.shoutRadius with a clear sight line to him is aggro too.
-// A stage with `fleeScream` makes the player scream as he runs from a man aggro on him (AWARE.flee): heard, on his face, and a noise
-// that brings the unaware within AWARE.flee.heard to look.
+// A stage with `fleeScream` makes the player scream as he runs from a man aggro on him (AWARE.flee): heard, on his face. Any man's
+// scream (startScream: the player's in flight, a scene's) is a noise that brings the unaware within AWARE.flee.heard to look.
 //
 // The hooks: ai.js thinkAll does not think for a man with `fighter.driven` (this module drives him with
 // the same intents a player has: goTo, move, running); `fighter.mayTarget` limits whom a follower fights;
@@ -110,9 +110,10 @@ export const AWARE = {
   // (audio/cries.js FLIGHT_SCREAM, its length at his voice's pitch), then a breath (`breath` s, from..to: a gasp to fill the lungs) before
   // the next. It stops at once when he is out or no guard is aggro on him; a scream begun plays out if he only stops running. It costs
   // breath: `stamina` a second over his aerobic (half a sprint's own CONTROL.run cost again: the air the run wants goes into the scream).
-  // It is a noise: an unaware man within `heard` m goes to look where it was (92 dB at 1 m, CRY_KINDS.flee, falls to ~60 dB at 40 m, a
-  // voice raised in the next street: near enough to place and to leave a post for; past it, a cry in the night of a sacked town is no
-  // business of his; through a wall `hear.through` of it), renewed every `noiseEvery` s as he runs.
+  // It is a noise, as any man's scream is (startScream: the other one's at the night's door too): an unaware man within `heard` m goes to
+  // look where it was (92 dB at 1 m, CRY_KINDS.flee, falls to ~60 dB at 40 m, a voice raised in the next street: near enough to place and
+  // to leave a post for; past it, a cry in the night of a sacked town is no business of his; through a wall `hear.through` of it), heard
+  // as it begins and again every `noiseEvery` s while it lasts, where the screamer is then.
   flee: { breath: [0.6, 1.0], stamina: 0.01, heard: 40, noiseEvery: 1 },
   // An aggro man who has not seen a foe for this long (s) searches; within `meleeSense` m he sees (hears) one regardless.
   loseSeconds: 8,
@@ -642,6 +643,8 @@ function clashNear(aware, world, fighter, radius, seconds) {
   for (let index = aware.clashes.length - 1; index >= 0; index -= 1) {
     const clash = aware.clashes[index];
     if (world.time - clash.time > seconds) return null;
+    // (His own noise, a scream of his, is no alarm to him.)
+    if (clash.by === fighter.id) continue;
     const apart = Math.hypot(clash.x - x, clash.z - z);
     // (A noise that carries its own reach, a scream, is heard as far as it carries.)
     const reach = clash.reach ?? radius;
@@ -681,19 +684,27 @@ function runsFrom(aware, me, from) {
 
 /**
  * A scream in flight begins (audio/cries.js FLIGHT_SCREAM): heard (a `flee` voice at his head, held and following him: engine.js), on his face
- * (faceexpr.js reads `fighter.screaming`). A scene may start one itself (the other's scream as he runs off through the streets); it is his until
- * `until`, or until `fighter.screaming` is let go. Returns it: { at, until }.
+ * (faceexpr.js reads `fighter.screaming`), and a noise in a stage (screamNoises). A scene may start one itself (the other's scream as he runs
+ * off through the streets); it is his until `until`, or until `fighter.screaming` is let go. Returns it: { at, until, heardAt }.
  */
 export function startScream(world, fighter) {
-  fighter.screaming = { at: world.time, until: world.time + flightScreamSeconds(fighter) };
+  fighter.screaming = { at: world.time, until: world.time + flightScreamSeconds(fighter), heardAt: -Infinity };
   soundVoice(world, fighter, 'flee', 1);
   return fighter.screaming;
 }
 
-/** The scream as a noise where he is now (AWARE.flee.heard): the unaware near it go to look. */
-function screamNoise(world, aware, fighter) {
-  aware.clashes.push({ x: hipX(fighter), z: hipZ(fighter), y: floorOf(fighter), time: world.time, by: fighter.id, reach: aware.config.flee.heard });
-  aware.screamNoiseAt = world.time;
+/**
+ * Each step: every scream sounding, whoever's (startScream), is a noise where the screamer is (AWARE.flee.heard), as it begins and again
+ * every `flee.noiseEvery` s while it lasts: the unaware within it go to look.
+ */
+function screamNoises(world, aware) {
+  const spec = aware.config.flee;
+  for (const fighter of world.fighters) {
+    const scream = fighter.screaming;
+    if (!scream || fighter.dormant || world.time >= scream.until || world.time - (scream.heardAt ?? -Infinity) < spec.noiseEvery) continue;
+    scream.heardAt = world.time;
+    aware.clashes.push({ x: hipX(fighter), z: hipZ(fighter), y: floorOf(fighter), time: world.time, by: fighter.id, reach: spec.heard });
+  }
 }
 
 /** Each step of a stage with `fleeScream` (AWARE.flee): his scream begun, kept up, cut short, or a breath drawn before the next. */
@@ -713,7 +724,6 @@ function stepFleeScream(world, aware) {
     }
     if (time < scream.until) {
       me.stamina = Math.max(Math.min(0, me.stamina), me.stamina - (spec.stamina * dt) / Math.max(0.2, me.body.aerobic));
-      if (time - (aware.screamNoiseAt ?? -Infinity) >= spec.noiseEvery) screamNoise(world, aware, me);
       return;
     }
     // Done: a breath before the next.
@@ -723,7 +733,6 @@ function stepFleeScream(world, aware) {
   }
   if (!chaser || time < (aware.fleeNext ?? -Infinity) || !runsFrom(aware, me, chaser)) return;
   startScream(world, me);
-  screamNoise(world, aware, me);
 }
 
 // ---- The player's route ----------------------------------------------------------------------------
@@ -758,6 +767,7 @@ export function updateAwareness(world) {
   readEvents(world, aware);
   if (aware.config.chase) payChases(world, aware);
   if (world.stage.def?.fleeScream) stepFleeScream(world, aware);
+  screamNoises(world, aware);
   keepTrail(world, aware);
   for (const mind of aware.minds) {
     if (mind?.state === 'rise' && !world.fighters[mind.id].dormant) stepRise(world, aware, mind, world.fighters[mind.id]);

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS } from '../src/body.js';
+import { placeOnFloor } from '../src/physics.js';
 import { slabOf } from '../src/physics/terrain.js';
 import { readSounds } from '../src/audio/log.js';
 import { isMapWide } from '../src/audio/ear.js';
@@ -115,6 +116,26 @@ test('the scream is a noise: an unaware man within AWARE.flee.heard goes to look
   assert.equal(mindState(world, guardOf(world, 'far').id), 'idle', 'not at 60 m');
   const looked = world.stage.aware.minds[guardOf(world, 'near').id].lastSeen;
   assert.ok(Math.hypot(looked.x, looked.z) < 1, 'he goes to where it came from');
+});
+
+test('any man\'s scream is a noise: one a scene starts (the other one running off in the dark) draws the unaware near it, again where he is as he goes', () => {
+  // (A civilian off to the east screams; the guards face away from the player, beyond his own noise and any shout's reach.)
+  const guards = [['near', 20, 35, -Math.PI / 2], ['far', 20, 70, -Math.PI / 2]];
+  const spawns = [...guards.map(([id, x, z, facing]) => ({ id, preset: 'knight', role: 'enemy', tier: 1, post: [x, 0, z], facing })), { id: 'other', preset: 'starved', role: 'civilian', post: [20, 0, 0], facing: 0 }];
+  const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [300, 300] }], terrain: [slabOf([0, 0], [300, 300], 0, { id: 'floor' })], portals: [], spawns, items: [], levers: [], gates: [], ladders: [] };
+  const world = createStageWorld({ id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 }, sections: [section] }, structuredClone(PRESETS.starved), { seed: 7 });
+  const other = guardOf(world, 'other');
+  startScream(world, other);
+  hold(world, 0.4, { velocity: [0, 0], run: false });
+  assert.equal(mindState(world, guardOf(world, 'near').id), 'search', 'heard at 35 m');
+  assert.equal(mindState(world, guardOf(world, 'far').id), 'idle', 'not at 70 m');
+  const looked = world.stage.aware.minds[guardOf(world, 'near').id].lastSeen;
+  assert.ok(Math.hypot(looked.x - 20, looked.z) < 1, 'he goes to where it came from');
+  assert.notEqual(mindState(world, other.id), 'flee', 'his own scream is no fright to him');
+  // Carried on to (20, 40) as he screams: heard there a breath later, 30 m from the far one.
+  placeOnFloor(other, 20, 40, 0, 0);
+  hold(world, AWARE.flee.noiseEvery + 0.3, { velocity: [0, 0], run: false });
+  assert.equal(mindState(world, guardOf(world, 'far').id), 'search', 'heard as he goes');
 });
 
 test('the cry director: a scream in flight is let through whole and held, at his pitch, heard at any distance and carried map-wide', () => {
