@@ -33,7 +33,7 @@
 import { PRESETS } from '../../body.js';
 import { WORLD } from '../../physics/config.js';
 import { wallLine } from '../../physics/terrain.js';
-import { PYONGYANG_WEATHER, pyongyangSolids } from '../../places/pyongyang.js';
+import { PY_NIGHT, PYONGYANG_WEATHER, pyongyangSolids } from '../../places/pyongyang.js';
 import { LEVEL_PRESETS } from '../presets.js';
 
 /**
@@ -70,7 +70,9 @@ function pnSolids() {
   for (const solid of solids) {
     const bound = solid.kind === 'wall' && solid.bottom === -20 && Math.abs(solid.yaw ?? 0) < 1e-6 && NIGHT_GAP.lines.some((z) => Math.abs(solid.at[1] - z) < 0.01);
     if (!bound) {
-      out.push(solid);
+      // (The ground's fields are under snow, the river's ice too: what a step sounds on and what a man crawling or lying gives his heat
+      // to, audio/surface.js and physics/afflictions.js; the stone of the walls, gates and terraces stays stone.)
+      out.push(solid.kind === 'field' ? { ...solid, style: 'snow' } : solid);
       continue;
     }
     const [x0, x1] = [solid.at[0] - solid.size[0] / 2, solid.at[0] + solid.size[0] / 2];
@@ -84,6 +86,9 @@ function pnSolids() {
 // A samurai of the night's rounds: the cast's samurai, unaware until he sees or hears the player (levelmode/awareness.js). Tier 2: a
 // garrison's ordinary man under arms. Named plainly (the roster's own name would be over his head when near).
 const pnSamurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, inputs: { name: 'Samurai' }, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
+
+// The chase's sight in the smoke (m): PY_NIGHT's visibility (see the sections' `vision`).
+const PN_SIGHT = PY_NIGHT.visibility;
 
 // Facings (yaw: 0 faces +x, east; a positive yaw turns toward -z, north).
 const PN_EAST = 0;
@@ -100,21 +105,24 @@ const PN_SOUTH = -Math.PI / 2;
 export const NIGHT_START = { at: [24.3, 0, 21], facing: PN_NORTH };
 
 /**
- * The other one's flight, heard and not seen (levelmode/lastnight.js plays it over a dark screen): from beside him out through the gate and
- * east along the broad street, the way the patrol at the door is drawn: `path` [x, z] the points he is heard at, `every` s apart (a scream
- * is about 1.1 s, audio/sfx/voice.js, and a man is silent 4 s after one, audio/cries.js CRIES.cooldown.scream: a scream at each). Heard
- * at 3, 9, 13 and 16 m and then lost (the cries are heard within 16 m, CRIES.near; the night's own scream may carry further).
+ * The other one's flight, heard and not seen (story/interlude.js plays it over a dark screen): from beside him out through the gate and east
+ * along the broad street through the barricade's open gateway (x 87) into the governor's quarter, the way the patrol at the door is drawn.
+ * `path` [x, z], 110 m; `speed` m/s, a starving body's run for its life (a fit man sprints 6 to 7, a jog is 2.5 to 3); a scream in flight
+ * the whole way (levelmode/awareness.js startScream: the take for the voice's sex, held at the head and heard across the town, fainter as
+ * it goes and more of it the open air's echo), `breath` s between two (the flight scream's own, AWARE.flee.breath); `silence` s of nothing
+ * once it is out of the path before the dark lifts. Held out of the world before and after (`hold`): never seen.
  */
-export const NIGHT_DECOY = { path: [[24.3, 18], [24.3, 12], [29, 9], [36, 7.5], [44, 6], [56, 5]], every: 4.2, hold: 'decoy', silence: 4 };
+export const NIGHT_DECOY = { path: [[24.3, 18], [24.3, 10], [30, 6], [50, 4], [70, 3], [86, 2], [110, 2], [134, 2]], speed: 4, breath: 0.8, hold: 'decoy', silence: 5 };
 
 const PN_BURNT = {
   id: 'burnt',
   name: 'The burnt quarter',
   // The inner city south of the broad street to the south wall, and Hamgumun's passage (to z 42, its south mouth).
   bounds: { at: [52, 14], size: [96, 58] },
-  // The night is dark: a man sees as far as the darkest light lets him (awareness.js AWARE.darkest); the night's own sight by the
-  // player's stance (`aware.sightByStance` below) is the closer measure where the awareness reads it.
-  light: 0,
+  // How far a samurai who has the player keeps him in sight as he chases (m, levelmode/awareness.js rangeOf): the smoke's own visibility
+  // (places/pyongyang.js PY_NIGHT: a man lost at 12 to 15 m), so that a man who gets that far ahead in the dark is lost. Before he has
+  // him, the night's sight by the player's stance (`aware.sightByStance` below) is the measure.
+  vision: PN_SIGHT,
   spawns: [
     // The broad street's round: its south half (z 2, the yards' gates are at z 10.3), from the family's block west of the lane (x 20) to
     // the barricade's gateway (x 84, pyongyang.js PY_BARRICADE): 64 m, a minute and more each way. The family's gate opens onto it.
@@ -124,7 +132,7 @@ const PN_BURNT = {
     // to the gate goes round this block, so he is met at a corner, never seen coming from far; he turns them close to the family's gate
     // (x 33, 9 m from it) and to the gate's own mouth.
     pnSamurai('block', [61, 0, 30], PN_NORTH, [[61, 30], [61, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
-    // The other one, held out of the world but for the dark at the start (levelmode/lastnight.js: NIGHT_DECOY).
+    // The other one, held out of the world but for the dark at the start (story/interlude.js: NIGHT_DECOY).
     { id: 'decoyFather', preset: NIGHT_CAST.father, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
     { id: 'decoyDaughter', preset: NIGHT_CAST.daughter, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
   ],
@@ -137,7 +145,7 @@ const PN_MARKET = {
   name: 'The market street',
   // The middle city from the south wall to the river end of the market street, and the streets either side of it.
   bounds: { at: [52, 77], size: [96, 94] },
-  light: 0,
+  vision: PN_SIGHT,
   // Hide 1: the cellar of the burnt house in the yard west of Hamgumun's mouth (x 35.3..50.9, z 43.3..63.7; its gate x 37.5..40.4 on the
   // lane under the wall), by its ruin (PY_NIGHT_FIRES [47, 48]: the coals over it keep the cold off).
   rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house' },
@@ -159,7 +167,7 @@ const PN_RIVER = {
   name: 'The river wall',
   // The town's south-west corner (the lanes and the back alley, the west wall's walk above them), and the bank, the ice and the far bank.
   bounds: [{ at: [17.5, 110], size: [55, 30] }, { at: [-45, 382], size: [210, 516] }],
-  light: 0,
+  vision: PN_SIGHT,
   // Hide 2: under the river pavilion's floor, in its yard (x 35.3..50.9, z 101..121, its gate x 39.5..41.2 on the lane at z 99).
   rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion' },
   spawns: [
@@ -182,7 +190,7 @@ const PN_TOWN = {
   id: 'town',
   name: 'Pyongyang',
   bounds: { at: [0, 255], size: [300, 770] },
-  light: 0,
+  vision: PN_SIGHT,
   terrain: pnSolids(),
   spawns: [],
 };
@@ -216,7 +224,8 @@ export const PYONGYANG_NIGHT = {
   climate: NIGHT_CLIMATE,
   // The town's streets are no castle of theirs: the garrison has held it six months, but it is a hostile town, not home ground; they
   // may break (ai.js knowsNoFear is not given).
-  start: { section: 'burnt', at: NIGHT_START.at, facing: NIGHT_START.facing, items: { bandage: 0, tonic: 0 } },
+  // (Nothing in his hands and nothing to bind a wound with; on his feet at ease, no fighter's guard: levelmode/level.js `walking`.)
+  start: { section: 'burnt', at: NIGHT_START.at, facing: NIGHT_START.facing, items: { bandage: 0, tonic: 0 }, walking: true },
   // The watch by the player's stance (levelmode/awareness.js, branch night-mechanics): a samurai facing him makes him out at 14 m
   // running, 10 walking, 5 standing still, 2 crawling (the owner's numbers, the running one the lead's); a sprint is seen as any run is.
   aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false },

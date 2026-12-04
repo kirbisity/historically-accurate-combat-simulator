@@ -4,22 +4,23 @@
 //   opening   the title card and its lore (levelmode/story.js showOpening), over whatever was on the screen
 //   choice    who is played (showChoice: the father or the daughter, each with what it costs)
 //   entered   the stage built with the one chosen as the player (main.js, behind the loading screen: `hooks.enter`)
-//   dark      the screen black (showDark), the other one's flight heard: placed along the stage's `decoy.path`, a scream at each point,
-//             moving away through the streets and fainter, then silence; the dark lifts on the player in the yard
+//   dark      the screen black (showDark), the other one's flight heard: carried along the stage's `decoy.path` at its `speed`, screaming
+//             (a scream in flight, a breath between), away through the streets and fainter, then silence; the dark lifts on the player
 //   playing   the stage as level mode plays it: its rests are the hiding places, a death is the interlude's own card ("No one left
 //             Pyongyang.") and the last hiding place again (levelmode/checkpoints.js)
 //   ending    the far bank reached (the stage's goal: levelmode/level.js watchGoal): the lines, by who was played, then what became of the
 //             paper and the closing card (showEnding); then `onDone` (the story goes on to its chapter, or the Story screen)
 //
-// Nothing here decides anything in the world: the decoy is a held man of the stage (spawn.hold) let out into the dark and put back, and
-// his screams go through the sound log as any man's cry does (audio/log.js, audio/cries.js: heard within the cries' range, fainter and
-// more in the open air's tail as he goes). main.js gives it its hooks: enter(key, inputs, onBuilt, loadInfo), world().
+// Nothing here decides anything in the world: the decoy is a held man of the stage (spawn.hold) let out into the dark, carried along his
+// way (unseen: placed, not walked) and put back, and his screams are a scream in flight (levelmode/awareness.js startScream: held at his
+// head by the sound engine, heard across the town, fainter and more of it the open air's echo as he goes). main.js gives it its hooks:
+// enter(key, inputs, onBuilt, loadInfo), world().
 
-import { soundVoice } from '../audio/log.js';
 import { normaliseInputs, P, PRESETS } from '../body.js';
 import { placeOnFloor } from '../physics.js';
 import { floorAt } from '../physics/terrain.js';
 import { LEVEL_PRESETS, levelPreset } from '../levelmode/presets.js';
+import { startScream } from '../levelmode/awareness.js';
 import { heldMen, releaseHeld } from '../levelmode/stage.js';
 import { STAGES } from '../levelmode/stages.js';
 import { NIGHT_CAST, nightOther } from '../levelmode/stages/pyongyang-night.js';
@@ -34,8 +35,22 @@ function interludeInputs(key) {
 /** The decoy's spawn id by who he or she is (levelmode/stages/pyongyang-night.js: decoyFather, decoyDaughter). */
 const INTERLUDE_DECOY_ID = { father: 'decoyFather', daughter: 'decoyDaughter' };
 
-/** How strong the decoy's cry is (audio/log.js voice `strength`; a wound's at 1 is a scream for certain: audio/cries.js CRY_CHANCE.wound). */
-const INTERLUDE_SCREAM = 1;
+/** The point `along` m down a path of [x, z] points, and the way it goes there (yaw); past its end, its end. */
+function interludeAlong(path, along) {
+  let left = along;
+  for (let k = 1; k < path.length; k += 1) {
+    const [ax, az] = path[k - 1];
+    const [bx, bz] = path[k];
+    const length = Math.hypot(bx - ax, bz - az);
+    const yaw = Math.atan2(-(bz - az), bx - ax);
+    if (left <= length || k === path.length - 1) {
+      const share = length > 0 ? Math.min(1, left / length) : 1;
+      return { at: [ax + (bx - ax) * share, az + (bz - az) * share], yaw, done: left >= length && k === path.length - 1 };
+    }
+    left -= length;
+  }
+  return { at: path[0], yaw: 0, done: true };
+}
 
 export function createInterlude(hooks) {
   // The one in hand: { def, who, alone, onDone, phase, dark, decoy: { fighter, index, nextAt, endAt } }.
@@ -84,36 +99,39 @@ export function createInterlude(hooks) {
     });
     const id = INTERLUDE_DECOY_ID[nightOther(run.who)];
     const fighter = heldMen(world, stage.decoy.hold).find((man) => man.spawn.id === id) ?? null;
-    // (The first scream after the line has been read: a beat of the decoy's own `every`.)
-    run.decoy = { world, fighter, index: 0, nextAt: world.time + stage.decoy.every, endAt: Infinity, spec: stage.decoy };
+    // (He goes after the line has been read: a breath of the decoy's own.)
+    run.decoy = { world, fighter, along: 0, last: null, startAt: world.time + stage.decoy.breath * 2, nextAt: -Infinity, endAt: Infinity, spec: stage.decoy };
   }
 
   /** Each frame (main.js drainLevel): the decoy's flight while the dark is up. */
   function frame(world) {
     const decoy = run?.decoy;
-    if (!decoy || run.phase !== 'dark' || decoy.world !== world) return;
+    if (!decoy || run.phase !== 'dark' || decoy.world !== world || world.time < decoy.startAt) return;
     const { spec, fighter } = decoy;
-    if (decoy.index < spec.path.length && world.time >= decoy.nextAt) {
-      const [x, z] = spec.path[decoy.index];
-      const y = floorAt(world.arena.terrain, x, z, 2);
-      const next = spec.path[Math.min(decoy.index + 1, spec.path.length - 1)];
-      const yaw = Math.atan2(-(next[1] - z), next[0] - x);
-      if (fighter) {
-        if (fighter.spawn.held) releaseHeld(world, fighter, { at: [x, y, z], yaw, section: fighter.spawn.section });
-        else placeOnFloor(fighter, x, z, y, yaw);
-        soundVoice(world, fighter, 'wound', INTERLUDE_SCREAM);
+    const dt = decoy.last === null ? 0 : Math.max(0, world.time - decoy.last);
+    decoy.last = world.time;
+    if (decoy.endAt === Infinity && fighter) {
+      decoy.along += spec.speed * dt;
+      const { at, yaw, done } = interludeAlong(spec.path, decoy.along);
+      const y = floorAt(world.arena.terrain, at[0], at[1], 3);
+      if (fighter.spawn.held) releaseHeld(world, fighter, { at: [at[0], y, at[1]], yaw, section: fighter.spawn.section });
+      else placeOnFloor(fighter, at[0], at[1], y, yaw);
+      // A scream in flight, a breath between: his take played whole, then the next.
+      if (fighter.screaming && world.time >= fighter.screaming.until) {
+        fighter.screaming = null;
+        decoy.nextAt = world.time + spec.breath;
       }
-      decoy.index += 1;
-      decoy.nextAt = world.time + spec.every;
-      if (decoy.index >= spec.path.length) decoy.endAt = world.time + spec.silence;
-    }
+      if (!fighter.screaming && !done && world.time >= decoy.nextAt) startScream(world, fighter);
+      if (done && !fighter.screaming) decoy.endAt = world.time + spec.silence;
+    } else if (decoy.endAt === Infinity) decoy.endAt = world.time + spec.silence;
     if (world.time >= decoy.endAt) {
       // Gone: held out of the world again (never seen), and the dark lifts.
       if (fighter && !fighter.spawn.held) {
+        fighter.screaming = null;
         fighter.spawn.held = spec.hold;
         fighter.dormant = true;
       }
-      decoy.endAt = Infinity;
+      decoy.endAt = -Infinity;
       run.dark?.lift();
     }
   }
@@ -145,7 +163,7 @@ export function createInterlude(hooks) {
   return {
     begin, frame, deathText, goal, stop,
     /** What the interlude is doing (test hooks). */
-    state: () => (run ? { id: run.def.id, phase: run.phase, who: run.who, alone: run.alone, decoy: run.decoy ? { index: run.decoy.index, of: run.decoy.spec.path.length, at: run.decoy.fighter ? [run.decoy.fighter.x[P.pelvis * 3], run.decoy.fighter.x[P.pelvis * 3 + 2]] : null } : null } : null),
+    state: () => (run ? { id: run.def.id, phase: run.phase, who: run.who, alone: run.alone, decoy: run.decoy ? { along: Math.round(run.decoy.along), screaming: Boolean(run.decoy.fighter?.screaming), at: run.decoy.fighter ? [run.decoy.fighter.x[P.pelvis * 3], run.decoy.fighter.x[P.pelvis * 3 + 2]] : null } : null } : null),
     /** The choice made by a hook (tests, shots): as its button. */
     pick: (who) => (run?.phase === 'choice' ? (document.querySelector(`.story-choice button[data-choice="${run.def.choice.choices.findIndex((each) => each.who === who)}"]`)?.click(), true) : false),
   };

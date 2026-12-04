@@ -65,8 +65,9 @@ export function startLevel(world, { settle = true } = {}) {
     ui: [], rebuild: new Set(), spawns, spawnInputs: {}, team: { fallen: new Set(), gateTold: false }, ending: stage.ending ? { phase: 'locked' } : null,
   };
   world.stage.level = level;
-  // The operative fights from his guard (the stick within the run threshold); the walk mode's guardless stance is for exploring.
-  world.fighters[0].walking = false;
+  // The operative fights from his guard (the stick within the run threshold); the walk mode's guardless stance is for exploring. A stage
+  // whose man is no fighter starts him at ease (`start.walking`: the Last Night's civilian).
+  world.fighters[0].walking = Boolean(stage.start.walking);
   for (const fighter of world.fighters) {
     if (!fighter.spawn) continue;
     level.spawnInputs[fighter.id] = structuredClone(fighter.body.inputs);
