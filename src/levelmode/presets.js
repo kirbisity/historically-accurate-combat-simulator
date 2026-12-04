@@ -200,6 +200,43 @@ export const LEVEL_PRESETS = {
     outfit: { kind: 'tournament', design: 1, extraMass: 0.165, balance: 1.5, poise: 0.5 }, accessories: [], relentless: true, aerobic: 1.8,
     look: { skinTone: 'light', hairStyle: 'buzz', hairColor: '#1c1c20', facialHair: 'beard', eyeColor: 'grey' },
   },
+
+  // ---- Pyongyang, the last night (February 1593: the story's interlude before chapter 3) ------------------------------
+  // The patrols of Konishi's garrison: body.js PRESETS.odachi's man (Makara Naotaka's build: 169 cm, medium frame, 34, a
+  // samurai's life of drill) with the ōdachi, in the same tōsei gusoku all in black (outfits.js samuraiTosei's last design:
+  // black lacquer, black lacing, black buffalo horns, the menpō in the bowl's black; its red eyes a switch, helmstyle.js
+  // `eyes`, dark by default). An ordinary samurai of the kit: its skill and courage, its protection; nothing here makes him a
+  // monster but what he meets.
+  demonOdachi: {
+    name: 'Night patrol samurai', style: 'odachi', sex: 'male', heightCm: 169, frame: 'medium', age: 34, exercise: 0.68, calories: 3900,
+    outfit: { kind: 'samuraiTosei', design: 9 }, accessories: ['crest'],
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+  },
+  // The father and the daughter, the chapter's two who can be played (outfits.js joseonCivilian: the hanbok, sooted; straw
+  // shoes over cotton socks), nothing in their hands (the untrained man's style: a punch is all the body gives). Starved by
+  // the occupation (six months of it, the town's grain taken for the garrison): their weight set and their calories the ones
+  // that settle there (physiology.js caloriesForWeight), so the starving is the body's (thin limbs, the bones showing, a third
+  // of the strength gone with the fat: aging.js starvation), not a number on what they do. Each always the same face
+  // (`faceId`, of the Korean set: of its four, the father's the most worn, the daughter's the softest; the set has no
+  // child's face, so hers is a young woman's).
+  // - The father: a yangban of about 45 who kept the county's grain books (the story's), never a soldier. 166 cm (Joseon
+  //   men's skeletons ~161 cm, set halfway up to 172 as every short stature in the game: peoples.js), BMI 15.5 (42.7 kg, a
+  //   starving man's, the Starved Rebel's band); sedentary (`exercise` 0.15: a scholar's life). His topknot (sangtu) loosened
+  //   (hairmass.js sangtuLoose), greying (photoface.js greys the hair from 42), a thin beard.
+  pyFather: {
+    name: 'The father', style: 'unskilled', sex: 'male', heightCm: 166, frame: 'medium', age: 45, exercise: 0.15, calories: 1565,
+    outfit: { kind: 'joseonCivilian', design: 0 }, accessories: [],
+    look: { skinTone: 'lightTan', hairStyle: 'sangtuLoose', hairColor: '#1a1512', facialHair: 'goatee', eyeColor: 'brown', faceId: 'korean-m1' },
+  },
+  // - The daughter: about 14, unmarried (the single braid, hairmass.js daenggi). 148 cm (a poor household's girl of fourteen
+  //   in the story sets' table, story/scenes/sets.js STORY_SET.childHeight: 13 y 145, 15 y 152), BMI 14.5 (31.8 kg: thin
+  //   past the WHO's severe thinness for her age), a small frame; a girl's housework (`exercise` 0.25). (The body's ageing
+  //   curves begin at 18, aging.js: she is figured as an 18-year-old of her own size and hunger.)
+  pyDaughter: {
+    name: 'The daughter', style: 'unskilled', sex: 'female', heightCm: 148, frame: 'small', age: 14, exercise: 0.25, calories: 1057,
+    outfit: { kind: 'joseonCivilian', design: 1 }, accessories: [],
+    look: { skinTone: 'lightTan', hairStyle: 'daenggi', hairColor: '#16110e', facialHair: 'none', eyeColor: 'brown', faceId: 'korean-w1' },
+  },
 };
 
 /** The ids of the cast, in the order above. */

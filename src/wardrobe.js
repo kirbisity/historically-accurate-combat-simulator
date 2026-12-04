@@ -3437,6 +3437,35 @@ function buildKabuto(group, head, r, steel, color, lowDetail = false) {
   // (`mask: 'iron'`), black lacquer (`black`), red lacquer (`vermilion`), or the helmet's own colour (`red`); red lacquer
   // inside; a horsehair moustache where the kit has one (`maskHair`).
   if (head.mask) samuraiMask(group, head, r, steel, color, lace);
+  // Eyes that glow behind the mask (`eyeGlow`, their colour): drawn only when the switch asks for them (helmstyle.js `eyes`).
+  if (head.eyeGlow && HELM_STYLE.eyes === 'glow') group.add(glowingEyes(head.eyeGlow, r));
+}
+
+// Glowing eyes (helmstyle.js `eyes`), head radii: where each eye is on the helmets' head (HELM_HEAD: `y` up, `z` out from the
+// middle, sunk `sunk` of the face's radius there into its socket), the glowing ball's radius (`ball`, about an iris's), and a
+// halo round it (`halo` times the ball, at `haloOpacity`) so it reads as a light, not a bead, at a few metres in the dark.
+const EYE_GLOW = { y: -0.05, z: 0.3, sunk: 0.06, ball: 0.055, halo: 3.2, haloOpacity: 0.35 };
+
+/** Two eyes glowing in `colour` (unlit, not tone-mapped: the same bright red by day or night), in head coordinates. */
+function glowingEyes(colour, r) {
+  const { y, z, sunk, ball, halo, haloOpacity } = EYE_GLOW;
+  const eyes = new THREE.Group();
+  eyes.name = 'eye-glow';
+  const core = new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), toneMapped: false });
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), toneMapped: false, transparent: true, opacity: haloOpacity, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (const side of [1, -1]) {
+    const azimuth = Math.asin(Math.min(1, z / headRadiusAt(0, y)));
+    const out = headRadiusAt(azimuth, y) * (1 - sunk);
+    const at = new THREE.Vector3(Math.cos(azimuth) * out * r, y * r, side * Math.sin(azimuth) * out * r);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(ball * r, 8, 6), core);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(ball * halo * r, 10, 8), glow);
+    eye.position.copy(at);
+    shine.position.copy(at);
+    eye.userData.noOutline = true;
+    shine.userData.noOutline = true;
+    eyes.add(eye, shine);
+  }
+  return eyes;
 }
 
 /**

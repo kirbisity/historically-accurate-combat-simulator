@@ -376,6 +376,25 @@ export const HAIR_SHAPES = {
     ],
     length: 'tied', drawn: 'topknot', sex: 'male',
   },
+  // The Joseon man's sangtu (상투) let down: the hair grown whole and knotted on the crown, as the Han topknot (without its
+  // ribbon: the sangtu was held by a pin and the horsehair headband, both lost here), the knot slipped back and strands
+  // fallen from it at the temples to the jaw: a man who has not dressed his hair in days.
+  sangtuLoose: {
+    cap: { crown: 0.06, edge: 0.035 },
+    parts: [
+      { kind: 'knot', at: [0.32, Math.PI], size: [0.24, 0.26, 0.24], lift: 0.03, band: true },
+      { kind: 'plait', at: [1.25, 1.35], length: 1.1, share: 0.05, braid: false, arc: 0, fall: 'side', mirror: true },
+    ],
+    length: 'tied', drawn: 'topknot', sex: 'male',
+  },
+  // The Joseon girl's braid (daenggi meori, 댕기머리): an unmarried girl's hair parted in the middle, drawn back smooth and
+  // plaited into one braid down the back, its end tied with a ribbon (the daenggi: a girl's red, here faded and sooted,
+  // `tie`); put up only at marriage.
+  daenggi: {
+    cap: { crown: 0.055, edge: 0.035, part: 0 },
+    parts: [{ kind: 'plait', at: [1.5, Math.PI], length: 4.4, share: 0.6, braid: true, arc: 0.12, tie: '#5a2220' }],
+    length: 'tied', drawn: 'ponytail', sex: 'female',
+  },
   // A topknot over a fade: the sides shaved, the top grown and tied in a small knot on the crown.
   topKnotFade: {
     stubble: 0.4,

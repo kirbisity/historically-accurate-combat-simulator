@@ -148,6 +148,20 @@ export const FOOTWEAR = {
       { kind: 'band', colour: 'upperDark', at: [1.5, 2.3], arc: [0, 360], lift: 0.005, role: 'upper' },
     ],
   },
+  // Jipsin (짚신), the Korean straw shoe, worn by every class on foot, over beoseon (버선), the padded cotton sock, its toe
+  // pointed and turned up: the sock is the last (`upper`, the design's colour), the shoe a straw sole (the waraji's, standing
+  // a little further out round the foot) with the straw woven up over the toes (the first band: from the tip a third of the
+  // way to the ball, over the top and sides) and round the heel (the second: a cup behind), the cord run through its side
+  // loops round the heel and tied over the instep and round the ankle (the waraji's last three ties; no thong between the toes).
+  jipsin: {
+    role: 'upper', thick: 0.003, toe: { shape: 'pointed', ext: 0.012, up: 0.01, box: 0.03, tip: 0.012 }, arch: 0.006, bones: 0.4, cut: 'ankle', collar: 0.07, flare: 0.004,
+    sole: { ...WARAJI_SOLE, margin: 0.007 },
+    pieces: [
+      { kind: 'band', colour: WARAJI_SOLE.wall, at: [0, 0.3], arc: [-150, 150], lift: 0.004, role: 'straw' },
+      { kind: 'band', colour: WARAJI_SOLE.wall, at: [1.45, 1.95], arc: [105, 255], lift: 0.004, role: 'straw' },
+      { ...WARAJI_TIES[0], paths: WARAJI_TIES[0].paths.slice(3) },
+    ],
+  },
   // Tabi: a cotton sock with the big toe apart, closed up the inner ankle, in straw waraji.
   tabi: { role: 'upper', thick: 0.0015, toes: 'split', arch: 0.006, bones: 0.5, cut: 'ankle', collar: 0.05, flare: 0.001, sole: WARAJI_SOLE, pieces: WARAJI_TIES },
   // Kōgake: the armoured tabi: lacquered iron plates over the toes and the foot, joined by mail, on a cloth ankle (the

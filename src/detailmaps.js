@@ -468,7 +468,7 @@ export const CLOTH_GARMENTS = {
   top: {
     sportsBra: 'jersey', tank: 'jersey', tee: 'jersey', longsleeve: 'linen', compression: 'jersey', jacket: 'ripstop', hoodie: 'fleece',
     puffer: 'ripstop', flannel: 'flannel', suit: 'worsted', waistcoat: 'worsted', aloha: 'cotton', haramaki: 'rib', bodice: 'silk', basque: 'silk', gigot: 'broadcloth',
-    kosode: 'cotton', tunic: 'woolTabby', rags: 'hemp', turnout: 'aluminized',
+    kosode: 'cotton', tunic: 'woolTabby', rags: 'hemp', turnout: 'aluminized', dopo: 'cotton', jeogori: 'cotton',
   },
   bottom: {
     bloomers: 'cotton', cargo: 'ripstop', gown: 'silk', hakama: 'hemp', jeans: 'denim', joggers: 'fleece', loincloth: 'linen',
@@ -478,7 +478,7 @@ export const CLOTH_GARMENTS = {
   feet: {
     bare: 'none', boxingBoot: 'leather', compactBoot: 'leather', dressShoe: 'leather', footRags: 'hemp', heelAnkleBoot: 'leather',
     hikingBoot: 'leather', jinBoot: 'leather', platformShoe: 'leather', ridingBoot: 'leather', sabaton: 'none', sandal: 'leather',
-    tabi: 'cotton', tacticalBoot: 'cordura', trainer: 'jersey', proximityBoot: 'aluminized',
+    tabi: 'cotton', jipsin: 'cotton', tacticalBoot: 'cordura', trainer: 'jersey', proximityBoot: 'aluminized',
     // (The turnshoe, the Ottoman's boot and the armoured ones are leather; the Chinese boot black cloth, the steppe's felt.)
     turnshoe: 'leather', clothBoot: 'cotton', lamellarBoot: 'leather', kogake: 'cotton', feltBoot: 'felt', ottomanBoot: 'leather', lugBoot: 'leather',
   },

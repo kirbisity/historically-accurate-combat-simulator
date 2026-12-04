@@ -48,6 +48,10 @@ export const NAMES_LEVEL = {
   'Castle servant': '城堡仆役',
   'Prisoner': '囚犯',
   'Starved rebel': '饿殍乱民',
+  // Pyongyang, the last night (levelmode/presets.js demonOdachi, pyFather, pyDaughter).
+  'Night patrol samurai': '巡夜武士',
+  'The father': '父亲',
+  'The daughter': '女儿',
   'The Forger': '锻铁人',
   'Forger swordsman': '锻铁会剑士',
   'Forger swordswoman': '锻铁会女剑士',

@@ -16,13 +16,17 @@
 //                        harnesses); now, every one as drawn before, for comparison; 2, 5 or 6, every knight's bascinet and
 //                        great helm in that one (2 the hounskull bascinet, 5 the sallet and bevor, 6 the close helmet). A
 //                        design needs the detail maps (`#maps=off`, or a crowd, draws them as before).
+//   #eyes=dark|glow      the eyes behind a war mask that has a glow of its own (outfits.js `head.eyeGlow`: the demon samurai of
+//                        Pyongyang's last night): dark (the default: the game's rule is realism, and no armour lit its
+//                        wearer's eyes), or glow, the red eyes of the owner's reference picture, a switch until they choose.
 //
-// `boxer.helmStyle({ helmets, masks, kettle, knight })` switches them in a running page and draws the fighters again.
+// `boxer.helmStyle({ helmets, masks, kettle, knight, eyes })` switches them in a running page and draws the fighters again.
 
 export const HELMET_STYLES = ['new', 'now'];
 export const MASK_STYLES = ['own', 'now'];
 export const KETTLE_STYLES = ['own', 'now', 'a', 'b', 'c'];
 export const KNIGHT_STYLES = ['own', 'now', '2', '5', '6'];
+export const EYE_STYLES = ['dark', 'glow'];
 
 /** The styles an address's hash asks for (the first of each list for anything missing or unknown). */
 export function helmStyleFrom(hash = '') {
@@ -30,17 +34,18 @@ export function helmStyleFrom(hash = '') {
     const match = new RegExp(`(?:^|[#&])${key}=([a-z0-9]+)`).exec(hash);
     return match && allowed.includes(match[1]) ? match[1] : allowed[0];
   };
-  return { helmets: read('helmets', HELMET_STYLES), masks: read('masks', MASK_STYLES), kettle: read('kettle', KETTLE_STYLES), knight: read('knighthelm', KNIGHT_STYLES) };
+  return { helmets: read('helmets', HELMET_STYLES), masks: read('masks', MASK_STYLES), kettle: read('kettle', KETTLE_STYLES), knight: read('knighthelm', KNIGHT_STYLES), eyes: read('eyes', EYE_STYLES) };
 }
 
 /** The styles in force (read once from the address; changed by `setHelmStyle`). */
 export const HELM_STYLE = helmStyleFrom(typeof location !== 'undefined' ? location.hash ?? '' : '');
 
 /** Change the styles in force (unknown values are ignored); returns them. */
-export function setHelmStyle({ helmets, masks, kettle, knight } = {}) {
+export function setHelmStyle({ helmets, masks, kettle, knight, eyes } = {}) {
   if (HELMET_STYLES.includes(helmets)) HELM_STYLE.helmets = helmets;
   if (MASK_STYLES.includes(masks)) HELM_STYLE.masks = masks;
   if (KETTLE_STYLES.includes(kettle)) HELM_STYLE.kettle = kettle;
   if (KNIGHT_STYLES.includes(String(knight))) HELM_STYLE.knight = String(knight);
+  if (EYE_STYLES.includes(eyes)) HELM_STYLE.eyes = eyes;
   return { ...HELM_STYLE };
 }
