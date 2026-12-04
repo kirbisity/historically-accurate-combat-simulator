@@ -395,7 +395,7 @@ const TORCH_FIRE = { base: [0, 0, 0], tip: [0, 0, 0], top: [0, 0, 0] };
 function searClothes(world, dt) {
   const spec = FLAME.torch;
   const air = world.climate?.air ?? WORLD.heat.reference.air;
-  // What was heated cools (its own time: areal / loss), and is forgotten once within a degree of the air.
+  // What was heated cools (its own time: areal / loss), and is forgotten once within a hundredth of a degree of the air.
   for (const man of world.fighters) {
     const seared = man.seared;
     if (!seared) continue;
@@ -403,7 +403,7 @@ function searClothes(world, dt) {
     for (const key in seared) {
       const part = seared[key];
       part.rise -= ((spec.loss * part.rise) / part.areal) * dt;
-      if (part.rise < 1) delete seared[key];
+      if (part.rise < 0.01) delete seared[key];
       else any = true;
     }
     if (!any) man.seared = undefined;

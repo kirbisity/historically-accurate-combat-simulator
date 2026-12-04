@@ -12,6 +12,7 @@ export const NAMES_EVENTS = {
   'Oberhau': '上劈', 'Zwerchhau': '横劈', 'Unterhau': '下撩', 'Lunge': '弓步突刺',
   'Shōmen': '正面劈', 'Kesagiri': '袈裟斩', 'Gyaku-kesa': '逆袈裟', 'Yokogiri': '横斩', 'Kiriage': '切上', 'Tsuki': '突刺',
   'Low cut': '下段斩', 'Uchi-otoshi': '打落', 'Kesa-tsuki': '袈裟接突', 'Jōdan-gedan': '上段转下段',
+  'Torch thrust': '火把捅',
   'Hammer': '锤击', 'Sweep': '横扫', 'Cut': '砍', 'Rising cut': '上撩斩', 'Thrust': '刺',
   'Spear thrust': '枪刺', 'Spear jab': '枪点刺', 'Spear sweep': '枪扫', 'High thrust': '上刺', 'Low thrust': '下刺',
   'Lance thrust': '骑枪突刺', 'Lance at the face': '骑枪挑面', 'Lance jab': '骑枪点刺', 'Lance charge': '骑枪冲锋',

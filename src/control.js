@@ -597,7 +597,7 @@ export const MOVE_NAMES = {
   yokogiri: ['Yokogiri', 'level cut'], kiriage: ['Kiriage', 'rising cut'], tsuki: ['Tsuki', 'thrust'],
   kataShomen: ['Shōmen', 'one hand'], kataKesa: ['Kesagiri', 'one hand'], kataGyaku: ['Gyaku-kesa', 'one hand'], kataYoko: ['Yokogiri', 'one hand'], kataTsuki: ['Tsuki', 'one hand'],
   wakiKesa: ['Kesagiri', 'wakizashi'], wakiTsuki: ['Tsuki', 'wakizashi'], wakiLow: ['Low cut', 'wakizashi'], wakiBeat: ['Uchi-otoshi', 'beat and thrust'],
-  torchThrust: ['Torch', 'thrust and held'],
+  torchThrust: ['Torch thrust', 'held on him'],
   kesaTsuki: ['Kesa-tsuki', 'cut and thrust'], jodanGedan: ['Jōdan-gedan', 'high and low'],
   hammerOverhead: ['Hammer', 'overhead'], hammerSide: ['Hammer', 'side blow'], hammerThrust: ['Hammer', 'spike thrust'],
   batOverhead: ['Bat', 'overhead'], batSide: ['Bat', 'side swing'],

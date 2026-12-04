@@ -47,6 +47,7 @@ export const NAMES_WORLD = {
   'Mix': '混合',
   'Gorilla': '大猩猩',
   'Nitō (two swords)': '二刀流',
+  'Katana and torch': '刀与火把',
   'Handgun': '手枪',
   'Hoplomachus': '重装斗士',
   'Sword and heater': '剑与骑士盾',

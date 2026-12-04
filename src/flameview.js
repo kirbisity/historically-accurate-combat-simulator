@@ -68,7 +68,7 @@ export const FLAME_VIEW = {
   // (levelmode/torchpool.js, chosen again every `every` s), each lit `power` (Dunnottar's wall torch's: kitprops.js, times kit.js's
   // 2.2) and taken in by the eye as the fires' are (`light.seen`), out to `range` m (its wall torch's), warm (`colour`), `lift` m over
   // the head's middle; none from a torch farther than `far` times its range.
-  torch: { tongues: 3, width: 2.6, hot: 0.85, bright: 0.75, smoke: 2.5, smokeSize: 0.45, air: 2.5, lamps: { high: 2, medium: 1, low: 1 }, power: 1.76, range: 9, colour: 0xffa05a, lift: 0.2, every: 0.2, far: 2.2 },
+  torch: { tongues: 3, width: 6, hot: 0.85, bright: 0.85, smoke: 2.5, smokeSize: 0.45, air: 2.5, lamps: { high: 2, medium: 1, low: 1 }, power: 6, range: 12, colour: 0xffa05a, lift: 0.2, every: 0.2, far: 2.2 },
 };
 
 // Scratch (nothing allocated a frame): a flame's axis.
@@ -596,6 +596,8 @@ function flameViewTorches(view, world, batch, wind, dt, smokeShare, tier) {
   const light = FLAME_VIEW.light;
   const seen = Math.max(light.seenLeast, Math.min(light.seenMost, light.seen / Math.sqrt(Math.max(0.01, place))));
   pool.lights.forEach((lamp, k) => {
+    // (Past the tier's count, out of the scene: each costs every lit pixel, lit or not.)
+    lamp.visible = k < count;
     const state = pool.lamps[k];
     const at = state.l ? pool.at.get(state.l) : null;
     if (!at || k >= count) {

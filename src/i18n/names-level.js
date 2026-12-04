@@ -58,6 +58,7 @@ export const NAMES_LEVEL = {
   'Starved rebel': '饿殍乱民',
   // Pyongyang, the last night (levelmode/presets.js demonOdachi, pyFather, pyDaughter).
   'Night patrol samurai': '巡夜武士',
+  'Night patrol samurai with a torch': '持火把的巡夜武士',
   'The father': '父亲',
   'The daughter': '女儿',
   'The Forger': '锻铁人',

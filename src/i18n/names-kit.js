@@ -613,6 +613,8 @@ export const NAMES_KIT = {
   'Dagger': '短匕',
   'Short sword': '短剑',
   'Wakizashi': '胁差',
+  // A pitch-pine torch carried as a second weapon (weapons.js torch).
+  'Torch': '火把',
   'Changdao': '戚家刀',
   'Dao': '腰刀',
   'Ring-pommel dao': '环首刀',
