@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { SCENARIOS, WEATHER_MIST } from '../src/scenarios.js';
 import { JIANGNAN_PLAN } from '../src/props/jiangnan.js';
 
-test('the misty levels are the two wokou levels, the rebellion, Sekigahara, Sarhu (an April dusk by the Hun River), Agincourt (grey after rain), Canton and Sanyuanli, Pavia (the morning fog in the park) and Pier 9 (sea fog); Pyongyang, in its own town, is not fogged', () => {
+test('the misty levels are the two wokou levels, the rebellion, Sekigahara, Sarhu (an April dusk by the Hun River), Mohi and Nanjing (dawn), Canton and Sanyuanli, Pavia (the morning fog in the park) and Pier 9 (sea fog); Pyongyang, in its own town, is not fogged', () => {
   const misty = Object.entries(SCENARIOS).filter(([, scenario]) => scenario.weather?.fog).map(([id]) => id).sort();
-  assert.deepEqual(misty, ['agincourt', 'byeokjegwan', 'canton', 'nagashino', 'pavia', 'port', 'qiJiguang', 'rebellion', 'sanyuanli', 'sarhu', 'sekigahara', 'shiroyama', 'wokou']);
+  assert.deepEqual(misty, ['byeokjegwan', 'canton', 'mohi', 'nagashino', 'nanjing', 'pavia', 'port', 'qiJiguang', 'rebellion', 'sanyuanli', 'sarhu', 'sekigahara', 'shiroyama', 'wokou']);
   // Pier 9's fog is a night fog: dim and warm (the sodium light in it), and the lamps glow.
   const sea = SCENARIOS.port.weather;
   const [r, g, b] = [(sea.colour >> 16) & 255, (sea.colour >> 8) & 255, sea.colour & 255];
@@ -69,4 +69,19 @@ test('the Hun River (story chapter 8) is fought in the open field\'s own evening
   assert.equal(setup.view.weather, null, 'no mist for the smoke: the open air shows the place\'s own day');
   assert.equal(PLACE_ENV.sarhu.weather, 'clear');
   assert.equal(PLACE_ENV.sarhu.sun.elevation, 7);
+});
+
+test('a level may name an open-air weather (rain, snow) and a place variant on its weather; Agincourt is its own grey wet place', async () => {
+  const { PLACE_ENV, ENV_WEATHER } = await import('../src/env/config.js');
+  assert.equal(SCENARIOS.sanyuanli.weather.env, 'rain');
+  assert.ok(ENV_WEATHER[SCENARIOS.sanyuanli.weather.env]);
+  for (const id of ['nagashino', 'shiroyama']) {
+    const variant = PLACE_ENV[SCENARIOS[id].scene].variants[SCENARIOS[id].weather.variant];
+    assert.ok(!variant.drift.some((drift) => drift.kind === 'leaves'), `${id}: no autumn leaves`);
+    assert.ok(!variant.trees.some((stand) => stand.kind === 'autumn'), `${id}: no autumn trees`);
+  }
+  for (const id of ['mohi', 'nanjing']) assert.ok(PLACE_ENV.field.variants[SCENARIOS[id].weather.variant].sun.elevation < 10, `${id}: first light`);
+  assert.equal(SCENARIOS.agincourt.scene, 'agincourt');
+  assert.ok(PLACE_ENV.agincourt);
+  assert.equal(SCENARIOS.tumu.scene, 'mobei');
 });

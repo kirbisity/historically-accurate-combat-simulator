@@ -72,6 +72,13 @@ export const PLACE_SCENERY = {
     mountains: [],
     trees: { kind: 'none', count: 0, from: 0, to: 0, colour: 0x6a8a6a, bark: 0x4a3626 },
   },
+  // Agincourt (1415): flat ploughland between two woods (the works' edges), low bare downs far off.
+  agincourt: {
+    keepOut: [52, 13.5], groundColour: 0x4a3c2c,
+    hills: { from: 70, to: 120, height: [3, 8], colour: 0x5a5e48, character: 'rolling' },
+    mountains: [],
+    trees: { kind: 'broadleaf', count: 40, from: 60, to: 100, colour: 0x3a4a2c, bark: 0x4a3626 },
+  },
   // Cerignola (1503): vineyards and olives at the foot of the town's hill.
   cerignola: {
     keepOut: [34, 13], groundColour: 0x7a6a44,
@@ -258,6 +265,7 @@ export const PLACE_GROUND = {
   coastVillage: { kind: 'beach', about: 'a beach before a fishing village: sand, wet sand, nets, seaweed' },
   subway: { kind: 'subway', about: 'a New York subway platform: grimy concrete, gum, puddles under the leaks in the ceiling' },
   jiangnan: { kind: 'slabs', about: 'a water town square of granite slabs, grass and moss in the joints and at the edges, damp with the morning mist' },
+  agincourt: { kind: 'trampled', about: 'fresh ploughland soaked by a night of rain: dark furrowed mud, stubble in what the plough missed' },
   lastgate: { kind: 'gate-mud', about: 'trodden wet earth before a castle gate, worn cobbles by the gate, rain standing in the hollows' },
   port: { kind: 'wet-concrete', about: 'a container quay at night in the rain: wet concrete, puddles reflecting the lamps, painted lines' },
 };

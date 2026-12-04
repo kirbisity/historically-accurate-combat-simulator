@@ -55,18 +55,22 @@ function envWeatherOf(view, place) {
   const own = PLACE_ENV[place];
   if (envChosen.weather) return { name: envChosen.weather, ...ENV_WEATHER[envChosen.weather] };
   const level = view.weatherBrought ? view.weather : null;
+  // (The place as the level saw it, config.js `variants`: carried on the weather to envPlaceIn.)
+  const variant = level?.variant && own?.variants?.[level.variant] ? { variant: level.variant } : {};
   if (level) {
+    // A weather named from ENV_WEATHER (`env`: rain, snow), whatever the level says for the older looks beside it.
+    if (level.env && ENV_WEATHER[level.env]) return { name: level.env, ...ENV_WEATHER[level.env], ...variant };
     // Dusk, night and lamp-lit fog are another light altogether: the look draws them as it did.
     if (level.dim !== undefined || level.colour !== undefined || level.halos) return null;
     if (level.fog) {
       // The level's fog was linear from fog[0] to fog[1] m, half gone midway; the haze here is exponential, and is as
       // thick at that midpoint when its visibility is midway x ln 50 / ln 2 (Koschmieder's 2 % against one half).
       const midway = (level.fog[0] + level.fog[1]) / 2;
-      return { name: 'mist', ...ENV_WEATHER.mist, visibility: (midway * ENV.air.koschmieder) / Math.LN2, sun: level.sun ?? ENV_WEATHER.mist.sun };
+      return { name: 'mist', ...ENV_WEATHER.mist, visibility: (midway * ENV.air.koschmieder) / Math.LN2, sun: level.sun ?? ENV_WEATHER.mist.sun, ...variant };
     }
   }
   // (The place's own weather, as it is on this place: config.js `weatherHere`.)
-  return { name: own.weather, ...ENV_WEATHER[own.weather], ...(own.weatherHere ?? {}) };
+  return { name: own.weather, ...ENV_WEATHER[own.weather], ...(own.weatherHere ?? {}), ...variant };
 }
 
 /**
@@ -79,6 +83,17 @@ function envWeatherOf(view, place) {
 const envPlacesOther = new WeakMap();
 const envPlacesDay = new WeakMap();
 function envPlaceIn(place, weather) {
+  const base = envPlaceDay(place, weather);
+  const variant = weather?.variant && PLACE_ENV[place]?.variants?.[weather.variant];
+  if (!variant) return base;
+  if (!envPlacesVariant.has(base)) envPlacesVariant.set(base, new Map());
+  const made = envPlacesVariant.get(base);
+  if (!made.has(weather.variant)) made.set(weather.variant, { ...base, ...variant });
+  return made.get(weather.variant);
+}
+
+const envPlacesVariant = new WeakMap();
+function envPlaceDay(place, weather) {
   const own = PLACE_ENV[place];
   // (A place with a day of its own for this weather, config.js `days`: that day's sun, air and cloud.)
   const day = weather && own?.days?.[weather.name];
