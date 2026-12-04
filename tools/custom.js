@@ -27,8 +27,9 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 export const CUSTOM_BUDGET = 15_500_000;
 
 // Level mode's modules that the fights use too: the picture quality, water to wade in (and its config, its drawing in a battle's
-// field works), and the level's characters (offered among the builder's presets).
-const KEPT_LEVEL = ['levelmode/quality', 'levelmode/config', 'levelmode/water', 'levelmode/kitmirror', 'levelmode/kitwater', 'levelmode/presets'];
+// field works), the level's characters (offered among the builder's presets), and the torch pool (flameview.js lends its lights to
+// the torches carried lit, the torch-bearers among those characters; a few pure functions, nothing imported).
+const KEPT_LEVEL = ['levelmode/quality', 'levelmode/config', 'levelmode/water', 'levelmode/kitmirror', 'levelmode/kitwater', 'levelmode/presets', 'levelmode/torchpool'];
 /** Left out of both pages: the intro, the tutorial (a first visit would open in it) and the music's data. */
 const NEITHER = (name) => /^audio\/music\/data\//.test(name) || ['intro', 'tutorial'].includes(name);
 
@@ -110,8 +111,8 @@ export const CUSTOM_PAGES = {
       || /^story\/(?!ground\/)/.test(name)
       // (The story's places and the kit they are built with: walked through level mode's stage and lit by its baked shadow, neither of them here.)
       || /^(townkit|places)\//.test(name)
-      // (And the canal town's people.)
-      || ['townfolk', 'townfolkview'].includes(name),
+      // (And the canal town's people, and Pyongyang's dead of the last night: a story place's.)
+      || ['townfolk', 'townfolkview', 'slaughter', 'slaughterview'].includes(name),
     data: dataCuts(CUSTOM_GROUND_TILES),
     transforms: { 'audio/music/manifest': noMusic, menu: menuWithout({ story: false }) },
     // The sandbox's ways into level mode hidden (they lead to what is not here).
@@ -245,11 +246,27 @@ export function townfolkInfo() {
   return null;
 }
 `,
+  // Pyongyang's dead of the last night: no Pyongyang here, so none.
+  slaughterview: `
+export function slaughterFrame() {}
+export function slaughterInfo() {
+  return null;
+}
+`,
   // Story mode (src/story/): not here; the page's hooks into it inert.
   'story/storyview': `
 export function installStory() {
   return { open() { throw new Error('story mode: not in the custom build (tools/custom.js)'); }, tick() {}, think() {}, steer() {}, close() {}, leave() {}, holding: () => false, held: () => [], pace: () => 1, placeMark: () => null, filming: false, active: false, hooks: {} };
 }
+`,
+  // The story's interludes (played on a stage of level mode): none here, the page's hooks into them inert.
+  'story/interlude': `
+export function createInterlude() {
+  return { begin() { throw new Error('a story interlude: not in the custom build (tools/custom.js)'); }, frame() {}, deathText: () => null, goal: () => false, stop: () => false, state: () => null, pick: () => false };
+}
+`,
+  'story/chapters/index': `
+export const INTERLUDES = [];
 `,
   // A story scene's pose at ease: no story places to walk here, so never asked for.
   'story/scenes/stage': `
