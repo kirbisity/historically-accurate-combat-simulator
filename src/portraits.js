@@ -34,9 +34,13 @@ export function portraitFor(key, size) {
  * What a man's picture is drawn from: his inputs, the kit they resolve to (outfits.js outfitOf: the set's traits and the
  * design's colours and pieces as drawn), his headgear, his style and every weapon and shield it names (one level down too,
  * as a paired weapon is), so a kit or a weapon re-made changes it as surely as the man himself changing.
+ * The kit's traits are taken without its list of designs: his own is in `look`, and a design added to his kit that he does not
+ * wear (Level Mode's black samurai in the tōsei gusoku) leaves him as he was drawn.
  */
 function drawnFrom(inputs) {
   const style = STYLES[inputs.style] ?? null;
+  const outfit = outfitOf(inputs);
+  const traits = Object.fromEntries(Object.entries(outfit.spec).filter(([key]) => key !== 'designs'));
   const named = new Set();
   const gather = (value, depth) => {
     for (const each of Object.values(value ?? {})) {
@@ -45,7 +49,7 @@ function drawnFrom(inputs) {
     }
   };
   gather(style, 1);
-  return { inputs, outfit: outfitOf(inputs), headgear: (inputs.accessories ?? []).map((key) => HEADGEAR[key] ?? key), style, arms: [...named].sort().map((key) => [key, WEAPONS[key] ?? SHIELDS[key]]) };
+  return { inputs, outfit: { ...outfit, spec: traits }, headgear: (inputs.accessories ?? []).map((key) => HEADGEAR[key] ?? key), style, arms: [...named].sort().map((key) => [key, WEAPONS[key] ?? SHIELDS[key]]) };
 }
 
 /** A short print of what a man's picture is drawn from (FNV-1a over its JSON): the same man in the same kit, the same print. */

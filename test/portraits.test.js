@@ -62,6 +62,13 @@ test('a kit or a weapon re-made changes the print of the men drawn in it, and pu
     designs[design] = kept;
   }
   assert.equal(portraitPrint(warrior.inputs), before);
+  // A design added to his kit that he does not wear (as Level Mode's black samurai was to the tōsei gusoku): he is drawn as he was.
+  designs.push({ ...kept, label: 'Another', [piece]: { ...kept[piece], color: '#00ff00' } });
+  try {
+    assert.equal(portraitPrint(warrior.inputs), before);
+  } finally {
+    designs.pop();
+  }
   // His weapon made longer, then put back.
   const weapon = WEAPONS[STYLES[warrior.inputs.style].weapon];
   const length = weapon.length;
