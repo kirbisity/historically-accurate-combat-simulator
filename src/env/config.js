@@ -1125,7 +1125,7 @@ export const PLACE_ENV = {
     ...ENV_PLACE_PLAIN,
     own: true,
     weather: 'snow',
-    weatherHere: { grade: { contrast: 1.25, saturation: 0.7, warmth: -0.1, ev: -2.3, bloom: 1.2 }, cover: 0.5, gloom: 0.3, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
+    weatherHere: { grade: { contrast: 1.3, saturation: 0.75, warmth: -0.16, ev: -2.8, bloom: 1.4 }, cover: 0.32, gloom: 0.2, sun: 0.55, visibility: 1600, hazeHeight: 300, wind: 0.6, gust: 0.1, fall: { kind: 'snow', share: 0.35 }, snow: 1 },
     sun: { azimuth: -2.2, elevation: 34 },
     air: { visibility: 8000, hazeHeight: 400 },
     clouds: { cover: 0.5 },

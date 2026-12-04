@@ -18,7 +18,7 @@ export const EDO_MANSION_PLAN = {
   // The row-houses: their inner face, depth, wall height, ridge.
   nagaya: { west: -20.6, east: 20.6, south: 11.6, north: -24.5, depth: 4.2, wall: 3.0, ridge: 4.9 },
   // The two gates in the west and east row-houses (half-width, height of the opening).
-  gate: { half: 2.0, height: 3.1 },
+  gate: { half: 2.0, height: 2.8 },
   // The main hall: x from, to; the veranda's edge on the yard, its depth; the screens' line; the floor's height.
   hall: { from: -17, to: 13, edge: -11.8, veranda: 1.4, back: -22, floor: 0.55, eave: 3.2, ridge: 7.2 },
   // Stone lanterns (lit), pines, the charcoal shed.
@@ -28,6 +28,9 @@ export const EDO_MANSION_PLAN = {
   // The other mansions' roofs round it (m out).
   city: [32, 110],
 };
+
+/** The lamps' strength: in the older look, and in the open air, where the moon's frame is held two stops and more down (render.js buildEdoMansion sets it). */
+export const EDO_LAMP = { classic: 2.2, open: 9 };
 
 /** A seeded generator (mulberry32). */
 function edoRandom(seed) {
@@ -277,7 +280,7 @@ function edoGate(materials, side) {
   group.add(edoBox(materials.timber, { x: mid, y0: height, y1: height + 0.45, z: 0, w: 0.5, d: 2 * half + 1 }));
   // The passage's walls inside the wing (the gate is as deep as the row-house).
   for (const z of [-half - 0.3, half + 0.3]) group.add(edoBox(materials.plaster, { x: mid, y1: nagaya.wall, z, w: nagaya.depth, d: 0.2 }));
-  group.add(edoBox(materials.dark, { x: mid, y0: height + 0.45, y1: nagaya.wall + 0.3, z: 0, w: nagaya.depth, d: 2 * half + 0.6 }));
+  group.add(edoBox(materials.dark, { x: mid, y0: height + 0.45, y1: nagaya.wall + 0.45, z: 0, w: nagaya.depth, d: 2 * half + 0.6 }));
   // The leaves: one hanging askew, one swung back flat to the wall, iron-banded.
   for (const [z, swing] of [[-half, -1.25], [half, 1.0]]) {
     const leaf = new THREE.Group();
@@ -289,7 +292,7 @@ function edoGate(materials, side) {
     if (z < 0) leaf.rotation.x = 0.05;
     group.add(leaf);
   }
-  group.add(edoSnowRoof(materials, { w: nagaya.depth + 2.2, d: 2 * half + 2.4, rise: 1.6, hip: 0, x: mid, y: nagaya.ridge - 0.5, z: 0, turn: 0 }));
+  group.add(edoSnowRoof(materials, { w: 2 * half + 2.6, d: nagaya.depth + 2.4, rise: 1.9, hip: 0, x: mid, y: nagaya.wall + 0.4, z: 0, turn: Math.PI / 2 }));
   // A paper lantern hung under the gate's beam on the yard side (the rōnin brought theirs).
   group.add(edoPaperLantern(materials, face - side * 0.6, height - 0.5, 0));
   return group;
@@ -524,8 +527,9 @@ export function edoMansion(place) {
   // The few lamps that light what is near them: the two gates' lanterns, the two before the hall.
   const lamps = [[nagaya.west + 0.8, 2.5, 0], [nagaya.east - 0.8, 2.5, 0], [-7, 1.6, -11.2], [6, 1.6, -11.2]];
   for (const [x, y, z] of lamps) {
-    const lamp = new THREE.PointLight(0xffa850, 2.2, 13, 2);
+    const lamp = new THREE.PointLight(0xffa850, EDO_LAMP.classic, 13, 2);
     lamp.position.set(x, y, z);
+    lamp.userData.edoLamp = true;
     place.add(lamp);
   }
   place.add(edoCityRoofs(materials, random));

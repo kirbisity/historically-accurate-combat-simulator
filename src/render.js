@@ -63,7 +63,7 @@ import { disposeMaterialTextures, disposeObject, doubleSided, outlineFor, surfac
 import { townSquare } from './props/town.js';
 import { JIANGNAN_PLAN, jiangnanTown } from './props/jiangnan.js';
 import { cajamarcaTown } from './props/cajamarca.js';
-import { edoMansion } from './props/edomansion.js';
+import { EDO_LAMP, edoMansion } from './props/edomansion.js';
 import { CAMERA_NEAR } from './depthrange.js';
 import { applyLook, captureViewDefaults, drawFrame, resetForLook, resizeLook } from './looks.js';
 import { prepareScenery, updateSceneryLod } from './scenerylod.js';
@@ -2053,9 +2053,11 @@ function buildEdoMansion() {
   place.add(sky);
   edoMansion(place);
   const flakes = place.children.find((child) => child.userData.classicSnow);
+  const lamps = place.children.filter((child) => child.userData.edoLamp);
   const shown = joinOpenAir(place, 'edoMansion');
   place.userData.tick = (time) => {
     flakes.visible = !shown()?.env?.on;
+    for (const lamp of lamps) lamp.intensity = flakes.visible ? EDO_LAMP.classic : EDO_LAMP.open;
     if (flakes.visible) flakes.userData.tick(time);
   };
   return place;
