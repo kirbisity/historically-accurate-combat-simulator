@@ -99,6 +99,9 @@ export const SAMPLE_SETS = {
   // Cries (sfx/voice.js CRY_KINDS; chosen by audio/cries.js): a man's and a woman's, each a set per kind (a few composed of two pieces).
   // (A gag, cut from the user's recordings of 2026-11-24, a man's and a woman's, each with a lower take derived from it: the first sight and smell of filth, and a retch: physics/afflictions.js.)
   ...voiceSets({ male: { hurt: 11, scream: 6, moan: 5, fear: 5, dying: 4, gag: 2 }, female: { hurt: 8, scream: 6, moan: 6, fear: 4, dying: 3, gag: 2 } }),
+  // A man's and a woman's scream in flight (the owner's recordings of 2026-12-03, one take each, whole): the scream of a man running from
+  // the man chasing him (levelmode/awareness.js `fleeScream`; cries.js FLIGHT_SCREAM).
+  ...voiceSets({ male: { flee: 1 }, female: { flee: 1 } }),
   // The word to fire (audio/firecall.js), shouted by the commander as his side's shot is let go: a call each in Chinese, Japanese and
   // English (the owner's recordings of 2026-11-28, the music under them taken out).
   // Each as said, drawn out and clipped (its tempo, the pitch kept): no two calls alike.

@@ -459,3 +459,20 @@ halfway through, once when a Japanese side first charges and once when it makes 
 |---|---|---|---|---|---|---|
 | banzai-solo-1.mp3 | ff5adfea (2026-12-02) | 0.262-2.270 | Banzai sound | 0.262 | 10260 | the charge cry's lead: one man (the commander) shouting "banzai" as a Japanese side charges (chargecry.js CHARGE_CRY) |
 | banzai-group-1.mp3 | efbca12f (2026-12-02) | 0.272-3.412 | BANZAI! BANZAI! BANZAI! | 0.272 | 16020 | the charge cry's answer: the line taking it up, from halfway through the lead |
+
+## The twelfth batch (2026-12-03): the screams in flight
+
+Supplied by the owner, 2026-12-03, for the night escape from Pyongyang: two screen recordings of a scream, a woman's
+(ScreenRecording_12-03-2026_19-12-07_1, 2.84 s) and a man's (ScreenRecording_12-03-2026_19-12-52_1, 6.23 s), each digital silence
+until the voice. Each kept whole (one take each): cut from 10 ms before the first 10 ms within 25 dB of its loudest (0.41 s, 0.43 s)
+to the recording's end. Both tails were cut off by the recording's end while the voice still sounded (the woman's second scream at
+8 dB under its loudest, the man's at 18 dB): a 250 ms fade out given each, an 8 ms fade in; no denoise (no noise floor: the lead is
+digital silence). The woman's is a scream, a gasp (1.55-1.80 s of the recording) and a second scream; the man's one long scream,
+falling away over its last second. Set to -13 LUFS like the cries, under a limiter at -1 dBFS. MP3 32 kHz mono, the woman's at
+40 kb/s, the man's at 32 kb/s (5.8 s: under the one-shot cap). Played by audio/cries.js `flee` (FLIGHT_SCREAM), held and following the
+man as he runs (engine.js), from levelmode/awareness.js `fleeScream`. 2 files, 36 KB.
+
+| File | Source recording | Time (s) | On-screen label | Trim (s) | Bytes | Used for |
+|---|---|---|---|---|---|---|
+| voice-female-flee-1.mp3 | 29576cda ScreenRecording_12-03-2026_19-12-07_1 | 0.400-2.838 | (a woman's scream) | 0.400 | 12600 | cry: a woman's scream in flight, running from a man aggro on her (levelmode/awareness.js fleeScream) |
+| voice-male-flee-1.mp3 | 3008b300 ScreenRecording_12-03-2026_19-12-52_1 | 0.420-6.232 | (a man's scream) | 0.420 | 23652 | cry: a man's scream in flight, running from a man aggro on him (levelmode/awareness.js fleeScream) |
