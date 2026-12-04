@@ -33,7 +33,8 @@
 import { PRESETS } from '../../body.js';
 import { WORLD } from '../../physics/config.js';
 import { wallLine } from '../../physics/terrain.js';
-import { PY_NIGHT, PYONGYANG_WEATHER, pyongyangSolids } from '../../places/pyongyang.js';
+import { PY_NIGHT, PY_NIGHT_FIRES, PYONGYANG_WEATHER, pyongyangPlan, pyongyangSolids } from '../../places/pyongyang.js';
+import { pySlaughterSolids } from '../../places/pyongyang-slaughter.js';
 import { LEVEL_PRESETS } from '../presets.js';
 
 /**
@@ -77,6 +78,9 @@ function pnSolids() {
     if (x0 < NIGHT_GAP.x[0]) out.push(wallLine([x0, z], [NIGHT_GAP.x[0], z], solid.size[1], solid.bottom, solid.top));
     if (x1 > NIGHT_GAP.x[1]) out.push(wallLine([NIGHT_GAP.x[1], z], [x1, z], solid.size[1], solid.bottom, solid.top));
   }
+  // The burnt houses' posts still up, their stubs of wall and their roofs come down (places/pyongyang-slaughter.js pySlaughterSolids):
+  // cover from the rounds' sight and in the way, as the town's walls are, the night's dressing being shown; the dead are not solids.
+  out.push(...pySlaughterSolids(pyongyangPlan(), PY_NIGHT_FIRES));
   return out;
 }
 

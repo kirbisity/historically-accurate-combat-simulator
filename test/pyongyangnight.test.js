@@ -13,6 +13,8 @@ import { NIGHT_CAST, NIGHT_GAP, NIGHT_GOAL, NIGHT_ROUTE, PYONGYANG_NIGHT } from 
 import { advance, placeOnFloor } from '../src/physics.js';
 import { createTerrain, floorAt, rayBlocked } from '../src/physics/terrain.js';
 import { setLangNow, tname } from '../src/i18n/words.js';
+import { PY_NIGHT_FIRES, pyongyangPlan } from '../src/places/pyongyang.js';
+import { PY_SLAUGHTER, PY_SLAUGHTER_SWITCH, pySlaughterSolids } from '../src/places/pyongyang-slaughter.js';
 
 const stage = PYONGYANG_NIGHT;
 const terrain = createTerrain(stage.sections.flatMap((section) => section.terrain ?? []));
@@ -141,4 +143,29 @@ test('the night\'s words in Chinese: the hiding places\' button is to hide (èº²è
     setLangNow('en');
   }
   assert.equal(tname(rests[0].label), 'Hide');
+});
+
+test('the ruins are cover: their stubs, posts and roof slabs are the stage\'s solids, hiding a man low behind them; the dead are walked through', () => {
+  const ruins = pySlaughterSolids(pyongyangPlan(), PY_NIGHT_FIRES);
+  assert.ok(ruins.length > 7 * 4, `${ruins.length} solids`);
+  const town = stage.sections.find((section) => section.id === 'town').terrain;
+  for (const solid of ruins) assert.ok(town.some((each) => each.at[0] === solid.at[0] && each.at[1] === solid.at[1] && each.top === solid.top), 'in the town\'s terrain');
+  // A roof slab come down (the highest of the low solids): a line across it at a crawling man's eye is blocked, a standing man's is not.
+  const slab = ruins.filter((solid) => solid.size[0] > 2).sort((a, b) => b.top - a.top)[0];
+  const [x, z] = slab.at;
+  const across = [Math.sin(slab.yaw), Math.cos(slab.yaw)].map((value) => value * 4);
+  const from = [x - across[0], z - across[1]];
+  const to = [x + across[0], z + across[1]];
+  const floor = floorAt(terrain, x, z, 2);
+  assert.equal(rayBlocked(terrain, from, to, floor + 0.4, floor + 0.4), true, 'low behind the slab: hidden');
+  assert.equal(rayBlocked(terrain, from, to, floor + 1.6, floor + 1.6), false, 'standing: seen over it');
+  // (The dead: no solid where any of them lies.)
+  for (const one of PY_SLAUGHTER.dead) assert.ok(!ruins.some((solid) => Math.hypot(solid.at[0] - one.at[0], solid.at[1] - one.at[1]) < 0.3), 'a body is no solid');
+  // Switched off, the dressing is not drawn and nothing of it stands.
+  PY_SLAUGHTER_SWITCH.on = false;
+  try {
+    assert.deepEqual(pySlaughterSolids(pyongyangPlan(), PY_NIGHT_FIRES), []);
+  } finally {
+    PY_SLAUGHTER_SWITCH.on = null;
+  }
 });
