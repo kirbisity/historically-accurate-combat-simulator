@@ -1051,6 +1051,10 @@ export const PYONGYANG_WEATHER = {
 //               it. The warmth is far down because the open air lights its haze by a low sun's reddened beam,
 //               which drew the moonlit smoke olive at -0.07; at -0.25 it is a cold grey and the coals still red;
 //   grade.contrast  a steeper curve, so the dark shapes go to black and the snow keeps its faint tone over them.
+// What it costs (2026-12-04; one view of the yards south of the market street, 844 x 390, a desktop's graphics
+// card, the drawing alone, ms a frame over 200 frames, twice): on the high tier 11.1 to 11.9 against the day
+// snow's 10.0 to 11.3, the moon's shadow map and the shade in the air being the day's own; on the low tier 8.9
+// against 9.5. The low tier draws no shade in the air and no shafts: its smoke is evenly moonlit, a little greyer.
 export const PY_NIGHT = {
   moon: { bearing: 70, elevation: 16 },
   sun: 0.45, beam: [0.55, 0.75, 1], cover: 0.62, deck: 0.8, gloom: 1, glare: [0.5, 5], shafts: 1.2,
