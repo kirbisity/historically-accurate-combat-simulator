@@ -569,7 +569,8 @@ export function samplePlan(type, params, event = {}, random = Math.random) {
       // A light hurt is a catch of the breath (the take's head, faded), a hard one the whole cry; a moan and a dying cry let die away.
       // The body's hold (voice.js cryBody): a big man's cry let ring and die slowly, a slight one's cut off sooner.
       const hold = cry.hold ?? 1;
-      const share = (cry.kind === 'hurt' ? sampleLerp(CRY_PLAY.hurtShare, 1, i) : 1) * Math.min(1, hold);
+      // (A held cry, a scream in flight, is played whole: the simulation timed it to the take, and cuts it short itself: engine.js.)
+      const share = cry.held ? 1 : (cry.kind === 'hurt' ? sampleLerp(CRY_PLAY.hurtShare, 1, i) : 1) * Math.min(1, hold);
       return { set: `voice-${cry.sex}-${cry.kind}`, trim: sampleLerp(CRY_PLAY.trim[0], CRY_PLAY.trim[1], i), rate: cry.rate ?? 1, seconds: null, share, fade: (CRY_PLAY.fade[cry.kind] ?? 0.08) * hold, skip: 0, synth: null, synthGain: 0 };
     }
     case 'mortal':
@@ -629,7 +630,7 @@ export function uiSamplePlan(kind, random = Math.random) {
 export const BOW_DRAW_PLAY = { trim: 0.9, jitter: 0.04, stretch: [0.85, 1.3], fadeIn: 0.06, fade: 0.04 };
 
 /** A cry's take: its trim from none to full intensity (the takes are cut to one peak), the least share of a hurt cry played, each kind's fade (s). */
-export const CRY_PLAY = { trim: [0.55, 1], hurtShare: 0.6, fade: { hurt: 0.06, scream: 0.12, moan: 0.25, fear: 0.1, dying: 0.35, gag: 0.08 } };
+export const CRY_PLAY = { trim: [0.55, 1], hurtShare: 0.6, fade: { hurt: 0.06, scream: 0.12, moan: 0.25, fear: 0.1, dying: 0.35, gag: 0.08, flee: 0.12 } };
 
 /** Thunder's crack (thunderParams `crack`, 1 at the bolt, 0 from 1.2 km) past which a near take plays, its crack in it: ~800 m. */
 export const THUNDER_NEAR = 0.33;

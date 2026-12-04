@@ -470,9 +470,12 @@ to the recording's end. Both tails were cut off by the recording's end while the
 digital silence). The woman's is a scream, a gasp (1.55-1.80 s of the recording) and a second scream; the man's one long scream,
 falling away over its last second. Set to -13 LUFS like the cries, under a limiter at -1 dBFS. MP3 32 kHz mono, the woman's at
 40 kb/s, the man's at 32 kb/s (5.8 s: under the one-shot cap). Played by audio/cries.js `flee` (FLIGHT_SCREAM), held and following the
-man as he runs (engine.js), from levelmode/awareness.js `fleeScream`. 2 files, 36 KB.
+man as he runs (engine.js), from levelmode/awareness.js `fleeScream`. Each with a second take derived from it (5% lower, its length
+kept: the simulation times a scream to its take), so a set has two and two screams running are not the same. 4 files, 72 KB.
 
 | File | Source recording | Time (s) | On-screen label | Trim (s) | Bytes | Used for |
 |---|---|---|---|---|---|---|
 | voice-female-flee-1.mp3 | 29576cda ScreenRecording_12-03-2026_19-12-07_1 | 0.400-2.838 | (a woman's scream) | 0.400 | 12600 | cry: a woman's scream in flight, running from a man aggro on her (levelmode/awareness.js fleeScream) |
 | voice-male-flee-1.mp3 | 3008b300 ScreenRecording_12-03-2026_19-12-52_1 | 0.420-6.232 | (a man's scream) | 0.420 | 23652 | cry: a man's scream in flight, running from a man aggro on him (levelmode/awareness.js fleeScream) |
+| voice-female-flee-2.mp3 | 29576cda ScreenRecording_12-03-2026_19-12-07_1 | 0.400-2.838 | (a woman's scream) | 0.400 | 12600 | derived: take 1 pitched 5% lower, its length kept (asetrate x0.95, atempo x1.053) |
+| voice-male-flee-2.mp3 | 3008b300 ScreenRecording_12-03-2026_19-12-52_1 | 0.420-6.232 | (a man's scream) | 0.420 | 23652 | derived: take 1 pitched 5% lower, its length kept (asetrate x0.95, atempo x1.053) |
