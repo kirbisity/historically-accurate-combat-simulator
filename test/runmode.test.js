@@ -30,9 +30,13 @@ function duel(distance, red = PRESETS.heavy) {
   return { world, orders, me: world.fighters[0], him: world.fighters[1], step };
 }
 
-/** The test yard (Level Mode) with the player on open flat ground, nobody awake near; a preset for the player's body. */
+/**
+ * The test yard (Level Mode) with the player on open flat ground, nobody awake near; a preset for the player's body. (Its watch without the
+ * chase, on in every stage: the yard's practice men would run at a man running past them; here his run, not theirs.)
+ */
+const CALM_YARD = { ...TESTYARD, aware: { ...TESTYARD.aware, chase: false } };
 function yard(preset = 'forger') {
-  const world = createLevelWorld(TESTYARD, levelPreset(preset), { seed: 3 });
+  const world = createLevelWorld(CALM_YARD, levelPreset(preset), { seed: 3 });
   const me = world.fighters[0];
   placeOnFloor(me, -19, -2, 0, 0);
   updateStage(world, true);

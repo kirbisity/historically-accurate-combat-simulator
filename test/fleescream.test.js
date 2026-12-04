@@ -45,7 +45,8 @@ function hold(world, seconds, { velocity = [-4, 0], run = true, each = null } = 
 test('seen, he turns and runs: the scream starts, for his sex\'s take at his pitch; standing, or running at the man, it does not', () => {
   const world = field([['g', 6, 0, Math.PI]]);
   hold(world, 0.3, { velocity: [0, 0], run: false });
-  assert.equal(mindState(world, guardOf(world, 'g').id), 'aggro', 'he is seen');
+  // (Seen: aggro on him, or running at him already, the chase being on in every stage.)
+  assert.ok(['aggro', 'charge'].includes(mindState(world, guardOf(world, 'g').id)), 'he is seen');
   assert.equal(world.fighters[0].screaming, null, 'standing: no scream');
   assert.equal(hold(world, 1, { velocity: [4, 0] }).length, 0, 'running at the man: none');
   const voices = hold(world, 0.2);
