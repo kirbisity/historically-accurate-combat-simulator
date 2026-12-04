@@ -382,19 +382,25 @@ export const LOFT = {
   // How each garment is cut where it lies (garmentCut; the user's call, 2026-12-04: clothes cut close to the body, not
   // bulky, and fluttering only where they hang loose). A garment is `loose` where its design says so (`fit: 'loose'`, or by
   // region: `fit: { trunk, upper, fore, thigh, shin }`) or its kind is cut loose (`loose`: a kosode, a tunic, a deel, hakama),
-  // `padded` where its stuff is (a quilt, a jack, felt, fur: a gambeson stands as thick as it is), `tight` where the design is
+  // `padded` where its stuff is (a quilt, a jack, fur: a gambeson stands as thick as it is) or its kind (a firefighter's turnout
+  // coat and bunker trousers, a puffer), `tight` where the design is
   // cut close (LOFT.tight), else `fitted` (a suit, a uniform, a shirt, trousers).
   // `share`: of its inflate (how far it stands off the body as fitClothToBase lays it on the skin) the share a cut keeps, by
   // region: fitted cloth about a centimetre off the chest and the arm, a trouser leg hanging free below the knee. (A suit's
   // coat stood 2-3 cm off the chest and its shirt as far, bulky as a padded jacket.)
   // `stirs`: the regions where a cut's cloth lying on the body still stirs in the soft swing of the man played
   // (clothsway.js `soft`: its floor and its flutter); elsewhere only what hangs loose moves (a coat's skirt and tails, a
-  // hung sleeve, what stands well off the body: looseness). Fitted, the trouser leg below the knee.
+  // hung sleeve, what stands well off the body: looseness).
+  // `hem`: where a cut's cloth hangs free towards its hem though it lies on the body above, its most looseness at the region's
+  // foot: a fitted trouser leg below the knee, eased in from the knee to `shin` at the ankle, so it swings and flaps at the
+  // hem and runs on unbroken from the still thigh. (Stirred whole from the knee down, it tore from the thigh at the knee; by
+  // its stand-off alone it stirred in patches.)
   ease: {
     share: { fitted: { trunk: 0.5, upper: 0.45, fore: 0.6, thigh: 0.6, shin: 1 }, loose: {}, padded: {}, tight: {} },
-    stirs: { fitted: ['shin'], loose: ['trunk', 'upper', 'fore', 'thigh', 'shin'], padded: [], tight: [] },
+    stirs: { fitted: [], loose: ['trunk', 'upper', 'fore', 'thigh', 'shin'], padded: [], tight: [] },
+    hem: { fitted: { shin: 0.35 } },
     loose: { top: ['kosode', 'tunic', 'rags', 'aloha'], bottom: ['hakama', 'bloomers', 'ragTrousers'], armor: ['deel', 'mongolDeel', 'wuxiaRobe'] },
-    padded: ['quilt', 'diamondQuilt', 'jack', 'felt', 'fur', 'aluminizedQuilt', 'kikko'],
+    padded: { stuffs: ['quilt', 'diamondQuilt', 'jack', 'fur', 'aluminizedQuilt', 'kikko'], top: ['turnout', 'puffer'], bottom: ['bunker'] },
     // (The roles a garment's cloth is drawn in: what its ease applies to. Not a belt, a band or a rope, nor leather or fur.)
     roles: ['top', 'top2', 'trim', 'stripe', 'pattern', 'shirt', 'kit', 'trim2', 'cloth', 'cloth2', 'lapel', 'collar', 'vest', 'seam', 'block'],
   },
@@ -643,9 +649,9 @@ export function garmentCut(look, role, part = 'trunk', context = {}) {
   const region = CUT_REGIONS[part] ?? 'trunk';
   const own = look?.fit && typeof look.fit === 'object' ? look.fit[region] : look?.fit;
   if (own === 'tight' || own === 'loose') return own;
-  if (LOFT.ease.padded.includes(clothFamilyOf(clothMaterialOf(look, role, context))?.family)) return 'padded';
   const source = CLOTH_ROLES[role];
   const garment = source === 'top' || source === 'bottom' || source === 'armor' ? look?.[source]?.kind : null;
+  if (LOFT.ease.padded.stuffs.includes(clothFamilyOf(clothMaterialOf(look, role, context))?.family) || LOFT.ease.padded[source]?.includes(garment)) return 'padded';
   return garment && LOFT.ease.loose[source]?.includes(garment) ? 'loose' : 'fitted';
 }
 
@@ -654,6 +660,13 @@ export const easeShare = (cut, part = 'trunk') => LOFT.ease.share[cut]?.[CUT_REG
 
 /** Whether cloth cut `cut` lying on the body over `part` stirs in the soft swing (LOFT.ease.stirs); true where not a garment's. */
 export const cutStirs = (cut, part = 'trunk') => !cut || LOFT.ease.stirs[cut].includes(CUT_REGIONS[part] ?? 'trunk');
+
+/** How loose cloth cut `cut` over `part` hangs `down` (0 at the region's top joint, 1 at its foot) towards its hem (LOFT.ease.hem). */
+export function cutHem(cut, part, down) {
+  const most = LOFT.ease.hem[cut]?.[CUT_REGIONS[part]] ?? 0;
+  const share = Math.min(1, Math.max(0, down));
+  return most * share * share * (3 - 2 * share);
+}
 // A modern kit's moulded shell and pads (roles), which take its shell tile (`mesh.shellTile`) as steel takes its steel tile.
 const SHELL_ROLES = new Set(['armor', 'pad']);
 
@@ -792,7 +805,7 @@ function fallOf(mesh, positions) {
  * given): the cloth that stands off the body but lies within LOFT.sway.pinned of armour: it keeps its own looseness, and takes
  * none of the soft swing (clothsway.js: marked by a negative `clothAir`).
  */
-function looseness(positions, regions, stiff, uvs = null, hung = null, kinds = null, falls = null, bends = null, held = null, pins = null, stirs = null) {
+function looseness(positions, regions, stiff, uvs = null, hung = null, kinds = null, falls = null, bends = null, held = null, pins = null, cutting = null) {
   const { from, full, cell } = LOFT.sway;
   const rowsSpec = LOFT.armourRows;
   // The boards hung whole (a sode, a coat's panel hung from the waist): their tops and hems (their highest and lowest points
@@ -884,14 +897,18 @@ function looseness(positions, regions, stiff, uvs = null, hung = null, kinds = n
     }
     const share = Math.min(1, Math.max(0, (Math.sqrt(nearest) - from) / (full - from)));
     // (A skirt hangs from the waist: free by how far down its fall it is, however close it hangs to the legs, LOFT.sway.hung.)
-    const loose = Math.max(share * share * (3 - 2 * share), hung?.has(vertex) ? LOFT.sway.hung * hung.get(vertex) ** LOFT.sway.hungPower : 0);
+    // (And a fitted garment towards its hem, a trouser leg below the knee: LOFT.ease.hem.)
+    const cutHere = !give && cutting ? cutting(vertex) : null;
+    const loose = Math.max(share * share * (3 - 2 * share), hung?.has(vertex) ? LOFT.sway.hung * hung.get(vertex) ** LOFT.sway.hungPower : 0, cutHere?.hem ?? 0);
     // (Armour negative: clothsway.js. A garment's cloth lying on the body is marked by a trace, LOFT.sway.lying, so the soft
     // swing of the man played can stir it too: clothsway.js `soft`.)
-    const pinnedHere = !give && FABRIC_ROLES.has(role) && pinned(vertex);
     // (Cloth cut to lie on the body, a fitted coat's breast or a gambeson, does not stir in the soft swing where its cut does
-    // not (`stirs`, LOFT.ease.stirs): only where it hangs from what holds it (a skirt, a coat's tails) or stands well off.)
-    const still = !give && stirs !== null && !stirs(vertex) && !hung?.has(vertex);
-    sway[vertex] = give ? -loose * give : loose > 0 ? loose : FABRIC_ROLES.has(role) && !pinnedHere && !still ? LOFT.sway.lying : 0;
+    // not (`cutting`, LOFT.ease.stirs): only where it hangs from what holds it (a skirt, a coat's tails), stands well off, or
+    // hangs towards its hem by its own looseness. Where it does, every garment's cloth stirs, a hakama's whole leg.)
+    const still = cutHere !== null && !cutHere.stirs && !hung?.has(vertex);
+    const garment = FABRIC_ROLES.has(role) || (cutHere !== null && EASED_ROLES.has(role) && !still);
+    const pinnedHere = !give && garment && pinned(vertex);
+    sway[vertex] = give ? -loose * give : loose > 0 ? loose : garment && !pinnedHere && !still ? LOFT.sway.lying : 0;
     if ((pinnedHere || still) && loose > 0 && pins) pins[vertex] = 1;
     if (give && bends) bends[vertex] = rowsSpec.bend[kindAt(vertex)] ?? 1;
     if (sway[vertex] !== 0) any = true;
@@ -5939,7 +5956,11 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     // place of the kit's sleeves of armour.
     const armKit = armor?.arms ?? null;
     const tableArms = (table) => {
-      for (const [from, to, inflate, paint] of armorPieces(table, 'upperArm', side)) {
+      for (const [top, to, inflate, paint] of armorPieces(table, 'upperArm', side)) {
+        // (A sleeve that follows the arm, mail or cloth (stiffnessOf: none), from just above the joint on the base body as a
+        // garment's sleeve is, LOFT.sleeveHead: from higher its head stood in a ball over the shoulder. Not a board, a cap of
+        // plate or rows of lamellae, which sit on the shoulder from above.)
+        const from = base && !paint?.board && !stiffnessOf(paint) ? Math.max(top, LOFT.sleeveHead) : top;
         const rings = upperArmRings(from, to, count(Math.max(3, Math.round(7 * (to - from)))));
         if (paint?.board) boardOn(mesh, rings, side === 'l' ? 1 : -1, inflate, paint, DETAIL_MAPS.on && !lowDetail ? armourTileOf(tileKind, pieceMaterial(paint), 'upperArm') : null);
         else tablePiece(rings, inflate, paint, null, null, 'upperArm');
@@ -6215,9 +6236,13 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
   let bends = lowDetail ? null : new Float32Array(positionArray.length / 3);
   let pins = lowDetail ? null : new Uint8Array(positionArray.length / 3);
   // (A design cut close hangs nothing loose: LOFT.tight.)
+  const [kneeHeight, footHeight] = [(at('lKnee')[1] + at('rKnee')[1]) / 2, (at('lFoot')[1] + at('rFoot')[1]) / 2];
   let sway = lowDetail || tight ? null : looseness(positionArray, colors, stiff, uvs, mesh.hung ?? null, mesh.kinds, mesh.bodyFall ?? null, bends, mesh.held ?? null, pins, faceted ? null : (vertex) => {
     const part = mesh.wornPart?.get(vertex) ?? 'trunk';
-    return cutStirs(mesh.cutAt(vertex, part), part);
+    const cut = mesh.cutAt(vertex, part);
+    // (Down the shin from the knee to the foot, by height: the leg stands as it was lofted.)
+    const down = (kneeHeight - positionArray[vertex * 3 + 1]) / (kneeHeight - footHeight);
+    return { stirs: cutStirs(cut, part), hem: cutHem(cut, part, down) };
   });
   // What a boned piece holds (a corset): the cloth worn on the same part within its span, under it or over it (a bodice's
   // foot, a skirt's band), is laced down with it and hangs no looser than it does: not at all.
