@@ -863,7 +863,7 @@ export const OUTFITS = {
     designs: [
       // Fight shorts (UFC Fight Night and Hayabusa fight shorts): board-short cut, loose, to just above the knee, a low narrow
       // waistband, a contrasting panel down each side over the slits.
-      { label: 'Fight trunks', bottom: { kind: 'trunks', color: '#16161a', trim: '#5a5d66', stripe: '#5a5d66', rise: 0.22, band: 0.06, reach: 0.74, loose: 1.2 }, top: { kind: 'sportsBra', color: '#16161a', female: true }, feet: { kind: 'bare' }, handCover: 'mma', gloves: '#141416' },
+      { label: 'Fight trunks', bottom: { kind: 'trunks', color: '#16161a', trim: '#5a5d66', stripe: '#5a5d66', rise: 0.22, band: 0.06, reach: 0.74, loose: 1.2 }, top: { kind: 'sportsBra', color: '#16161a', female: true }, feet: { kind: 'bare' }, drawnGloves: 'mma', gloves: '#141416' },
     ],
   },
   sports: {
@@ -880,7 +880,8 @@ export const OUTFITS = {
     label: 'Sumo', movement: 'excellent', fists: 'bare',
     palette: [[null, 'black'], [null, 'purple'], [null, 'wine'], [null, 'navy'], [null, 'brown']],
     designs: [
-      { label: 'Black mawashi', bottom: { kind: 'mawashi', color: '#1a1a1d' }, extras: [{ kind: 'sagari', color: '#1a1a1d' }], feet: { kind: 'bare' } },
+      // A sekitori's silk shimekomi, with its sagari: an odd number (13 to 25), stiffened with glue so they hang straight.
+      { label: 'Black mawashi', bottom: { kind: 'mawashi', color: '#1a1a1d' }, extras: [{ kind: 'sagari', color: '#1a1a1d', count: 17, sag: 0.3 }], feet: { kind: 'bare' } },
     ],
   },
   hiking: {
@@ -921,8 +922,10 @@ export const OUTFITS = {
     label: 'Street thug', movement: 'good', fists: 'bare',
     palette: [['black', 'black'], ['navy', 'charcoal'], ['maroon', 'black']],
     designs: [
-      { label: 'Black track jacket', top: { kind: 'jacket', color: '#16171b', zip: true, trim: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#1c1c20' }, head: { kind: 'beanie', color: '#26262b' }, feet: { kind: 'trainer', color: '#e9e9ec' } },
-      { label: 'Red track jacket', top: { kind: 'jacket', color: '#7a1a20', zip: true, trim: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#26262b' }, head: { kind: 'beanie', color: '#16171b' }, feet: { kind: 'trainer', color: '#16171b' } },
+      // A tracksuit top of polyester tricot: zipped, ribbed cuffs and hem, piping down the outside of each sleeve; joggers
+      // piped to match down the outside of each leg.
+      { label: 'Black track jacket', top: { kind: 'jacket', color: '#16171b', zip: true, trim: '#e9e9ec', stripe: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#1c1c20', stripe: '#e9e9ec' }, head: { kind: 'beanie', color: '#26262b' }, feet: { kind: 'trainer', color: '#e9e9ec' } },
+      { label: 'Red track jacket', top: { kind: 'jacket', color: '#7a1a20', zip: true, trim: '#e9e9ec', stripe: '#e9e9ec' }, bottom: { kind: 'joggers', color: '#26262b', stripe: '#7a1a20' }, head: { kind: 'beanie', color: '#16171b' }, feet: { kind: 'trainer', color: '#16171b' } },
     ],
   },
   business: {

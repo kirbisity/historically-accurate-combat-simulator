@@ -434,8 +434,8 @@ export function buildHand(body, side, kind, skinColor, steel, glove = null, { fi
 function handWear(kind, glove, dress) {
   if (kind === 'gauntlet') return { cover: dress?.armor?.robot ? 'steel' : gauntletOf(dress?.look ?? dress ?? {}), wear: {} };
   if (kind === 'tekko' || kind === 'tactical' || kind === 'proximity') return { cover: kind, wear: {} };
-  // (A bare-fisted kit's drawn gloves, a design's `handCover`: the MMA fighter's open-finger gloves, in its `gloves` colour.)
-  if (kind === 'bare' && dress?.look?.handCover) return { cover: dress.look.handCover, wear: {} };
+  // (A bare-fisted kit's drawn gloves, a design's `drawnGloves`: the MMA fighter's open-finger gloves, in its `gloves` colour.)
+  if (kind === 'bare' && dress?.look?.drawnGloves) return { cover: dress.look.drawnGloves, wear: {} };
   return { cover: glove ? 'kid' : 'bare', wear: {} };
 }
 
@@ -4606,9 +4606,11 @@ export function buildSwinging(body, dress, collar, hips, cornerHex) {
       dangles.push(tie);
     } else if (extra.kind === 'sagari') {
       const cords = surface(color);
-      for (let index = 0; index < 9; index += 1) {
-        const across = (index - 4) * 0.022 * scale;
-        const sagari = new Dangle(hips, [0.15 * scale, 0.04 * scale, across], [0.3, -1, across * 2], 0.24 * scale, { sag: 0.7, damping: 0.15 });
+      // (A design's `count` of them, odd, across the same 18 cm; `sag`: a sekitori's are stiffened with glue and hang straight.)
+      const count = extra.count ?? 9;
+      for (let index = 0; index < count; index += 1) {
+        const across = (index - (count - 1) / 2) * (0.176 / (count - 1)) * scale;
+        const sagari = new Dangle(hips, [0.15 * scale, 0.04 * scale, across], [0.3, -1, across * 2], 0.24 * scale, { sag: extra.sag ?? 0.7, damping: 0.15 });
         const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004 * scale, 0.005 * scale, 0.24 * scale, 5), cords);
         cord.position.y = -0.12 * scale;
         sagari.group.add(cord);
