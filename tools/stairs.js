@@ -93,9 +93,12 @@ function finish(log, world, fighter, listed, done) {
   return log;
 }
 
-/** A world of `stage` with only the player awake, standing on the floor at `at` ([x, z]), facing `yaw`. */
+/**
+ * A world of `stage` with only the player awake, standing on the floor at `at` ([x, z]), facing `yaw`. Its watch without the chase (on in
+ * every stage): a man woken in a section he walks into would run at him and knock him off the stair (the vault's turnkey); here the stair.
+ */
 export function lone(stage, bodyName, seed, at, floor, yaw) {
-  const world = createStageWorld(stage, (BODIES[bodyName] ?? (() => structuredClone(PRESETS[bodyName])))(), { seed });
+  const world = createStageWorld({ ...stage, aware: { ...stage.aware, chase: false } }, (BODIES[bodyName] ?? (() => structuredClone(PRESETS[bodyName])))(), { seed });
   const me = world.fighters[0];
   for (const mechanism of mechanismsOf(stage)) setMechanism(world, mechanism.id, 'open');
   placeOnFloor(me, at[0], at[1], floor, yaw);
