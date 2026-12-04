@@ -233,6 +233,20 @@ function hillFort({ paintedTexture, banners }, { at, radius, rise }) {
   const worn = new THREE.Mesh(new THREE.SphereGeometry(spread * 1.004, 24, 4, 0, Math.PI * 2, 0, Math.asin((radius * 1.35) / spread)), lit(0x9a5034, { flatShading: true }));
   worn.scale.y = mound.scale.y * 1.004;
   fort.add(mound, worn);
+  // Scrub and the odd pine on its flanks (rhodomyrtus and Masson pine on the Canton hills: by eye), in one draw.
+  const bush = new THREE.IcosahedronGeometry(1, 0);
+  const bushes = new THREE.InstancedMesh(bush, lit(0x2e4a22, { flatShading: true }), 90);
+  const spot = new THREE.Object3D();
+  for (let index = 0; index < 90; index += 1) {
+    const angle = index * 2.39996;
+    const out = radius * 1.4 + ((index * 0.618) % 1) * (spread - radius * 1.6);
+    spot.position.set(Math.cos(angle) * out, rise * Math.sqrt(Math.max(0, 1 - (out / spread) ** 2)), Math.sin(angle) * out);
+    const size = 0.8 + ((index * 0.37) % 1) * 1.4;
+    spot.scale.set(size * 1.3, size, size * 1.3);
+    spot.updateMatrix();
+    bushes.setMatrixAt(index, spot.matrix);
+  }
+  fort.add(bushes);
   // The wall round the top: a ring of grey brick with crenels.
   const wallMaterial = lit(0x8a8682);
   const sides = 12;
