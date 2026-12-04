@@ -106,6 +106,7 @@ export function showWorks(view, arena, place = null) {
   group.add(stakes.group);
   if (!spec.placeDraws) for (const wall of works.walls) group.add(wall.kind === 'wood' ? (envDrawsWoods ? new THREE.Group() : worksWoodEdge(wall, random, arena)) : wall.kind === 'stone' ? worksStoneWall(wall, WORKS_VIEW.stoneLooks[place] ?? 'stone') : worksPalisade(wall));
   if (spec.gatehouse) group.add(worksGatehouse(spec.gatehouse));
+  if (spec.breach) group.add(worksBreach(spec.breach, WORKS_VIEW.stoneLooks[place] ?? 'stone'));
   // Siege ladders at the gaps of a wall to storm (story mode: story/ground/walls.js).
   if (spec.ladders?.length) group.add(storyLadders(works, spec.ladders));
   // A story scene's set pieces (story/ground/props.js: a flagpole, lanterns, a house front …).
@@ -466,6 +467,79 @@ function stoneMerlons(a, b, top, thick, look = 'stone') {
   }
   mesh.castShadow = true;
   return mesh;
+}
+
+/** The stone's material for geometry whose UVs run in metres (an extruded profile's): the courses kept to their size. */
+function stoneLitMetres(look = 'stone') {
+  const material = stoneLit(WORKS_VIEW[look].metres, WORKS_VIEW[look].metres, look);
+  material.map.repeat.set(1 / WORKS_VIEW[look].metres, 1 / WORKS_VIEW[look].metres);
+  material.normalMap.repeat.copy(material.map.repeat);
+  return material;
+}
+
+/**
+ * A breach's broken ends (the works' `breach`: scenarios.js breachWorks): the curtain either side of the gap as thick as it
+ * is (`thick` m back from its face at `x`) on its battered foot, out to `out` either way; its end stepped down where the guns
+ * and the mines brought it down, the blocks thrown down from it heaped against the end and spilt into the gap and out over
+ * the ditch, low enough to step over (drawn only: the physics has the stub's outline).
+ */
+function worksBreach(breach, look = 'stone') {
+  const { x, gap, height, thick, out } = breach;
+  const group = new THREE.Group();
+  const material = stoneLitMetres(look);
+  const random = worksRandom(Math.round(gap * 1000 + height * 37));
+  const piece = (z0, z1, high, talus) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(x + talus[0], 0);
+    shape.lineTo(x, Math.min(talus[1], high));
+    shape.lineTo(x, high);
+    shape.lineTo(x - thick, high);
+    shape.lineTo(x - thick, 0);
+    shape.lineTo(x + talus[0], 0);
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(z1 - z0), bevelEnabled: false });
+    geometry.translate(0, 0, Math.min(z0, z1));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  const blocks = [];
+  const end = gap / 2;
+  for (const sign of [1, -1]) {
+    const along = (from, to) => [sign * from, sign * to];
+    // The standing stub, then the end broken down in two ragged steps to the gap.
+    group.add(piece(...along(end + 1.9, out), height, [0.45, 1.3]));
+    group.add(piece(...along(end + 0.9, end + 1.9), height * 0.66, [0.45, 1.3]));
+    group.add(piece(...along(end, end + 0.9), height * 0.34, [0.45, 1.2]));
+    // Loose blocks along the broken tops (the courses torn up), and a few hanging over the step's edge.
+    for (let k = 0; k < 9; k += 1) {
+      const z = end + 0.2 + random() * 2.6;
+      const top = z > end + 1.9 ? height : z > end + 0.9 ? height * 0.66 : height * 0.34;
+      blocks.push([x - random() * thick, top + 0.1, sign * z, 0.45 + random() * 0.5]);
+    }
+    // The heap against the end: high at the foot of the stub, sloping down into the gap and out over the ditch.
+    for (let k = 0; k < 70; k += 1) {
+      const into = random() ** 1.6 * 1.6;
+      const across = x - thick + random() * (thick + 2.6);
+      const slope = Math.max(0, 1 - into / 1.7) * Math.max(0.15, 1 - Math.max(0, across - x) / 2.8);
+      blocks.push([across, slope * height * 0.2 * random(), sign * (end - into + 0.3), 0.3 + random() * 0.6 * slope + 0.1]);
+    }
+  }
+  const block = new THREE.DodecahedronGeometry(0.5, 0);
+  block.scale(1.25, 0.7, 1);
+  const rubble = new THREE.InstancedMesh(block, material, blocks.length);
+  const at = new THREE.Object3D();
+  blocks.forEach(([bx, by, bz, size], index) => {
+    at.position.set(bx, by + size * 0.25, bz);
+    at.rotation.set(random() * 0.7, random() * 6.3, random() * 0.7);
+    at.scale.setScalar(size);
+    at.updateMatrix();
+    rubble.setMatrixAt(index, at.matrix);
+  });
+  rubble.castShadow = true;
+  rubble.receiveShadow = true;
+  group.add(rubble);
+  return group;
 }
 
 /** A stone curtain wall along a wall's line: `thick` m through, its height, crenellated along the top. */

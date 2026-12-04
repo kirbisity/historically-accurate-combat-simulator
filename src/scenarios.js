@@ -2229,10 +2229,20 @@ const MALTA = {
   breach: { x: -3.5, gap: 6, height: 4.5 },
 };
 
-/** A breach's works (Rhodes', Malta's): the curtain wall's stubs either side of it, out past the floor's sides. */
+// How thick the curtain is through at a breach (m: the Order's land walls, props/hospitaller.js HOSPITALLER_PLAN.thick).
+const BREACH_THICK = 3.6;
+
+/**
+ * A breach's works (Rhodes', Malta's): the curtain's broken ends either side of it, out past the floor's sides, as thick as
+ * the wall (`thick` m back from its outer face at `x`): each stub's outline its face, its broken end and its inner face, so
+ * no man stands inside the masonry. Drawn by the works as the wall's broken ends (worksview.js worksBreach: stepped down,
+ * their rubble spilt), not as a thin wall (`placeDraws`).
+ */
 function breachWorks({ x, gap, height }, arena) {
   const out = arena.halfZ + 1;
-  return { walls: [1, -1].map((sign) => ({ points: [[x, sign * (gap / 2)], [x, sign * out]], height, kind: 'stone' })) };
+  const back = x - BREACH_THICK;
+  const walls = [1, -1].map((sign) => ({ points: [[x, sign * out], [x, sign * (gap / 2)], [back, sign * (gap / 2)], [back, sign * out]], height, kind: 'stone' }));
+  return { walls, placeDraws: true, breach: { x, gap, height, thick: BREACH_THICK, out } };
 }
 
 const MALTA_LEVEL = {
@@ -2639,7 +2649,8 @@ export const SCENARIOS = {
     arena: { halfX: 15, halfZ: 10, works: breachWorks(RHODES.breach, { halfX: 15, halfZ: 10 }) },
     camera: { yaw: -0.5, pitch: 0.42, distance: 16, maxDistance: 20 },
     roster: { en: 'Fifteen of the Order · a wave of fifty Ottomans', zh: '骑士团十五人 · 奥斯曼军一波五十人' },
-    formation: { red: { front: 5, spacing: 1.2, rowSpacing: 1.5, shootersFront: SHOOTERS_FRONT_GAP, perRow: 8, loose: 0.15 }, blue: { front: 5, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
+    // In the breach as Malta's garrison is (MALTA.front): their first rank in the gap, holding it; the wave drawn up in the ditch.
+    formation: { red: { front: MALTA.front.garrison, spacing: 1.1, rowSpacing: 1.3, shootersFront: SHOOTERS_FRONT_GAP, perRow: 7, loose: 0.1, drill: HOLD_GROUND }, blue: { front: MALTA.front.ottomans, spacing: 1.2, rowSpacing: 1.6, shootersFront: SHOOTERS_FRONT_GAP, perRow: 10, loose: 0.4 } },
     cast: (random) => ({
       red: shootersBehind([...company(RHODES.hospitallers.knight, (style) => hospitaller(random, style, 'knight')), ...company(RHODES.hospitallers.sergeant, (style) => hospitaller(random, style, 'sergeant'))]),
       blue: shootersBehind([...company(RHODES.ottomans.heavy, (style) => ottomanSoldier(random, style, 'heavy')), ...company(RHODES.ottomans.janissary, (style) => ottomanSoldier(random, style, 'janissary')), ...company(RHODES.ottomans.azap, (style) => ottomanSoldier(random, style, 'azap'))]),

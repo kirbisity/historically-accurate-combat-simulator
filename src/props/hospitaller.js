@@ -12,11 +12,11 @@
 
 /* global THREE */
 
-// The curtain's line and sizes (m). Its outer face stands where the breach's stubs stand (`line`: their middle, `stub` their
-// thickness), and runs out past the fight's floor to `reach` either way; `rise` m high to the wall walk (Rhodes' land walls were
+// The curtain's line and sizes (m). Its outer face stands where the breach's stubs' faces stand (`line`; the stubs as thick as the
+// wall, scenarios.js breachWorks), and runs out past the fight's floor to `reach` either way; `rise` m high to the wall walk (Rhodes' land walls were
 // some 10-12 m, Senglea's lower: by eye), `thick` through, on a `talus` m battered foot. The bastion's middle at `bastion` z, its
 // salient `salient` m out from the curtain. The ditch: the counterscarp's face `ditch` m out from the curtain's foot.
-export const HOSPITALLER_PLAN = { line: -3.5, stub: 0.7, reach: 72, rise: 8.5, thick: 3.6, talus: [1.3, 3], open: 11, bastion: 34, salient: 20, ditch: 15, tower: -30 };
+export const HOSPITALLER_PLAN = { line: -3.5, reach: 72, rise: 8.5, thick: 3.6, talus: [1.3, 3], open: 11, bastion: 34, salient: 20, ditch: 15, tower: -30 };
 
 const HOSP_METRES = 3.2;
 const hospSurfaces = new Map();
@@ -222,7 +222,7 @@ function hospBanner(x, y, z, turn) {
 export function hospitallerWalls() {
   const plan = HOSPITALLER_PLAN;
   const group = new THREE.Group();
-  const face = plan.line + plan.stub / 2;
+  const face = plan.line;
   const material = hospStoneMaterial();
   const merlons = [];
   for (const sign of [1, -1]) {
@@ -266,7 +266,11 @@ export function hospitallerWalls() {
   for (let k = 1; k < footprint.length; k += 1) {
     const [ax, az] = footprint[k - 1];
     const [bx, bz] = footprint[k];
-    merlons.push(...hospMerlonSpots([ax - 0.6, az], [bx - 0.6, bz], bastionHigh, { every: 3.3 }));
+    // (Set in from the edge along its own inward normal, so they sit on the slanted faces as on the flanks.)
+    const length = Math.hypot(bx - ax, bz - az);
+    let [nx, nz] = [-(bz - az) / length, (bx - ax) / length];
+    if (nx * (face + 6 - (ax + bx) / 2) + nz * (b - (az + bz) / 2) < 0) [nx, nz] = [-nx, -nz];
+    merlons.push(...hospMerlonSpots([ax + nx * 0.75, az + nz * 0.75], [bx + nx * 0.75, bz + nz * 0.75], bastionHigh, { every: 3.3 }));
   }
   // The Gothic tower on the curtain at −z: square, taller, standing out from the face, its own crenellation.
   const towerSize = 8;
@@ -307,8 +311,15 @@ export function hospitallerWalls() {
     shape.lineTo(1.4, 1.6);
     shape.lineTo(9, 0);
     shape.lineTo(0, 0);
-    const bank = new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false });
+    const bank = new THREE.ExtrudeGeometry(shape, { depth: to - from, steps: Math.ceil((to - from) / 1.5), bevelEnabled: false });
     bank.translate(x, 0, from);
+    // Its ends slope down to the ground over a few metres (broken down and trodden where it stops), not cut off square.
+    const position = bank.attributes.position;
+    for (let index = 0; index < position.count; index += 1) {
+      const z = position.getZ(index);
+      position.setY(index, position.getY(index) * Math.min(1, (Math.min(z - from, to - z) + 0.15) / 5));
+    }
+    bank.computeVertexNormals();
     const mesh = new THREE.Mesh(bank, material);
     mesh.receiveShadow = true;
     group.add(mesh);
