@@ -5353,7 +5353,9 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     switch (bottom.kind) {
       case 'trunks': case 'longShorts':
         shortsOn('kit', 1.05);
-        loft(mesh, tiltWaist(shortsRings(0.17, 0.25, 1)), trunkSides, { color: bottom.trim ? 'trim2' : 'band', inflate: 1.08, capStart: false, capEnd: false, bones: abdomen, ...bendTrunk });
+        // The waistband: its top at `rise` (t: a pro boxer's trunks are cut high, the band's top over the navel) and `band` (t)
+        // wide (a pro's is 3.5-4 in., about 9-10 cm).
+        loft(mesh, tiltWaist(shortsRings((bottom.rise ?? 0.25) - (bottom.band ?? 0.08), bottom.rise ?? 0.25, bottom.band ? 2 : 1)), trunkSides, { color: bottom.trim ? 'trim2' : 'band', inflate: 1.08, capStart: false, capEnd: false, bones: abdomen, ...bendTrunk });
         break;
       case 'mawashi':
         if (bottom.under) shortsOn('under', 1.04);
@@ -6020,11 +6022,13 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     // (Hakama worn long, `long`: untied, falling full to the ankle.)
     const longHakama = bottom?.kind === 'hakama' && bottom.long;
     const legReach = longHakama ? [1.04, 0.9] : { hakama: [1.04, 0.3], bloomers: [0.42, 0], trunks: [0.42, 0], longShorts: [0.62, 0], splitShorts: [0.28, 0], hikingShorts: [0.55, 0], tights: [1.04, 0.92], trackPants: [1.04, 0.9], pants: [1.04, 0.9], slacks: [1.04, 0.92], jeans: [1.04, 0.9], cargo: [1.04, 0.9], joggers: [1.04, 0.9], bunker: [1.04, 0.93], ragTrousers: [1.04, RAGS.trousers.hem + RAGS.trousers.jag * 1.7] }[bottom?.kind] ?? [0, 0];
+    // (A design's own length for shorts, `reach`: how far down the thigh its legs run.)
+    if (bottom?.reach && legReach[1] === 0) legReach[0] = bottom.reach;
     const legs = sculpted ? { thigh: limbShapes(traits, 'thigh', side, legReach[0] > 0 ? [[-0.3, legReach[0]]] : [], armoured), shank: limbShapes(traits, 'shank', side, legReach[1] > 0 ? [[-0.3, legReach[1]]] : [], armoured) } : null;
     if (base) baseParts[`${side}Thigh`] = { a: hip, b: knee, forward: legForward, ...ringProfiles((t) => thighRings(t, t, [t])[0], hip, knee, legForward), bend: limbShapes(baseTraits, 'thigh', side).mass };
     else loft(mesh, thighRings(-0.14, 1.0, skinCount(10)), skinSides, { ...(legs ? { bend: ruledBend(legs.thigh, 'thigh', side, legReach[0] > 0 ? [[-0.3, legReach[0]]] : []) } : {}), ...skinUv(`${side}Thigh`), part: `${side}Thigh` });
     mesh.covers[`${side}Thigh`] = legReach[0] > 0 ? [[-0.3, legReach[0]]] : [];
-    const legLoose = fitted({ hakama: 1.3, bloomers: 1.32, tights: 1.03, trackPants: 1.14, splitShorts: 1.06, trunks: 1.08, longShorts: 1.1, ragTrousers: 1.24, bunker: 1.3 }[bottom?.kind] ?? 1.12);
+    const legLoose = fitted(bottom?.loose ?? { hakama: 1.3, bloomers: 1.32, tights: 1.03, trackPants: 1.14, splitShorts: 1.06, trunks: 1.08, longShorts: 1.1, ragTrousers: 1.24, bunker: 1.3 }[bottom?.kind] ?? 1.12);
     const outer = side === 'l' ? 1 : -1;
     const legPattern = (ring, angle) => {
       // (A pleat's fold lies in its neighbour's shade.)

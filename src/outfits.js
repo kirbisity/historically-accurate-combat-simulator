@@ -842,7 +842,10 @@ export const OUTFITS = {
     // A padded glove spreads the blow: 10% less harm from punches.
     damageDealt: { hand: 0.9 },
     designs: [
-      { label: 'Pro trunks', bottom: { kind: 'trunks', color: 'corner' }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c' } },
+      // A pro's satin trunks (Title's and Ringside's pro trunks): cut high, a broad 3.5-4 in. elastic waistband of a contrasting
+      // colour with its top over the navel (`rise`, `band`), roomy legs to mid-thigh (`reach`, `loose`), a stripe down each
+      // side in the band's colour; high boxing boots laced up the calf (`high`).
+      { label: 'Pro trunks', bottom: { kind: 'trunks', color: 'corner', trim: '#efece4', stripe: '#efece4', rise: 0.34, band: 0.15, reach: 0.5, loose: 1.16 }, top: { kind: 'sportsBra', color: 'corner', female: true }, feet: { kind: 'boxingBoot', color: '#17171c', high: true } },
     ],
   },
   // Mixed martial arts: fight trunks, barefoot, bare fists (or the thin open
