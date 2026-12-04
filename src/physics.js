@@ -56,7 +56,7 @@ import { painShare, stepWhips, whipDrive } from './physics/whip.js';
 import { flinchPose, flinchShare, NEAR_MISS } from './physics/suppression.js';
 import { isMounted } from './horses.js';
 import { defaultGeneralIndex, SIDE_GENERAL } from './sidegeneral.js';
-import { stepFlame } from './physics/flame.js';
+import { kindleTorches, stepFlame } from './physics/flame.js';
 import { envLieOf } from './env/lie.js';
 import { crowdNearest, withCrowdGrid } from './crowdgrid.js';
 import { fullCircle, TABLE_DUEL, tableOn, watchPlace } from './tableduel.js';
@@ -1819,7 +1819,8 @@ function withinSwing(line, swing) {
  */
 function offBladeIntent(world, fighter, intent, off, stroke, blocking) {
   const H = fighter.body.heightM;
-  const extending = stroke && stroke.t <= stroke.spec.extendUntil;
+  // (A stroke held on its man, a move's `holds`: kept out on him to its end, not brought back to the guard once it is out.)
+  const extending = stroke && (stroke.t <= stroke.spec.extendUntil || (stroke.spec.holds && stroke.t <= stroke.spec.duration));
   let target;
   if (extending) target = strokeTargets(fighter, off, stroke);
   else if (blocking) target = interceptBlock(world, fighter, off) ?? { hand: vec.scale([0.2, 0.8, 0.08], H), dir: vec.normalize([0.15, 0.3, -1]) };
@@ -2272,6 +2273,7 @@ export function joinWorld(world, inputs, { corner, at, yaw }) {
   if (riding) world.horses.push(createHorse(fighter, world.horses.length, world.random));
   if (world.ambush?.corner === corner && !world.ambush.sprung) fighter.hidden = true;
   refreshProps(world, fighter);
+  kindleTorches(world);
   return fighter;
 }
 
@@ -2515,6 +2517,8 @@ export function createWorld(fighterInputs, { seed = 1, arena = { halfX: WORLD.ri
   world.timeLimit = timeLimit;
   // Each side's starting formation, kept for the Original order (command.js).
   recordStartPlaces(world);
+  // A torch carried lit: the fire's state, so its touch is stepped (physics/flame.js searClothes).
+  kindleTorches(world);
   return world;
 }
 
@@ -3460,6 +3464,9 @@ function updateIntent(world, fighter, dt) {
     punch.age += dt;
     // From the saddle the lancer keeps his point on the man all the way in (the horse carries it on its own line, not the lance's).
     if (punch.spec.couched && punch.driven && fighter.mount && punch.target !== null && !punch.at) punch.aim = toLocal(fighter, vec.add(aimPoint(world.fighters[punch.target], punch.zone), punch.miss ?? [0, 0, 0]));
+    // A stroke held on its man once it is on him (a move's `holds`: a torch pressed to him, moves.js torchThrust) is laid again each
+    // step on where he is now, as the couched point is: the hand follows him as far as the arm reaches and its muscles bring it.
+    if (punch.spec.holds && punch.landed && punch.target !== null && !punch.at && world.fighters[punch.target].state !== 'out') punch.aim = toLocal(fighter, vec.add(aimPoint(world.fighters[punch.target], punch.zone), punch.miss ?? [0, 0, 0]));
     if (punch.spec.couched && !punch.driven && punch.t >= punch.spec.windup) {
       // Couched, the point is carried in (the run brings it) and driven only once it is near him.
       if (couchedNear(world, fighter, punch) || punch.age >= punch.spec.windup + punch.spec.couched.carry) punch.driven = true;

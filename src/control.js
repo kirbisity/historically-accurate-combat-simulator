@@ -9,6 +9,7 @@ import { AI, bestHarmThrough, chooseDefence } from './ai.js';
 import { blowSide, DEFENCES, MOVES, pointRoomOf, STYLES, moveRange, tapAttacks } from './moves.js';
 import { aimPoint, BLOCKS, inRiderArc, dropWeapon, protectionAt, holdGuard, hostile, inFight, legBroken, manNear, nearestAnyone, opponentFor, perform, point, reachOf, retryFromKnees, startCrawl, startJump, startPickup, swapSidearm, throwPunch, WORLD, startEvade, goToGrips } from './physics.js';
 import { dismount, dismountReady, horseToMount, mountHorse } from './physics/mounted.js';
+import { dropAndRoll } from './physics/flame.js';
 import { shootable, throwFromHold } from './physics/grappling.js';
 import { floorAt, pushOut } from './physics/terrain.js';
 import { vec, yawRotate } from './pose.js';
@@ -596,6 +597,7 @@ export const MOVE_NAMES = {
   yokogiri: ['Yokogiri', 'level cut'], kiriage: ['Kiriage', 'rising cut'], tsuki: ['Tsuki', 'thrust'],
   kataShomen: ['Shōmen', 'one hand'], kataKesa: ['Kesagiri', 'one hand'], kataGyaku: ['Gyaku-kesa', 'one hand'], kataYoko: ['Yokogiri', 'one hand'], kataTsuki: ['Tsuki', 'one hand'],
   wakiKesa: ['Kesagiri', 'wakizashi'], wakiTsuki: ['Tsuki', 'wakizashi'], wakiLow: ['Low cut', 'wakizashi'], wakiBeat: ['Uchi-otoshi', 'beat and thrust'],
+  torchThrust: ['Torch', 'thrust and held'],
   kesaTsuki: ['Kesa-tsuki', 'cut and thrust'], jodanGedan: ['Jōdan-gedan', 'high and low'],
   hammerOverhead: ['Hammer', 'overhead'], hammerSide: ['Hammer', 'side blow'], hammerThrust: ['Hammer', 'spike thrust'],
   batOverhead: ['Bat', 'overhead'], batSide: ['Bat', 'side swing'],
@@ -1379,6 +1381,8 @@ export function playerCrawl(world, fighter, on) {
  */
 export function toggleCrawl(world, fighter, orders) {
   if (!fighter) return false;
+  // Alight, down is to drop and roll (physics/flame.js dropAndRoll): the floor, or the snow, smothering what burns on him.
+  if (fighter.burning && dropAndRoll(world, fighter)) return true;
   if (fighter.crawling) return playerCrawl(world, fighter, false);
   if (orders?.lock !== null && orders?.lock !== undefined) return false;
   return playerCrawl(world, fighter, true);
@@ -1387,6 +1391,7 @@ export function toggleCrawl(world, fighter, orders) {
 /** Whether the Crawl button can be pressed now (lit while he crawls; dimmed while locked on, or when he cannot get down or up). */
 export function crawlReady(world, fighter, orders) {
   if (!fighter || fighter.state !== 'up' || fighter.netted || fighter.mount || fighter.jump) return false;
+  if (fighter.burning && !fighter.burning.rolling) return true;
   if (fighter.crawling) return !legBroken(fighter);
   return orders?.lock === null || orders?.lock === undefined;
 }

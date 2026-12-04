@@ -45,6 +45,7 @@ const NIGHT_CAST_WANTED = {
   father: ['pyFather', 'vaultPrisoner'],
   daughter: ['pyDaughter', 'vaultPrisonerWoman'],
   samurai: ['demonOdachi', 'odachi'],
+  torch: ['torchSamurai', 'demonOdachi', 'odachi'],
 };
 const pnKnown = (key) => Boolean(PRESETS[key] || LEVEL_PRESETS[key]);
 export const NIGHT_CAST = Object.fromEntries(Object.entries(NIGHT_CAST_WANTED).map(([who, keys]) => [who, keys.find(pnKnown) ?? keys.at(-1)]));
@@ -83,9 +84,25 @@ function pnSolids() {
   return out;
 }
 
+// The rounds that carry a torch (the owner's: "some samurai, they are holding a torch light"; the lead's pick, three of the eight, one a
+// stretch): the torch-bearer (levelmode/presets.js torchSamurai) walks it in place of the nodachi man. His light is seen far down a street
+// and on the walls round him, so the player can watch him come and go and wait for him; and a man inside it is seen the farther. Each is
+// a round whose ground lets him be waited out: long and straight, watched from cover, with the way past it timed, not forced.
+const NIGHT_TORCHES = {
+  // The broad street: 64 m straight past the family's gate. From the yard his light is seen the whole length; he is let go by east
+  // before the lane (x 33) is crossed to. The burnt block's round stays dark: its corners are the stretch's fright.
+  broad: 'seen the length of the broad street from the family\'s gate',
+  // The market street's own round: its whole 67 m, end to end in over a minute. Seen from the cellar's lane and down the street's
+  // west side, he is the one round there that can be timed by eye; the two lanes' rounds still come out of the dark across it.
+  street: 'seen up and down the market street from its west side',
+  // The ice's edge: 40 m along the bank's foot. From the gap his light is seen on the ice and the bank; the way down to the ice is
+  // made while he is at the east end. The wall's sentries above stay dark.
+  iceedge: 'seen along the ice\'s edge from the gap',
+};
+
 // A samurai of the night's rounds: the cast's samurai, unaware until he sees or hears the player (levelmode/awareness.js). Tier 2: a
-// garrison's ordinary man under arms.
-const pnSamurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_CAST.samurai, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
+// garrison's ordinary man under arms. A round of NIGHT_TORCHES is walked by the torch-bearer.
+const pnSamurai = (id, post, facing, patrol = null) => ({ id, preset: NIGHT_TORCHES[id] ? NIGHT_CAST.torch : NIGHT_CAST.samurai, role: 'enemy', tier: 2, post, facing, ...(patrol ? { patrol } : {}) });
 
 // The chase's sight in the smoke (m): PY_NIGHT's visibility (see the sections' `vision`).
 const PN_SIGHT = PY_NIGHT.visibility;

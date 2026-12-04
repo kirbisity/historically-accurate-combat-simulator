@@ -213,6 +213,15 @@ export const LEVEL_PRESETS = {
     outfit: { kind: 'samuraiTosei', design: 9 }, accessories: ['crest'],
     look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
   },
+  // The same man of the rounds with a torch (the owner's: "some samurai, they are holding a torch light"): demonOdachi's body
+  // and black kit, the katana in his right hand and a pitch-pine torch in his left (moves.js torchSword, weapons.js torch) in
+  // place of the ōdachi, which wants both hands. His torch lights the ground round him (flameview.js) and sets alight the
+  // clothes its flames touch (physics/flame.js FLAME.torch); nothing else about him is changed.
+  torchSamurai: {
+    name: 'Night patrol samurai with a torch', style: 'torchSword', sex: 'male', heightCm: 197, frame: 'medium', age: 34, exercise: 0.68, calories: 6370,
+    outfit: { kind: 'samuraiTosei', design: 9 }, accessories: ['crest'],
+    look: { skinTone: 'lightTan', hairStyle: 'topknot', hairColor: '#120d0a', facialHair: 'beard', eyeColor: 'brown' },
+  },
   // The father and the daughter, the chapter's two who can be played (outfits.js joseonCivilian: the hanbok, sooted; straw
   // shoes over cotton socks), nothing in their hands (the untrained man's style: a punch is all the body gives). Starved by
   // the occupation (six months of it, the town's grain taken for the garrison): their weight set and their calories the ones

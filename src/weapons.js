@@ -1532,6 +1532,21 @@ export const WEAPONS = {
     harm: { swing: { blunt: 1.35 }, thrust: { blunt: 0.4 } },
     contactSeconds: 0.005, rotation: 0.95, wrist: { omega: 13, zeta: 0.85 }, threat: 3.6, crush: 0.35,
   },
+  // A pitch-pine torch (Japanese taimatsu, Korean hwaetbul), as a night's round carried it in the left hand: a pine stave
+  // 0.65 m long (`length` ahead of the hand, `handle` behind it), ~3 cm across, its last 0.2 m (`torch.head`) bound round
+  // with splints of resin-soaked pine heartwood (fatwood: the stump's heart, ~0.75 g/cm³, against the stave's ~0.5) into a
+  // head ~7 cm across (`radius`), lit. Its weight from its parts: the stave ~0.23 kg, the head ~0.55 kg, its centre of mass
+  // ~0.38 m out from the hand (`balance`). A blow with it is a stick's with a soft, splaying head (`harm`: all blunt, less
+  // than a club's solid wood; a longer contact as the bundle gives); only its head strikes (`strikeFrom`). What its flames do
+  // to cloth is physics/flame.js's (FLAME.torch: by contact, as long as they touch), not the blow's. Drawn by weaponview.js,
+  // its flames, smoke and light by flameview.js.
+  torch: {
+    art: 'artCrushOne',
+    label: 'Torch', hands: 'one', length: 0.55, strikeFrom: 0.35, handle: 0.1, mass: 0.78, balance: 0.38, radius: 0.035,
+    harm: { swing: { blunt: 0.7 }, thrust: { blunt: 0.5 } },
+    contactSeconds: 0.008, rotation: 1, wrist: { omega: 28, zeta: 0.75 }, threat: 1.5,
+    torch: { head: 0.2 },
+  },
   // His backup: a short sword that cuts and stabs.
   gladius: {
     art: 'artFleche',
@@ -2709,6 +2724,8 @@ export function createWeapon(kind) {
     saddled: undefined,
     // Whose make it is (a key of its spec's `makes`), or null: the weapon as listed.
     make: null,
+    // A torch's head alight (a spec with `torch`): lit as it is taken up (physics/flame.js reads it).
+    lit: Boolean(spec.torch),
   };
 }
 

@@ -17,12 +17,18 @@
 // A machine (a robot, a robot dog) has no flesh to burn and nothing to fear: the fuel on it burns off all the same, and what of the
 // fire's heat goes into it warms it (`heatC`, K over the air, by its mass's heat capacity). A burst it shrugs off; kept burning, it
 // overheats past its cut-outs' limit and stops (FLAME.machine). A horse burns as a man's trunk does, against its own limit.
+//
+// A torch carried lit (a weapon with `torch`, weapons.js: in either hand) is fire too: its flames touching a man (any man, its bearer
+// as well) heat what he wears there, each part apart, as long as they touch and cooling between (`searClothes`, FLAME.torch); cloth
+// that comes to its ignition catches, as clothes catch from a patch underfoot (igniteMan, no fuel on him), and he burns by all the
+// above. A blow with the torch is a blow (physics.js); only the touch sets anything alight.
 
 import { soundVoice } from '../audio/log.js';
 import { surfaceAt } from '../audio/surface.js';
 import { BODY, buildBody, P } from '../body.js';
+import { ARMOUR_COVER } from '../coverage.js';
 import { outfitOf, OUTFITS } from '../outfits.js';
-import { addDamage, dropWeapon, fall, knockOut, point, toWorld } from '../physics.js';
+import { addDamage, capsuleEnds, capsules, closestBetween, dropWeapon, fall, knockOut, point, protectionAt, toWorld } from '../physics.js';
 import { vec } from '../pose.js';
 import { WORLD } from './config.js';
 import { bringDown } from './mounted.js';
@@ -83,6 +89,25 @@ export const FLAME = {
   // Fear: himself on fire, `self`; a man burning within `near` m, up to `nearby`; the stream (another side's) within `stream` m,
   // `passing`. It fades with a half-life of `halfLife` s.
   fright: { self: 1, nearby: 0.4, near: 8, passing: 0.5, stream: 2, halfLife: 3 },
+  // A torch's fire (a weapon with `torch`, weapons.js), and what it does to what it touches:
+  // - Its flames: a fire of `power` kW on the head (fatwood, ~20 MJ/kg, burning the head's ~0.55 kg in some 35 minutes, as a
+  //   hand torch of the kind lasts half an hour to an hour), standing over the head as high as Heskestad's flame height for a fire
+  //   that size and the head's width (L = 0.235 Q^0.4 - 1.02 D: ~0.37 m), and `lick` m out round the burning head (the flame's
+  //   sheath on the splints).
+  // - What they do: on what they touch, `flux` kW/m² (the incident flux of the flame in the flame-contact test for protective
+  //   clothing, ISO 9151 / EN 367: 80 kW/m², a flame lapping cloth), which heats it as a thin sheet does: its heat capacity a
+  //   square metre (`areal`, kJ/m²·K) rises by flux over that a second, less what it sheds to the air (`loss` kW/m²·K, its own
+  //   convection and radiation both sides at a few hundred degrees); it catches at its ignition (`ignites`, °C, from the air's
+  //   temperature: physics/heat.js climate). Cloth (`cloth`): a winter garment's outer layer of cotton, hemp or ramie, ~0.2 kg/m²
+  //   at ~1.3 kJ/kg·K, ignites at ~260 °C with a flame at it (the figure the fire-safety tables give cotton): about a second of
+  //   flame on it in a freezing night, as the US apparel test's one second of a small flame (16 CFR 1610) catches light cotton;
+  //   between touches it cools with a time of areal/loss, ~6.5 s. A hard shell (`shell`: where the piece over that part is armour,
+  //   coverage.js ARMOUR_COVER.armour, its quilted coat aside, or a head guarded past `hard` against a cut: a helmet and mask)
+  //   takes ~1.5 mm of iron's (11.8 kg/m² at 0.45 kJ/kg·K) before its lacquer and the silk lacing on it catch at ~300 °C: some
+  //   20 s of flame held on it, so a lacquered harness does not catch in a moment, from another's torch or its bearer's own.
+  // - The flames touch where his parts (physics.js capsules) come within `lick` of the head, or into the flames standing over it
+  //   (as wide as round the head at their foot, narrowing to their tip).
+  torch: { power: 5, lick: 0.05, flux: 80, loss: 0.04, cloth: { areal: 0.26, ignites: 260 }, shell: { areal: 5.3, ignites: 300 }, hard: 0.5 },
   // The full tanks on his back (kg: the M2-2's ~32 kg less its wand); `keptKg` of his own kit kept on under them (helmet, plate
   // carrier and plates; a rifleman's magazines and the rest of his fighting load left behind). His sidearm (a style): a pistol.
   // `keptKg` 6.6 (was 12): the armour cut with all armour to 0.55 of its weight.
@@ -143,7 +168,7 @@ export function flamePulse(world, fighter, weapon) {
   world.pendingImpulses.push({ fighter, shares: [[hand, 1], [P[`${weapon.main}Elbow`], 0.5], [P[`${weapon.main}Shoulder`], 0.9]], direction: vec.scale(weapon.dir, -1), impulse: (FLAME.flow * FLAME.speed) / rate });
 }
 
-/** The fire, each step: the jets, the lumps in flight, the patches, what burns (men, machines, horses), and the fear of it. */
+/** The fire, each step: the jets, the lumps in flight, the patches, the torches' touch, what burns (men, machines, horses), and the fear of it. */
 export function stepFlame(world, dt) {
   const flame = world.flame;
   for (const [id, valve] of flame.valves) {
@@ -153,6 +178,7 @@ export function stepFlame(world, dt) {
   }
   if (flame.blobs.length) flyFuel(world, flame, dt);
   if (flame.patches.length) burnFirePatches(world, flame, dt);
+  if (flame.torches) searClothes(world, dt);
   for (const fighter of world.fighters) {
     if (fighter.burning?.machine || fighter.heatC > 0) burnOnMachine(world, fighter, dt);
     else if (fighter.burning) burnOnMan(world, fighter, dt);
@@ -323,6 +349,110 @@ function burnFirePatches(world, flame, dt) {
   flame.patches = flame.patches.filter((patch) => patch.fuel > 0);
 }
 
+// ---- Torches -------------------------------------------------------------------------------------------------------------
+
+/** A torch's flame height over its head (m): Heskestad's, from its fire's power and the head's width (FLAME.torch). */
+export const torchFlameHeight = (spec) => 0.235 * FLAME.torch.power ** 0.4 - 1.02 * spec.radius * 2;
+
+/** The torch in each of his hands, lit (a held weapon with `torch` whose head burns), or null: his weapon's, then his off hand's. */
+export function litTorch(fighter, second = false) {
+  const weapon = second ? fighter.offWeapon : fighter.weapon;
+  return weapon?.held && weapon.lit && weapon.spec.torch ? weapon : null;
+}
+
+/**
+ * A torch's fire now, into `out` (its parts' places, m): `base` and `tip`, the burning head along the stave; `top`, the flames'
+ * height over the head's middle.
+ */
+export function torchFire(fighter, torch, out) {
+  const spec = torch.spec;
+  const hand = P[`${torch.main}Hand`] * 3;
+  const x = fighter.x;
+  const from = spec.length - spec.torch.head;
+  for (let axis = 0; axis < 3; axis += 1) {
+    out.base[axis] = x[hand + axis] + torch.dir[axis] * from;
+    out.tip[axis] = x[hand + axis] + torch.dir[axis] * spec.length;
+    out.top[axis] = (out.base[axis] + out.tip[axis]) / 2;
+  }
+  out.top[1] += torchFlameHeight(spec);
+  return out;
+}
+
+/** Whether the world holds a torch alight: the fire's state made for it (stepFlame steps the torches' touch). From createWorld, joinWorld. */
+export function kindleTorches(world) {
+  if (!world.fighters.some((fighter) => litTorch(fighter) || litTorch(fighter, true))) return;
+  flameStateOf(world).torches = true;
+}
+
+// Scratch (nothing allocated a step): a torch's fire.
+const TORCH_FIRE = { base: [0, 0, 0], tip: [0, 0, 0], top: [0, 0, 0] };
+
+/**
+ * The torches' touch, each step (FLAME.torch): each part of each man that a lit torch's flames touch heats as a thin sheet in the
+ * flame (its cloth or its shell, by what covers it there: torchCover), every part cooling to the air between touches; a part come
+ * to its ignition sets his clothes alight there, as a patch underfoot does (igniteMan), by the torch's bearer.
+ */
+function searClothes(world, dt) {
+  const spec = FLAME.torch;
+  const air = world.climate?.air ?? WORLD.heat.reference.air;
+  // What was heated cools (its own time: areal / loss), and is forgotten once within a degree of the air.
+  for (const man of world.fighters) {
+    const seared = man.seared;
+    if (!seared) continue;
+    let any = false;
+    for (const key in seared) {
+      const part = seared[key];
+      part.rise -= ((spec.loss * part.rise) / part.areal) * dt;
+      if (part.rise < 1) delete seared[key];
+      else any = true;
+    }
+    if (!any) man.seared = undefined;
+  }
+  for (const bearer of world.fighters) {
+    if (bearer.dormant || bearer.hidden) continue;
+    for (const second of [false, true]) {
+      const torch = litTorch(bearer, second);
+      if (!torch) continue;
+      const fire = torchFire(bearer, torch, TORCH_FIRE);
+      const head = torch.spec.radius + spec.lick;
+      for (const man of world.fighters) {
+        if (man.dormant || man.hidden || man.body.gear.machine || man.burning?.clothes > 0) continue;
+        // (Nothing of a man stands 1.5 m from his hips: the rest are passed over at once.)
+        const dx = man.x[P.pelvis * 3] - fire.tip[0];
+        const dz = man.x[P.pelvis * 3 + 2] - fire.tip[2];
+        if (dx * dx + dz * dz > 2.25) continue;
+        for (const capsule of capsules(man)) {
+          const [a, b] = capsuleEnds(man, capsule);
+          const onHead = closestBetween(fire.base, fire.tip, a, b);
+          const inFlame = closestBetween(fire.tip, fire.top, a, b);
+          // (The flames over the head as wide as round it at their foot, narrowing to their tip.)
+          const touched = vec.length(vec.sub(onHead.onFirst, onHead.onSecond)) - capsule.radius < head || vec.length(vec.sub(inFlame.onFirst, inFlame.onSecond)) - capsule.radius < head * (1 - inFlame.s);
+          if (!touched) continue;
+          const cover = torchCover(man, capsule.key);
+          const seared = (man.seared ??= {});
+          const part = (seared[capsule.key] ??= { rise: 0, areal: cover.areal });
+          part.areal = cover.areal;
+          part.rise += ((spec.flux - spec.loss * part.rise) / cover.areal) * dt;
+          if (part.rise >= cover.ignites - air) {
+            igniteMan(world, man, 0, capsule.key, bearer.id);
+            man.seared = undefined;
+            world.events.push({ time: world.time, kind: 'alight', fighter: man.id, attacker: bearer.id, effects: ['his clothes catch from the torch'] });
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+/** What covers a part of him, as a torch's flames meet it (FLAME.torch): cloth, or a hard shell (his armour there; a helmet and mask). */
+function torchCover(man, key) {
+  const guard = protectionAt(man.body.gear, key);
+  const stuff = guard.stuff;
+  const hard = stuff === undefined ? (guard.cut ?? 0) >= FLAME.torch.hard : stuff !== 'pad' && ARMOUR_COVER.armour.includes(stuff);
+  return hard ? FLAME.torch.shell : FLAME.torch.cloth;
+}
+
 /**
  * Fuel on a man (kg; 0: only his clothes caught, or a machine stood in the fire), on a part of him, by `by` (who threw it). A
  * machine has no clothes to catch: the fuel burns on its shell (burnOnMachine).
@@ -369,18 +499,18 @@ function fireproofThrough(fighter, heat, dt) {
   return suitThrough(suit, fighter.suitSpent);
 }
 
-/** Whether he stands or lies in water. */
-function inWaterNow(world, fighter) {
+/** Whether he stands or lies in water; or, down, lies on snow (`down`): pressed into burning cloth, it melts and soaks it as water does. */
+function inWaterNow(world, fighter, down = false) {
   if (fighter.wading) return true;
   const ground = surfaceAt(world, fighter.x[P.pelvis * 3], fighter.x[P.pelvis * 3 + 1] - 0.9, fighter.x[P.pelvis * 3 + 2]);
-  return ground === 'water';
+  return ground === 'water' || (down && ground === 'snow');
 }
 
 function burnOnMan(world, fighter, dt) {
   const spec = FLAME.man;
   const burning = fighter.burning;
   const down = fighter.state === 'down' || fighter.state === 'out';
-  const wet = inWaterNow(world, fighter);
+  const wet = inWaterNow(world, fighter, down);
   const smother = (down ? spec.roll : 1) * (wet ? spec.wet : 1);
   // (On a fireproof suit's unburnt foil the gel cannot soak in: it burns off as an open film.)
   const burnOff = suitIntact(fighter) ? FLAME.machine.burn : spec.burn;
@@ -464,9 +594,7 @@ function catchAlight(world, fighter, burning) {
   const [least, most] = FLAME.man.rollShare;
   burning.reacted = true;
   if (world.random() < least + (most - least) * (fighter.body.skill ?? 0.5)) {
-    fall(world, fighter, 'on fire: drops and rolls');
-    fighter.downTimer = FLAME.man.rollSeconds;
-    burning.rolling = true;
+    dropAndRoll(world, fighter);
     return;
   }
   fighter.panicked = true;
@@ -477,6 +605,21 @@ function catchAlight(world, fighter, burning) {
   burning.running = true;
   if (fighter.weapon?.held) dropWeapon(world, fighter, 'dropped');
   world.events.push({ time: world.time, kind: 'panic', fighter: fighter.id, effects: ['on fire: runs'] });
+}
+
+/**
+ * Alight and on his feet (or his knees), he drops and rolls: down for FLAME.man.rollSeconds, pushed over side to side (rollOver)
+ * while it burns. An AI man's choice when he catches (catchAlight); the man played's, by the Crawl button (control.js toggleCrawl).
+ * False if he is not burning or not up.
+ */
+export function dropAndRoll(world, fighter) {
+  const burning = fighter.burning;
+  if (!burning || burning.rolling || fighter.state !== 'up') return false;
+  burning.reacted = true;
+  fall(world, fighter, 'on fire: drops and rolls');
+  fighter.downTimer = FLAME.man.rollSeconds;
+  burning.rolling = true;
+  return true;
 }
 
 /** Rolling on the floor: pushed over one way and back, kept down while it still burns and his time to roll lasts. */

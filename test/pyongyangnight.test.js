@@ -46,9 +46,13 @@ test('the stage is sound, registered, and has 6 to 8 samurai of the cast walking
   assert.equal(STAGES.pyongyangNight, stage);
   assert.ok(guards.length >= 6 && guards.length <= 8, `${guards.length} guards`);
   for (const guard of guards) {
-    assert.equal(guard.preset, NIGHT_CAST.samurai);
+    assert.ok([NIGHT_CAST.samurai, NIGHT_CAST.torch].includes(guard.preset), `${guard.id}: ${guard.preset}`);
     assert.ok(guard.patrol?.length >= 2, `${guard.id} walks a round`);
   }
+  // (Three rounds carry a torch, one a stretch.)
+  const torched = stage.sections.map((section) => (section.spawns ?? []).filter((spawn) => spawn.preset === NIGHT_CAST.torch).length);
+  assert.equal(NIGHT_CAST.torch, 'torchSamurai');
+  assert.deepEqual(torched, [1, 1, 1, 0]);
   // (Seen, he is run down: the chase, levelmode/awareness.js AWARE.chase.)
   assert.deepEqual(stage.aware, { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true });
   assert.equal(stage.fleeScream, true);

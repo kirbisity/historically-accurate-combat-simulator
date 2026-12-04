@@ -915,6 +915,24 @@ export function buildWeaponMesh(kind, envMap, colour = '#b3161b') {
       for (const y of [spec.strikeFrom + 0.03, spec.length - 0.02]) group.add(cylinder(0.05, 0.05, y - 0.015, y + 0.015, iron, 12));
       break;
     }
+    case 'torch': {
+      // A pitch-pine torch (weapons.js torch): a pale pine stave, and at its end the head, splints of resin-dark heartwood bound
+      // round it with two turns of cord, charred black where it burns (its flames are flameview.js's).
+      const pine = surface(0x8a6a42, { roughness: 0.85 });
+      const charred = surface(0x1a130d, { roughness: 1 });
+      const cord = surface(0x4a3c28, { roughness: 0.9 });
+      const from = spec.length - spec.torch.head;
+      group.add(cylinder(0.015, 0.014, -spec.handle, from + 0.02, pine, 8));
+      for (let splint = 0; splint < 7; splint += 1) {
+        const angle = (splint / 7) * Math.PI * 2;
+        const piece = cylinder(0.011, 0.008, from - 0.01, spec.length - 0.005 * (splint % 3), splint % 2 ? charred : surface(0x2e1f12, { roughness: 0.95 }), 5);
+        piece.position.x = Math.cos(angle) * (spec.radius - 0.012);
+        piece.position.z = Math.sin(angle) * (spec.radius - 0.012);
+        group.add(piece);
+      }
+      for (const y of [from + 0.02, from + 0.07]) group.add(cylinder(spec.radius + 0.002, spec.radius + 0.002, y, y + 0.012, cord, 10));
+      break;
+    }
     case 'baton': {
       group.add(cylinder(0.017, 0.016, -spec.handle, spec.length, dark, 12));
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), dark);

@@ -416,6 +416,11 @@ for (const name of ['maceOverhead', 'maceSide']) MOVES[`${name}Left`] = mirrored
 // The wakizashi's cut and thrust: the katana's, in the left hand, a shorter blade quicker still.
 MOVES.wakiKesa = mirrored(MOVES.kataKesa, { windup: 0.08, extendUntil: 0.26, duration: 0.5, cost: 0.018, twist: 0.3 });
 MOVES.wakiTsuki = mirrored(MOVES.kataTsuki, { windup: 0.05, extendUntil: 0.25, duration: 0.46, step: 1.4, cost: 0.017 });
+// A torch's thrust (STYLES.torchSword, weapons.js torch): the left hand drives the burning head into him, a little past the cloth
+// (`depth`), and holds it there (out by `extendUntil`, kept on him to `duration`: ~0.65 s pressed, as a man means to set another
+// alight, where a blow is struck and drawn back), at his trunk, following him once it is on him (`holds`: physics.js
+// updateIntent); a stick's blow as it lands. Whatever the flames do in that time is theirs (physics/flame.js searClothes).
+MOVES.torchThrust = mirrored(MOVES.kataTsuki, { windup: 0.06, extendUntil: 0.28, duration: 0.95, depth: 0.15, step: 0.5, cost: 0.02, zones: ['body'], holds: true });
 // Both at once: the katana's cut across the line of the wakizashi's thrust
 // (the thrust first, the cut a moment behind it: the hands do not cross);
 // and high and low, the katana at the head while the wakizashi takes the leg.
@@ -923,6 +928,30 @@ export const STYLES = {
     riposte: { chance: 0.65, moves: { kataKesa: 0.35, kataTsuki: 0.25, kataGyaku: 0.15, wakiTsuki: 0.25 } },
     headMovement: 0.1,
     plans: { pressure: 1.9, counter: 0.9, brawler: 0.7, outboxer: 0.4 },
+    pressure: 0.55,
+  },
+  // A night's round with a torch (levelmode/presets.js torchSamurai): the katana in the right hand alone (`grip` one), a
+  // pitch-pine torch in the left (`offWeapon`, weapons.js torch), held up beside his head and a little ahead (`offGuard`: its
+  // flames over his shoulder's height, lighting the way, its head clear of his own kit). He fights with both as the nitō does
+  // (the second blade's machinery, physics.js armOffHand, bladeFor): the left hand's thrust is the torch's
+  // burning head driven into the man and held on him (torchThrust), the katana cuts one-handed. The torch first (half his
+  // attacks): the hand already out in front, the katana behind it. What the flames do to cloth is the touch's
+  // (physics/flame.js searClothes), never the move's. Without the torch, the katana in both hands (`single`).
+  torchSword: {
+    label: 'Katana and torch', hidden: true, weapon: 'katana', grip: 'one', offWeapon: 'torch', single: 'ronin',
+    cadence: { work: 1.6, move: 0.95, burst: 0.9, mobility: 0.75 },
+    stance: { blade: 0.12, crouch: 0.08, width: 1.2, lean: 0.06, guardHeight: 0 },
+    weaponGuard: { hand: [0.2, 0.62, -0.12], dir: [0.7, 0.65, 0.12] },
+    offGuard: { hand: [0.16, 0.66, 0.17], dir: [0.45, 0.88, 0.12] },
+    idle: { bounce: 0.15, sway: 0.4, rock: 0.25 },
+    attacks: { torchThrust: 0.5, kataKesa: 0.2, kataGyaku: 0.1, kataTsuki: 0.1, kataYoko: 0.1 },
+    combos: { 'torchThrust kataKesa': 0.4, 'torchThrust torchThrust': 0.3, 'kataKesa torchThrust': 0.3 },
+    comboChance: 0.5,
+    tempo: 0.7,
+    defences: { weaponBlock: 0.65, stepBack: 0.25, guard: 0.1 },
+    defendChance: 0.6,
+    headMovement: 0.1,
+    plans: { pressure: 1.8, brawler: 0.8, counter: 0.6, outboxer: 0.4 },
     pressure: 0.55,
   },
   // Polearms. Each holds the range its reach gives (see the AI), and fights

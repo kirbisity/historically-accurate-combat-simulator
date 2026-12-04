@@ -14,6 +14,11 @@
 // first the flash's light (battlefx.js), the next ones lights of the fire's own, made only while a flamethrower is in the fight
 // (each costs every lit pixel). The tanks on the carrier's back are three plain meshes, placed each frame.
 //
+// A torch carried lit (physics/flame.js torchFire) is drawn the same way: a few tongues off its burning head as tall as its flames
+// stand, its sooty smoke; and its light is a few real lights lent to the nearest torches as Dunnottar's are lent to its wall
+// torches (levelmode/torchpool.js: a light kept by its torch against a rival only a little nearer, faded in and out), moving with
+// the man who carries it. None casts a shadow.
+//
 // The air (wind.js): every flame rises by its buoyancy and leans with the air going past it, the place's wind (gusting, a draught
 // under a roof) less the speed of what burns, so a man running alight trails his flames behind him and a pool leans downwind; each
 // shakes a little, more as the air past it grows. The jet's fire is carried a little off its lumps downwind; the smoke goes with
@@ -24,8 +29,9 @@
 import { P } from './body.js';
 import { yawRotate } from './pose.js';
 import { battleFxAddPuff, battleFxFireLight, battleFxInstanced, battleFxSceneLight } from './battlefx.js';
-import { FLAME, patchReach } from './physics/flame.js';
+import { FLAME, litTorch, patchReach, torchFire, torchFlameHeight } from './physics/flame.js';
 import { stormLook } from './levelmode/storm.js';
+import { lampShare, newLamps, pickLit, stepLamps, torchFlicker } from './levelmode/torchpool.js';
 import { flameAxis, placeWind, windFollowShare, windNow, windShelter } from './wind.js';
 
 export const FLAME_VIEW = {
@@ -56,6 +62,13 @@ export const FLAME_VIEW = {
   // left the nozzle, at most `jetDriftMost` of its own size; a pool's tongues stood off downwind by `poolLean` of its reach at
   // full lean; a move of more than `jump` m in a frame (a teleport) is no speed.
   air: { man: 1.6, horse: 1.9, jetDrift: 0.35, jetDriftMost: 0.9, poolLean: 0.45, jump: 2 },
+  // A torch carried lit: `tongues` tongues off its head, each `width` times the head's width across, as hot as `hot`, drawn `bright`,
+  // its smoke `smoke` puffs a second (a pitch-pine torch smokes black) `smokeSize` times a man's; its flames' buoyant velocity `air`
+  // m/s (a ~5 kW fire 7 cm across: flameViewBuoyant). Its light: `lamps` real lights by tier, lent to the torches nearest the eye
+  // (levelmode/torchpool.js, chosen again every `every` s), each lit `power` (Dunnottar's wall torch's: kitprops.js, times kit.js's
+  // 2.2) and taken in by the eye as the fires' are (`light.seen`), out to `range` m (its wall torch's), warm (`colour`), `lift` m over
+  // the head's middle; none from a torch farther than `far` times its range.
+  torch: { tongues: 3, width: 2.6, hot: 0.85, bright: 0.75, smoke: 2.5, smokeSize: 0.45, air: 2.5, lamps: { high: 2, medium: 1, low: 1 }, power: 1.76, range: 9, colour: 0xffa05a, lift: 0.2, every: 0.2, far: 2.2 },
 };
 
 // Scratch (nothing allocated a frame): a flame's axis.
@@ -364,7 +377,11 @@ export function updateFlames(view, world, tier = 'high') {
   const flame = world.flame;
   const lit = flame || world.fighters.some((fighter) => fighter.burning) || (world.horses ?? []).some((horse) => horse.burning);
   // The fire's own lights while a flamethrower is in the fight (made at its start: the lit programs change once, not at the first burst).
-  const lights = flameViewLights(view, carriers || lit ? FLAME_VIEW.light.own[tier] ?? FLAME_VIEW.light.own.high : 0);
+  // (Where the only fire is torches, a man they set alight has the flash's light alone: their own lights are the torch pool's, kept from
+  // the start, and nothing new comes into the scene when he catches.)
+  const torchesOnly = Boolean(flame?.torches) && flame.valves.size === 0;
+  if (view.torchPool && !flame?.torches) flameViewTorchesGone(view);
+  const lights = flameViewLights(view, carriers || (lit && !torchesOnly) ? FLAME_VIEW.light.own[tier] ?? FLAME_VIEW.light.own.high : 0);
   if (!lit && !view.flameBatch) return;
   const batch = flameViewBatch(view);
   batch.count = 0;
@@ -423,6 +440,7 @@ export function updateFlames(view, world, tier = 'high') {
     flameViewSmoke(view, horse.at[0], horse.withers, horse.at[1], smoke.man * heat * smokeShare, dt, 1, shelter);
     flameViewGlow(horse.at[0], horse.withers + 0.3, horse.at[1], light.man * heat);
   }
+  if (flame?.torches) flameViewTorches(view, world, batch, wind, dt, smokeShare, tier);
   if (flame) {
     // The stream: the rod, the fire round each lump, the billows, the smoke off its top; its light where most of it burns.
     let streamX = 0;
@@ -512,6 +530,103 @@ export function updateFlames(view, world, tier = 'high') {
   }
   flameViewFinish(batch);
   flameViewLight(view, lights, time);
+}
+
+// Scratch (nothing allocated a frame): a torch's fire, its flame's axis.
+const FLAME_VIEW_TORCH = { base: [0, 0, 0], tip: [0, 0, 0], top: [0, 0, 0] };
+
+/**
+ * The torches carried lit this frame: each one's tongues and smoke, and the torch pool's lights (FLAME_VIEW.torch) lent to the
+ * nearest to the eye. The lights are made with the first torch seen and kept in the scene from then on, dark when unlent (the lit
+ * programs never change as a torch comes and goes).
+ */
+function flameViewTorches(view, world, batch, wind, dt, smokeShare, tier) {
+  const spec = FLAME_VIEW.torch;
+  const time = world.time;
+  const pool = (view.torchPool ??= flameViewTorchPool(view));
+  const eye = view.camera?.position;
+  const candidates = pool.candidates;
+  candidates.length = 0;
+  for (const fighter of world.fighters) {
+    if (fighter.dormant || fighter.hidden) continue;
+    for (const second of [false, true]) {
+      const torch = litTorch(fighter, second);
+      if (!torch) continue;
+      const fire = torchFire(fighter, torch, FLAME_VIEW_TORCH);
+      const x = (fire.base[0] + fire.tip[0]) / 2;
+      const y = (fire.base[1] + fire.tip[1]) / 2;
+      const z = (fire.base[2] + fire.tip[2]) / 2;
+      const tall = torchFlameHeight(torch.spec);
+      const shelter = windShelter(world, x, y, z);
+      const air = flameViewAirPast(view, torch, x, z, shelter, wind, dt);
+      for (let tongue = 0; tongue < spec.tongues; tongue += 1) {
+        const seed = fighter.id * 0.53 + tongue * 0.19 + (second ? 0.5 : 0);
+        const lick = flameViewFlicker(seed * 13, time);
+        const height = tall * (0.7 + 0.45 * lick) * (tongue === 0 ? 1 : 0.8);
+        const axis = flameAxis(FLAME_VIEW_AXIS, air.airX, air.airZ, spec.air, seed, time);
+        // (Along the head, from its foot to its end: the splints burn all down it.)
+        const along = (tongue + 0.5) / spec.tongues;
+        flameViewPut(batch, fire.base[0] + (fire.tip[0] - fire.base[0]) * along, fire.base[1] + (fire.tip[1] - fire.base[1]) * along - 0.04, fire.base[2] + (fire.tip[2] - fire.base[2]) * along,
+          torch.spec.radius * spec.width * (0.85 + 0.3 * lick), axis[0] * height, axis[1] * height, axis[2] * height, spec.hot, spec.bright, seed, true);
+      }
+      flameViewSmoke(view, x, y + tall * 0.6 - 0.4, z, spec.smoke * smokeShare, dt, spec.smokeSize, shelter);
+      // (Its place for its lamp, kept by the torch itself: torchpool.js knows a torch by its identity.)
+      const at = pool.at.get(torch) ?? [0, 0, 0];
+      at[0] = x;
+      at[1] = y + spec.lift;
+      at[2] = z;
+      pool.at.set(torch, at);
+      const d = eye ? Math.hypot(x - eye.x, z - eye.z) : 0;
+      if (d >= spec.range * spec.far) continue;
+      const slot = (pool.slots[candidates.length] ??= { l: null, d: 0 });
+      slot.l = torch;
+      slot.d = d;
+      candidates.push(slot);
+    }
+  }
+  const count = Math.min(pool.lights.length, spec.lamps[tier] ?? spec.lamps.high);
+  pool.clock -= dt;
+  if (pool.clock <= 0) {
+    pool.clock = spec.every;
+    pool.lit = pickLit(candidates, pool.lit.filter((torch) => candidates.some((c) => c.l === torch)), count);
+  }
+  stepLamps(pool.lamps.slice(0, count), pool.lit, dt);
+  stepLamps(pool.lamps.slice(count), [], dt);
+  const place = battleFxSceneLight(view) ?? 0.5;
+  const light = FLAME_VIEW.light;
+  const seen = Math.max(light.seenLeast, Math.min(light.seenMost, light.seen / Math.sqrt(Math.max(0.01, place))));
+  pool.lights.forEach((lamp, k) => {
+    const state = pool.lamps[k];
+    const at = state.l ? pool.at.get(state.l) : null;
+    if (!at || k >= count) {
+      lamp.intensity = 0;
+      return;
+    }
+    lamp.position.set(at[0], at[1], at[2]);
+    lamp.intensity = spec.power * torchFlicker(time, k) * lampShare(state) * seen;
+  });
+}
+
+/** The torch pool's lights (as many as the best tier lends), put in the scene once, dark. */
+function flameViewTorchPool(view) {
+  const spec = FLAME_VIEW.torch;
+  const count = Math.max(...Object.values(spec.lamps));
+  const lights = [];
+  for (let k = 0; k < count; k += 1) {
+    const lamp = new THREE.PointLight(spec.colour, 0, spec.range, 2);
+    lamp.name = `torch-light-${k}`;
+    // (A torch's, as the castle's pool: battlefx.js lights the smoke by the nearest.)
+    lamp.userData.torch = true;
+    view.scene.add(lamp);
+    lights.push(lamp);
+  }
+  return { lights, lamps: newLamps(count), lit: [], clock: 0, candidates: [], slots: [], at: new WeakMap() };
+}
+
+/** A world with no torch: the torch pool's lights out of the scene (each costs every lit pixel, lit or not). */
+function flameViewTorchesGone(view) {
+  for (const lamp of view.torchPool.lights) view.scene.remove(lamp);
+  view.torchPool = null;
 }
 
 // A man's flames: from one particle toward another, this share of the way (his trunk twice, his arms, legs and head).
