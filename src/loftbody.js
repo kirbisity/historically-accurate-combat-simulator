@@ -12,7 +12,7 @@ import { relax, skinWeights, skinWeightsSteps } from './bodymesh.js';
 import { vec } from './pose.js';
 import { BONE, bindPoints, boneFrames } from './rig.js';
 import { factionOf, glovedFists, outfitOf, RAGS, ragHemTorn, ragSleeveTorn, ragTear, ragTorn } from './outfits.js';
-import { ARMOUR_EDGES, ARMOUR_TILES, armourTileOf, CLOTH_BAND, CLOTH_GRID, clothFamilyOf, clothMaterialOf, clothUvAt, DETAIL_ARMOUR, drapeOf, DETAIL_MAPS, detailKindOf, isLacedTile, mailUv, measureRings, plateUvAt, stripUv, tileSize, tileUv, wholeUv } from './detailmaps.js';
+import { ARMOUR_EDGES, ARMOUR_TILES, armourTileOf, CLOTH_BAND, CLOTH_GRID, CLOTH_ROLES, clothFamilyOf, clothMaterialOf, clothUvAt, DETAIL_ARMOUR, drapeOf, DETAIL_MAPS, detailKindOf, isLacedTile, mailUv, measureRings, plateUvAt, stripUv, tileSize, tileUv, wholeUv } from './detailmaps.js';
 import { detailUv, FLAT_UV } from './skindetail.js';
 import { ARMOR_KINDS, MAIL, pieceMaterial, SPLINTED_SHIN, SPLINTED_SLEEVE } from './armourkinds.js';
 export { ARMOR_KINDS } from './armourkinds.js';
@@ -379,6 +379,29 @@ export const LOFT = {
   // leather leggings, nothing that flutters): its garments stand off the body `share` of what their kind's do (a top's
   // `loose`, `sleeveLoose`, a leg's), and none of its cloth hangs loose (no looseness: it takes no swing or wind, clothsway.js).
   tight: { share: 0.35 },
+  // How each garment is cut where it lies (garmentCut; the user's call, 2026-12-04: clothes cut close to the body, not
+  // bulky, and fluttering only where they hang loose). A garment is `loose` where its design says so (`fit: 'loose'`, or by
+  // region: `fit: { trunk, upper, fore, thigh, shin }`) or its kind is cut loose (`loose`: a kosode, a tunic, a deel, hakama),
+  // `padded` where its stuff is (a quilt, a jack, felt, fur: a gambeson stands as thick as it is), `tight` where the design is
+  // cut close (LOFT.tight), else `fitted` (a suit, a uniform, a shirt, trousers).
+  // `share`: of its inflate (how far it stands off the body as fitClothToBase lays it on the skin) the share a cut keeps, by
+  // region: fitted cloth about a centimetre off the chest and the arm, a trouser leg hanging free below the knee. (A suit's
+  // coat stood 2-3 cm off the chest and its shirt as far, bulky as a padded jacket.)
+  // `stirs`: the regions where a cut's cloth lying on the body still stirs in the soft swing of the man played
+  // (clothsway.js `soft`: its floor and its flutter); elsewhere only what hangs loose moves (a coat's skirt and tails, a
+  // hung sleeve, what stands well off the body: looseness). Fitted, the trouser leg below the knee.
+  ease: {
+    share: { fitted: { trunk: 0.5, upper: 0.45, fore: 0.6, thigh: 0.6, shin: 1 }, loose: {}, padded: {}, tight: {} },
+    stirs: { fitted: ['shin'], loose: ['trunk', 'upper', 'fore', 'thigh', 'shin'], padded: [], tight: [] },
+    loose: { top: ['kosode', 'tunic', 'rags', 'aloha'], bottom: ['hakama', 'bloomers', 'ragTrousers'], armor: ['deel', 'mongolDeel', 'wuxiaRobe'] },
+    padded: ['quilt', 'diamondQuilt', 'jack', 'felt', 'fur', 'aluminizedQuilt', 'kikko'],
+    // (The roles a garment's cloth is drawn in: what its ease applies to. Not a belt, a band or a rope, nor leather or fur.)
+    roles: ['top', 'top2', 'trim', 'stripe', 'pattern', 'shirt', 'kit', 'trim2', 'cloth', 'cloth2', 'lapel', 'collar', 'vest', 'seam', 'block'],
+  },
+  // A sleeve's head on the base body (t of the upper arm): just above the joint, inside the shoulder's flesh. From -0.3, as on
+  // the loft's own body, its top ring stood 9 cm above the joint, over the base mesh's lower shoulder, where no flesh was
+  // found to lay it on: a ball of cloth 4-6 cm proud of the shoulder's top on every sleeved coat and shirt.
+  sleeveHead: -0.12,
   // Armour that gives (the user's call, 2026-11-20: as the Iron Pagoda's bard, every flexible armour, men and horses alike): a
   // piece wearing one of these tiles hangs as loose as cloth would standing as far off the skin, times its give (mail freest,
   // laced lamellae and kozane a little stiffer, scales stiffer, a coat of plates in cloth stiffer still; plate, a solid dō, a
@@ -606,6 +629,31 @@ function patchUv(mesh, rings, role, index, place, angle) {
 }
 // A garment's cloth (roles): a shirt, trousers, a coat's cloth; not its leather, lacing or fittings (looseness `lying`).
 const FABRIC_ROLES = new Set(['top', 'bottom', 'cloth', 'cloth2']);
+const EASED_ROLES = new Set(LOFT.ease.roles);
+// A body part's region for a garment's cut (LOFT.ease): the trunk (and neck), the upper arm, the forearm, the thigh, the shin.
+const CUT_REGIONS = { trunk: 'trunk', neck: 'trunk', lUpper: 'upper', rUpper: 'upper', lFore: 'fore', rFore: 'fore', lThigh: 'thigh', rThigh: 'thigh', lShin: 'shin', rShin: 'shin', lFoot: 'shin', rFoot: 'shin' };
+
+/**
+ * How the garment a point of `role` belongs to is cut over `part` (a body part's name; the trunk where not known): 'loose',
+ * 'padded', 'tight' or 'fitted' (LOFT.ease), or null where the role is not a garment's cloth (skin, steel, a belt).
+ * `context`: clothMaterialOf's (the fighter's faction and outfit kind).
+ */
+export function garmentCut(look, role, part = 'trunk', context = {}) {
+  if (!EASED_ROLES.has(role)) return null;
+  const region = CUT_REGIONS[part] ?? 'trunk';
+  const own = look?.fit && typeof look.fit === 'object' ? look.fit[region] : look?.fit;
+  if (own === 'tight' || own === 'loose') return own;
+  if (LOFT.ease.padded.includes(clothFamilyOf(clothMaterialOf(look, role, context))?.family)) return 'padded';
+  const source = CLOTH_ROLES[role];
+  const garment = source === 'top' || source === 'bottom' || source === 'armor' ? look?.[source]?.kind : null;
+  return garment && LOFT.ease.loose[source]?.includes(garment) ? 'loose' : 'fitted';
+}
+
+/** Of a garment's inflate, the share kept over the skin where it is cut `cut` over `part` (LOFT.ease.share). */
+export const easeShare = (cut, part = 'trunk') => LOFT.ease.share[cut]?.[CUT_REGIONS[part] ?? 'trunk'] ?? 1;
+
+/** Whether cloth cut `cut` lying on the body over `part` stirs in the soft swing (LOFT.ease.stirs); true where not a garment's. */
+export const cutStirs = (cut, part = 'trunk') => !cut || LOFT.ease.stirs[cut].includes(CUT_REGIONS[part] ?? 'trunk');
 // A modern kit's moulded shell and pads (roles), which take its shell tile (`mesh.shellTile`) as steel takes its steel tile.
 const SHELL_ROLES = new Set(['armor', 'pad']);
 
@@ -744,7 +792,7 @@ function fallOf(mesh, positions) {
  * given): the cloth that stands off the body but lies within LOFT.sway.pinned of armour: it keeps its own looseness, and takes
  * none of the soft swing (clothsway.js: marked by a negative `clothAir`).
  */
-function looseness(positions, regions, stiff, uvs = null, hung = null, kinds = null, falls = null, bends = null, held = null, pins = null) {
+function looseness(positions, regions, stiff, uvs = null, hung = null, kinds = null, falls = null, bends = null, held = null, pins = null, stirs = null) {
   const { from, full, cell } = LOFT.sway;
   const rowsSpec = LOFT.armourRows;
   // The boards hung whole (a sode, a coat's panel hung from the waist): their tops and hems (their highest and lowest points
@@ -840,8 +888,11 @@ function looseness(positions, regions, stiff, uvs = null, hung = null, kinds = n
     // (Armour negative: clothsway.js. A garment's cloth lying on the body is marked by a trace, LOFT.sway.lying, so the soft
     // swing of the man played can stir it too: clothsway.js `soft`.)
     const pinnedHere = !give && FABRIC_ROLES.has(role) && pinned(vertex);
-    sway[vertex] = give ? -loose * give : loose > 0 ? loose : FABRIC_ROLES.has(role) && !pinnedHere ? LOFT.sway.lying : 0;
-    if (pinnedHere && loose > 0 && pins) pins[vertex] = 1;
+    // (Cloth cut to lie on the body, a fitted coat's breast or a gambeson, does not stir in the soft swing where its cut does
+    // not (`stirs`, LOFT.ease.stirs): only where it hangs from what holds it (a skirt, a coat's tails) or stands well off.)
+    const still = !give && stirs !== null && !stirs(vertex) && !hung?.has(vertex);
+    sway[vertex] = give ? -loose * give : loose > 0 ? loose : FABRIC_ROLES.has(role) && !pinnedHere && !still ? LOFT.sway.lying : 0;
+    if ((pinnedHere || still) && loose > 0 && pins) pins[vertex] = 1;
     if (give && bends) bends[vertex] = rowsSpec.bend[kindAt(vertex)] ?? 1;
     if (sway[vertex] !== 0) any = true;
   }
@@ -4039,7 +4090,9 @@ function fitClothToBase(mesh, parts, armoured) {
     // (A leg's flesh under a trunk's piece, a fauld's foot or a skirt over the thighs, is cleared whole: the leg wears its own
     // pieces at its own cut, and a groin's mail pressed in to the trunk's lean ring sank inside the hose of both thighs.)
     const cut = legs ? { ...cutOf(vertex, name), squeeze: 0 } : cutOf(vertex, name);
-    const thick = (standoff * spec.clear - 1) * kept(cut, name, ring.t);
+    // (A garment's cloth keeps of its stand-off the share its cut does, LOFT.ease: a suit's coat close, a gambeson thick.)
+    const eased = kindOf(vertex) === 'soft' && mesh.cutAt ? easeShare(mesh.cutAt(vertex, name), name) : 1;
+    const thick = (standoff * spec.clear - 1) * kept(cut, name, ring.t) * eased;
     let reach = need > 0 ? laidOver(need, thick, vertex, radius / standoff, cut) / radius : 1;
     let found = need > 0;
     let most = Infinity;
@@ -5075,6 +5128,14 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
   mesh.shellTile = mesh.steelUv ? armourTileOf(tileKind, 'armor') : null;
   // Cloth drawn with the cloth atlas's maps (detailmaps.js clothMaterialOf: each role's material), not in a crowd or faceted.
   const clothContext = { faction: factionOf(body.inputs), outfit: outfitOf(body.inputs).kind };
+  // How each garment is cut where it lies (garmentCut, LOFT.ease), by a point's role and the part it lies on: how close
+  // fitClothToBase lays it, and whether it stirs in the soft swing (looseness).
+  const cuts = new Map();
+  mesh.cutAt = (vertex, part) => {
+    const key = `${mesh.colors[vertex]}|${part}`;
+    if (!cuts.has(key)) cuts.set(key, garmentCut(look, mesh.colors[vertex], part, clothContext));
+    return cuts.get(key);
+  };
   mesh.clothOf = DETAIL_MAPS.on && !lowDetail && !faceted ? (role) => clothMaterialOf(look, role, clothContext) : null;
   // Lace with its tile (detailmaps.js `lace`: drawn in code), where the maps are drawn.
   const laceUv = (rings, inflate) => (DETAIL_MAPS.on && !lowDetail ? { uv: tileUv(rings, inflate, 'lace') } : {});
@@ -5767,6 +5828,8 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     const upperArmRings = (from, to, rings) => tagged(`${side}Upper`, along(shoulder, elbow, armForward, rings, from, to, (t) => Math.max(upperDepth(t), upperR * 0.9), (t) => Math.max(upperWidth(t), upperR * 0.9)));
     const sleeveOf = (worn, role) => {
       if (!worn?.sleeve) return;
+      // (Its head just above the joint on the base body, LOFT.sleeveHead; up in the shoulder on the loft's own.)
+      const head = base ? LOFT.sleeveHead : -0.3;
       // (Under a plate harness a sleeve is the arming doublet's, cut close to the arm: LOFT.harness.under.)
       const shape = plate ? { ...worn, sleeveLoose: Math.min(worn.sleeveLoose, LOFT.harness.under) } : worn;
       const outer = side === 'l' ? 1 : -1;
@@ -5776,13 +5839,13 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
       if (role === 'top' && top?.kind === 'aloha') pattern = (ring, angle, index, step) => ((index * 3 + step * 5) % 7 === 0 ? 'pattern' : 'top');
       // A torn sleeve: a short coarse tube cut where this side's ends (one torn off at the shoulder).
       if (shape.torn) {
-        loft(mesh, upperArmRings(-0.3, shape.sleeve, shape.torn.sleeveRings), shape.torn.sleeveSides, { color: pattern, inflate: shape.sleeveLoose, capStart: false, capEnd: false, ...(limbs && !armoured && !base ? { bend: limbs.upper.mass } : {}), holes: (t, angle) => ragSleeveTorn(tear, side, t, angle) });
+        loft(mesh, upperArmRings(head, shape.sleeve, shape.torn.sleeveRings), shape.torn.sleeveSides, { color: pattern, inflate: shape.sleeveLoose, capStart: false, capEnd: false, ...(limbs && !armoured && !base ? { bend: limbs.upper.mass } : {}), holes: (t, angle) => ragSleeveTorn(tear, side, t, angle) });
         return;
       }
       // A wide sleeve (`sleeveFlare`): close at the shoulder, widening down the arm to an open mouth that stands off the
       // forearm and hangs.
       if (shape.sleeveFlare) {
-        const upper = upperArmRings(-0.3, 1.05, count(6));
+        const upper = upperArmRings(head, 1.05, count(6));
         const elbow = Math.max(upper.at(-1).depth, upper.at(-1).width);
         const hang = shape.sleeveHang ?? 0;
         // (A hung sleeve is flat: two layers of cloth close round the arm, its depth the bag below it, `sleeveLoose` all its
@@ -5813,7 +5876,7 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
         const { out, at: fullest, to, gathers } = shape.puff;
         const ease = (x) => Math.max(0, Math.min(1, x)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, x)));
         const swell = (t) => (t <= fullest ? ease((t + 0.3) / (fullest + 0.3)) : 1 - ease((t - fullest) / (to - fullest)));
-        const upper = upperArmRings(-0.3, shape.sleeve > 1 ? 1.05 : shape.sleeve, count(shape.sleeve > 1 ? 12 : 6));
+        const upper = upperArmRings(head, shape.sleeve > 1 ? 1.05 : shape.sleeve, count(shape.sleeve > 1 ? 12 : 6));
         for (const ring of upper) Object.assign(ring, { flare: shape.sleeveLoose * (1 + (out - 1) * swell(ring.t)), swell: swell(ring.t) });
         loft(mesh, upper, lowDetail ? sides : sides * 2, { color: pattern, ...FLARED, shape: (ring, angle) => ring.flare * (1 + 0.04 * ring.swell * Math.cos(angle * gathers)) });
         if (shape.sleeve > 1) loft(mesh, forearmRings(-0.06, shape.sleeve - 1, count(5)), sides, { color: pattern, inflate: shape.sleeveLoose, capStart: false, capEnd: false });
@@ -5826,7 +5889,7 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
       const tailored = role === 'top' && cut && !armoured;
       const padded = tailored && cut.pads ? { shape: (ring) => 1 + cut.pads * Math.exp(-(((ring.t + 0.05) / 0.14) ** 2)) } : {};
       const forePattern = tailored && top.block && cut.block !== undefined ? 'block' : pattern;
-      loft(mesh, upperArmRings(plate ? LOFT.pauldron.from + 0.06 : -0.3, shape.sleeve > 1 ? 1.05 : shape.sleeve, count(6)), sides, { color: pattern, inflate: shape.sleeveLoose, capStart: false, capEnd: false, ...(limbs && !armoured && !base ? { bend: limbs.upper.mass } : {}), ...padded });
+      loft(mesh, upperArmRings(plate ? LOFT.pauldron.from + 0.06 : head, shape.sleeve > 1 ? 1.05 : shape.sleeve, count(6)), sides, { color: pattern, inflate: shape.sleeveLoose, capStart: false, capEnd: false, ...(limbs && !armoured && !base ? { bend: limbs.upper.mass } : {}), ...padded });
       if (shape.sleeve > 1) {
         const foreSleeve = forearmRings(-0.06, shape.sleeve - 1, count(5));
         loft(mesh, foreSleeve, sides, { color: forePattern, inflate: shape.sleeveLoose, capStart: false, capEnd: false, ...(limbs && !armoured && !base ? { bend: limbs.fore.mass } : {}) });
@@ -6149,10 +6212,13 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     for (let vertex = 0; vertex < positionArray.length / 3; vertex += 1) uvs.set(mesh.uvs.get(vertex) ?? FLAT_UV, vertex * 2);
   }
   // How loose the cloth hangs, point by point (measured while the skin under it is still here); not on a crowd's body.
-  const bends = lowDetail ? null : new Float32Array(positionArray.length / 3);
-  const pins = lowDetail ? null : new Uint8Array(positionArray.length / 3);
+  let bends = lowDetail ? null : new Float32Array(positionArray.length / 3);
+  let pins = lowDetail ? null : new Uint8Array(positionArray.length / 3);
   // (A design cut close hangs nothing loose: LOFT.tight.)
-  let sway = lowDetail || tight ? null : looseness(positionArray, colors, stiff, uvs, mesh.hung ?? null, mesh.kinds, mesh.bodyFall ?? null, bends, mesh.held ?? null, pins);
+  let sway = lowDetail || tight ? null : looseness(positionArray, colors, stiff, uvs, mesh.hung ?? null, mesh.kinds, mesh.bodyFall ?? null, bends, mesh.held ?? null, pins, faceted ? null : (vertex) => {
+    const part = mesh.wornPart?.get(vertex) ?? 'trunk';
+    return cutStirs(mesh.cutAt(vertex, part), part);
+  });
   // What a boned piece holds (a corset): the cloth worn on the same part within its span, under it or over it (a bodice's
   // foot, a skirt's band), is laced down with it and hangs no looser than it does: not at all.
   if (sway && mesh.ringOf && !faceted) {
@@ -6239,6 +6305,9 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
       bones = Array.from(order, (from) => bones[from]);
       stiff = Array.from(order, (from) => stiff[from]);
       if (sway) sway = pick(sway, 1);
+      // (And what goes with it point by point: armour's bend, cloth that takes no soft swing.)
+      if (bends) bends = pick(bends, 1);
+      if (pins) pins = pick(pins, 1);
       if (fall) fall = { off: pick(fall.off, 4), way: pick(fall.way, 4) };
       if (heat) heat = Array.from(order, (from) => heat[from]);
       // (And the points laid on cloth, with the points of the faces they lie on: decalsFollow.)
