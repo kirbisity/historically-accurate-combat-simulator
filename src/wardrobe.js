@@ -434,6 +434,8 @@ export function buildHand(body, side, kind, skinColor, steel, glove = null, { fi
 function handWear(kind, glove, dress) {
   if (kind === 'gauntlet') return { cover: dress?.armor?.robot ? 'steel' : gauntletOf(dress?.look ?? dress ?? {}), wear: {} };
   if (kind === 'tekko' || kind === 'tactical' || kind === 'proximity') return { cover: kind, wear: {} };
+  // (A bare-fisted kit's drawn gloves, a design's `handCover`: the MMA fighter's open-finger gloves, in its `gloves` colour.)
+  if (kind === 'bare' && dress?.look?.handCover) return { cover: dress.look.handCover, wear: {} };
   return { cover: glove ? 'kid' : 'bare', wear: {} };
 }
 

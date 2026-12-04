@@ -863,7 +863,7 @@ export const OUTFITS = {
     designs: [
       // Fight shorts (UFC Fight Night and Hayabusa fight shorts): board-short cut, loose, to just above the knee, a low narrow
       // waistband, a contrasting panel down each side over the slits.
-      { label: 'Fight trunks', bottom: { kind: 'trunks', color: '#16161a', trim: '#5a5d66', stripe: '#5a5d66', rise: 0.22, band: 0.06, reach: 0.74, loose: 1.2 }, top: { kind: 'sportsBra', color: '#16161a', female: true }, feet: { kind: 'bare' } },
+      { label: 'Fight trunks', bottom: { kind: 'trunks', color: '#16161a', trim: '#5a5d66', stripe: '#5a5d66', rise: 0.22, band: 0.06, reach: 0.74, loose: 1.2 }, top: { kind: 'sportsBra', color: '#16161a', female: true }, feet: { kind: 'bare' }, handCover: 'mma', gloves: '#141416' },
     ],
   },
   sports: {
