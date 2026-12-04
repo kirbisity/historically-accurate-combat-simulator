@@ -999,8 +999,10 @@ export const PYONGYANG_WEATHER = {
   // (The same snow under the hazier sky the gate views had before: the open air's 'siegesnowhazy'.)
   hazy: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog },
   // (The last night of the occupation, under a young moon, PY_NIGHT: the open air's 'siegenight'. `lit`: the share of the place's own
-  // fires and lanterns alight; `smoulder`: how much its burnt ruins still glow and smoke, townkit/stir.js.)
-  night: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog, lit: 0, smoulder: 1 },
+  // fires and lanterns alight; `smoulder`: how much its burnt ruins still glow and smoke, townkit/stir.js; `rime`:
+  // the night's hoar frost on bare ice, townkit/weather.js TK_WEATHER.rime: the river's wind-swept lanes go matte
+  // and grey under it, where bare and glossy they mirrored the moon and the far bank and read as open water.)
+  night: { wet: 0, pool: 0, rain: 0, snow: PYONGYANG_PLACE.snow, mist: [0.0012, 3, 0.2], fog: PYONGYANG_PLACE.fog, lit: 0, smoulder: 1, rime: 1 },
   // (The same ground without its snow: for looking at the stone and the earth.)
   bare: { wet: 0.15, pool: 0, rain: 0, snow: 0, mist: [0.001, 0, 0.5], fog: PYONGYANG_PLACE.fog },
 };
@@ -1028,8 +1030,23 @@ export const PYONGYANG_WEATHER = {
 //               is): moonlight reads cold to a dark-adapted eye;
 //   cover, deck thin broken cloud in slabs, short of a lid (0.7): the gaps are what let the light down in rays;
 //   gloom       the cloud at its darkest: the sky must not outshine the snow under it;
-//   glare       [strength, half-width in degrees]: the moon's glow in the smoke round its place, small and tight,
-//               so it is found in the sky as a pale patch and no more;
+//   glare       [strength, half-width in degrees, side]: the moon's glow in the smoke round its place, a pale
+//               patch in the sky some 25 degrees across and no more; and `side`, the share of it the moonlit smoke
+//               throws to every side (the open air's own measure, env/config.js: wood smoke is fine and throws its
+//               light wide). The side share is what shows where the moon is on the smoke from any side: the air
+//               over the roofs' shade and in the open streets a little paler than the air in the shade, so the
+//               shade of a wall or a house stands in the smoke as a darker body with an edge, and the walls' tops
+//               and the eaves are drawn against it. At 0.75 of 0.8 the whole town was a grey fog and the night
+//               gone; at none (round 2) nothing of the moon was seen in play but toward the moon itself;
+//   gapShafts   the moon's shafts through the gaps in the yard walls, onto the streets (pyGapOpenings: the open
+//               air's `openings`, a box of lit air behind each): `gap` m, the narrowest and widest gap taken (a
+//               yard's gate is 2.2 or 3.3, a lane's mouth 4.5, the market street's under 16); `least` m of a gap
+//               the light must reach; `at`, the share of the gap's height the light is tried at; `eaves` m and
+//               `roof` (of a house's depth) the houses' plans and heights as the light meets them, approximate;
+//               `step` m between tries; `gain`, times the open air's own beam: its beam is worked for daylight in
+//               dust, and through this smoke the moon's came out at a fifth of the haze before it, unseen; at 4 a
+//               shaft is a pale bar of light across a lane, cold and faint, seen from 10 m, and a man who walks
+//               into it shows dark against it for as long as he is in it; at 6 its sunward end was white;
 //   shafts      the camera's shafts a little over the open air's own (1 is its day's): faint, where the moon is
 //               in the picture;
 //   visibility  m of sight through the smoke hanging in the streets (the Koschmieder range: contrast down to a
@@ -1037,8 +1054,11 @@ export const PYONGYANG_WEATHER = {
 //               about three quarters of the range). 16 m loses a man at about 12 m and leaves him a third of his
 //               contrast at 5 m and a half at 3 m; it was 32 m, which lost him near 25 m;
 //   hazeHeight  m the smoke thins by 1/e: it lies low in still cold air (an inversion over snow holds smoke
-//               down), over the house roofs but thin enough upward that the low moon still comes down through
-//               it; at 12 m none of the moon reached the ground, at 4 m a gate tower stood clear of the smoke;
+//               down), about the height of the house roofs' ridges, so the streets are as thick with it as
+//               before (the sight at a man's height is the visibility's) while the ridges, the eaves and the
+//               walls' tops stand in thinner smoke with the moon on their snow and the town's shape is read by
+//               them; at 12 m none of the moon reached the ground, at 6 m the town in play was grey slabs on dark
+//               ground, at 4 m a gate tower stood clear of the smoke;
 //   tint        the smoke's own colour, which the haze takes: wood smoke with soot in it throws back far less than
 //               snow does, so the distance closes to a dark the snow nearby stands out from, not to a grey wall;
 //               cold, a little lighter than black, so the smoke itself shows faintly where the moon is on it;

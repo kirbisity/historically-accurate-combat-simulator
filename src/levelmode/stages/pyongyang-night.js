@@ -236,6 +236,10 @@ export const PYONGYANG_NIGHT = {
   // A hiding place reached (a rest: levelmode/checkpoints.js): what is said. Out of the cold a while, the rounds walking on; he is whole
   // again there (the rest's own: warmed, his breath back), and a death wakes him there.
   restText: 'You hide, and get your breath back. Outside, the rounds go on.',
+  // The hiding places' markers (levelmode/markers.js markerLook): the rest's warm glow kept at the ground and faint, a dim
+  // patch on the snow at the place's foot. At its own height and strength (1.6 m up, 1.1 m across) it was a lit ball
+  // hanging in the dark, the brightest thing in the frame beside the coals. By eye: found from 4 or 5 m, not from across a yard.
+  markers: { rest: { lift: 0.06, size: 0.9, dim: 0.5 } },
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,
   sections: [PN_BURNT, PN_MARKET, PN_RIVER, PN_TOWN],
