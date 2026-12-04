@@ -200,6 +200,10 @@ test('an arena without terrain keeps the old floor (floorUnder)', () => {
 
 // ---- A body on it --------------------------------------------------------------------
 
+// The test yard with its watch without the chase (on in every stage): here the ground under a walker, not the yard's men running him
+// down and knocking him off his line (nightchase.test.js).
+const YARD = { ...TESTYARD, aware: { ...TESTYARD.aware, chase: false } };
+
 /** A world of one fighter on this terrain, standing at (x, z) on `floor`, walking. */
 function lone(terrain, name, { x, z = 0, floor = 0, seed = 1, facing = 0 } = {}) {
   const arena = { halfX: 5000, halfZ: 5000, open: true, terrain };
@@ -239,7 +243,7 @@ const WINDING = [[-12, 0.5], ...SPIRAL, [-16.4, 4.42], ...[...SPIRAL].reverse(),
 
 for (const [name, route, label] of [['ronin', FLIGHT, 'the straight flights, up to 6 m and down'], ['ronin', WINDING, 'the winding stair, up and down'], ['heavy', FLIGHT, 'the straight flights (a big man)'], ['light', WINDING, 'the winding stair (a small man)']]) {
   test(`a walker climbs and descends ${label}: feet on the treads, never below the floor, never stuck`, () => {
-    const world = createStageWorld(TESTYARD, structuredClone(PRESETS[name]), { seed: 3 });
+    const world = createStageWorld(YARD, structuredClone(PRESETS[name]), { seed: 3 });
     const fighter = world.fighters[0];
     const { result, errors, within, p5, p95, lowestHips } = climb(world, fighter, route);
     assert.equal(result.reached, route.length, `stuck at ${result.stuckAt}`);
@@ -257,7 +261,7 @@ for (const [name, route, label] of [['ronin', FLIGHT, 'the straight flights, up 
 }
 
 test('a body ends a climb up on the ledge, and back on the ground', () => {
-  const world = createStageWorld(TESTYARD, structuredClone(PRESETS.ronin), { seed: 3 });
+  const world = createStageWorld(YARD, structuredClone(PRESETS.ronin), { seed: 3 });
   const fighter = world.fighters[0];
   walk(world, fighter, FLIGHT.slice(0, 7), { seconds: 90 });
   // On the 6 m ledge: his hips about a metre over it.
@@ -283,7 +287,7 @@ test('a kerb of 0.25 m is stepped over; one of 0.6 m is a ledge that stops a wal
 });
 
 test('walls stop a walker: the maze wall holds him, and he does not pass through it', () => {
-  const world = createStageWorld(TESTYARD, structuredClone(PRESETS.ronin), { seed: 3 });
+  const world = createStageWorld(YARD, structuredClone(PRESETS.ronin), { seed: 3 });
   const fighter = world.fighters[0];
   // Through the open west side of the maze, then east along z -7.5 into the wall at x 9.
   walk(world, fighter, [[-2, -4.5], [4, -4.5], [4, -7.5]], { seconds: 60 });
@@ -297,7 +301,7 @@ test('walls stop a walker: the maze wall holds him, and he does not pass through
 });
 
 test('the wall of the corridor and its low roof hold a tall man', () => {
-  const world = createStageWorld(TESTYARD, structuredClone(PRESETS.heavy), { seed: 3 });
+  const world = createStageWorld(YARD, structuredClone(PRESETS.heavy), { seed: 3 });
   const fighter = world.fighters[0];
   world.stage.mechanisms.gate1 = 'open';
   walk(world, fighter, [[16, 0], [26, 0]], { seconds: 60, think: () => {} });
@@ -373,7 +377,7 @@ test('falls: dropped limp, the same bands', () => {
 });
 
 test('the sea: a man who goes off the cliff is lost to it, with an event that says so', () => {
-  const world = createStageWorld(TESTYARD, structuredClone(PRESETS.ronin), { seed: 3 });
+  const world = createStageWorld(YARD, structuredClone(PRESETS.ronin), { seed: 3 });
   const fighter = world.fighters[0];
   // South along x -2 (clear of the tower and the ledges) to the edge of the yard at z 11, and on.
   walk(world, fighter, [[-2, 0], [-2, 8]], { seconds: 40 });
