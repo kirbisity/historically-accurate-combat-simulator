@@ -34,7 +34,7 @@ import { PRESETS } from '../../body.js';
 import { WORLD } from '../../physics/config.js';
 import { wallLine } from '../../physics/terrain.js';
 import { PY_NIGHT, PY_NIGHT_FIRES, PYONGYANG_WEATHER, pyongyangPlan, pyongyangSolids } from '../../places/pyongyang.js';
-import { pySlaughterSolids } from '../../places/pyongyang-slaughter.js';
+import { pySlaughterFloor, pySlaughterSolids } from '../../places/pyongyang-slaughter.js';
 import { LEVEL_PRESETS } from '../presets.js';
 
 /**
@@ -205,6 +205,16 @@ const PN_TOWN = {
   spawns: [],
 };
 
+/**
+ * The night's fires as lights (levelmode/awareness.js lightAt: a man in one is made out farther than in the dark): each burnt house's coals
+ * (`smoulder`) or, where it still burns, its flames (`blaze`), by the ruin's size; the light from half a metre over the ground there, the
+ * coals' glow in the smoke over the bed (townkit/stir.js TK_STIR.smoulder) and a man's middle as he stands or crawls.
+ */
+const NIGHT_LIGHTS = (() => {
+  const floor = pySlaughterFloor(pyongyangPlan());
+  return PY_NIGHT_FIRES.ruins.map((ruin) => ({ at: [ruin.at[0], floor(ruin.at[0], ruin.at[1]) + 0.5, ruin.at[1]], kind: ruin.burning ? 'blaze' : 'smoulder', scale: ruin.scale ?? 1 }));
+})();
+
 /** Where the night ends: the far bank (the ice gives out at z 525 and the ground rises out of it to the reeds: places/pyongyang.js river). */
 export const NIGHT_GOAL = { area: { at: [-45, 582], size: [210, 114] }, name: 'the far bank' };
 
@@ -242,6 +252,8 @@ export const PYONGYANG_NIGHT = {
   // running, 10 walking, 5 standing still, 2 crawling (the owner's numbers, the running one the lead's); a sprint is seen as any run is.
   // A samurai who has him in sight runs him down (AWARE.chase: at his own body's run, against a starved man's): seen in the open is death.
   aware: { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true },
+  // In a burnt house's glow he is seen farther than in the dark (NIGHT_LIGHTS: the stance's distance up to the smoke's, as he is lit).
+  lights: NIGHT_LIGHTS,
   // Chased and running, he screams (the night-mechanics' flight scream): his voice the player's sex's.
   fleeScream: true,
   // A hiding place reached (a rest: levelmode/checkpoints.js): what is said. Out of the cold a while, the rounds walking on; he is whole

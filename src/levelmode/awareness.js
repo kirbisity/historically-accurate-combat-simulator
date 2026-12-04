@@ -30,7 +30,8 @@
 //   1. Candidates: the men awake within R of the player (a sweep of the sight lines in a circle is
 //      a ray to each man in it: the same thing, and cheaper than casting at every angle). R is the
 //      section's `vision` (m), else AWARE.radius dimmed by its `light` (0 dark .. 1 bright): 20 to 30 m. A stage may set it by the
-//      player's stance instead (its `aware.sightByStance`: a night's few metres, running, walking, still or crawling).
+//      player's stance instead (its `aware.sightByStance`: a night's few metres, running, walking, still or crawling), and then a man
+//      standing in a light (lightAt: a fire's glow, a torch carried near him) is made out farther, up to that range.
 //   2. Mutual visibility, cheapest test first: in range; the player inside the man's forward cone
 //      (AWARE.cone, full angle, from his yaw; narrower in a helm with a slit); no wall or ledge between
 //      the two heads (physics/terrain.js rayBlocked). Only then he is aggro.
@@ -97,6 +98,19 @@ export const AWARE = {
   // `vision` still caps it). A night stage says how far (the Pyongyang night: 14 m running, 10 walking, 5 still, 2 crawling). From behind
   // only the near sense and hearing, as anywhere. Null: the light's range, as in every stage before.
   sightByStance: null,
+  // Light at a point (lightAt), read by sight by stance: a man in a light is made out farther than his stance's distance in the dark, up to
+  // his watcher's whole range (rangeOf: the light's, or the air's, as the night's smoke) as he is fully lit: 0 dark .. 1 lit. Each source
+  // lights a man fully at its heart (`strength` of it) and nothing at its `radius` (m), fading by the square of the distance over its
+  // reach; sources add, to 1. A stage's fixed lights (`stage.lights`: [{ at: [x, y, z], kind, scale? }] or { at, radius, strength }) and
+  // any man carrying one (`fighter.carriesLight`: { kind } or { radius, strength }, at his hand: `hand`, a point of body.js P, P.lHand
+  // if not said: a torch in the hand that has no weapon), wherever he goes. The kinds (radius at a scale of 1):
+  //   smoulder  a burnt-out house's coals: the ground they light as drawn (townkit/stir.js TK_STIR.bed, 11 m across), a man in it half lit
+  //             at its heart, a dull red;
+  //   blaze     a house still burning: its flames 2.2 times the coals' light (TK_STIR.blaze.brighter), so its reach as much again: a man
+  //             in it lit as by day;
+  //   torch     a pine torch held up: a man within 6 m (three strides) of it lit full (a torch lights a few strides round its bearer; the
+  //             night watch searched by it).
+  light: { smoulder: { radius: 5.5, strength: 0.5 }, blaze: { radius: 12, strength: 1 }, torch: { radius: 6, strength: 1 } },
   // The stances (sightStanceOf), by his state and his speed over the ground (m/s):
   //   crawl  on his hands and knees, or lying, or getting up: a low shape on the ground, whatever his speed, hidden by any rubble;
   //   run    in his run (the player's run mode) or past `runFrom` (2.2 m/s, the walk-run switch: WORLD.heat.runFrom, gait.js): arms and legs
@@ -486,13 +500,55 @@ function spot(world, aware, fighter, mind) {
   return null;
 }
 
+// ---- Light ---------------------------------------------------------------------------------
+
+/** A light source's reach (m) and strength (AWARE.light): its own, else its kind's, by its scale. */
+function lightOf(source, config) {
+  const kind = config.light[source.kind] ?? {};
+  return { radius: (source.radius ?? kind.radius ?? 0) * (source.scale ?? 1), strength: source.strength ?? kind.strength ?? 0 };
+}
+
+/** The lights now: the stage's fixed ones (`stage.lights`) and every man awake carrying one (`fighter.carriesLight`), at his hand. Once a step. */
+function lightsNow(world, aware) {
+  if (aware.lightsAt === world.time) return aware.lights;
+  aware.lightsAt = world.time;
+  const lights = [];
+  for (const source of world.stage.def.lights ?? []) lights.push({ at: source.at, ...lightOf(source, aware.config) });
+  for (const fighter of world.fighters) {
+    const carried = fighter.carriesLight;
+    if (!carried || fighter.dormant) continue;
+    const hand = P[carried.hand ?? 'lHand'] * 3;
+    lights.push({ at: [fighter.x[hand], fighter.x[hand + 1], fighter.x[hand + 2]], ...lightOf(carried, aware.config) });
+  }
+  aware.lights = lights;
+  return lights;
+}
+
+/** How lit a point is now (AWARE.light): 0 dark .. 1 lit, every light within its reach added. 0 off a stage. */
+export function lightAt(world, x, y, z, aware = world.stage?.aware) {
+  if (!aware) return 0;
+  let light = 0;
+  for (const source of lightsNow(world, aware)) {
+    const reach = source.radius * source.radius;
+    const apart = (x - source.at[0]) ** 2 + (y - source.at[1]) ** 2 + (z - source.at[2]) ** 2;
+    if (apart < reach) light += source.strength * (1 - apart / reach);
+  }
+  return Math.min(1, light);
+}
+
 /** Whether this man makes `target` out now, not having him yet: ahead of him in `cone` within `range` (or the stage's sight by stance), or close by any way he faces. */
 function makesOut(world, aware, fighter, mind, target, range, cone) {
   const me = world.fighters[0];
   const low = target === me && me.crawling ? aware.config.crawlSight : 1;
   const byStance = aware.config.sightByStance;
-  // (By stance, the stage's: how far for the way he moves, under his post's own cap if it has one.)
-  const ahead = byStance ? Math.min(byStance[sightStanceOf(target, aware.config)] ?? range, mind.vision ?? Infinity) : range * low;
+  let ahead = range * low;
+  if (byStance) {
+    // (By stance, the stage's: how far for the way he moves in the dark; lit, farther, to the whole range as he is fully lit: lightAt;
+    // under his post's own cap if it has one.)
+    const dark = byStance[sightStanceOf(target, aware.config)] ?? range;
+    const lit = lightAt(world, hipX(target), target.x[P.pelvis * 3 + 1], hipZ(target), aware);
+    ahead = Math.min(dark + Math.max(0, range - dark) * lit, mind.vision ?? Infinity);
+  }
   if (sees(world, fighter, target, ahead, cone)) return true;
   return Math.abs(floorOf(target) - floorOf(fighter)) < 1.5 && sees(world, fighter, target, aware.config.nearSense * low, 360);
 }
