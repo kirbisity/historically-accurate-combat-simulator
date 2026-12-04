@@ -11,6 +11,7 @@ import { DETAIL_MAP_DATA } from './detailmaps-data.js';
 import { CLOTH_BAND, DETAIL_ARMOUR, DETAIL_MAPS, clothFamilyOf, clothFoldCells, tileSize } from './detailmaps.js';
 import { CLOTH_MAP_DATA } from './clothmaps-data.js';
 import { DRAWN_TILES } from './drawntiles.js';
+import { BONE } from './rig.js';
 
 const detailTextureCache = new Map();
 /** What the GPU holds of the tiles in use (bytes, RGBA8 with mipmaps), by tile. */
@@ -420,7 +421,12 @@ export function clothDetailMaterial(material) {
   vClothRest = position;
 #ifdef USE_SKINNING
   float clothBone = max(max(skinWeight.x, skinWeight.y), max(skinWeight.z, skinWeight.w));
-  vClothJoint = smoothstep(0.28, 0.5, 1.0 - clothBone);
+  // (Not a skirt or a coat's tail between the two thighs: that hangs, and folds as the drape does.)
+  vec4 clothBones = vec4(skinIndex);
+  float clothThighs = min(dot(skinWeight, vec4(equal(clothBones, vec4(${f(BONE.lThigh)})))), dot(skinWeight, vec4(equal(clothBones, vec4(${f(BONE.rThigh)})))));
+  // (Nor much across the chest, where the spine's two upper bones share the cloth over a hand's breadth that barely bends.)
+  float clothChest = min(dot(skinWeight, vec4(equal(clothBones, vec4(${f(BONE.spine)})))), dot(skinWeight, vec4(equal(clothBones, vec4(${f(BONE.chest)})))));
+  vClothJoint = smoothstep(0.28, 0.5, 1.0 - clothBone) * (1.0 - smoothstep(0.08, 0.25, clothThighs)) * (1.0 - 0.75 * smoothstep(0.08, 0.25, clothChest));
 #else
   vClothJoint = 0.0;
 #endif`
