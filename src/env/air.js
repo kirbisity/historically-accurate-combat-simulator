@@ -63,6 +63,27 @@ export function envSunWay(sun) {
 }
 
 /**
+ * The way the place's key light stands ({ azimuth, elevation }): the sun, or by night (config.js `night`) the moon.
+ */
+export function envKeyOf(place) {
+  return place.night?.moon ?? place.sun;
+}
+
+/**
+ * Night (a place's `night`, config.js ENV_NIGHT): the moon stands as the sun and the air is worked as by day, the
+ * moon's light being the sun's thrown back off grey rock, and only then put down to night: the light that falls
+ * cooled (the eye's own shift toward blue in the dark, as film paints a night), the fill from the sky kept as
+ * shade's light but blue, the sky that is looked at put far down to a deep blue so that the moon, the stars and
+ * the lit snow under them are the bright things in it. { light, fill, sky: [r, g, b] multipliers, clouds, moon: { phase,
+ * size, bright }, stars } or null by day.
+ */
+export function envNightOf(place) {
+  if (!place.night) return null;
+  const night = { ...ENV.night, ...place.night };
+  return { ...night, moon: { ...ENV.night.moon, ...place.night.moon } };
+}
+
+/**
  * Everything the light needs, from a place's description and the weather on it:
  * { sun: unit direction to the sun, sunMass, sunShare, sunColour: the sun's light on the ground (display),
  *   hazeDepth, lid: 0..1 how far the sky is a grey lid, overcast: its colour, cover, gloom,
@@ -71,8 +92,8 @@ export function envSunWay(sun) {
  */
 export function envAirState(place, weather) {
   const tune = ENV.air;
-  const azimuth = place.sun.azimuth;
-  const sun = envSunWay(place.sun);
+  const azimuth = envKeyOf(place).azimuth;
+  const sun = envSunWay(envKeyOf(place));
   const cover = weather.cover ?? place.clouds.cover;
   const visibility = weather.visibility ?? place.air.visibility;
   const hazeHeight = weather.hazeHeight ?? place.air.hazeHeight;
@@ -144,6 +165,15 @@ export function envAirState(place, weather) {
     }
   }
   air.table = table;
+  const night = envNightOf(place);
+  air.night = night;
+  if (night) {
+    for (let channel = 0; channel < 3; channel += 1) {
+      air.sunColour[channel] *= night.light[channel];
+      skyLight[channel] *= night.fill[channel];
+      horizon[channel] *= night.sky[channel];
+    }
+  }
   // Broken cloud between the ground and the sky greys and dims the sky's light a little.
   const clouded = 1 - 0.25 * cover * (0.4 + weather.gloom);
   air.skyLight = skyLight.map((value) => Math.min(1, (value / weight) * clouded * tune.skyFill));
@@ -166,6 +196,10 @@ export function envAirState(place, weather) {
   for (let channel = 0; channel < 3; channel += 1) {
     air.cloudLit[channel] += (air.overcast[channel] * (1 + tune.lidGrain) - air.cloudLit[channel]) * air.lid;
     air.cloudDark[channel] += (air.overcast[channel] * (1 - tune.lidGrain) - air.cloudDark[channel]) * air.lid;
+    if (night) {
+      air.cloudLit[channel] *= night.clouds;
+      air.cloudDark[channel] *= night.clouds;
+    }
   }
   return air;
 }
@@ -185,7 +219,7 @@ export function envSkyAt(air, x, y, z, out) {
   const column = Math.round((Math.acos(cosine) / Math.PI) * (across - 1));
   const row = Math.round(Math.sqrt(Math.min(1, y)) * (up - 1));
   const at = (row * across + column) * 4;
-  for (let channel = 0; channel < 3; channel += 1) out[channel] = air.table[at + channel] / 255 * ENV.sky.most;
+  for (let channel = 0; channel < 3; channel += 1) out[channel] = air.table[at + channel] / 255 * ENV.sky.most * (air.night ? air.night.fill[channel] : 1);
   return out;
 }
 
@@ -275,6 +309,11 @@ export const ENV_UNIFORMS = {
   uEnvPlaceSun: { value: null },
   uEnvPlaceSunBy: { value: null },
   uEnvPlaceSunOn: { value: null },
+  // Night (envNightOf): xyz what the sky looked at is multiplied by (1 by day), w 1 by night (0 by day).
+  uEnvNight: { value: null },
+  // The moon by night: x its phase (0 new, 0.5 full, 1 new again), y its radius (rad, as drawn), z its brightness
+  // (display, times the sky's ceiling), w the stars' brightness.
+  uEnvMoon: { value: null },
 };
 
 /** Fill the uniforms' values in (the first use needs THREE). */
@@ -298,6 +337,8 @@ export function envUniforms() {
   u.uEnvCloudDark.value = new THREE.Vector3(0.5, 0.5, 0.5);
   u.uEnvWet.value = new THREE.Vector2(0, 0);
   u.uEnvGlare.value = new THREE.Vector2(0, 1);
+  u.uEnvNight.value = new THREE.Vector4(1, 1, 1, 0);
+  u.uEnvMoon.value = new THREE.Vector4(0.5, 0.01, 1, 0);
   u.uEnvShade.value = new THREE.Vector4(0, 0, 1, 1);
   u.uEnvShadeSway.value = new THREE.Vector2(0, 0);
   u.uEnvPlaceSunBy.value = new THREE.Matrix4();
@@ -327,6 +368,9 @@ export function envAirToUniforms(air, weather, quality, place) {
   const [glare, half] = weather.glare ?? [0, 90];
   u.uEnvGlare.value.set(glare, half < 90 ? Math.log(0.5) / Math.log(Math.cos((half * Math.PI) / 180)) : 1);
   u.uEnvDry.value = place.grass.dry;
+  const night = air.night;
+  u.uEnvNight.value.set(night ? night.sky[0] : 1, night ? night.sky[1] : 1, night ? night.sky[2] : 1, night ? 1 : 0);
+  if (night) u.uEnvMoon.value.set(night.moon.phase, night.moon.size, night.moon.bright, night.stars);
 }
 
 /**
@@ -375,11 +419,13 @@ uniform float uEnvMirrorShot;
 uniform sampler2D uEnvPlaceSun;
 uniform mat4 uEnvPlaceSunBy;
 uniform vec2 uEnvPlaceSunOn;
+uniform vec4 uEnvNight;
+uniform vec4 uEnvMoon;
 
 vec3 envSky(vec3 dir) {
   vec2 level = normalize(dir.xz + vec2(1e-5, 0.0));
   float across = acos(clamp(dot(level, normalize(uEnvSunDir.xz)), -1.0, 1.0)) / 3.14159265;
-  return texture2D(uEnvSky, vec2(across, sqrt(clamp(dir.y, 0.0, 1.0)))).rgb * ${ENV.sky.most.toFixed(1)};
+  return texture2D(uEnvSky, vec2(across, sqrt(clamp(dir.y, 0.0, 1.0)))).rgb * ${ENV.sky.most.toFixed(1)} * uEnvNight.rgb;
 }
 
 // The air's light into a sight line, share of the sun on the air along it (envAirShare). What shade takes is the
