@@ -210,3 +210,20 @@ test('the cloth material wears the atlas from the start, one texture for all, an
     }
   }
 });
+
+test('the folds: every family has its own, none drawn in the flat cell or on fur, a light cloth folding more than a stiff one', async () => {
+  const { CLOTH_FOLDS, clothFoldCells } = await import('../src/detailmaps.js');
+  assert.deepEqual(Object.keys(CLOTH_FOLDS).sort(), Object.keys(CLOTH_FAMILIES).sort(), 'one fold per family');
+  for (const [name, fold] of Object.entries(CLOTH_FOLDS)) {
+    assert.ok(fold.depth >= 0 && fold.depth <= 0.004, `${name} depth ${fold.depth} m`);
+    assert.ok(fold.joint >= 0 && fold.joint <= 0.006, `${name} joint ${fold.joint} m`);
+    assert.ok(fold.size >= 0.03 && fold.size <= 0.15, `${name} size ${fold.size} m`);
+    assert.ok(fold.crease >= 0 && fold.crease <= 1 && fold.sheen >= 0 && fold.sheen < 1, name);
+  }
+  const cells = clothFoldCells();
+  assert.equal(cells.length, CLOTH_GRID ** 2);
+  assert.deepEqual(cells[CLOTH_FLAT_CELL].slice(0, 1), [0], 'the flat cell (skin through lace, satin) has no folds');
+  assert.equal(cells[CLOTH_FAMILIES.fur.cell][0], 0);
+  assert.ok(CLOTH_FOLDS.plain.depth > CLOTH_FOLDS.felt.depth && CLOTH_FOLDS.damask.sheen > CLOTH_FOLDS.twill.sheen);
+  assert.equal(DETAIL_MAPS.folds, 2, 'a desk draws both sets');
+});

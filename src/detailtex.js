@@ -8,7 +8,7 @@
 
 /* global THREE */
 import { DETAIL_MAP_DATA } from './detailmaps-data.js';
-import { CLOTH_BAND, DETAIL_ARMOUR, DETAIL_MAPS, clothFamilyOf, tileSize } from './detailmaps.js';
+import { CLOTH_BAND, DETAIL_ARMOUR, DETAIL_MAPS, clothFamilyOf, clothFoldCells, tileSize } from './detailmaps.js';
 import { CLOTH_MAP_DATA } from './clothmaps-data.js';
 import { DRAWN_TILES } from './drawntiles.js';
 
@@ -304,6 +304,89 @@ export function clothAtlasTexture() {
 // (From the level at which a cell's padding is one pixel: log2 of the padding.)
 const CLOTH_FADE = [Math.log2(CLOTH_MAP_DATA.pad ?? 1), Math.log2(CLOTH_MAP_DATA.pad ?? 1) + 1.5];
 
+// How much darker a fold's valley is than its crest (the light shut out of it, as the cloth's own shade).
+const CLOTH_FOLD_SHADE = 0.16;
+
+/**
+ * The cloth's folds in GLSL (detailmaps.js CLOTH_FOLDS): `clothFoldAt(p, fold, joint)` at a point of the body in its bind pose
+ * (m), its cell's fold ([depth, size, joint depth, crease]) and how far the point is between two bones (0..1): the gradient of
+ * the height (xyz, m per m) and the height over its depth (w, -1..1, the valleys under 0). Each set of folds fades out where a
+ * pixel is a good share of a fold across (no shimmer far off). `clothFoldNormal` bends the normal by the height's change across
+ * the pixel (Mikkelsen's bump mapping, unnormalised so the height is in metres). `octaves`: 2 with a finer set of ripples.
+ */
+function clothFoldGlsl(octaves) {
+  const fine = octaves >= 2
+    ? `  // A finer set within them, shallower.
+  float fine = 1.0 - smoothstep(fold.y * 0.05, fold.y * 0.2, pixel);
+  sum += clothFoldSet(p, vec3(1.0, 0.55, 1.0) / (fold.y * 0.42), vec3(31.0, 7.0, 3.0), fold.w) * fold.x * 0.4 * fine;
+  depth += fold.x * 0.4 * fine;
+`
+    : '';
+  return `
+float clothHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+vec4 clothNoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 w = fract(x);
+  vec3 u = w * w * w * (w * (w * 6.0 - 15.0) + 10.0);
+  vec3 du = 30.0 * w * w * (w * (w - 2.0) + 1.0);
+  float a = clothHash(i);
+  float b = clothHash(i + vec3(1.0, 0.0, 0.0));
+  float c = clothHash(i + vec3(0.0, 1.0, 0.0));
+  float d = clothHash(i + vec3(1.0, 1.0, 0.0));
+  float e = clothHash(i + vec3(0.0, 0.0, 1.0));
+  float f = clothHash(i + vec3(1.0, 0.0, 1.0));
+  float g = clothHash(i + vec3(0.0, 1.0, 1.0));
+  float h = clothHash(i + vec3(1.0, 1.0, 1.0));
+  float k1 = b - a;
+  float k2 = c - a;
+  float k3 = e - a;
+  float k4 = a - b - c + d;
+  float k5 = a - c - e + g;
+  float k6 = a - b - e + f;
+  float k7 = -a + b + c - d + e - f - g + h;
+  float value = a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z;
+  vec3 slope = du * vec3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x, k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y);
+  return vec4(2.0 * slope, 2.0 * value - 1.0);
+}
+vec4 clothFoldSet(vec3 p, vec3 stretch, vec3 offset, float crease) {
+  vec4 n = clothNoise(p * stretch + offset);
+  float side = n.w < 0.0 ? -1.0 : 1.0;
+  vec4 ridge = vec4(2.0 * side * n.xyz, 2.0 * abs(n.w) - 1.0);
+  vec4 fold = mix(n, ridge, crease);
+  return vec4(fold.xyz * stretch, fold.w);
+}
+vec4 clothFoldAt(vec3 p, vec4 fold, float joint) {
+  if (fold.x <= 0.0 && fold.z <= 0.0) return vec4(0.0);
+  float pixel = max(length(dFdx(p)), length(dFdy(p)));
+  vec4 sum = vec4(0.0);
+  float depth = 0.0;
+  // The drape: ripples longer up and down than round (they fall).
+  float near = 1.0 - smoothstep(fold.y * 0.12, fold.y * 0.45, pixel);
+  sum += clothFoldSet(p, vec3(1.0, 0.3, 1.0) / fold.y, vec3(0.0, 0.0, 17.0), fold.w) * fold.x * near;
+  depth += fold.x * near;
+${fine}  // The creases where it bunches at a joint: ringing the limb (thin up and down), sharp.
+  float bunch = fold.z * joint * (1.0 - smoothstep(fold.y * 0.08, fold.y * 0.3, pixel));
+  sum += clothFoldSet(p, vec3(0.6, 1.9, 0.6) / fold.y, vec3(5.0, 11.0, 23.0), max(fold.w, 0.6)) * bunch;
+  depth += bunch;
+  return vec4(sum.xyz, depth > 0.0 ? sum.w / depth : 0.0);
+}
+vec3 clothFoldNormal(vec3 at, vec3 normal, vec2 change, float faceDirection) {
+  vec3 sigmaX = dFdx(at) * 100.0;
+  vec3 sigmaY = dFdy(at) * 100.0;
+  vec3 r1 = cross(sigmaY, normal);
+  vec3 r2 = cross(normal, sigmaX);
+  float det = dot(sigmaX, r1) * faceDirection;
+  vec3 bent = abs(det) * normal - sign(det) * 100.0 * (change.x * r1 + change.y * r2);
+  float length2 = dot(bent, bent);
+  return length2 > 0.0 ? bent * inversesqrt(length2) : normal;
+}
+`;
+}
+
 /**
  * A fighter's cloth wearing the atlas: `material` (the look's own skin material, MeshStandard, Toon or Phong, vertex-coloured)
  * takes each face's tile by the cell its texture coordinates name (detailmaps.js clothUvAt): the relief as its normals, the
@@ -317,21 +400,40 @@ export function clothDetailMaterial(material) {
   const { grid, cell, pad, means } = CLOTH_MAP_DATA;
   const cells = grid * grid;
   const meanValues = Array.from({ length: cells }, (_, index) => new THREE.Vector2(...(means[index] ?? [0.9, 0.6])));
+  const octaves = Math.max(0, Math.min(2, Math.round(DETAIL_MAPS.folds ?? 2)));
+  const foldCells = clothFoldCells(cells);
+  // (Flat arrays: a vec4 and a float a cell.)
+  const foldValues = Float32Array.from(foldCells.flatMap(([depth, size, joint, crease]) => [depth, size, joint, crease]));
+  const sheenValues = Float32Array.from(foldCells.map((fold) => fold[4]));
   material.normalMap = atlas;
   if (material.isMeshStandardMaterial) material.roughness = 1;
   const inner = (cell - 2 * pad) / cell;
   const f = (value) => value.toFixed(6);
-  const uniforms = { uClothMeans: { value: meanValues } };
+  const uniforms = { uClothMeans: { value: meanValues }, uClothFolds: { value: foldValues }, uClothSheen: { value: sheenValues } };
+  const folds = octaves > 0;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = `uniform vec2 uClothMeans[${cells}];\nvarying vec2 vClothMean;\n${shader.vertexShader}`.replace(
+    const foldVertex = folds
+      ? `
+  vClothFold = uClothFolds[clothIndex];
+  vClothSheenAmount = uClothSheen[clothIndex];
+  vClothRest = position;
+#ifdef USE_SKINNING
+  float clothBone = max(max(skinWeight.x, skinWeight.y), max(skinWeight.z, skinWeight.w));
+  vClothJoint = smoothstep(0.28, 0.5, 1.0 - clothBone);
+#else
+  vClothJoint = 0.0;
+#endif`
+      : '';
+    const foldVaryings = folds ? 'varying vec4 vClothFold;\nvarying float vClothSheenAmount;\nvarying vec3 vClothRest;\nvarying float vClothJoint;\n' : '';
+    shader.vertexShader = `uniform vec2 uClothMeans[${cells}];\n${folds ? `uniform vec4 uClothFolds[${cells}];\nuniform float uClothSheen[${cells}];\n` : ''}varying vec2 vClothMean;\n${foldVaryings}${shader.vertexShader}`.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
   vec2 clothBandV = floor(uv / ${f(CLOTH_BAND)});
   int clothIndex = int(clamp(-clothBandV.x - 1.0 + ${f(grid)} * clothBandV.y, 0.0, ${f(cells - 1)}));
-  vClothMean = uClothMeans[clothIndex];`,
+  vClothMean = uClothMeans[clothIndex];${foldVertex}`,
     );
-    shader.fragmentShader = `varying vec2 vClothMean;\n${shader.fragmentShader}`
+    shader.fragmentShader = `varying vec2 vClothMean;\n${foldVaryings}${folds ? clothFoldGlsl(octaves) : ''}${shader.fragmentShader}`
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -346,17 +448,29 @@ export function clothDetailMaterial(material) {
 #endif
   float clothLevel = log2(max(max(length(dFdx(vUv)), length(dFdy(vUv))) * ${f(cell - 2 * pad)}, 1e-6));
   float clothNear = 1.0 - smoothstep(${f(CLOTH_FADE[0])}, ${f(CLOTH_FADE[1])}, clothLevel);
-  diffuseColor.rgb *= mix(1.0, clothTexel.b / max(vClothMean.x, 0.05), clothNear);`,
+  diffuseColor.rgb *= mix(1.0, clothTexel.b / max(vClothMean.x, 0.05), clothNear);${
+    folds
+      ? `
+  vec4 clothFold = clothFoldAt(vClothRest, vClothFold, vClothJoint);
+  float clothFoldSheen = clothFold.w;
+  diffuseColor.rgb *= 1.0 - ${f(CLOTH_FOLD_SHADE)} * clamp(-clothFold.w, 0.0, 1.0);`
+      : ''
+  }`,
       )
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vClothMean.y, clothTexel.a, clothNear);')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(vClothMean.y, clothTexel.a, clothNear)${folds ? ' * clamp(1.0 - vClothSheenAmount * clothFoldSheen, 0.05, 1.0)' : ''};`)
       .replace(
         '#include <normal_fragment_maps>',
         `vec3 clothN = vec3((clothTexel.xy * 2.0 - 1.0) * normalScale * clothNear, 0.0);
   clothN.z = sqrt(max(0.0, 1.0 - dot(clothN.xy, clothN.xy)));
-  normal = perturbNormal2Arb(-vViewPosition, normal, clothN, faceDirection);`,
+  normal = perturbNormal2Arb(-vViewPosition, normal, clothN, faceDirection);${
+    folds
+      ? `
+  normal = clothFoldNormal(-vViewPosition, normal, vec2(dot(clothFold.xyz, dFdx(vClothRest)), dot(clothFold.xyz, dFdy(vClothRest))), faceDirection);`
+      : ''
+  }`,
       );
   };
-  material.customProgramCacheKey = () => 'cloth-atlas';
+  material.customProgramCacheKey = () => `cloth-atlas-${octaves}`;
   material.needsUpdate = true;
   return material;
 }

@@ -32,11 +32,14 @@ export const DEVICE_CLASSES = {
     // is given: half, a quarter of their memory. A phone's picture shows a tile at a quarter of the pixels a desk's does,
     // and its browser tab is closed by the system somewhere past a gigabyte.
     detailSide: 0.5,
+    // The sets of the cloth's folds drawn (detailmaps.js DETAIL_MAPS `folds`): the drape's ripples and the creases at the joints,
+    // without the finer ripples within them (under a phone's coarser pixel, and a shader's worth of noise saved).
+    clothFolds: 1,
   },
   // A tablet: a phone's processor behind a screen as big as a small laptop's. The middle picture, and the best where it keeps up.
-  tablet: { start: 'medium', best: 'high', battleRatioMost: 1.5, minRows: 540, detailSide: 1 },
+  tablet: { start: 'medium', best: 'high', battleRatioMost: 1.5, minRows: 540, detailSide: 1, clothFolds: 2 },
   // A desk or a laptop: the picture as designed.
-  desktop: { start: 'high', best: 'high', battleRatioMost: 1.5, minRows: 540, detailSide: 1 },
+  desktop: { start: 'high', best: 'high', battleRatioMost: 1.5, minRows: 540, detailSide: 1, clothFolds: 2 },
 };
 
 export const DEVICE_KINDS = Object.keys(DEVICE_CLASSES);

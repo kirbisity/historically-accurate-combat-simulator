@@ -80,3 +80,10 @@ test('the lower tiers keep a man\'s height in pixels: the reaches follow the row
   assert.equal(detailReach('low', 0), 1, 'no picture yet: as written');
   assert.equal(detailReach('nonsense', 500), 1);
 });
+
+test('the cloth\'s folds by class: a phone draws one set, the rest both', async () => {
+  const { DEVICE_CLASSES } = await import('../src/deviceclass.js');
+  assert.equal(DEVICE_CLASSES.phone.clothFolds, 1);
+  assert.equal(DEVICE_CLASSES.tablet.clothFolds, 2);
+  assert.equal(DEVICE_CLASSES.desktop.clothFolds, 2);
+});

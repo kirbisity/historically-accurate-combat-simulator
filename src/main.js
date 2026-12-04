@@ -1150,6 +1150,7 @@ const resolution = createAdaptiveResolution(resolutionConfig);
 envSetDevice(null, device);
 // (The detail pictures' size on the card, read as each is decoded: set before the first has loaded.)
 DETAIL_MAPS.sideShare = device.detailSide;
+DETAIL_MAPS.folds = device.clothFolds ?? DETAIL_MAPS.folds;
 /** The tier a battle's men are drawn on now: the quality held in the settings, else the device's own start. */
 const pictureTier = () => pictureTierOf(device, qualityMode);
 // The view budget's tier (viewbudget.js): a battle's men by the device's picture tier, a stage's by the stage's own (as its blood and marks).
