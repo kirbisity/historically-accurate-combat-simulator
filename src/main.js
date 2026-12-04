@@ -2079,7 +2079,9 @@ const moverPool = [];
 function pickMovers(eye) {
   const most = MOTION_BLUR.levels[scene.motion.level]?.movers ?? 0;
   const movers = (scene.motion.movers ??= []);
+  const skip = (scene.motion.moverSkip ??= new Set());
   movers.length = 0;
+  skip.clear();
   if (!most || !(scene.motion.live || scene.motion.hooks)) return;
   const nearest = (views, place) => {
     moverPool.length = 0;
@@ -2087,10 +2089,15 @@ function pickMovers(eye) {
       if (view.disposed || !view.group?.visible) continue;
       const at = place(view);
       if (!at) continue;
-      moverPool.push({ group: view.group, distance: Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z) });
+      moverPool.push({ view, distance: Math.hypot(at[0] - eye.x, at[1] - eye.y, at[2] - eye.z) });
     }
     moverPool.sort((a, b) => a.distance - b.distance);
-    for (let index = 0; index < Math.min(most, moverPool.length); index += 1) movers.push(moverPool[index].group);
+    for (let index = 0; index < Math.min(most, moverPool.length); index += 1) {
+      const { view } = moverPool[index];
+      movers.push(view.group);
+      const arms = view.arms;
+      for (const piece of [arms?.weapon, arms?.second?.weapon, arms?.pistol?.weapon]) if (piece) skip.add(piece);
+    }
   };
   nearest(state.views ?? [], (view) => {
     if (view.baked && !view.faced) return null;

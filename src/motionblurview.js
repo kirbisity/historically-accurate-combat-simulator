@@ -195,7 +195,22 @@ function mbDrawMovers(view, state, cut) {
   }
   const meshes = state.moverMeshes ?? (state.moverMeshes = []);
   meshes.length = 0;
-  for (const root of roots) if (root?.visible) root.traverseVisible((object) => { if (object.isMesh && !object.isInstancedMesh && object.material) meshes.push(object); });
+  // (What is not drawn with the motion's material is hidden for the pass: a weapon, whose streak is its trail's (combatfx.js),
+  // and anything drawn as points, lines or copies.)
+  const hidden = state.moverHidden ?? (state.moverHidden = []);
+  hidden.length = 0;
+  const skip = view.motion.moverSkip;
+  const walk = (object) => {
+    if (!object.visible) return;
+    if (skip?.has(object) || object.isInstancedMesh || object.isPoints || object.isLine || object.isSprite || (object.isMesh && !object.material)) {
+      object.visible = false;
+      hidden.push(object);
+      return;
+    }
+    if (object.isMesh) meshes.push(object);
+    for (const child of object.children) walk(child);
+  };
+  for (const root of roots) if (root?.visible) walk(root);
   const swapped = state.moverSwapped ?? (state.moverSwapped = []);
   swapped.length = 0;
   for (const mesh of meshes) {
@@ -226,6 +241,7 @@ function mbDrawMovers(view, state, cut) {
   for (const root of roots) if (root?.visible) renderer.render(root, camera);
   renderer.autoClear = autoClear;
   renderer.setClearColor(clear, alpha);
+  for (const object of hidden) object.visible = true;
   for (let at = 0; at < swapped.length; at += 4) {
     const mesh = swapped[at];
     mesh.material = swapped[at + 1];
