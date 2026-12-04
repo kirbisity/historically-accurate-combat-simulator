@@ -13,7 +13,8 @@
 //
 // Nothing here decides anything in the world: the decoy is a held man of the stage (spawn.hold) let out into the dark, carried along his
 // way (unseen: placed, not walked) and put back, and his screams are a scream in flight (levelmode/awareness.js startScream: held at his
-// head by the sound engine, heard across the town, fainter and more of it the open air's echo as he goes). main.js gives it its hooks:
+// head by the sound engine, heard across the town, fainter and more of it the open air's echo as he goes), each a noise the rounds near
+// it go to look for, as any man's scream is (awareness.js screamNoises: so the patrol is drawn off). main.js gives it its hooks:
 // enter(key, inputs, onBuilt, loadInfo), world().
 
 import { normaliseInputs, P, PRESETS } from '../body.js';
