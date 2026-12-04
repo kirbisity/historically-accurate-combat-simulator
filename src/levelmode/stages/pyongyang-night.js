@@ -131,7 +131,8 @@ const PN_BURNT = {
     // street, west along the broad street's edge, down the lane (x 33) and east along the lane under the south wall, and back. Every way
     // to the gate goes round this block, so he is met at a corner, never seen coming from far; he turns them close to the family's gate
     // (x 33, 9 m from it) and to the gate's own mouth.
-    pnSamurai('block', [61, 0, 30], PN_NORTH, [[61, 30], [61, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
+    // (Up the street's east half, x 63.5: its middle is where the dead lie, places/pyongyang-slaughter.js, and he does not walk over them.)
+    pnSamurai('block', [63.5, 0, 30], PN_NORTH, [[63.5, 30], [63.5, 8.5], [33, 8.5], [33, 33.8], [52, 33.8]]),
     // The other one, held out of the world but for the dark at the start (story/interlude.js: NIGHT_DECOY).
     // (In the style that covers up and gets away, as the cast's civilians not played: levelmode/presets.js.)
     { id: 'decoyFather', preset: NIGHT_CAST.father, inputs: { style: 'passive' }, role: 'civilian', post: [24.3, 0, 18], facing: PN_NORTH, hold: NIGHT_DECOY.hold },
@@ -151,9 +152,9 @@ const PN_MARKET = {
   // lane under the wall), by its ruin (PY_NIGHT_FIRES [47, 48]: the coals over it keep the cold off).
   rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house', label: 'Hide' },
   spawns: [
-    // The market street's own round, its whole length (z 50 to 117), down its middle: starts at the river end, so the first stretch of
-    // the street is quiet and he is heard coming up it.
-    pnSamurai('street', [61, 0, 117], PN_NORTH, [[61, 117], [61, 50]]),
+    // The market street's own round, its whole length (z 50 to 117), a little east of its middle (x 64: the dead lie down the middle,
+    // places/pyongyang-slaughter.js): starts at the river end, so the first stretch of the street is quiet and he is heard coming up it.
+    pnSamurai('street', [64, 0, 117], PN_NORTH, [[64, 117], [64, 50]]),
     // The lane at z 66 (z 63.9..68), from the lane at x 33 to the one at x 89: he crosses the street at its first junction.
     pnSamurai('lane66', [33, 0, 66], PN_EAST, [[33, 66], [89, 66]]),
     // The lane at z 99 (z 97..101), the same, from the east: he crosses at the second junction, and passes hide 2's gate (x 40.3).

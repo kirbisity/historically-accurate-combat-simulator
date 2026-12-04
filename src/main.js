@@ -4492,6 +4492,9 @@ const storyDayRoll = (day) => (Math.imul(day >>> 0, 2654435761) >>> 0) / 2 ** 32
 const interlude = createInterlude({
   enter: (key, inputs, onBuilt, info) => loadInto(info, function* () {
     yield* enterStageSteps(key, { player: inputs });
+    yield;
+    // (The town's dead posed and baked now, behind the screen: some 2 s the first time the night is shown, slaughterview.js.)
+    slaughterFrame(scene);
     onBuilt();
   }),
   world: () => state.world,
