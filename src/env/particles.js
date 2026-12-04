@@ -329,8 +329,9 @@ ${ENV_GLSL}
 uniform vec3 uAt;
 // World to the box's own measures: 0..1 along the opening's two edges and down the ray.
 uniform mat3 uInto;
-// x: the floor the light lands on (m); y: the dust of the air inside, extinction per metre.
-uniform vec2 uAir;
+// x: the floor the light lands on (m); y: the dust of the air inside, extinction per metre; z: the opening's own
+// gain on its light (config.js openings).
+uniform vec3 uAir;
 varying vec3 vWorld;
 void main() {
   vec3 ray = normalize(vWorld - cameraPosition);
@@ -352,7 +353,7 @@ void main() {
   float lit = 1.0 - exp(-(uEnvRayleigh.w * exp(-max(mid.y, 0.0) * uEnvHaze.w) + uAir.y * drifts) * (leave - enter));
   // Thrown forward: brighter looking up the beam toward the sun, dimmer down it.
   float lobe = min(pow(${(1 + ENV.air.hazeForward ** 2).toFixed(4)} / (${(1 + ENV.air.hazeForward ** 2).toFixed(4)} - ${(2 * ENV.air.hazeForward).toFixed(4)} * dot(ray, uEnvSunDir)), 1.5), ${ENV.beams.most.toFixed(1)});
-  vec3 colour = uEnvSunColour * envSunShare(uAt) * ${ENV.beams.side.toFixed(2)} * lobe * lit;
+  vec3 colour = uEnvSunColour * envSunShare(uAt) * ${ENV.beams.side.toFixed(2)} * uAir.z * lobe * lit;
   vec3 gone = exp(-(uEnvRayleigh.rgb + uEnvHaze.rgb * envHazeColumn(max(cameraPosition.y, 0.0), max(mid.y, 0.0))) * enter);
   gl_FragColor = vec4(colour * gone, 1.0);
   #include <tonemapping_fragment>
@@ -384,7 +385,7 @@ export function envBuildBeams(openings, sun) {
         uAt: { value: new THREE.Vector3(...opening.at) },
         uEdges: { value: edges },
         uInto: { value: edges.clone().invert() },
-        uAir: { value: new THREE.Vector2(floor, opening.dust ?? ENV.beams.dust) },
+        uAir: { value: new THREE.Vector3(floor, opening.dust ?? ENV.beams.dust, opening.gain ?? 1) },
       },
       transparent: true,
       depthWrite: false,

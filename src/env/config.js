@@ -857,7 +857,11 @@ export const ENV_TREES = {
 // sky's (the aureole: the larger the particles, the brighter and tighter). `strength` is that light at the sun's
 // own place as a share of the sun on the ground, falling to half at `half` degrees; it is drawn in the sky and in
 // the haze before the land (air.js envAirlightIn), where shade takes it as it takes the rest of the beam, so what
-// stands between the eye and the sun cuts shafts in it.
+// stands between the eye and the sun cuts shafts in it. A third value, `side` (0 where left out): the share of that
+// strength the lit air throws to every side alike, in the haze only and not in the sky. Smoke and fine haze throw a
+// good part of their light wide of the beam (for a lobe of asymmetry 0.5 to 0.6, about a tenth as much at a right
+// angle as straight on: approximate), which is what shows a shaft of light from beside it and from behind; ice
+// crystals and droplets throw next to none, so a snow haze's shafts are seen only toward the sun.
 export const ENV_WEATHER = {
   clear: { label: 'Clear', grade: { warmth: 0.015 }, fine: 1.3, cover: null, gloom: 0, sun: 1, visibility: null, hazeHeight: null, wind: 1, gust: 0, wet: 0, fall: null, snow: 0 },
   // Broken cloud racing over: the light comes and goes.
@@ -967,7 +971,9 @@ export const ENV_WEATHER = {
 //     unit of the texel, base: m at 0, channel: 0..3 };
 //   openings: where the sun comes into a dark space, each { at: [x, y, z] a corner, a: [x, y, z], b: [x, y, z]
 //     the two edges from it (m), floor: m the ground the light lands on, dust: extinction per metre of the air
-//     inside (left out: ENV.beams.dust) }; the light passes the way of a x b (the other way: no beam).
+//     inside (left out: ENV.beams.dust), gain: times the beam's light (left out: 1; for a place whose air is
+//     far thicker than its light is strong, a night's smoke under a moon, where the beam as worked would be lost
+//     in the haze before it) }; the light passes the way of a x b (the other way: no beam).
 //   sunMap: the place's own shadow map of the sun, where it casts its own shadows: { matrix: a THREE.Matrix4,
 //     world to the map's [0, 1] cube (the light's shadow.matrix, kept up by three.js), texture: the map's
 //     texture or a function giving it (a light's is made at its first frame), bias: depth, left out 0.002 }.

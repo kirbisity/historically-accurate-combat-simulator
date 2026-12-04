@@ -1057,14 +1057,106 @@ export const PYONGYANG_WEATHER = {
 // against 9.5. The low tier draws no shade in the air and no shafts: its smoke is evenly moonlit, a little greyer.
 export const PY_NIGHT = {
   moon: { bearing: 70, elevation: 16 },
-  sun: 0.45, beam: [0.55, 0.75, 1], cover: 0.62, deck: 0.8, gloom: 1, glare: [0.5, 5], shafts: 1.2,
-  visibility: 16, hazeHeight: 6, tint: 0x10151e, fine: 0, wind: 0.2, gust: 0,
+  gapShafts: { gap: [1.2, 16], least: 1, at: 0.5, eaves: 1, roof: 0.3, step: 0.25, gain: 4 },
+  sun: 0.45, beam: [0.55, 0.75, 1], cover: 0.62, deck: 0.8, gloom: 1, glare: [0.6, 12, 0.4], shafts: 1.2,
+  visibility: 16, hazeHeight: 4.5, tint: 0x10151e, fine: 0, wind: 0.2, gust: 0,
   fall: { kind: 'ash', share: 1, colours: [0x5a5855, 0x3c3a38] },
   grade: { contrast: 1.5, saturation: 0.62, warmth: -0.25, ev: -3.3 },
 };
 // (The weather's own values: all of PY_NIGHT but where the moon stands, which is the place's day for it.)
-const { moon: pyNightMoon, ...pyNightWeather } = PY_NIGHT;
+const { moon: pyNightMoon, gapShafts: pyNightGaps, ...pyNightWeather } = PY_NIGHT;
 const pyMoon = ({ bearing, elevation }) => ({ azimuth: Math.PI / 2 + ((bearing - PY_DAY.turn) * Math.PI) / 180, elevation });
+// (The unit way to it, as the open air has its sun's: env/air.js envSunWay.)
+const pyMoonWay = (moon) => {
+  const { azimuth, elevation } = pyMoon(moon);
+  const up = (elevation * Math.PI) / 180;
+  return [Math.cos(azimuth) * Math.cos(up), Math.sin(up), Math.sin(azimuth) * Math.cos(up)];
+};
+
+/**
+ * Where the moon comes through the town's yard walls onto its streets (the open air's `openings`, env/config.js: a
+ * slanted box of lit air behind each, env/particles.js envBuildBeams): every gap in a line of the town's yard walls
+ * (a yard's gate, a lane's mouth between two blocks) that the light reaches, `way` the unit way to it. The light
+ * over a wall's top is everywhere above the streets; what comes through a gap under it is a shaft with shade
+ * either side, as high as the wall and as wide as the gap, lying down the light's way across the lane. A gap the
+ * light does not reach is left out: sight lines toward the light from points across it, at `at` of its height,
+ * are tried against the houses and halls (their plans to `eaves` m out, as high as their walls and `roof` of
+ * their depth), the yard walls and the ramparts; the widest stretch of it that is clear, if `least` m or more,
+ * is the opening. `gap` m: the narrowest and the widest gap taken (under it the joint between two yards, over
+ * it open ground and no shaft). PY_NIGHT.shafts' figures.
+ */
+export function pyGapOpenings(plan, way, { gap, least, at, eaves, roof, step, gain }) {
+  const city = plan.city;
+  const flat = Math.hypot(way[0], way[2]);
+  const [ux, uz, rise] = [way[0] / flat, way[2] / flat, way[1] / flat];
+  // What stands in the light's way: plans with a top, and lines with a top.
+  const blocks = [...city.houses, ...city.halls].map((h) => {
+    const turned = Math.abs(Math.sin(h.yaw ?? 0)) > 0.5;
+    const high = (h.heights ? h.heights.reduce((sum, v) => sum + v, 0) : h.high + (h.terrace ?? 0)) + h.depth * roof;
+    return { x: h.at[0], z: h.at[1], hx: (turned ? h.depth : h.width) / 2 + eaves, hz: (turned ? h.width : h.depth) / 2 + eaves, top: (h.base ?? 0) + high };
+  });
+  const lines = city.walls.map((w) => ({ a: w.run[0], b: w.run[1], top: w.base + w.high }));
+  for (const run of [...plan.runs, ...pySouthWallRuns()]) for (let k = 0; k + 1 < run.length; k += 1) lines.push({ a: run[k], b: run[k + 1], top: Math.max(run[k][3], run[k + 1][3]) + plan.wall.parapet });
+  const lit = (x, y, z) => {
+    for (const line of lines) {
+      // (Where the sight line crosses the wall's line, and how high it is there.)
+      const [ex, ez] = [line.b[0] - line.a[0], line.b[1] - line.a[1]];
+      const cross = ux * ez - uz * ex;
+      if (Math.abs(cross) < 1e-9) continue;
+      const along = ((line.a[0] - x) * ez - (line.a[1] - z) * ex) / cross;
+      const on = ((line.a[0] - x) * uz - (line.a[1] - z) * ux) / cross;
+      if (along > 0.05 && on >= 0 && on <= 1 && y + rise * along < line.top) return false;
+    }
+    for (const block of blocks) {
+      // (Only what could reach up to the line at all.)
+      const reach = (block.top - y) / rise;
+      if (reach <= 0 || Math.hypot(block.x - x, block.z - z) > reach + block.hx + block.hz) continue;
+      for (let along = step; along < reach; along += step) if (Math.abs(x + ux * along - block.x) < block.hx && Math.abs(z + uz * along - block.z) < block.hz) return false;
+    }
+    return true;
+  };
+  // The walls by the line each stands on, and the gaps between one and the next along it.
+  const rows = new Map();
+  for (const wall of city.walls) {
+    const [a, b] = wall.run;
+    const alongX = Math.abs(a[1] - b[1]) < 0.01;
+    if (!alongX && Math.abs(a[0] - b[0]) >= 0.01) continue;
+    const key = `${alongX ? 'z' : 'x'}${(alongX ? a[1] : a[0]).toFixed(1)}`;
+    const span = alongX ? [a[0], b[0]] : [a[1], b[1]];
+    if (!rows.has(key)) rows.set(key, { alongX, on: alongX ? a[1] : a[0], walls: [] });
+    rows.get(key).walls.push({ from: Math.min(...span), to: Math.max(...span), base: wall.base, high: wall.high });
+  }
+  const openings = [];
+  for (const row of rows.values()) {
+    row.walls.sort((p, q) => p.from - q.from);
+    for (let k = 0; k + 1 < row.walls.length; k += 1) {
+      const [left, right] = [row.walls[k], row.walls[k + 1]];
+      const wide = right.from - left.to;
+      if (wide < gap[0] || wide > gap[1]) continue;
+      const base = Math.max(left.base, right.base);
+      const high = Math.min(left.base + left.high, right.base + right.high) - base;
+      // The widest clear stretch of the gap.
+      let best = null;
+      let from = null;
+      for (let s = left.to; s <= right.from + 1e-6; s += step) {
+        const open = lit(row.alongX ? s : row.on, base + high * at, row.alongX ? row.on : s);
+        if (open && from === null) from = s;
+        if ((!open || s + step > right.from + 1e-6) && from !== null) {
+          const to = open ? s : s - step;
+          if (!best || to - from > best[1] - best[0]) best = [from, to];
+          from = null;
+        }
+      }
+      if (!best || best[1] - best[0] < least) continue;
+      // (The light passes the way of a x b, env/particles.js: the edge along the wall is laid from the end that makes it so.)
+      const through = row.alongX ? -uz : -ux;
+      const forward = row.alongX ? through > 0 : through < 0;
+      const [start, run] = forward ? [best[0], best[1] - best[0]] : [best[1], best[0] - best[1]];
+      openings.push({ at: row.alongX ? [start, base, row.on] : [row.on, base, start], a: row.alongX ? [run, 0, 0] : [0, 0, run], b: [0, high, 0], floor: base, dust: 0, gain });
+    }
+  }
+  return openings;
+}
 
 // What still burns in the town that night (townkit/stir.js `smoulder`, `pall`; drawn only under a weather with
 // `smoulder`, PYONGYANG_WEATHER.night). Places on the town's plan (places/pyongyang-city.js PY_CITY), [x, z]:
@@ -2191,7 +2283,8 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
         siegemorning: { sun: pySunAt({ ...PY_DAY, hour: PY_HOURS.morning }) },
         siegelate: { sun: pySunAt({ ...PY_DAY, hour: PY_HOURS.late }) },
         // (The night's light is the moon: PY_NIGHT.moon.)
-        siegenight: { sun: pyMoon(pyNightMoon) },
+        // And its shafts through the yard walls' gaps onto the streets (pyGapOpenings), with the day's own opening.
+        siegenight: { sun: pyMoon(pyNightMoon), openings: [{ at: [mouth, 0, t.gate.z - t.gate.way / 2], a: [0, t.gate.spring + t.gate.rise * 0.6, 0], b: [0, 0, t.gate.way], floor: 0, dust: 0.2 }, ...pyGapOpenings(plan, pyMoonWay(pyNightMoon), pyNightGaps)] },
       },
     },
     // 'siegesnow', over the open air's snow showers ('flurries'), set for this ground and this sun: a pale winter sky
@@ -2264,7 +2357,8 @@ export function* buildPyongyangSteps(arena = null, { shift = [0, 0], key = 'pyon
   };
   // (Moved (`shift`): what the open air and the snow's lie are told in the world's frame, moved with the place.)
   if (dx || dz) {
-    const { height, openings, litAt } = air.description;
+    const { height, openings, litAt, days } = air.description;
+    days.siegenight.openings = days.siegenight.openings.map((opening) => ({ ...opening, at: [opening.at[0] + dx, opening.at[1], opening.at[2] + dz] }));
     Object.assign(air.description, {
       height: (x, z) => height(x - dx, z - dz),
       openings: openings.map((opening) => ({ ...opening, at: [opening.at[0] + dx, opening.at[1], opening.at[2] + dz] })),
