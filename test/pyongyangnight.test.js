@@ -63,6 +63,8 @@ test('the stage is sound, registered, and has 6 to 8 samurai of the cast walking
   assert.ok(tracker.hold);
   assert.ok(stage.sections.find((section) => section.id === 'town').spawns.includes(tracker));
   assert.ok(regionContains(tracker.track.from, NIGHT_START.at[0], NIGHT_START.at[2]) && !regionContains(tracker.track.from, 24.3, 9.5), 'from the yard, out at its gate');
+  // (He goes and comes only past the night's draw range for a dark man, levelmode/visibility.js drawnThroughHaze: 20.9 m.)
+  assert.ok(tracker.track.unseen.reach > 20.9);
   // (Three rounds carry a torch, one a stretch.)
   const torched = stage.sections.map((section) => (section.spawns ?? []).filter((spawn) => spawn.preset === NIGHT_CAST.torch).length);
   assert.equal(NIGHT_CAST.torch, 'torchSamurai');
@@ -74,8 +76,6 @@ test('the stage is sound, registered, and has 6 to 8 samurai of the cast walking
   assert.equal(stage.townWeather.name, 'night');
   // (Three stretches, a hiding place between each: the second and the third begin at one.)
   assert.deepEqual(stage.sections.filter((section) => section.rest).map((section) => section.rest.id), ['hide1', 'hide2']);
-  // (Each hides a man still or low in it, wherever the Hide button found him: levelmode/awareness.js inHiding.)
-  for (const section of stage.sections.filter((each) => each.rest)) assert.ok(section.rest.cover >= LEVEL_CONFIG.interact.reach);
   // (A civilian's screen: no fighting controls, no run clock, no item row: levelmode/hud.js LEVEL_HUD.parts.)
   assert.deepEqual(stage.hud, { combat: false, timer: false, items: false });
 });
@@ -160,7 +160,8 @@ test('the tracker is held while the player is in the yard, and let go a minute a
   };
   watch(90);
   assert.equal(tracker.dormant, true, 'held while he is in the yard');
-  placeOnFloor(world.fighters[0], 24.3, 6, 0, Math.PI / 2);
+  // (Out of the yard and on down the broad street, out of sight of the house's door: he is let go only where the player cannot see it.)
+  placeOnFloor(world.fighters[0], 50, 2, 0, 0);
   watch(stage.sections.find((section) => section.id === 'town').spawns[0].track.delay - 1);
   assert.equal(tracker.dormant, true, 'not yet');
   watch(2);

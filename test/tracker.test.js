@@ -1,8 +1,9 @@
 // Level mode, the tracker (src/levelmode/awareness.js AWARE.track, a spawn's `track`): a man set on the player's way by his prints, let go a
 // while after the player leaves the start, walking it in order at his own pace. He knows where the player has been, never where he is,
-// and finds him only by the ordinary watch. Where the prints go into a hiding place (a rest with `cover`) he looks about at its mouth,
-// loiters, walks back down them and is gone till they go on a set distance past it, then comes on from there; a rest or a retry has him
-// gone in the same way, to come on once the player is as far past the rest as he was behind it, and no less than that distance.
+// and finds him only by the ordinary watch. Where the prints end and he has not found the man he searches round their end, loiters, walks
+// back down them and is gone till they go on a set distance past it, then comes on from there, going and coming only where the player
+// cannot see it; a rest or a retry has him gone in the same way, to come on once the player is as far past the rest as he was behind it,
+// and no less than that distance.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,9 +18,12 @@ import { stageThink } from '../src/levelmode/stage.js';
 // The night's watch (levelmode/stages/pyongyang-night.js): sight by stance, the chase.
 const NIGHT = { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true };
 
-/** A flat field, the starved man at the origin facing +x, the tracker `t` (the odachi samurai) held at `post` with `track`; a rest if given. */
+/**
+ * A flat field, the starved man at the origin facing +x, the tracker `t` (the odachi samurai) held at `post` with `track`; a rest if given.
+ * (The field has no haze and no walls: he is out of the player's sight only past a reach, 12 m unless the test says, as the night's 22.)
+ */
 function field({ track = {}, rest = null, post = [-4, 0, 0], hold = 'tracker', start = [0, 0, 0], facing = 0, solids = [] } = {}) {
-  const spawns = [{ id: 't', preset: 'odachi', role: 'enemy', tier: 2, post, facing, track, ...(hold ? { hold } : {}) }];
+  const spawns = [{ id: 't', preset: 'odachi', role: 'enemy', tier: 2, post, facing, track: { unseen: { reach: 12 }, ...track }, ...(hold ? { hold } : {}) }];
   const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [300, 300] }], terrain: [slabOf([0, 0], [300, 300], 0, { id: 'floor' }), ...solids], portals: [], spawns, items: [], levers: [], gates: [], ladders: [], ...(rest ? { rest } : {}) };
   const stage = { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: start, facing }, sections: [section], aware: NIGHT };
   return createLevelWorld(stage, structuredClone(PRESETS.starved), { seed: 7 });
@@ -99,33 +103,43 @@ test('prints laid along a bank\'s cross-slope are walked at his pace: he passes 
   assert.ok(pace > 0.8, `${pace.toFixed(2)} m/s along the bank`);
 });
 
-test('the trail into a hiding place: he comes to its mouth, looks about, loiters, walks back down the trail and is gone, and comes on when it does; in the open he finds him', () => {
-  const run = (cover) => {
-    const world = field({ track: { delay: 10, loiter: 6, behind: 10 }, rest: { id: 'h', at: [16, 0, 0], cover } });
+test('where the trail ends and he has not found the man, he searches round its end, loiters, walks back and is gone out of the player\'s sight, and comes on when it goes on; in the open he finds him', () => {
+  const reach = 12;
+  const run = (ghost) => {
+    const world = field({ track: { delay: 10, loiter: 6, behind: 10, unseen: { reach } } });
+    // (The ghost walk, the designer's: the watch does not see him, so the end of his trail finds no one there.)
+    world.stage.ghost = ghost;
     const tracker = trackerOf(world);
     const me = world.fighters[0];
-    let nearest = Infinity;
     const states = new Set();
-    play(world, 50, { route: [[16, 0]], each: (current) => {
-      nearest = Math.min(nearest, apart(hips(tracker), hips(me)));
+    const sides = new Set();
+    let goneAt = null;
+    play(world, 80, { route: [[16, 0]], each: (current) => {
       states.add(mindState(current, tracker.id));
+      const [dx, dz] = [hips(tracker)[0] - 16, hips(tracker)[1]];
+      if (!tracker.dormant && Math.hypot(dx, dz) > 2 && Math.hypot(dx, dz) < 4) sides.add(Math.round(Math.atan2(dz, dx) / (Math.PI / 2)) & 3);
+      if (goneAt === null && tracker.dormant && states.has('track')) goneAt = apart(hips(tracker), hips(me));
     } });
-    return { world, tracker, me, nearest, states };
+    return { world, tracker, me, states, sides, goneAt };
   };
-  const hidden = run(2);
-  assert.ok(![...hidden.states].some((state) => ['aggro', 'charge', 'search'].includes(state)), `never found: ${[...hidden.states]}`);
-  // (Up to the mouth, the cover's edge; never into it, where he would walk into the man.)
-  assert.ok(hidden.nearest > 1.2 && hidden.nearest < 3.5, `came within ${hidden.nearest.toFixed(2)} m`);
-  // (Back down the prints his `behind`, his steps going away, and gone till they go on.)
-  assert.ok(apart(hips(hidden.tracker), hips(hidden.me)) > 9, `fallen back to ${apart(hips(hidden.tracker), hips(hidden.me)).toFixed(1)} m`);
-  assert.equal(hidden.tracker.dormant, true, 'gone');
-  // The player goes on: so does the tracker, from the hiding place's mouth, down the trail behind him.
-  const before = hips(hidden.tracker)[0];
-  play(hidden.world, 15, { route: [[40, 0]] });
-  assert.equal(mindState(hidden.world, hidden.tracker.id), 'track');
-  assert.ok(hips(hidden.tracker)[0] > before + 8, `on from x ${before.toFixed(1)} to ${hips(hidden.tracker)[0].toFixed(1)}`);
-  // The same stop with no hiding place: a man standing at the end of his trail is made out.
-  const open = run(0);
+  const unfound = run(true);
+  assert.ok(![...unfound.states].some((state) => ['aggro', 'charge', 'search'].includes(state)), `${[...unfound.states]}`);
+  // (Round the end of the trail, on three sides of it at least.)
+  assert.ok(unfound.sides.size >= 3, `round it on ${unfound.sides.size} sides`);
+  // (Gone only out of the player's sight: past the reach the stage gives, there being nothing between them on the field.)
+  assert.ok(unfound.goneAt > reach, `gone ${unfound.goneAt?.toFixed(1)} m off`);
+  // The player goes on: so does the tracker, from the end of the trail, coming back into the world out of the player's sight.
+  let cameAt = null;
+  play(unfound.world, 30, { route: [[60, 0]], each: () => {
+    if (cameAt === null && !unfound.tracker.dormant) cameAt = apart(hips(unfound.tracker), hips(unfound.me));
+  } });
+  assert.ok(cameAt > reach, `came on ${cameAt?.toFixed(1)} m off`);
+  assert.equal(mindState(unfound.world, unfound.tracker.id), 'track');
+  assert.ok(hips(unfound.tracker)[0] > 20, `on along it: x ${hips(unfound.tracker)[0].toFixed(1)}`);
+  // (Counted out of those awake while he was gone, and in again: world.awake.)
+  assert.equal(unfound.world.awake, unfound.world.fighters.filter((fighter) => !fighter.dormant).length);
+  // The same stop, watched: a man standing at the end of his trail is made out.
+  const open = run(false);
   assert.ok(open.states.has('aggro') || open.states.has('charge'), `found: ${[...open.states]}`);
 });
 
@@ -151,8 +165,11 @@ test('drawn off the trail by a noise, he looks, gives it up and goes back to the
 
 test('a rest has him gone till the player is `behind` m on past the hiding place, or as far as he was behind if farther, then on the prints there; a retry the same', () => {
   const behind = 12;
-  const rest = { id: 'h', at: [20, 0, 0], cover: 2 };
-  const world = field({ track: { delay: 10, behind }, rest });
+  const rest = { id: 'h', at: [20, 0, 0] };
+  // (On the open field only distance takes him out of the player's sight: the stage's reach for it, `unseen`.)
+  const track = { delay: 10, behind, unseen: { reach: 10 } };
+  const outOf = 3;
+  const world = field({ track, rest });
   const tracker = trackerOf(world);
   const way = () => world.stage.tracks.way;
   // Back along the prints from their end to where he stands (m, their own measure).
@@ -171,8 +188,9 @@ test('a rest has him gone till the player is `behind` m on past the hiding place
   restAtPoint(world, rest);
   assert.equal(tracker.dormant, true, 'gone');
   const length = way().length;
+  // (Counted from the last print he left within `outOf` of the rest: his moving about in the hiding place counts for nothing.)
   const first = comesOn(60);
-  assert.ok(first > behind - 0.5 && first < behind + 2.5, `on again ${first.toFixed(1)} m back`);
+  assert.ok(first > behind + outOf - 1 && first < behind + outOf + 2, `on again ${first.toFixed(1)} m back`);
   assert.equal(mindState(world, tracker.id), 'track');
   // A death further on: the prints since the rest are forgotten, and he is as the rest left him.
   play(world, 5, { route: [[60, 0]] });
@@ -180,9 +198,9 @@ test('a rest has him gone till the player is `behind` m on past the hiding place
   assert.equal(way().length, length);
   assert.equal(tracker.dormant, true, 'gone again');
   const second = comesOn(60);
-  assert.ok(second > behind - 0.5 && second < behind + 2.5, `after the retry ${second.toFixed(1)} m back`);
+  assert.ok(second > behind + outOf - 1 && second < behind + outOf + 2, `after the retry ${second.toFixed(1)} m back`);
   // Farther back than `behind` at a rest, he comes on as far behind as he was: never nearer.
-  const far = field({ track: { delay: 10, behind }, rest });
+  const far = field({ track, rest });
   const late = trackerOf(far);
   const farBack = () => {
     const nearest = far.stage.tracks.way.reduce((best, point) => (apart([point.x, point.z], hips(late)) < apart([best.x, best.z], hips(late)) ? point : best));
@@ -196,14 +214,14 @@ test('a rest has him gone till the player is `behind` m on past the hiding place
   for (let t = 0; t < 40 && late.dormant; t += 0.5) play(far, 0.5, { route: [[80, 0]] });
   assert.ok(farBack() > was - 2.5, `on again ${farBack().toFixed(1)} m back, was ${was.toFixed(1)}`);
   // A retry from the start: held again, and let go only once the player is away again and the delay is over.
-  const fresh = field({ track: { delay: 3, behind } });
+  const fresh = field({ track: { ...track, delay: 3 } });
   const second2 = trackerOf(fresh);
   play(fresh, 10, { route: [[12, 0]] });
   assert.ok(!second2.dormant);
   respawnPlayer(fresh);
   assert.equal(second2.dormant, true, 'held again');
-  play(fresh, 2);
+  play(fresh, 2, { route: [[40, 0]] });
   assert.equal(second2.dormant, true, 'not yet');
-  play(fresh, 3);
+  play(fresh, 10, { route: [[40, 0]] });
   assert.ok(!second2.dormant, 'let go again');
 });

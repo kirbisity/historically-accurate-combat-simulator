@@ -144,11 +144,6 @@ export const NIGHT_DECOY = { path: [[40, 4], [50, 4], [70, 3], [86, 2], [110, 2]
 // A hiding place's button: to hide, in both languages (its English alone is the kit's 'Hide', an animal's skin, in the names table).
 const NIGHT_HIDE = { en: 'Hide', zh: '躲藏' };
 
-// A hiding place hides a man keeping still or low within this many metres of its point (a rest's `cover`, levelmode/awareness.js inHiding):
-// down in the cellar, under the pavilion's floor, no round or tracker makes him out. A stride past the reach the Hide button is offered
-// from (levelmode/config.js LEVEL_CONFIG.interact.reach, 1.5 m), so a man who has hidden is in it wherever the button found him.
-const NIGHT_COVER = 2;
-
 // The family's yard (x 15.3..30.7, z 10.3..31.7, NIGHT_START): the tracker is let go a while after the player has left it.
 const NIGHT_YARD = { at: [23, 21], size: [15.4, 21.4] };
 
@@ -157,19 +152,21 @@ const NIGHT_YARD = { at: [23, 21], size: [15.4, 21.4] };
  * a ghost"): one of the patrol at the door, back at the house once the other one's screams have gone off down the street, who finds the
  * prints in the yard's snow and follows them at a walk through the town, down the bank and over the ice. No
  * torch (the cast's samurai): his steps give him away, and the haze shows him only as near as it shows any man. He knows where the player
- * has been, never where he is, and finds him only as any round does; a player who keeps on at a brisk walk draws away from him, one who
- * waits at a corner for a round to pass is come up on from behind.
+ * has been, never where he is, and finds him only as any round does; he walks slower than either of the starved walk, so a player who
+ * keeps on keeps his lead, and every wait at a corner for a round to pass spends some of it. Hiding (the Hide button: a rest) sends him off.
  *   from, delay   let go a minute after the player is out of the yard: the time for a man of the patrol the screams drew off (NIGHT_DECOY:
  *                 94 m at 4 m/s and the silence after, about half a minute) to walk back to the house and find the prints;
  *   behind        where the prints go into a hiding place, or after a rest or a retry there, he comes on from it once the player is 40 m
  *                 on (after a rest, as far on as he was behind, if farther): past twice the smoke's sight (PY_NIGHT, 16 m), so he comes on out
  *                 of sight and out of hearing, and near enough that a player who stops to wait out a round has him at his back within the
- *                 minute (36 s at his pace);
- *   pace          the lead's pick, 1.1 m/s over the ground: a little faster than the starved father's walk (1.0 measured) and well under his
- *                 fast walk (1.4). Asked of his gait 1.2: in his kit his body makes 0.91 of the pace asked over the ground (measured on the
- *                 ice: 1.2 asked, 1.10 made; the father's makes 0.97 of his).
+ *                 minute (44 s at his pace);
+ *   pace          asked of his gait, 1.0 m/s: in his kit his body makes 0.91 of it over the ground (measured on the ice: 1.0 asked, 0.91
+ *                 made), the lead's pick of about 0.9, under the starved walk (the father's 1.01, the daughter's about 0.95, measured);
+ *   unseen        he goes and comes back only where the player cannot see it happen: past 22 m, the night's draw range through the smoke
+ *                 for a dark man (levelmode/visibility.js drawnThroughHaze: 20.9 m; a stride more), 6.5 m more in a fire's full light
+ *                 (27.4 m lit), or out of the line of sight.
  */
-const NIGHT_TRACK = { from: NIGHT_YARD, delay: 60, behind: 40, pace: 1.2 };
+const NIGHT_TRACK = { from: NIGHT_YARD, delay: 60, behind: 40, pace: 1.0, unseen: { reach: 22, lit: 6.5 } };
 
 const PN_BURNT = {
   id: 'burnt',
@@ -207,7 +204,7 @@ const PN_MARKET = {
   vision: PN_SIGHT,
   // Hide 1: the cellar of the burnt house in the yard west of Hamgumun's mouth (x 35.3..50.9, z 43.3..63.7; its gate x 37.5..40.4 on the
   // lane under the wall), by its ruin (PY_NIGHT_FIRES [47, 48]: the coals over it keep the cold off).
-  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house', label: NIGHT_HIDE, cover: NIGHT_COVER },
+  rest: { id: 'hide1', at: [44.5, 0, 50], name: 'the cellar of the burnt house', label: NIGHT_HIDE },
   spawns: [
     // The market street's own round, its whole length (z 50 to 117), a little east of its middle (x 64: the dead lie down the middle,
     // places/pyongyang-slaughter.js): starts at the river end, so the first stretch of the street is quiet and he is heard coming up it.
@@ -228,7 +225,7 @@ const PN_RIVER = {
   bounds: [{ at: [17.5, 110], size: [55, 30] }, { at: [-45, 382], size: [210, 516] }],
   vision: PN_SIGHT,
   // Hide 2: under the river pavilion's floor, in its yard (x 35.3..50.9, z 101..121, its gate x 39.5..41.2 on the lane at z 99).
-  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion', label: NIGHT_HIDE, cover: NIGHT_COVER },
+  rest: { id: 'hide2', at: [44, 0, 104.5], name: 'under the river pavilion', label: NIGHT_HIDE },
   spawns: [
     // The west wall's walk (its middle x 3.3, y 4.2: places/pyongyang.js), from over the lane at z 99 to its south end (z 123, where a wall
     // closes it off from the run that goes on to the river): he looks down on the west strip, the back alley's end and the gap.
