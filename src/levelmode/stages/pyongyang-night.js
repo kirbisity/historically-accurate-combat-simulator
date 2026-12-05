@@ -132,9 +132,12 @@ export const NIGHT_START = { at: [24.3, 0, 21], facing: PN_NORTH };
  * body's run for its life (a fit man sprints 6 to 7, a jog is 2.5 to 3); a scream in flight the whole way (levelmode/awareness.js
  * startScream: the take for the voice's sex, held at the head and heard across the town, fainter as it goes and more of it the open air's
  * echo), `breath` s between two (the flight scream's own, AWARE.flee.breath); `silence` s of nothing once it is out of the path before the
- * dark lifts. Held out of the world before and after (`hold`): never seen.
+ * runner is held out of the world again. The dark lifts on the player `lift` s into the flight, the screams still going away down the
+ * street as he takes over: the line read and a few screams heard, the runner some 35 m along it (x ~74, 50 m from the yard, past the
+ * smoke's sight and behind the yard's wall: still unseen). (The user's call, 2026-12-04: the dark held for the whole flight, some 30 s of
+ * a black screen and one line, read on a phone as a hang.) Held out of the world before and after (`hold`): never seen.
  */
-export const NIGHT_DECOY = { path: [[40, 4], [50, 4], [70, 3], [86, 2], [110, 2], [134, 2]], speed: 4, breath: 0.8, hold: 'decoy', silence: 5 };
+export const NIGHT_DECOY = { path: [[40, 4], [50, 4], [70, 3], [86, 2], [110, 2], [134, 2]], speed: 4, breath: 0.8, hold: 'decoy', silence: 5, lift: 10 };
 
 // A hiding place's button: to hide, in both languages (its English alone is the kit's 'Hide', an animal's skin, in the names table).
 const NIGHT_HIDE = { en: 'Hide', zh: '躲藏' };

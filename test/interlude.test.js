@@ -15,7 +15,8 @@ import { mindState } from '../src/levelmode/awareness.js';
 import { PYONGYANG_NIGHT } from '../src/levelmode/stages/pyongyang-night.js';
 import { INTERLUDE_LAST_NIGHT } from '../src/story/chapters/lastnight.js';
 import { INTERLUDES } from '../src/story/chapters/index.js';
-import { interludeDecoy, interludeFlight } from '../src/story/interlude.js';
+import { interludeDecoy, interludeFlight, interludeLiftAt } from '../src/story/interlude.js';
+import { PY_NIGHT } from '../src/places/pyongyang.js';
 import { storyEnterChapter, storyInterludeDue, storyInterludePassed, storyNewLife, storyRetry } from '../src/story/life.js';
 import { advance } from '../src/physics.js';
 
@@ -69,6 +70,20 @@ test('the decoy\'s flight is the world\'s step: the same night at 60, 30 and 15 
   assert.equal(at(dark('father', { perFrame: 4 })), at(sixty));
   assert.ok(sixty.flight.done !== null && sixty.flight.done < 40, `gone at ${sixty.flight.done}`);
   assert.equal(sixty.world.fighters[sixty.flight.id].dormant, true, 'held out of the world again');
+});
+
+test('the dark lifts a short way into the flight, not at its end: the other one is still running, far down the street, out of sight', () => {
+  for (const who of ['father', 'daughter']) {
+    const world = createLevelWorld(PYONGYANG_NIGHT, levelPreset(def.cast[who].preset), { seed: PYONGYANG_NIGHT.seed });
+    const flight = interludeFlight(world, def, who);
+    const liftAt = interludeLiftAt(world, def, flight);
+    assert.ok(liftAt - world.time <= 12, `${who}: dark for ${liftAt - world.time} s`);
+    while (world.time < liftAt) advance(world, 1 / 60, step);
+    assert.equal(flight.done, null, `${who}: still running as the dark lifts`);
+    const me = hips(world.fighters[0]);
+    const them = hips(world.fighters[flight.id]);
+    assert.ok(Math.hypot(them[0] - me[0], them[1] - me[1]) > 2 * PY_NIGHT.visibility, `${who}: at ${them} as the dark lifts`);
+  }
 });
 
 test('the first scream is in the street, not at his side: the rounds it brings look for it there, well away from where he stands', () => {

@@ -6,7 +6,8 @@
 //   entered   the stage built with the one chosen as the player (main.js, behind the loading screen: `hooks.enter`)
 //   dark      the screen black (showDark), the other one's flight heard: carried along the stage's `decoy.path` at its `speed`, screaming
 //             (a scream in flight, a breath between), away through the streets and fainter, then silence (levelmode/level.js startFlight:
-//             run in the world's own step, so the same night plays the same at any frame rate); the dark lifts on the player
+//             run in the world's own step, so the same night plays the same at any frame rate); the dark lifts on the player a short way
+//             into it (the stage's `decoy.lift`: interludeLiftAt), the screams still going away down the street
 //   playing   the stage as level mode plays it: its rests are the hiding places, a death is the interlude's own card ("No one left
 //             Pyongyang.") and the last hiding place again (levelmode/checkpoints.js)
 //   ending    the far bank reached (the stage's goal: levelmode/level.js watchGoal): the lines, by who was played, then what became of the
@@ -49,6 +50,15 @@ export function interludeFlight(world, def, who) {
   const stage = STAGES[def.stage];
   const fighter = interludeDecoy(world, def, who);
   return fighter ? startFlight(world, fighter, stage.decoy, world.time + stage.decoy.breath * 2) : null;
+}
+
+/**
+ * The world time the dark lifts: `decoy.lift` s into the flight (the screams go on as the player takes over; without a `lift`, at the
+ * flight's end), or, with no one to run, the decoy's silence's length from now.
+ */
+export function interludeLiftAt(world, def, flight) {
+  const decoy = STAGES[def.stage].decoy;
+  return flight ? flight.startAt + (decoy.lift ?? Infinity) : world.time + (decoy?.silence ?? 0);
 }
 
 export function createInterlude(hooks) {
@@ -94,21 +104,19 @@ export function createInterlude(hooks) {
 
   /** The screen black, the line said, and the other one let out into the streets to be heard going (in the world's step: startFlight). */
   function startDark(world) {
-    const stage = STAGES[run.def.stage];
     run.phase = 'dark';
     run.world = world;
     run.dark = showDark({ lines: (run.def.decoy[run.who] ?? []).map(say) }, () => {
       if (run) run.phase = 'playing';
     });
     run.flight = interludeFlight(world, run.def, run.who);
-    // (No one to run: the dark held its silence's length, then lifted.)
-    if (!run.flight) run.liftAt = world.time + (stage.decoy?.silence ?? 0);
+    run.liftAt = interludeLiftAt(world, run.def, run.flight);
   }
 
-  /** Each frame (main.js drainLevel): the dark lifted once the decoy's flight is over (the flight itself is the world's step). */
+  /** Each frame (main.js drainLevel): the dark lifted at its time (interludeLiftAt), or once the flight is over (the flight is the world's step). */
   function frame(world) {
     if (!run || run.phase !== 'dark' || run.world !== world || run.liftAt === -Infinity) return;
-    const over = run.flight ? run.flight.done !== null : world.time >= run.liftAt;
+    const over = world.time >= run.liftAt || (run.flight !== null && run.flight.done !== null);
     if (!over) return;
     run.liftAt = -Infinity;
     run.dark?.lift();
