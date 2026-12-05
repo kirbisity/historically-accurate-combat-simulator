@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P, PRESETS } from '../src/body.js';
-import { advance, breakJoint, createWorld, deliverImpulse, placeFighter, WORLD } from '../src/physics.js';
+import { advance, breakJoint, createWorld, deliverImpulse, landingBreakSpeed, placeFighter, WORLD } from '../src/physics.js';
 import { levelPreset } from '../src/levelmode/presets.js';
 import { gaitBody, runSpeed, strideOf } from '../src/physics/gait.js';
 import { riseMargins, stagePace } from '../src/physics/rising.js';
@@ -66,6 +66,34 @@ test('getting up starving: slow, but up (the night\'s father and daughter, their
   } finally {
     WORLD.impact.fractureSpeed = fracture;
   }
+});
+
+test('a fall breaks an arm by the load behind the landing, not its speed alone: a 30 kg body\'s elbows hold where a heavy man\'s would give', () => {
+  // The daughter's falls that broke both her elbows (riseAlone's shove, seeds 1 and 3: her hands down at 3.9-4.6 m/s,
+  // past the 3.8 m/s her bone alone allowed).
+  for (const seed of [1, 3]) {
+    const world = createWorld([levelPreset('pyDaughter'), PRESETS.light], { seed: 700 + seed });
+    const her = world.fighters[0];
+    placeFighter(world.fighters[1], 4);
+    advance(world, 0.5);
+    deliverImpulse({ fighter: her, shares: [[P.neck, 1], [P.lShoulder, 0.5], [P.rShoulder, 0.5], [P.pelvis, 0.3]], direction: [Math.cos(seed * 2.4), 0.1, Math.sin(seed * 2.4)], impulse: her.body.masses.reduce((sum, mass) => sum + mass, 0) * 3.5 });
+    advance(world, 3);
+    assert.ok(world.events.some((event) => event.kind === 'fell' && event.fighter === her.id), 'she fell');
+    assert.deepEqual([...her.broken], [], `seed ${seed}: her elbows hold`);
+  }
+  // The landing speed past which a hand breaks its elbow goes as the bone over the root of the mass behind it: the same
+  // bone under a heavier body gives sooner. The sumo (171 kg) still lands a fall from his height (~5 m/s) whole.
+  const breaksAt = (inputs) => {
+    const man = createWorld([inputs, PRESETS.light], { seed: 1 }).fighters[0];
+    return { speed: landingBreakSpeed(man), bone: Math.max(0.4, man.body.bone.impact), kg: man.body.massKg };
+  };
+  const daughter = breaksAt(levelPreset('pyDaughter'));
+  assert.ok(daughter.speed > 4.6, `the daughter's ${daughter.speed.toFixed(1)} m/s`);
+  const sumo = breaksAt(PRESETS.sumo);
+  const average = breaksAt(PRESETS.passive);
+  assert.ok(sumo.speed < WORLD.impact.fractureSpeed * sumo.bone * 0.75 && sumo.speed > 6, `the sumo's ${sumo.speed.toFixed(1)} m/s`);
+  const perBone = (body) => (body.speed / body.bone) * Math.sqrt(body.kg);
+  assert.ok(Math.abs(perBone(sumo) / perBone(average) - 1) < 1e-9 && Math.abs(perBone(daughter) / perBone(average) - 1) < 1e-9, 'one rule for every body');
 });
 
 test('getting up starving changes nobody else: fall to standing as it was (main 37c54d48, 2026-12-04), within 10%', () => {

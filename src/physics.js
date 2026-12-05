@@ -7683,10 +7683,33 @@ function groundImpact(world, fighter, index, speed) {
   const bruise = (through * spec.body * scale * (1 - (protectionAt(gear, part).blunt ?? 0))) / bone;
   addDamage(fighter, part, bruise, false);
   const joint = IMPACT_JOINT[name];
-  if (joint && !fighter.broken.has(joint) && speed > spec.fractureSpeed * bone) {
+  if (joint && !fighter.broken.has(joint) && speed > landingBreakSpeed(fighter)) {
     breakJoint(world, fighter, joint);
     world.events.push({ time: world.time, kind: 'impact', fighter: fighter.id, target: part, speed, effects: [`${name.slice(1).toLowerCase()} broken in the fall`], point: point(fighter.x, index) });
   }
+}
+
+/**
+ * How much harder than the reference man's a landing at the same speed loads the limb it comes down on
+ * (WORLD.impact.referenceKg): as the root of the mass behind it. The flesh and joints of a hand or a leg meeting the
+ * floor give like a spring under the body coming down behind them, and a spring stopping a mass m from speed v
+ * peaks at v √(k m) (Chiu & Robinovitch 1998, J Biomech 31: 1169: a fall on the outstretched hand as the body's
+ * effective mass on the arm's stiffness). That effective mass is a share of the body's, the same share for every body, so
+ * the ratio is his mass over the reference's. With all he wears: a harness comes down with him, and its fall is stopped
+ * through the same arm. His bone's strength (body.js boneStrength) is by its section and mineral, not by the weight on it,
+ * so nothing is counted twice. (The landing speed alone was the rule before: a 30 kg starving girl's arm was loaded as
+ * a 75 kg man's, and an elbow broke in 9 of 16 falls from a hard shove and in all 16 from a gentle one: the night's
+ * daughter, 2026-12-04. Now in none; the heaviest, 170-200 kg with their kit, land such falls whole but for the
+ * exoskeleton's 202 kg, 1 in 16 from the hard shove.)
+ */
+function landingLoad(fighter) {
+  return Math.sqrt(fighter.body.massKg / WORLD.impact.referenceKg);
+}
+
+/** The landing speed (m/s) past which a hand or an elbow coming down on the floor breaks the elbow: as his bone, less as the load behind it grows. */
+export function landingBreakSpeed(fighter) {
+  const bone = Math.max(0.4, fighter.body.bone?.impact ?? fighter.body.boneDensity ?? 1);
+  return (WORLD.impact.fractureSpeed * bone) / landingLoad(fighter);
 }
 
 /**
@@ -7716,7 +7739,9 @@ function landOnFeet(world, fighter, index, speed) {
   fighter.legDamage[side] += (spec.legs * through * (1 - (protectionAt(gear, `${side}Shank`).blunt ?? 0))) / bone;
   const effects = ['lands hard'];
   const joint = `${side}Knee`;
-  if (first && speed > spec.ankleFrom && !fighter.broken.has(joint) && world.random() < Math.min(1, (speed - spec.ankleFrom) / (spec.ankleTo - spec.ankleFrom)) / bone) {
+  // (The ankle by the load behind the landing, as an arm's: landingLoad. `ankleFrom` and `ankleTo` are the reference man's speeds.)
+  const loaded = speed * landingLoad(fighter);
+  if (first && loaded > spec.ankleFrom && !fighter.broken.has(joint) && world.random() < Math.min(1, (loaded - spec.ankleFrom) / (spec.ankleTo - spec.ankleFrom)) / bone) {
     breakJoint(world, fighter, joint);
     effects.push('ankle broken in the fall');
   }
