@@ -18,7 +18,6 @@
 //              scene sent him at (rouse); then aggro
 //     search   lost sight for AWARE.loseSeconds: goes to where he last saw them, looks about
 //     return   walks back to his post (the way he came if the straight line is walled), then idle or patrol; a tracker to the prints
-//   A man in a hiding place (a section's rest with `cover`), keeping still or low, is under its floor: no one makes him out (inHiding).
 //   civilian (role civilian, corner 'grey')    idle | patrol | flee | cower | return
 //   captive (role prisoner, corner 'grey')     idle | flee | cower | return; freePrisoner() makes him an ally
 //     A prisoner who `kneel`s (on his knees at his post: hands to his face, or chained up at the given points) or `mourn`s (weeps: a sob every
@@ -136,10 +135,16 @@ export const AWARE = {
   // An aggro man who has not seen a foe for this long (s) searches; within `meleeSense` m he sees (hears) one regardless.
   loseSeconds: 8,
   meleeSense: 2.5,
-  // Searching: seconds spent looking about at the place, how fast he goes (share of a walk), the longest he looks for the place (s).
+  // Searching: seconds spent looking about at the place, how fast he goes (share of a walk), the longest he looks for the place (s). His look
+  // about (lookAbout): a slow sweep `sweep` rad either side of the way he faced, `turns` times over the look.
   lookSeconds: 4,
+  lookAbout: { sweep: 1.5, turns: 1.25 },
   searchSpeed: 0.9,
   searchGiveUp: 12,
+  // On a stage whose rounds are walked at a walk's pace (`patrolPace`), a man going to look at a noise goes at this share of it: a brisk
+  // walk (the lead's pick, 1.2: he hurries to what he heard, he does not run); and home again at the round's own pace. With no
+  // `patrolPace`, `searchSpeed` and `returnSpeed` of the footwork, as before.
+  searchBrisk: 1.2,
   // Walking round and home (share of a full walk); the pause at each end of a round (s, from..to); arrival (m).
   patrolSpeed: 0.7,
   // A round walked at a man's own walk (m/s: physics/gait.js, the stride and the pace of a walk, as the player's walk is), in place of
@@ -151,6 +156,9 @@ export const AWARE = {
   returnSpeed: 0.8,
   returnGiveUp: 45,
   arrive: 0.7,
+  // A man going somewhere is held up (goStep 'stuck'; a tracker short of a print, trackGo) when `seconds` have not brought him `nearer` m
+  // nearer: a wall, a man in his way.
+  stuck: { seconds: 3, nearer: 0.3 },
   // A shout reaches allies within this (m) that have a clear sight line to the shouter.
   shoutRadius: 15,
   // Noise: a blow struck or blocked within this (m) of an unaware man, for this long (s), draws him to look: steel on steel and a man's cry carry
@@ -210,11 +218,12 @@ export const AWARE = {
   // a point each `trailStep` m the player has gone since the stage began, kept whole: some thousand on the Last Night's 684 m). He knows
   // where the player has been, never where he is: he walks the prints in order, and finds the man only by the ordinary watch (sight,
   // hearing, the near sense), then fights, chases or searches as any guard does; the search given up, he goes back to the prints where he
-  // left them, or to the point of them nearest him on from there (trackRejoin). Hidden in a hiding place (a rest's `cover`), the man is
-  // not found by him: the prints go in under its floor, and he comes to its mouth (trackLook).
-  //   pace    m/s, his walk along them (physics/gait.js, as the player's walk): a man reading prints in the snow by night walks; the
-  //           lead's pick, 1.1, a little under a free walk (1.3 to 1.4) for the reading. Against the night's starved man (measured: his
-  //           walk 1.0, his fast walk 1.4) a man who keeps on at a brisk walk draws away; one who stands, waits or creeps is come up on.
+  // left them, or to the point of them nearest him on from there (trackRejoin). Where they end and he has not found the man, he searches
+  // round the last of them and loiters, walks back down them and is gone till they go on (trackLook). He goes out of the world and comes
+  // back into it only where the player cannot see it happen (`unseen`).
+  //   pace    m/s asked of his gait (physics/gait.js, a walk as the player's): a man reading prints in the snow by night walks. What his
+  //           body makes of it over the ground is less in heavy kit (the night's samurai: 0.91 of it, measured; the starved father 0.97 of
+  //           his): the night asks 1.0 for 0.91 m/s over the ground.
   //   delay   s after the player has left `from` (a region: where he starts; null, the stage's start) before he is let go, held out of the
   //           world till then (`spawn.hold`) or at his post; then to the prints at the point of them nearest him, and on along them;
   //   behind  m along the prints: where they end and he does not find the man (gone into a hiding place) he looks about, loiters, walks
@@ -223,11 +232,20 @@ export const AWARE = {
   //           player is as far past it as he was behind it, and never less than this (so a rest or a retry never puts him nearer, nor
   //           on the way on ahead of the player, as his own place on the prints would be when a hiding place is reached by a side way
   //           and left by it);
-  //   loiter  s he stays where they end, looking about, after a search's look (`lookSeconds`) there;
+  //   round   where they end: a circuit of `points` places `radius` m round the last print, those he can walk to straight, gone round at
+  //           his pace (he casts round for where they go on, as a man who has lost a track does);
+  //   loiter  s he stays where they end, looking about, after the circuit and a search's look (`lookSeconds`) there;
+  //   outOf   m: the prints the player leaves within this of where they stopped (moving about in a cellar, under a pavilion's floor) are
+  //           not the prints going on: they neither take a tracker there on, nor count toward the `behind` he must be past before one
+  //           gone comes on;
+  //   unseen  he goes out of the world (gone) and back into it (come on) only where the player cannot see it happen: farther from him than
+  //           `reach` m (the stage's draw range through its haze, `lit` m more in a light's full strength: lightAt), or with no clear
+  //           line from the player's eye `eye` m raised (the camera rides over his head) to the tracker's middle or head; where both
+  //           are seen he waits, or walks on back down the prints, until one is not. `reach` Infinity: only out of the line of sight;
   //   ahead   prints ahead of the last he has passed that he walks toward, where the line to them is open (he reads the ground a
   //           stride or three ahead of him, not each print in turn);
   //   passBy  m: a print he is level with or past along the way, this near, is passed, though he did not step in it (two strides).
-  track: { pace: 1.1, delay: 30, from: null, behind: 30, loiter: 20, ahead: 3, passBy: 1.5 },
+  track: { pace: 1.1, delay: 30, from: null, behind: 30, loiter: 20, round: { points: 4, radius: 3 }, outOf: 3, unseen: { reach: Infinity, lit: 0, eye: 1 }, ahead: 3, passBy: 1.5 },
   // A man buried (`spawn.lurk`) by default: he comes up when the player is within `radius` m on about his floor (`floor` m), over `seconds` s,
   // bowed `lean` rad at the start of it (a man getting up off his knees under a weight).
   lurk: { radius: 4, floor: 2, seconds: 2.6, lean: 0.9 },
@@ -341,7 +359,7 @@ export function createAwareness(world, config = {}) {
       mourn: post.mourn ? { ...aware.config.mourn, ...(post.mourn === true ? {} : post.mourn) } : null,
       torment: post.torment ? { ...aware.config.torment, ...post.torment } : null,
       // On the player's prints (`spawn.track`, AWARE.track): his settings, and his record kept through rests and retries (trackResume).
-      track: post.track ? { ...aware.config.track, ...(post.track === true ? {} : post.track) } : null,
+      track: post.track ? trackSettings(aware.config.track, post.track) : null,
       man: null,
       phase: null,
       beats: 0,
@@ -542,34 +560,10 @@ function spot(world, aware, fighter, mind) {
   const cone = coneOf(aware, fighter, mind);
   const player = sprintUnseen(world, aware) ? world.fighters[0] : null;
   for (const target of targetsOf(world, aware)) {
-    if (target === fighter || target === player || inHiding(world, target, aware.config)) continue;
+    if (target === fighter || target === player) continue;
     if (makesOut(world, aware, fighter, mind, target, range, cone)) return target;
   }
   return null;
-}
-
-// ---- Hiding places ---------------------------------------------------------------------------------------------------
-
-/**
- * The hiding place a point is in, if any: a section's rest with a `cover` (m: a cellar, the space under a floor; levelmode/stage.js), within
- * `cover` of its point and on about its floor (within 1.5 m, a storey). Null if none.
- */
-function hidingAt(def, x, z, y) {
-  for (const section of def.sections) {
-    const rest = section.rest;
-    if (rest?.cover > 0 && Math.hypot(x - rest.at[0], z - rest.at[2]) <= rest.cover && Math.abs(y - (rest.at[1] ?? 0)) < 1.5) return rest;
-  }
-  return null;
-}
-
-/**
- * Whether a man is hidden in a hiding place now: in one (hidingAt) and keeping still or low (sightStanceOf 'still' or 'crawl'), he is under
- * its floor or down in its dark, and no man makes him out by eye or by the near sense; a man who walks into him, a blow, or his own noise
- * still give him away. Walking in or out of it, he is a man in the open.
- */
-function inHiding(world, fighter, config = AWARE) {
-  const stance = sightStanceOf(fighter, config);
-  return (stance === 'still' || stance === 'crawl') && Boolean(hidingAt(world.stage.def, hipX(fighter), hipZ(fighter), floorOf(fighter)));
 }
 
 // ---- Light ---------------------------------------------------------------------------------
@@ -896,6 +890,12 @@ function keepTrail(world, aware) {
 
 // ---- The tracker: on the player's prints (AWARE.track) -------------------------------------------------------------------
 
+/** A tracker's settings: AWARE.track with a spawn's `track` laid over it (`true`: as they are), its `round` and `unseen` field by field. */
+function trackSettings(base, own) {
+  const spec = own === true ? {} : own;
+  return { ...base, ...spec, round: { ...base.round, ...spec.round }, unseen: { ...base.unseen, ...spec.unseen } };
+}
+
 /** The prints: a point each `step` m he has gone ({ x, z, y: the floor, s: m along them from their first }). */
 function trackKeep(way, step, x, z, y) {
   const last = way.at(-1);
@@ -903,19 +903,16 @@ function trackKeep(way, step, x, z, y) {
   way.push({ x, z, y, s: last ? last.s + Math.hypot(x - last.x, z - last.z) : 0 });
 }
 
-/** Whether a tracker can read a print: not one under a hiding place's floor (hidingAt). */
-const trackReadable = (world, point) => !hidingAt(world.stage.def, point.x, point.z, point.y);
-
-/** The newest print he can read from `from` on: the last point of the prints not in a hiding place (`from` itself if none after it is). */
-function trackEnd(world, way, from) {
-  for (let k = way.length - 1; k > from; k -= 1) if (trackReadable(world, way[k])) return k;
-  return from;
+/** The next print after `from` toward `to` (`step` 1, on along them; -1, back down them), or null past `to`. */
+function trackNext(from, to, step) {
+  const k = from + step;
+  return (step > 0 ? k <= to : k >= to) ? k : null;
 }
 
-/** The next print he can read after `from` toward `to` (`step` 1, on along them; -1, back down them), or null past `to`. */
-function trackNext(world, way, from, to, step) {
-  for (let k = from + step; step > 0 ? k <= to : k >= to; k += step) if (trackReadable(world, way[k])) return k;
-  return null;
+/** Whether the prints have gone on from point `from`: one after it farther than `outOf` m from it (moving about where they stopped is not going on). */
+function trackGoneOn(way, from, outOf) {
+  for (let k = from + 1; k < way.length; k += 1) if (Math.hypot(way[k].x - way[from].x, way[k].z - way[from].z) > outOf) return true;
+  return false;
 }
 
 /** The point of the prints `metres` back along them from point `from` (the first of them if they are shorter). */
@@ -923,6 +920,19 @@ function trackBack(way, from, metres) {
   let k = from;
   while (k > 0 && way[from].s - way[k].s < metres) k -= 1;
   return k;
+}
+
+/**
+ * Whether the player could see a man of this tracker's (`spec.unseen`) standing on the floor at (x, y, z): within `reach` m of him (and `lit` m
+ * more as the man is lit: lightAt) with a clear line from the player's eye, `eye` m raised, to the man's middle or his head.
+ */
+function trackInView(world, aware, spec, x, y, z) {
+  const me = world.fighters[0];
+  if (me.dormant) return false;
+  const { reach, lit, eye } = spec.unseen;
+  if (Math.hypot(x - hipX(me), z - hipZ(me)) > reach + lit * lightAt(world, x, y + 1, z, aware)) return false;
+  const from = [hipX(me), hipZ(me)];
+  return [1, 1.8].some((height) => !rayBlocked(world.arena.terrain, from, [x, z], eyeY(me) + eye, y + height));
 }
 
 /** Put him on the prints at point `index`, facing on along them, in the world (out of his hold), on his way along them. */
@@ -938,10 +948,14 @@ function trackPut(world, aware, mind, fighter, index) {
   mind.phase = 'follow';
 }
 
-/** Gone (out of the world, held) where the prints went cold at point `index`: back on them there once they go on `lead` m past it (trackStep). */
+/**
+ * Gone (out of the world, held) where the prints went cold at point `index`: back on them there once the player has gone on `lead` m past
+ * the last of them he left within `outOf` of it (trackStep).
+ */
 function trackAway(world, mind, fighter, index, lead) {
-  mind.man.cold = index;
-  mind.man.lead = lead;
+  Object.assign(mind.man, { cold: index, lead, outAt: index, scanned: index });
+  // (Counted out of those awake as he goes: releaseHeld counts him in again.)
+  if (!fighter.dormant) world.awake = Math.max(0, (world.awake ?? 1) - 1);
   fighter.spawn.held = 'tracks';
   fighter.dormant = true;
 }
@@ -949,9 +963,9 @@ function trackAway(world, mind, fighter, index, lead) {
 /**
  * The trackers' minds made anew (createAwareness: the stage's start, a rest, a retry), with their record (world.stage.tracks.men, kept
  * through it all, put back by a retry: tracksRewind). One let go before is gone, to come on from the end of the prints (the rest) once
- * they go on past it as far as he was back from it, and no less than his `behind`. So a rest or a retry never puts him nearer than he
- * was, nor on the way on ahead of the player: his own place on the prints would be, on a hiding place reached by a side way and left by
- * it (the Last Night's cellar, where the player walking out met him coming in).
+ * the player has gone on past it as far as he was back from it, and no less than his `behind`. So a rest or a retry never puts him nearer
+ * than he was, nor on the way on ahead of the player: his own place on the prints would be, on a hiding place reached by a side way and
+ * left by it (the Last Night's cellar, where the player walking out met him coming in).
  */
 function trackResume(world, aware) {
   const tracks = (world.stage.tracks ??= { way: [], men: {} });
@@ -962,7 +976,7 @@ function trackResume(world, aware) {
     mind.man = man;
     if (!man.released || !tracks.way.length || fighter.state === 'out') continue;
     const way = tracks.way;
-    const end = trackEnd(world, way, 0);
+    const end = way.length - 1;
     if (man.cold !== null) trackAway(world, mind, fighter, Math.min(man.cold, end), Math.max(man.lead, mind.track.behind));
     else trackAway(world, mind, fighter, end, Math.max(mind.track.behind, way[end].s - way[Math.min(man.index, end)].s));
   }
@@ -970,26 +984,31 @@ function trackResume(world, aware) {
 
 /**
  * Each step of a stage with trackers: a tracker let go `delay` s after the player has left `from` (out of his hold, or from his post: to the
- * point of the prints nearest him, trackRejoin); one gone where they went cold back on them there once they go on his `behind` past it.
+ * point of the prints nearest him, trackRejoin); one gone where they went cold back on them there once the player is his `lead` on past
+ * them (counted from the last print within `outOf` of that point). Either only where the player cannot see it happen (trackInView).
  */
 function trackStep(world, aware) {
   const tracks = world.stage.tracks;
   if (!tracks?.way.length) return;
   const me = world.fighters[0];
+  const way = tracks.way;
   for (const mind of aware.minds) {
     if (!mind?.track) continue;
     const fighter = world.fighters[mind.id];
     const man = mind.man;
     if (fighter.state === 'out' || (man.released && man.cold === null)) continue;
     if (man.released) {
-      if (tracks.way.at(-1).s - tracks.way[man.cold].s >= man.lead) trackPut(world, aware, mind, fighter, man.cold);
+      const cold = way[man.cold];
+      for (; man.scanned < way.length - 1; man.scanned += 1) if (Math.hypot(way[man.scanned + 1].x - cold.x, way[man.scanned + 1].z - cold.z) <= mind.track.outOf) man.outAt = man.scanned + 1;
+      if (way.at(-1).s - way[man.outAt].s >= man.lead && !trackInView(world, aware, mind.track, cold.x, cold.y, cold.z)) trackPut(world, aware, mind, fighter, man.cold);
       continue;
     }
     if (man.leftAt === null) {
       if (mind.track.from && regionContains(mind.track.from, hipX(me), hipZ(me), floorOf(me))) continue;
       man.leftAt = world.time;
     }
-    if (world.time < man.leftAt + mind.track.delay) continue;
+    const [px, py, pz] = mind.post;
+    if (world.time < man.leftAt + mind.track.delay || trackInView(world, aware, mind.track, px, py, pz)) continue;
     man.released = true;
     man.index = 0;
     releaseHeld(world, fighter);
@@ -1008,7 +1027,7 @@ function trackRejoin(world, aware, mind, fighter) {
     let bestApart = Infinity;
     for (let k = best; k < way.length; k += 1) {
       const apart = Math.hypot(way[k].x - hipX(fighter), way[k].z - hipZ(fighter));
-      if (apart < bestApart && trackReadable(world, way[k])) {
+      if (apart < bestApart) {
         best = k;
         bestApart = apart;
       }
@@ -1028,8 +1047,8 @@ function trackRejoin(world, aware, mind, fighter) {
  * On along the prints (`step` 1) or back down them (-1) from the last he has passed (`man.index`) toward point `to`: a print is passed once he is
  * within a stride of it (AWARE.arrive), or level with it or beyond along the way and within `passBy` m of it (walking a bank's cross-slope a
  * heavy man keeps a little below the prints on it, and is past them without stepping in each), and he walks at his pace toward the farthest
- * of the next `ahead` he can read that he can walk to straight. Held up three seconds short of one (a man in his way, a corner), it is
- * passed. False once he is at `to`.
+ * of the next `ahead` that he can walk to straight. Held up short of one (AWARE.stuck: a man in his way, a corner), it is passed. False once
+ * he is at `to`.
  */
 function trackGo(world, mind, fighter, way, to, step) {
   const man = mind.man;
@@ -1039,13 +1058,13 @@ function trackGo(world, mind, fighter, way, to, step) {
     const point = way[k];
     const apart = Math.hypot(point.x - fx, point.z - fz);
     if (apart < AWARE.arrive) return true;
-    const after = trackNext(world, way, k, to, step);
+    const after = trackNext(k, to, step);
     return after !== null && apart < mind.track.passBy && (fx - point.x) * (way[after].x - point.x) + (fz - point.z) * (way[after].z - point.z) > 0;
   };
-  let next = trackNext(world, way, man.index, to, step);
+  let next = trackNext(man.index, to, step);
   while (next !== null && near(next)) {
     man.index = next;
-    next = trackNext(world, way, next, to, step);
+    next = trackNext(next, to, step);
   }
   if (next === null) {
     if (Math.hypot(way[man.index].x - fx, way[man.index].z - fz) < AWARE.arrive) return false;
@@ -1053,15 +1072,15 @@ function trackGo(world, mind, fighter, way, to, step) {
   }
   const gap = Math.hypot(way[next].x - fx, way[next].z - fz);
   if (mind.going?.k !== next) mind.going = { k: next, best: gap, at: world.time };
-  else if (gap < mind.going.best - 0.3) Object.assign(mind.going, { best: gap, at: world.time });
-  else if (world.time - mind.going.at > 3) {
+  else if (gap < mind.going.best - AWARE.stuck.nearer) Object.assign(mind.going, { best: gap, at: world.time });
+  else if (world.time - mind.going.at > AWARE.stuck.seconds) {
     mind.going = null;
     if (next === man.index) return false;
     man.index = next;
     return true;
   }
   let aim = next;
-  for (let k = trackNext(world, way, next, to, step), n = 1; k !== null && n < mind.track.ahead; k = trackNext(world, way, k, to, step), n += 1) {
+  for (let k = trackNext(next, to, step), n = 1; k !== null && n < mind.track.ahead; k = trackNext(k, to, step), n += 1) {
     if (!walkable(world.arena.terrain, fx, fz, floorOf(fighter), way[k].x, way[k].z, way[k].y)) break;
     aim = k;
   }
@@ -1069,35 +1088,68 @@ function trackGo(world, mind, fighter, way, to, step) {
   return true;
 }
 
+/** The places of his search round the end of the prints (`round`): those round point `at` he can walk to straight from it, on its floor. */
+function trackRound(world, spec, at) {
+  const terrain = world.arena.terrain;
+  const { points, radius } = spec.round;
+  const round = [];
+  for (let k = 0; k < points; k += 1) {
+    const angle = (k / points) * TWO_PI;
+    const x = at.x + Math.cos(angle) * radius;
+    const z = at.z + Math.sin(angle) * radius;
+    const floor = floorAt(terrain, x, z, at.y + 0.45);
+    if (Number.isFinite(floor) && Math.abs(floor - at.y) < 0.45 && walkable(terrain, at.x, at.z, at.y, x, z, floor)) round.push([x, z]);
+  }
+  return round;
+}
+
 /**
- * A tracker on the prints (`track`), each look: on along them to the newest he can read (`follow`). Where they end and he has not found the
- * man (gone in under a hiding place's floor, or on where he cannot read them), he looks about there as a search does and loiters
- * (`loiter`), walks back down them his `behind` (`back`: his steps going away), and is gone (trackAway) till they go on his `behind` past
- * where they ended. Whenever they go on past where they ended while he is still there, on he goes.
+ * A tracker on the prints (`track`), each look: on along them to the newest (`follow`). Where they end and he has not found the man (gone up
+ * where he cannot follow, or on where the watch does not see him), he searches round the last of them (`round`: a circuit at his pace),
+ * looks about and loiters (`loiter`), walks back down them his `behind` (`back`: his steps going away) and on back while the player could
+ * see him go, and is gone (trackAway) till they go on. Whenever they go on from where they ended (trackGoneOn) while he is still there, on
+ * he goes.
  */
 function trackLook(world, aware, mind, fighter) {
   const way = world.stage.tracks.way;
   const spec = mind.track;
-  const end = trackEnd(world, way, mind.man.index);
-  if (mind.phase !== 'follow' && end > mind.endAt) mind.phase = 'follow';
+  const end = way.length - 1;
+  if (mind.phase !== 'follow' && trackGoneOn(way, mind.endAt, spec.outOf)) mind.phase = 'follow';
   if (mind.phase === 'follow') {
     if (trackGo(world, mind, fighter, way, end, 1)) return;
-    mind.phase = 'loiter';
+    mind.phase = 'round';
     mind.endAt = end;
+    mind.round = trackRound(world, spec, way[end]);
+    mind.go = null;
+  }
+  if (mind.phase === 'round') {
+    const place = mind.round[0];
+    if (place && goStep(world, mind, fighter, place[0], place[1], 1, false, spec.pace) === 'going') return;
+    if (place) {
+      mind.round.shift();
+      mind.go = null;
+      if (mind.round.length) return;
+    }
+    mind.phase = 'loiter';
     mind.phaseAt = world.time;
     mind.lookYaw = fighter.yaw;
   }
   if (mind.phase === 'loiter') {
     const t = world.time - mind.phaseAt;
     if (t < aware.config.lookSeconds + spec.loiter) {
-      // (A slow sweep either side of the way he came, as a search's look about: doSearch.)
-      stand(fighter, mind.lookYaw + 1.5 * Math.sin((t / aware.config.lookSeconds) * TWO_PI * 1.25));
+      lookAbout(fighter, mind.lookYaw, t, aware.config);
       return;
     }
     mind.phase = 'back';
     mind.backTo = trackBack(way, mind.endAt, spec.behind);
   }
   if (trackGo(world, mind, fighter, way, mind.backTo, -1)) return;
+  // (There, and the player could see him go: on back down the prints a few strides more, or, at their first, he waits.)
+  if (trackInView(world, aware, spec, hipX(fighter), floorOf(fighter), hipZ(fighter))) {
+    mind.backTo = trackBack(way, mind.man.index, spec.round.radius);
+    stand(fighter, fighter.yaw);
+    return;
+  }
   stand(fighter, fighter.yaw);
   trackAway(world, mind, fighter, mind.endAt, spec.behind);
 }
@@ -1178,19 +1230,19 @@ function look(world, aware, mind, fighter) {
 // ---- Walking about --------------------------------------------------------------------------------------
 
 /**
- * Go toward (x, z): 'arrived' within `arrive` m, 'stuck' if three seconds have not brought him 0.3 m nearer, else 'going'. (At a walk of
- * `pace` m/s if one is given: head.)
+ * Go toward (x, z): 'arrived' within `arrive` m, 'stuck' if AWARE.stuck's seconds have not brought him its metres nearer, else 'going'. (At a
+ * walk of `pace` m/s if one is given: head.)
  */
 function goStep(world, mind, fighter, x, z, speed, running = false, pace = null) {
   const aim = mind.go;
   const distance = Math.hypot(x - hipX(fighter), z - hipZ(fighter));
   if (!aim || Math.hypot(aim.x - x, aim.z - z) > 0.5) mind.go = { x, z, best: distance, time: world.time };
-  else if (distance < aim.best - 0.3) {
+  else if (distance < aim.best - AWARE.stuck.nearer) {
     aim.best = distance;
     aim.time = world.time;
   }
   if (distance < AWARE.arrive) return 'arrived';
-  if (world.time - mind.go.time > 3) return 'stuck';
+  if (world.time - mind.go.time > AWARE.stuck.seconds) return 'stuck';
   head(fighter, x, z, speed, running, pace);
   return 'going';
 }
@@ -1273,7 +1325,7 @@ function doReturn(world, aware, mind, fighter) {
     trackRejoin(world, aware, mind, fighter);
     return;
   }
-  const result = walkHome(world, mind, fighter, aware.config.returnSpeed);
+  const result = walkHome(world, mind, fighter, aware.config.returnSpeed, mind.post, aware.config.patrolPace);
   if (result === 'arrived') settle(world, aware, mind, fighter);
   else if (result === 'stuck' || world.time - mind.since > aware.config.returnGiveUp) {
     // Cannot get home: this is his post now.
@@ -1599,7 +1651,7 @@ function doSearch(world, aware, mind, fighter) {
   const config = aware.config;
   const spot = mind.lastSeen ?? { x: hipX(fighter), z: hipZ(fighter) };
   if (!mind.looking) {
-    const result = goStep(world, mind, fighter, spot.x, spot.z, config.searchSpeed);
+    const result = goStep(world, mind, fighter, spot.x, spot.z, config.searchSpeed, false, config.patrolPace && config.patrolPace * config.searchBrisk);
     if (result === 'going' && world.time - mind.since < config.searchGiveUp) return;
     mind.looking = { from: world.time, yaw: fighter.yaw };
   }
@@ -1610,7 +1662,12 @@ function doSearch(world, aware, mind, fighter) {
     return;
   }
   // Looks about: a slow sweep either side of the way he was facing.
-  stand(fighter, mind.looking.yaw + 1.5 * Math.sin((t / config.lookSeconds) * TWO_PI * 1.25));
+  lookAbout(fighter, mind.looking.yaw, t, config);
+}
+
+/** A man looking about where he stands, `t` s into his look (AWARE.lookAbout): a slow sweep either side of `yaw`. */
+function lookAbout(fighter, yaw, t, config) {
+  stand(fighter, yaw + config.lookAbout.sweep * Math.sin((t / config.lookSeconds) * TWO_PI * config.lookAbout.turns));
 }
 
 // ---- Neutral men: civilians and prisoners -----------------------------------------------------------------
