@@ -190,7 +190,8 @@ export function roleColors(dress, skin) {
     steel: armorColor,
     steel2: darker(armorColor, 0.62),
     boot: base(feet?.color, 0x17171c),
-    sock: base(feet?.socks, 0xdddddd),
+    // (Socks, or the elastic ankle supports a ring fighter wears on bare feet: `ankles`.)
+    sock: base(feet?.socks ?? feet?.ankles, 0xdddddd),
     top2: topColor,
     // Lamellar's lacing and gilt; the leather of a gladiator's straps.
     lace: base(armor?.lace, 0x1d2a4f),

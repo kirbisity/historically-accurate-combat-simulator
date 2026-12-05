@@ -6166,6 +6166,8 @@ export function* buildLoftBodySteps(body, { faceted = false, lowDetail = false, 
     const shaftRings = shaft?.[2] === 'over' ? along(knee, foot, frames[BONE[`${side}Shin`]].x, count(4), shaft[0], 0.98, (t) => shankR * (1.14 - 0.03 * t), (t) => shankR * (1.12 - 0.03 * t)) : shaft && shinRings(shaft[0], 0.98, count(3));
     if (shaft && !plate) loft(mesh, shaftRings, sides, { color: 'boot', inflate: shaft[1], capStart: false, capEnd: false });
     if (feet.socks) loft(mesh, shinRings(0.66, 0.75, 1), sides, { color: 'sock', inflate: 1.28, capStart: false, capEnd: false });
+    // Elastic ankle supports on a bare foot (a Muay Thai fighter's): a sleeve over the ankle bones, the foot below drawn bare.
+    if (feet.ankles) loft(mesh, shinRings(0.82, 0.99, count(3)), sides, { color: 'sock', inflate: 1.12, capStart: false, capEnd: false });
   }
 
   if (base?.measure) return { baseParts };
