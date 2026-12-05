@@ -42,6 +42,9 @@ export const VISIBILITY = {
   // chest, every way his surface faces taken alike (three r128's lighting: the torch's lamp, the moon, the light probe), 2.8 to
   // 3.1 times in three runs (2026-12-04). So the haze must take that many times more of him: he is drawn ln(1 + litGain) over
   // the haze's extinction farther, some 6.5 m on the night, and no farther however many lights he stands in (lightAt stops at 1).
+  // The guards' light reaches 1 in a burning ruin's glow too, where the picture lights a man no more than in the dark (no lamp
+  // there: the same count gave 1.0 at two burning ruins): such a man is drawn up to those 6.5 m past where the haze has hidden
+  // him. He does not pop (the haze leaves him 1 % there); a few men are drawn unseen, and the rule stays the guards' own term.
   haze: { share: 0.03, litGain: 2 },
 };
 
