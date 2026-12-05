@@ -214,8 +214,9 @@ export const AWARE = {
   //           otherwise has him gone in the same way (so a rest or a retry never puts him nearer, nor ahead of the player);
   //   loiter  s he stays where they end, looking about, after a search's look (`lookSeconds`) there;
   //   ahead   prints ahead of the last he has passed that he walks toward, where the line to them is open (he reads the ground a
-  //           stride or three ahead of him, not each print in turn).
-  track: { pace: 1.1, delay: 30, from: null, behind: 30, loiter: 20, ahead: 3 },
+  //           stride or three ahead of him, not each print in turn);
+  //   passBy  m: a print he is level with or past along the way, this near, is passed, though he did not step in it (two strides).
+  track: { pace: 1.1, delay: 30, from: null, behind: 30, loiter: 20, ahead: 3, passBy: 1.5 },
   // A man buried (`spawn.lurk`) by default: he comes up when the player is within `radius` m on about his floor (`floor` m), over `seconds` s,
   // bowed `lean` rad at the start of it (a man getting up off his knees under a weight).
   lurk: { radius: 4, floor: 2, seconds: 2.6, lean: 0.9 },
@@ -1011,22 +1012,30 @@ function trackRejoin(world, aware, mind, fighter) {
 }
 
 /**
- * On along the prints (`step` 1) or back down them (-1) from the last he has passed (`man.index`) toward point `to`: the prints within a stride
- * (AWARE.arrive) are passed, and he walks at his pace toward the farthest of the next `ahead` he can read that he can walk to straight.
- * Held up three seconds short of one (a man in his way, a corner), it is passed. False once he is at `to`.
+ * On along the prints (`step` 1) or back down them (-1) from the last he has passed (`man.index`) toward point `to`: a print is passed once he is
+ * within a stride of it (AWARE.arrive), or level with it or beyond along the way and within `passBy` m of it (walking a bank's cross-slope a
+ * heavy man keeps a little below the prints on it, and is past them without stepping in each), and he walks at his pace toward the farthest
+ * of the next `ahead` he can read that he can walk to straight. Held up three seconds short of one (a man in his way, a corner), it is
+ * passed. False once he is at `to`.
  */
 function trackGo(world, mind, fighter, way, to, step) {
   const man = mind.man;
   const fx = hipX(fighter);
   const fz = hipZ(fighter);
-  const near = (point) => Math.hypot(point.x - fx, point.z - fz) < AWARE.arrive;
+  const near = (k) => {
+    const point = way[k];
+    const apart = Math.hypot(point.x - fx, point.z - fz);
+    if (apart < AWARE.arrive) return true;
+    const after = trackNext(world, way, k, to, step);
+    return after !== null && apart < mind.track.passBy && (fx - point.x) * (way[after].x - point.x) + (fz - point.z) * (way[after].z - point.z) > 0;
+  };
   let next = trackNext(world, way, man.index, to, step);
-  while (next !== null && near(way[next])) {
+  while (next !== null && near(next)) {
     man.index = next;
     next = trackNext(world, way, next, to, step);
   }
   if (next === null) {
-    if (near(way[man.index])) return false;
+    if (Math.hypot(way[man.index].x - fx, way[man.index].z - fz) < AWARE.arrive) return false;
     next = man.index;
   }
   const gap = Math.hypot(way[next].x - fx, way[next].z - fz);

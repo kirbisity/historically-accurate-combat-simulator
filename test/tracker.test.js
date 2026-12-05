@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { thinkAll } from '../src/ai.js';
 import { P, PRESETS } from '../src/body.js';
 import { advance } from '../src/physics.js';
-import { slabOf } from '../src/physics/terrain.js';
+import { rampOf, slabOf } from '../src/physics/terrain.js';
 import { mindState } from '../src/levelmode/awareness.js';
 import { createLevelWorld, levelThink, respawnPlayer, restAtPoint } from '../src/levelmode/level.js';
 import { stageThink } from '../src/levelmode/stage.js';
@@ -18,10 +18,10 @@ import { stageThink } from '../src/levelmode/stage.js';
 const NIGHT = { sightByStance: { run: 14, walk: 10, still: 5, crawl: 2 }, sprintUnseen: false, chase: true };
 
 /** A flat field, the starved man at the origin facing +x, the tracker `t` (the odachi samurai) held at `post` with `track`; a rest if given. */
-function field({ track = {}, rest = null, post = [-4, 0, 0], hold = 'tracker' } = {}) {
-  const spawns = [{ id: 't', preset: 'odachi', role: 'enemy', tier: 2, post, facing: 0, track, ...(hold ? { hold } : {}) }];
-  const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [300, 300] }], terrain: [slabOf([0, 0], [300, 300], 0, { id: 'floor' })], portals: [], spawns, items: [], levers: [], gates: [], ladders: [], ...(rest ? { rest } : {}) };
-  const stage = { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: [0, 0, 0], facing: 0 }, sections: [section], aware: NIGHT };
+function field({ track = {}, rest = null, post = [-4, 0, 0], hold = 'tracker', start = [0, 0, 0], facing = 0, solids = [] } = {}) {
+  const spawns = [{ id: 't', preset: 'odachi', role: 'enemy', tier: 2, post, facing, track, ...(hold ? { hold } : {}) }];
+  const section = { id: 'a', name: 'A', bounds: [{ at: [0, 0], size: [300, 300] }], terrain: [slabOf([0, 0], [300, 300], 0, { id: 'floor' }), ...solids], portals: [], spawns, items: [], levers: [], gates: [], ladders: [], ...(rest ? { rest } : {}) };
+  const stage = { id: 'field', title: 'Field', sea: -8, start: { section: 'a', at: start, facing }, sections: [section], aware: NIGHT };
   return createLevelWorld(stage, structuredClone(PRESETS.starved), { seed: 7 });
 }
 
@@ -82,6 +82,21 @@ test('a tracker walks the player\'s trail in order at his own pace, aiming only 
   // by the ordinary watch (5 m standing still, his cone) and turns on him.
   play(world, 20);
   assert.ok(['aggro', 'charge'].includes(mindState(world, tracker.id)) || me.state === 'out', mindState(world, tracker.id));
+});
+
+test('prints laid along a bank\'s cross-slope are walked at his pace: he passes those he is level with a little below, as the night\'s gap has them', () => {
+  // (A bank as the Last Night's at the town's south gap: rising 0.5 m in each metre across the way; the player up onto it from the flat
+  // beside it, along its middle, and down again. Without the rule he stalled on it, a print each three seconds, on and off its edge.)
+  const bank = rampOf([11.25, 30], [4.5, 40], 2.25, 0, { bottom: 0 });
+  const world = field({ track: { delay: 12 }, post: [16, 0, -4], start: [16, 0, 0], facing: -Math.PI / 2, solids: [bank] });
+  const tracker = trackerOf(world);
+  const crossed = {};
+  play(world, 70, { route: [[16, 14], [12, 14], [12, 46], [16, 48], [16, 90]], each: () => {
+    for (const z of [16, 36]) if (crossed[z] === undefined && hips(tracker)[1] > z) crossed[z] = world.time;
+  } });
+  assert.equal(mindState(world, tracker.id), 'track');
+  const pace = 20 / (crossed[36] - crossed[16]);
+  assert.ok(pace > 0.8, `${pace.toFixed(2)} m/s along the bank`);
 });
 
 test('the trail into a hiding place: he comes to its mouth, looks about, loiters, walks back down the trail and is gone, and comes on when it does; in the open he finds him', () => {

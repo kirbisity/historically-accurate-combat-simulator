@@ -155,7 +155,7 @@ const NIGHT_YARD = { at: [23, 21], size: [15.4, 21.4] };
 /**
  * The tracker (levelmode/awareness.js AWARE.track; the owner's "as the player turns around, a samurai can appear to their back, almost like
  * a ghost"): one of the patrol at the door, back at the house once the other one's screams have gone off down the street, who finds the
- * prints in the yard's snow and follows them at a walk (AWARE.track.pace, 1.1 m/s) through the town, down the bank and over the ice. No
+ * prints in the yard's snow and follows them at a walk through the town, down the bank and over the ice. No
  * torch (the cast's samurai): his steps give him away, and the haze shows him only as near as it shows any man. He knows where the player
  * has been, never where he is, and finds him only as any round does; a player who keeps on at a brisk walk draws away from him, one who
  * waits at a corner for a round to pass is come up on from behind.
@@ -163,9 +163,12 @@ const NIGHT_YARD = { at: [23, 21], size: [15.4, 21.4] };
  *                 94 m at 4 m/s and the silence after, about half a minute) to walk back to the house and find the prints;
  *   behind        where the prints go into a hiding place, or at a rest or a retry with him near, he comes on from there once the player is
  *                 40 m on: past twice the smoke's sight (PY_NIGHT, 16 m), so he comes on out of sight and out of hearing, and near enough
- *                 that a player who stops to wait out a round has him at his back within the minute (36 s at his pace).
+ *                 that a player who stops to wait out a round has him at his back within the minute (36 s at his pace);
+ *   pace          the lead's pick, 1.1 m/s over the ground: a little faster than the starved father's walk (1.0 measured) and well under his
+ *                 fast walk (1.4). Asked of his gait 1.2: in his kit his body makes 0.91 of the pace asked over the ground (measured on the
+ *                 ice: 1.2 asked, 1.10 made; the father's makes 0.97 of his).
  */
-const NIGHT_TRACK = { from: NIGHT_YARD, delay: 60, behind: 40 };
+const NIGHT_TRACK = { from: NIGHT_YARD, delay: 60, behind: 40, pace: 1.2 };
 
 const PN_BURNT = {
   id: 'burnt',
