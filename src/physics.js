@@ -47,7 +47,7 @@ import { bowShotCost, strokeHeft, swingEffort } from './physics/effort.js';
 import { bigDeflect, breakOpen, deflecting, deflectsWith, deflectWindow, guardHold, noteGuard } from './physics/deflect.js';
 import { gatheredPast, guardCatch, guardShelters } from './physics/hilt.js';
 import { jumpBlocked, jumpLanding, jumpOf } from './physics/jump.js';
-import { bendShare, BLUNT, bluntFlesh, bluntPart, faceThrough, guardGives, guardMeets } from './physics/blunt.js';
+import { bendShare, BLUNT, bluntFlesh, bluntPart, faceThrough, fleshStretch, guardGives, guardMeets } from './physics/blunt.js';
 import { formUp, placeWings, WINGS } from './formation.js';
 import { recordStartPlaces } from './command.js';
 import { handling } from './handling.js';
@@ -9353,7 +9353,7 @@ function strikerRecoil(attacker, defender, capsule, limb, closing, strikeMass, s
  * takes beyond that share (a forearm's edge, a shin, a skull, steel) is his part's hurt, at WORLD.strikerRecoil `share` and
  * through what his own kit has over the place he lands with (a greave, a boot: protectionAt along the shank). A shin is
  * bent by the force as a struck one is (bendShare, contactStress, his own fracture load), the struck bone's face pressed into
- * his: a broken shin only when that face is hard, bone or armour. The foot's small bones are loaded through the ankle,
+ * his flesh and his own: a broken shin only when what it meets is hard, bone or armour (a soft part spares it above). The foot's small bones are loaded through the ankle,
  * which gives: not bent as a long bone. A man of another size meets more or less mass behind the part (`struckMass`).
  */
 function kickRebound(world, attacker, defender, capsule, spec, along, closing, strikeMass, struckMass, peakForce, meets, event) {
@@ -9370,7 +9370,8 @@ function kickRebound(world, attacker, defender, capsule, spec, along, closing, s
   // What he meets: the struck man's flesh there, or nothing that gives where rigid armour covers it.
   const struckCover = protectionAt(defender.body.gear, capsule.key);
   const rigid = ARMOUR_COVER.armour.includes(struckCover.stuff) && struckCover.stuff !== 'pad';
-  const theirs = rigid ? 0 : meets.depth;
+  // (A check meets him with the raised shin and knee, whichever of the leg's capsules the contact found.)
+  const theirs = rigid ? 0 : event.effects.includes('checked') ? bluntFlesh(defender.body, `${capsule.key[0]}Shank`) : meets.depth;
   const conditioned = bluntFlesh(body, `${side}Thigh`);
   const share = own / Math.max(1e-6, own + theirs) - own / Math.max(1e-6, own + conditioned);
   if (share <= 0) return;
@@ -9384,11 +9385,10 @@ function kickRebound(world, attacker, defender, capsule, spec, along, closing, s
   // The leg's bruise, as a struck leg's (bluntConsequences): it weakens his kicking and his standing on it.
   attacker.legDamage[side] += deltaV * bluntPart(body, key).pad;
   if (atFoot || knee) return;
-  // The shin bent by the force, the struck part's bone pressed into it (its radius under its flesh; a broad face on a trunk,
-  // a head or a plate): the struck man's bone rule.
-  const segment = defender.body.segments[capsule.key];
-  const face = !rigid && segment && capsule.key !== 'trunk' && capsule.key !== 'head' ? faceThrough(segment.boneRadius, theirs) : null;
-  const bending = peakForce * covered * contactStress(faceThrough(face, own)) * bendShare(body, key, face, own);
+  // The shin bent by the force, by the struck man's bone rule: a broad face (as his rule takes a shin's), the peak through
+  // both men's flesh in series (fleshStretch of the two depths together, against the struck flesh's alone that `peakForce` has).
+  const through = fleshStretch(theirs) / fleshStretch(theirs + own);
+  const bending = peakForce * through * covered * bendShare(body, key, null, own);
   if (bending > body.fracture.Shank && !attacker.broken.has(`${side}Knee`)) {
     breakJoint(world, attacker, `${side}Knee`, key);
     event.effects.push(`${body.inputs.name}: shin broken on the kick`);
