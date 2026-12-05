@@ -824,11 +824,13 @@ export const WORLD = {
   // a hand or knee with at most `pushShare` of its limb's muscle force (the
   // rest holds the limb's own joints: on hands and knees a man lifts about
   // twice his weight, not the sum of every muscle's); a foot under a
-  // straightening leg with all of it; a hand within `brace` m of the thigh
+  // straightening leg with all of it, aimed at his centre of mass (the hip's
+  // extensors turn it there: rising.js supportLimit); a hand within `brace` m of the thigh
   // of a leg standing on its foot pushes down through it as a hand on the
   // floor. Standing up off the knee his hands press on it until the hips
   // are `braceFrom` of the way up, and come off by `braceTo` (or, past the
-  // stand's time, once the hips have stalled `braceStall` s).
+  // stand's time, once the hips have stalled `braceStall` s that high or
+  // higher; stalled lower, they press on: rising.js handsOff).
   //
   // Strength against weight, stage by stage (rising.js riseForces, riseMargins, stagePace): an arm pushes with `pushShare` of
   // its forearm and upper arm's muscle force, a leg with its hip extensors (half the pelvis's), quadriceps (the knee's) and
