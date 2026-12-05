@@ -7,7 +7,11 @@
 // mechanism in its present state (then `view.extras(world)`, if the screen set it). The group goes into the stage's place in the scene
 // (render.js setPlace 'stage'); `view.group.parent` is that place while it is there.
 
+import { envHazeNow } from '../env/air.js';
+import { P } from '../body.js';
+import { lightAt } from './awareness.js';
 import { createCastleViewSteps } from './kit.js';
+import { hazedMen } from './visibility.js';
 
 const COLORS = { slab: 0x8a8f95, ramp: 0x9a9388, stairs: 0xa4a9ae, wall: 0x6c6f78, ceiling: 0x575a62 };
 const ALTERNATE = 0xb9bec3;
@@ -128,8 +132,17 @@ export function updateStageView(view, world, camera = null) {
     for (const [id, group] of Object.entries(view.sections)) group.visible = run.active.includes(id);
     for (const mechanism of view.mechanisms) mechanism.group.visible = run.active.includes(mechanism.section) && run.mechanisms[mechanism.id] === mechanism.state;
   }
+  // The men the haze has taken, on a stage that asks for its draw range (main.js draws none of them).
+  if (world.stage.def.drawRange) hazeHidden(view, world, camera);
   // What the screen adds to the stage (markers, a prop in a man's hands): `view.extras(world)`.
   view.extras?.(world);
+}
+
+/** The men the open air's haze has taken this frame (`view.hazed`): levelmode/visibility.js hazedMen, each lit as the guards see him lit (awareness.js lightAt). */
+function hazeHidden(view, world, camera) {
+  const eye = camera?.position;
+  const hip = P.pelvis * 3;
+  view.hazed = hazedMen(world.fighters, eye ? [eye.x, eye.y, eye.z] : null, envHazeNow(), (fighter) => lightAt(world, fighter.x[hip], fighter.x[hip + 1], fighter.x[hip + 2]), view.hazed);
 }
 
 /** Put a stage's sea at its level, in the place that holds it (render.js buildStageSky). */

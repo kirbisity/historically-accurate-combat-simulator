@@ -288,6 +288,9 @@ export const PYONGYANG_NIGHT = {
   // patch on the snow at the place's foot. At its own height and strength (1.6 m up, 1.1 m across) it was a lit ball
   // hanging in the dark, the brightest thing in the frame beside the coals. By eye: found from 4 or 5 m, not from across a yard.
   markers: { rest: { lift: 0.06, size: 0.9, dim: 0.5 } },
+  // A samurai is not drawn once the smoke has taken him (levelmode/visibility.js drawnThroughHaze, VISIBILITY.haze): he comes out
+  // of it as he nears, and where he is lit, farther; his torch's fire and its light are drawn however far off he is.
+  drawRange: true,
   goal: NIGHT_GOAL,
   decoy: NIGHT_DECOY,
   sections: [PN_BURNT, PN_MARKET, PN_RIVER, PN_TOWN],
