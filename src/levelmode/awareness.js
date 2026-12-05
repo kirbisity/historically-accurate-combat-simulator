@@ -180,9 +180,10 @@ export const AWARE = {
   // A merciless chaser (ai.js merciless: the night's patrols) runs his man down: caught up, he does not stop at his reach to take up the
   // fight's guarded walk while his man is getting away from him, going from him faster than `mercilessAway` m/s (the fight AI closes at
   // under a metre a second: chargeTo's note; a man going faster leaves it behind, and it was that stop, and the run again past the
-  // margin, that had a chaser walk and run by turns behind a fleeing man every few seconds); he runs on into him and strikes on the run
-  // (ai.js strikeOnRun). His man down, or standing, or coming at him, the fight has him; out of his reach again and getting away, he runs
-  // again at once (no chaseMargin: the margin is for a man backing off at the edge of the fight, not one fleeing). His run is his body's.
+  // margin, that had a chaser walk and run by turns behind a fleeing man every few seconds); he runs on, flat out until the blow he has
+  // ready will reach and at his man's pace there (runDownPace), and strikes on the run (ai.js strikeOnRun). His man down, or standing, or
+  // coming at him, the fight has him; out of his reach again and getting away, he runs again at once (no chaseMargin: the margin is for a
+  // man backing off at the edge of the fight, not one fleeing). His run is his body's.
   mercilessAway: 1,
   fleeSeconds: 8,
   calmRadius: 15,
