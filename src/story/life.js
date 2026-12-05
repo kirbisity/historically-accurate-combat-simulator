@@ -29,8 +29,6 @@ export const STORY = {
   // The save and the language, in this browser (localStorage, each read and write in try/catch).
   storageKey: 'gladiator.story.v1',
   languageKey: 'gladiator.story.lang',
-  // The interludes reached (chapters/index.js INTERLUDES), in this browser: each on the Story screen from then on, to play alone.
-  interludesKey: 'gladiator.story.interludes',
   version: 1,
   languages: ['zh', 'en'],
   // The kit by command (outfits.js): the garrison man's padded coat, the brigandine of a squad leader, an officer's elite coat.
@@ -414,11 +412,10 @@ export function storySave(storage, life) {
   }
 }
 
-/** Forget the saved life (the record with it), and the interludes reached with it (storyInterludesReached). */
+/** Forget the saved life (the record with it). */
 export function storyForget(storage) {
   try {
     storage?.removeItem(STORY.storageKey);
-    storage?.removeItem(STORY.interludesKey);
     return true;
   } catch {
     return false;
@@ -443,28 +440,6 @@ export function storyInterludePassed(life, id) {
   life.interludes ??= [];
   if (!life.interludes.includes(id)) life.interludes.push(id);
   return life;
-}
-
-/** The interludes reached in this browser (ids), each on the Story screen to play alone. Never throws. */
-export function storyInterludesReached(storage) {
-  try {
-    const seen = JSON.parse(storage?.getItem(STORY.interludesKey) ?? 'null');
-    return Array.isArray(seen?.reached) ? seen.reached : [];
-  } catch {
-    return [];
-  }
-}
-
-/** An interlude reached (storyInterludesReached). Never throws: a page denied its storage lists it again when it is next reached. */
-export function storyInterludeReached(storage, id) {
-  const reached = storyInterludesReached(storage);
-  if (!reached.includes(id)) reached.push(id);
-  try {
-    storage?.setItem(STORY.interludesKey, JSON.stringify({ reached }));
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** The language chosen ('zh' | 'en'), English unless chosen. */

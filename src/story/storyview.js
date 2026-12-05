@@ -15,7 +15,7 @@
 
 import { CHAPTERS, COMRADES, FLASHBACKS, INTERLUDES, STORY_FAMILY, STORY_HERO } from './chapters/index.js';
 import { STORY_BATTLES } from './battles/index.js';
-import { STORY, storyApplyEffects, storyBeginAnew, storyEnterChapter, storyHeroInputs, storyInterludeDue, storyInterludePassed, storyInterludeReached, storyInterludesReached, storyLoad, storyLuck, storyLuckText, storyMarkDead, storyNewLife, storyRetry, storySave, storyText } from './life.js';
+import { STORY, storyApplyEffects, storyBeginAnew, storyEnterChapter, storyHeroInputs, storyInterludeDue, storyInterludePassed, storyLoad, storyLuck, storyLuckText, storyMarkDead, storyNewLife, storyRetry, storySave, storyText } from './life.js';
 import { storyGetLang, storyOnLang, storySetLang } from './language.js';
 import { createChapterRun, storyAnswer, storyBattleDone, storyBattleOver, storyBattleSetup, storyCommandMen, storyCurrent, storyDeploy, storyFinaleDone, storyHeadsIn, storyLifeLived, storyNextChapter, storyPlaceOf, storyReadOutcome, storySceneDone, storyWatch, storyWatchStep, STORY_RUN } from './runner.js';
 import { knockOut } from '../physics.js';
@@ -80,13 +80,14 @@ export const STORY_WORDS = {
   // How a man died, where a card gives it as a kind (`dies: { jin: 'executed' }`, a fatal choice's `how`).
   kinds: { executed: { zh: '被斩首', en: 'beheaded' } },
   cleanRun: { zh: '在这之前，每一仗他都是第一次就活了下来。', en: 'Every battle before this one, he came through at the first try.' },
-  // An interlude (chapters/index.js INTERLUDES) on the Story screen, once reached: played alone.
+  // An interlude (chapters/index.js INTERLUDES) on the Story screen: played alone.
   interlude: { zh: '插曲', en: 'Interlude' },
 };
 
 // An interlude (chapters/index.js INTERLUDES) is played once a life on the way through the story, before its chapter (life.js
 // storyInterludeDue), and passed whether played through or left on its stage (storyInterludePassed: the chapter after it goes on, never
-// locked behind it); once reached it is on the Story screen to play alone (storyInterludesReached, this browser's).
+// locked behind it). Each is also on the Story screen from the first visit, to play alone (the user's call, 2026-12-04: was listed only
+// once reached on the way through).
 
 // The battle's pace (the speed button): real time, or `fast` times it (the march up to the walls in under a minute, the fight
 // still followable; the sandbox's own 4× outruns a big battle's frame budget, main.js SIM_BUDGET_MS). Each scene is played
@@ -285,9 +286,8 @@ export function installStory(hooks) {
     }
     if (CHAPTERS.length) buttons.append(svEl('button', { type: 'button', className: `sv-go${playable || fallen ? '' : ' main'}`, textContent: life ? word('anew') : word('begin'), onclick: behindLoad(beginAnew, () => CHAPTERS[0]) }));
     else buttons.append(svEl('p', { textContent: word('noChapters') }));
-    // The interludes reached, each to play alone.
-    const reached = storyInterludesReached(hooks.storage());
-    for (const def of INTERLUDES.filter((each) => reached.includes(each.id))) {
+    // Every interlude, each to play alone.
+    for (const def of INTERLUDES) {
       buttons.append(svEl('button', { type: 'button', className: 'sv-go', textContent: `${word('interlude')} · ${say(def.title)}`, dataset: { interlude: def.id }, onclick: () => playInterlude(def, { alone: true }) }));
     }
     buttons.append(svEl('button', { type: 'button', className: 'sv-go', textContent: word('back'), onclick: leaveToMenu }));
@@ -338,7 +338,6 @@ export function installStory(hooks) {
    */
   function playInterlude(def, { alone = false, then = null } = {}) {
     if (!hooks.interlude) return then?.();
-    storyInterludeReached(hooks.storage(), def.id);
     hooks.closeMenus?.();
     show(null);
     hooks.pause(false);
