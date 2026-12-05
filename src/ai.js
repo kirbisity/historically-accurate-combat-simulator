@@ -4,6 +4,7 @@
 
 import { fitSense, moveFit } from './movefit.js';
 import { finishTarget, startFinisher, updateFinisher } from './finisher.js';
+import { lowMan, startLowStrike, updateLowStrike } from './lowstrike.js';
 import { CROWD_GRID, crowdAnyAlong, crowdEach, crowdFirst, crowdNear, withCrowdGrid } from './crowdgrid.js';
 import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible, tableOn } from './tableduel.js';
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
@@ -3942,6 +3943,74 @@ function fieldFelt(world, fighter) {
 export const relentless = (fighter) => Boolean(fighter.body.inputs?.relentless);
 
 /**
+ * A merciless man (`inputs.merciless`: the Last Night's patrols, levelmode/presets.js demonOdachi and torchSamurai; the user's call,
+ * 2026-12-04): he takes no one alive. He never kneels over a fallen man to finish him with a knife (finisher.js) nor holds him down
+ * (holdDown): a man low before him (down, getting up, crawling: lowstrike.js lowMan) is struck where he lies (cutDown). In a chase he
+ * runs his man down and strikes on the run (strikeOnRun; levelmode/awareness.js AWARE.mercilessAway). Behaviour only: nothing of his
+ * body, his weapon or his blows is changed.
+ */
+export const merciless = (fighter) => Boolean(fighter.body.inputs?.merciless);
+
+/**
+ * A merciless man's blow at his man low before him: the player's own low strike (lowstrike.js: he steps in, bends to the body as it
+ * lies and makes the blow; the move his style picks if it goes down onto him, else the one of his style that goes down best: a cut
+ * pitched down, a thrust, the torch held on him, whose touch sets him alight as on his feet, physics/flame.js). Begun within
+ * WORLD.lowStrike `within` of him (as far as the player's tap reaches), his rest after the last over (his style's pace between blows,
+ * restAfterAttack, his plan's tempo: as at a man on his feet); farther off he closes at his footwork's pace, and between blows he
+ * stands over him.
+ */
+function cutDown(world, fighter, opponent, style, plan, distance) {
+  fighter.strafe = 0;
+  fighter.move = distance > WORLD.lowStrike.within ? 1 : 0;
+  if (fighter.move > 0 || fighter.punch || fighter.cooldown > 0) return;
+  const wanted = pickWeighted(Object.fromEntries(Object.entries(style.attacks ?? {}).filter(([name]) => MOVES[name]?.kind === 'strike')), world.random);
+  if (wanted && startLowStrike(world, fighter, opponent, wanted)) fighter.cooldown = restAfterAttack(fighter, style, world.random) * plan.tempo;
+}
+
+/** The blade or weapon a strike is made with, if he holds it and the limb is whole (strikeOnRun, runStrikeMove); null if he cannot make it. */
+function strikeHeld(fighter, name) {
+  const spec = MOVES[name];
+  if (spec?.kind !== 'strike' || spec.path === 'aim' || limbGone(fighter, spec.limb)) return null;
+  const blade = spec.path === 'blade' ? bladeFor(fighter, spec) : fighter.weapon;
+  const held = blade?.held ? blade.spec : null;
+  return spec.reach === 'weapon' && !held ? null : { spec, held };
+}
+
+/**
+ * The blow a merciless chaser readies in his run (strikeOnRun): by his style's weights among the strikes he can make now (a cut or a
+ * thrust; the torch-bearer's torch half of them), as the fight AI picks one; null if he has none.
+ */
+export function runStrikeMove(world, fighter) {
+  const choices = Object.fromEntries(Object.entries(STYLES[fighter.style]?.attacks ?? {}).filter(([name]) => strikeHeld(fighter, name)));
+  return Object.keys(choices).length ? pickWeighted(choices, world.random) : null;
+}
+
+/**
+ * A blow in his run at the man he chases (a merciless man's: levelmode/awareness.js payChases): the move readied (runStrikeMove), made
+ * once his man will be within its reach as it comes out (the speed they close at over the move's extendUntil, `timing` of it as the
+ * fight AI times a blow at a man coming in: AI.press), the run going on into it: the player's run strike (control.js CONTROL.runStrike),
+ * where the blow asked for waits, readied, until it will reach. (Not the first blow to come in reach: closing at a run, that was always
+ * the one that reaches farthest, the ōdachi's level sweep.) The next is readied as soon as the last is back: at a fleeing man's back there
+ * is no exchange to pace. True if thrown; false while it waits; null if he cannot make it now (his weapon gone, the limb).
+ */
+export function strikeOnRun(world, fighter, man, move) {
+  const reach = runStrikeReach(fighter, man, move);
+  if (reach === null) return null;
+  if (fighter.punch || fighter.state !== 'up' || fighter.lowStrike || !man || man.state !== 'up') return false;
+  const apart = Math.hypot(man.x[P.pelvis * 3] - fighter.x[P.pelvis * 3], man.x[P.pelvis * 3 + 2] - fighter.x[P.pelvis * 3 + 2]);
+  const closing = closingSpeed(fighter, man, apart) * AI.press.timing;
+  if (apart > reach + closing * MOVES[move].extendUntil) return false;
+  fighter.focus = man.id;
+  return throwPunch(world, fighter, move, MOVES[move].zones?.[0] ?? 'body', { man });
+}
+
+/** How far (m, hips to hips) a blow reaches `man` (the move's range and his head, as the fight AI's choice of blows); null if he cannot make it. */
+export function runStrikeReach(fighter, man, move) {
+  const making = strikeHeld(fighter, move);
+  return making ? moveRange(making.spec, fighter.body, making.held) + man.body.lengths.headRadius : null;
+}
+
+/**
  * Whether he is past fear: a machine (no morale); a relentless man; or a man of a side on its own ground (`world.homeGround[corner]`: a
  * stage's `homeGround`, levelmode/stage.js: the garrison inside its own castle), who has nowhere to run to and no thought of it. He still
  * keeps his distance, steps back from a blow and makes room for a long weapon as his style does: he never breaks. And a man
@@ -4665,13 +4734,16 @@ function decide(world, fighter, dt) {
     giveUpGuard(fighter);
     return;
   }
+  // Bent to a man low before him, his blow going down to him (a merciless man's: cutDown): that holds him until it is made.
+  if (fighter.lowStrike && updateLowStrike(world, fighter, dt)) return;
   // An enemy helpless on the floor within his reach, and no enemy on his feet on him: he kneels over him and puts a blade into
   // the gap in his armour (finisher.js, the player's finisher, the same physics: armour turns a point not put in a gap). As
   // Agincourt's archers went among the fallen men-at-arms with daggers and mallets. Not in a bout of rules (`noPins`: held
   // down is not hurt there), and not a man broken by fear. Not a man a comrade is already kneeling over (finishTarget `unclaimed`).
+  // Not a merciless man: he cuts him where he lies (cutDown).
   if (fighter.finisher) {
     if (updateFinisher(world, fighter, dt)) return;
-  } else if (!world.rules?.noPins && !fighter.panicked) {
+  } else if (!world.rules?.noPins && !fighter.panicked && !merciless(fighter)) {
     const spare = (man) => sparedOnFloor(world, fighter, man);
     const prey = finishTarget(world, fighter, { watched: true, unclaimed: true, spare });
     if (prey && startFinisher(world, fighter, prey, { spare }) && updateFinisher(world, fighter, dt)) return;
@@ -4820,9 +4892,13 @@ function decide(world, fighter, dt) {
   }
   const distance = vec.length(vec.sub(point(opponent.x, P.pelvis), point(fighter.x, P.pelvis)));
   // A man down or getting up is not hit. The last man of his side, down,
-  // is held down; anyone else is given room.
-  if (opponent.state !== 'up') {
+  // is held down; anyone else is given room. A merciless man strikes him where he lies, and a man crawling as well (cutDown).
+  if (opponent.state !== 'up' || (merciless(fighter) && lowMan(fighter, opponent))) {
     fighter.aiCombo = null;
+    if (merciless(fighter)) {
+      cutDown(world, fighter, opponent, style, plan, distance);
+      return;
+    }
     if (holdDown(world, fighter, opponent)) return;
     fighter.move = distance < AI.neutralDistance && !relentless(fighter) ? -0.8 : 0;
     return;

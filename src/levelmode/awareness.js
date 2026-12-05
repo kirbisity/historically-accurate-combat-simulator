@@ -52,10 +52,11 @@
 
 import { particleAt, soundEvent, soundVoice } from '../audio/log.js';
 import { flightScreamSeconds } from '../audio/cries.js';
-import { AI, hurtShare } from '../ai.js';
+import { AI, hurtShare, merciless, runStrikeMove, runStrikeReach, strikeOnRun } from '../ai.js';
 import { P } from '../body.js';
 import { cannotRun, payRun, windedLatch } from '../control.js';
 import { placeOnFloor, reachOf, startCrawl, throwPunch } from '../physics.js';
+import { runSpeed } from '../physics/gait.js';
 import { floorAt, rayBlocked } from '../physics/terrain.js';
 import { regionContains, sealedOut, sectionById, stageTerrain } from './stage.js';
 
@@ -176,6 +177,13 @@ export const AWARE = {
   // (five times in 12 s against a spearman backing off). Half his reach again is a stride or two for a long weapon, closed by a run in
   // well under a second: a fighter closes at a run on a man a few strides off, and walks the last of it in his guard.
   chaseMargin: 0.5,
+  // A merciless chaser (ai.js merciless: the night's patrols) runs his man down: caught up, he does not stop at his reach to take up the
+  // fight's guarded walk while his man is getting away from him, going from him faster than `mercilessAway` m/s (the fight AI closes at
+  // under a metre a second: chargeTo's note; a man going faster leaves it behind, and it was that stop, and the run again past the
+  // margin, that had a chaser walk and run by turns behind a fleeing man every few seconds); he runs on into him and strikes on the run
+  // (ai.js strikeOnRun). His man down, or standing, or coming at him, the fight has him; out of his reach again and getting away, he runs
+  // again at once (no chaseMargin: the margin is for a man backing off at the edge of the fight, not one fleeing). His run is his body's.
+  mercilessAway: 1,
   fleeSeconds: 8,
   calmRadius: 15,
   calmSeconds: 12,
@@ -418,6 +426,8 @@ function setState(world, aware, mind, fighter, state, why = '') {
     fighter.move = 0;
     fighter.running = false;
     fighter.focus = undefined;
+    // (A merciless man looks for his man again at once, not on his next look: a chase, if it is one, starts with the alarm.)
+    if (merciless(fighter)) mind.next = world.time;
     return;
   }
   fighter.driven = true;
@@ -1151,9 +1161,10 @@ function lookAggro(world, aware, mind, fighter) {
   if (nearest) {
     mind.seenAt = world.time;
     mind.lastSeen = { x: hipX(nearest), z: hipZ(nearest), y: floorOf(nearest) };
-    // Seen farther off than his weapon reaches (and the margin past it: AWARE.chaseMargin), on his own floor, and no blow of his under
-    // way: he runs at him (AWARE.chase).
-    if (nearestSeen && nearestApart > chaseInto(fighter) * (1 + config.chaseMargin) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && chases(aware, mind, fighter)) {
+    // Seen farther off than his weapon reaches (and the margin past it: AWARE.chaseMargin; none for a merciless man after a man getting
+    // away, AWARE.mercilessAway), on his own floor, and no blow of his under way: he runs at him (AWARE.chase).
+    const margin = runsDown(fighter, nearest, config) ? 0 : config.chaseMargin;
+    if (nearestSeen && nearestApart > chaseInto(fighter) * (1 + margin) && Math.abs(floorOf(nearest) - floorOf(fighter)) < 3 && !fighter.punch && !fighter.lowStrike && chases(aware, mind, fighter)) {
       setState(world, aware, mind, fighter, 'charge', 'chase');
       mind.chase = nearest.id;
       mind.tracking = true;
@@ -1181,11 +1192,38 @@ function chases(aware, mind, fighter) {
 /** How near (m) a chase brings him before the fight has him: his weapon's reach, as the fight AI's own run in (reachOf x AI.chargeInto). */
 const chaseInto = (fighter) => reachOf(fighter) * AI.chargeInto;
 
-/** Run at `target` in his run mode: by the way round a wall if he sees him (huntAim), else to where he saw him last. */
-function runAt(world, aware, mind, fighter, target, seen) {
+/** How fast (m/s) `man` goes from `fighter`: his speed over the ground along the line from him (less than 0 coming at him). */
+function goingFrom(fighter, man) {
+  const apart = flatApart(fighter, man) || 1e-6;
+  const way = man.rootVelocity ?? [0, 0];
+  return (way[0] * (hipX(man) - hipX(fighter)) + way[1] * (hipZ(man) - hipZ(fighter))) / apart;
+}
+
+/**
+ * Whether a merciless chaser runs `man` down rather than let the fight have him (AWARE.mercilessAway): his man on his feet and going
+ * from him faster than the fight's walk closes.
+ */
+function runsDown(fighter, man, config) {
+  return merciless(fighter) && man.state === 'up' && !man.crawling && goingFrom(fighter, man) > config.mercilessAway;
+}
+
+/**
+ * The share of his sprint a merciless chaser runs at (runAt `pace`): flat out until his man is within the reach of the blow he has ready
+ * (ai.js runStrikeReach; his weapon's, reachOf, with none), then his man's own pace away from him, so that he keeps there and strikes on
+ * the run (ai.js strikeOnRun) rather than run on into his back (a man at a sprint behind another, a metre and more a second faster,
+ * bowled him over every time at the first contact). Each look and each step (payChases).
+ */
+function runDownPace(fighter, man, mind) {
+  const reach = (mind.readied && runStrikeReach(fighter, man, mind.readied)) || reachOf(fighter);
+  if (flatApart(fighter, man) > reach) return 1;
+  return Math.max(0, Math.min(1, goingFrom(fighter, man) / runSpeed(fighter, true)));
+}
+
+/** Run at `target` in his run mode (at `pace`, a share of his sprint): by the way round a wall if he sees him (huntAim), else to where he saw him last. */
+function runAt(world, aware, mind, fighter, target, seen, pace = 1) {
   const spot = mind.lastSeen;
   const [x, z] = seen ? huntAim(world, aware, mind, fighter, target) : [spot.x, spot.z];
-  head(fighter, x, z, 1, true);
+  head(fighter, x, z, pace, true);
   fighter.runMode = true;
 }
 
@@ -1211,7 +1249,9 @@ function lookChase(world, aware, mind, fighter) {
     mind.seenAt = world.time;
     mind.lastSeen = { x: hipX(target), z: hipZ(target), y: floorOf(target) };
   }
-  if ((seen && apart <= chaseInto(fighter)) || Math.abs(floorOf(target) - floorOf(fighter)) >= 3) {
+  // (A merciless man after a man getting away from him runs on, striking on the run: payChases, ai.js strikeOnRun.)
+  const runningDown = seen && runsDown(fighter, target, config);
+  if ((seen && apart <= chaseInto(fighter) && !runningDown) || Math.abs(floorOf(target) - floorOf(fighter)) >= 3) {
     setState(world, aware, mind, fighter, 'aggro', 'caught up');
     return;
   }
@@ -1225,17 +1265,30 @@ function lookChase(world, aware, mind, fighter) {
     setState(world, aware, mind, fighter, 'search', 'lost');
     return;
   }
-  runAt(world, aware, mind, fighter, target, seen);
+  runAt(world, aware, mind, fighter, target, seen, runningDown ? runDownPace(fighter, target, mind) : 1);
 }
 
-/** Each step of a stage that chases: a chaser's run mode paid for in breath, as the player's is, and every guard's winded latch (control.js). */
+/**
+ * Each step of a stage that chases: a chaser's run mode paid for in breath, as the player's is, and every guard's winded latch (control.js);
+ * a merciless chaser's blow on the run at the man he keeps in sight (ai.js strikeOnRun), timed each step, not on his looks.
+ */
 function payChases(world, aware) {
   const dt = Math.max(0, world.time - (aware.chaseStepAt ?? world.time));
   aware.chaseStepAt = world.time;
   for (const mind of aware.minds) {
     if (!mind || mind.kind !== 'guard') continue;
     const fighter = world.fighters[mind.id];
-    if (mind.state === 'charge' && fighter.runMode) payRun(fighter, dt);
+    if (mind.state === 'charge' && fighter.runMode) {
+      payRun(fighter, dt);
+      if (merciless(fighter) && mind.tracking && mind.chase !== undefined) {
+        // (The blow readied, as a man running at another means to strike him, and made once it will reach; kept between chases.)
+        const man = world.fighters[mind.chase];
+        mind.readied ??= runStrikeMove(world, fighter);
+        const made = mind.readied ? strikeOnRun(world, fighter, man, mind.readied) : null;
+        if (made !== false) mind.readied = null;
+        if (runsDown(fighter, man, aware.config)) fighter.move = runDownPace(fighter, man, mind);
+      }
+    }
     mind.winded = windedLatch(fighter, mind.winded);
   }
 }
