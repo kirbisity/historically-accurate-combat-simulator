@@ -1,10 +1,14 @@
-// Men in the open air hazed as the place is (env/air.js envDress, envDressAll, envHazeThrough).
+// Men in the open air hazed as the place is (env/air.js envDress, envDressAll, envHazeThrough), and a stage's draw range: a man the
+// haze has taken is not drawn (levelmode/visibility.js drawnThroughHaze, a stage's `drawRange`).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ENV } from '../src/env/config.js';
 import { ENV_UNIFORMS, envDress, envDressAll, envHazeThrough } from '../src/env/air.js';
+import { P } from '../src/body.js';
+import { drawnThroughHaze, hazedMen, VISIBILITY } from '../src/levelmode/visibility.js';
 import { PY_NIGHT } from '../src/places/pyongyang.js';
+import { PYONGYANG_NIGHT } from '../src/levelmode/stages/pyongyang-night.js';
 
 // The Last Night's haze (places/pyongyang.js PY_NIGHT: 16 m of visibility thinning over 4.5 m), as the open air works it.
 const NIGHT = { extinction: ENV.air.koschmieder / PY_NIGHT.visibility, rayleigh: ENV.air.rayleighPerMetre[1], height: PY_NIGHT.hazeHeight };
@@ -107,4 +111,55 @@ test('the night: a man shows as much of his own colour as a wall at the same dis
   }
   // (At 15 m the wall shows 7 % of itself, where the renderer's fog left a man a quarter.)
   assert.ok(rows[2][2] < 8 && rows[2][3] > 20, JSON.stringify(rows));
+});
+
+test('the draw range: a man is drawn while the haze leaves him the share, farther as he is lit, never popping', () => {
+  const { share, litGain } = VISIBILITY.haze;
+  assert.equal(share, 0.03);
+  const drawn = (distance, light = 0, y = 1.7) => drawnThroughHaze({ distance, eyeY: EYE, y, light }, NIGHT);
+  // The first distance (to 5 cm) he is no longer drawn at.
+  const cut = (light, y = 1.7) => {
+    let distance = 0;
+    while (drawn(distance, light, y)) distance += 0.05;
+    return distance;
+  };
+  assert.ok(drawn(12) && !drawn(25), 'drawn at 12 m, not at 25 m');
+  const dark = cut(0);
+  const lit = cut(1);
+  // (Read at his head, the part of him the haze takes least: 21 m in the night's 16 m of visibility thinning over 4.5 m.)
+  assert.ok(dark > 18 && dark < 24, `dark: ${dark}`);
+  assert.ok(lit > dark, 'a lit man is drawn farther');
+  // (By the light on him, and bounded: fully lit, his own light is 1 + litGain times a dark man's, so the haze needs that many
+  // times less of him to hide him: ln(1 + litGain) / extinction metres more.)
+  const extinction = NIGHT.rayleigh + NIGHT.extinction * Math.exp(-((EYE + 1.7) / 2) / NIGHT.height);
+  assert.ok(Math.abs(lit - dark - Math.log(1 + litGain) / extinction) < 0.5, `${lit} - ${dark}`);
+  assert.ok(cut(0.5) > dark && cut(0.5) < lit);
+  // Where he stops being drawn the haze has left less than the share of a dark man's light: he does not pop.
+  for (const light of [0, 0.5, 1]) {
+    const at = cut(light);
+    assert.ok(envHazeThrough(NIGHT, at, EYE, 1.7) * (1 + litGain * light) < share);
+  }
+  // Higher up the haze is thinner: a man on a wall's walk is drawn farther than one in the street.
+  assert.ok(cut(0, 6) > dark);
+  // A clear day's haze (30 km) leaves a man drawn across any field.
+  assert.ok(drawnThroughHaze({ distance: 2000, eyeY: EYE, y: 1.7, light: 0 }, { extinction: ENV.air.koschmieder / 30000, rayleigh: NIGHT.rayleigh, height: 900 }));
+});
+
+test('each frame: the man played is never hidden, however far; the nearest enemy is not spared; a torch-bearer is drawn farther', () => {
+  // A man standing with his head at 1.7 m, `away` m down the street from the eye.
+  const man = (id, away, more = {}) => {
+    const x = new Float64Array(P.head * 3 + 3);
+    x[P.head * 3 + 1] = 1.7;
+    x[P.head * 3 + 2] = away;
+    return { id, x, ...more };
+  };
+  const fighters = [man(0, 40, { player: true }), man(1, 12), man(2, 24), man(3, 24, { torch: true }), man(4, 60, { dormant: true })];
+  const lit = (fighter) => (fighter.torch ? 1 : 0);
+  assert.deepEqual([...hazedMen(fighters, [0, EYE, 0], NIGHT, lit)], [2]);
+  // (No open air, no haze: nobody.)
+  assert.equal(hazedMen(fighters, [0, EYE, 0], null, lit).size, 0);
+});
+
+test('the night asks for the draw range', () => {
+  assert.equal(PYONGYANG_NIGHT.drawRange, true);
 });
