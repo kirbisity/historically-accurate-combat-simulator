@@ -682,17 +682,20 @@ float envGust(vec2 xz) {
 // ---- a place's own materials ---------------------------------------------------------------------------------------
 
 /**
- * Put a place's own material (one of the renderer's: basic, Lambert, Phong, standard) in the open air. While an
- * open-air place is shown (uEnvOn) it is hazed as the land is (envHaze, in place of the renderer's fog, which
- * knows one colour and no height); with `wet` or `snow` above 0 it also darkens and shines in the rain and
- * whitens on its upward faces, by those shares of what the weather lays (uEnvWet; not a basic material, which
- * has no normal; a Lambert one by its corners' normals, the others by each pixel's). `snow` may instead be a
- * { value }: the cm of new snow settled on a thing lying out in it (the fallen after a battle), which the caller
- * changes as it goes and is read each frame; it lies by ENV_SETTLED, and not where the geometry's `envBare`
- * attribute (0..1) says the surface is bare warm skin. With the open air off the material is as it was made.
- * What the material's own onBeforeCompile does is kept and runs first: dress a material once, after any such
- * patch. A material marked userData.envOwn does all of this itself and is left alone, as is one the renderer's
- * fog is off for (a sky, a glow) and any other kind (a shader of the place's own, a sprite). Returns the material.
+ * Put a material (one of the renderer's: basic, Lambert, Phong, standard) in the open air: a place's own, and
+ * whatever stands in the place (envDressAll). While an open-air place is shown (uEnvOn) it is hazed as the land is
+ * (envHaze, in place of the renderer's fog, which knows one colour and no height); with `wet` or `snow` above 0 it
+ * also darkens and shines in the rain and whitens on its upward faces, by those shares of what the weather lays
+ * (uEnvWet; not a basic material, which has no normal; a Lambert one by its corners' normals, the others by each
+ * pixel's). `snow` may instead be a { value }: the cm of new snow settled on a thing lying out in it (the fallen
+ * after a battle), which the caller changes as it goes and is read each frame; it lies by ENV_SETTLED, and not
+ * where the geometry's `envBare` attribute (0..1) says the surface is bare warm skin. With the open air off the
+ * material is as it was made. What the material's own onBeforeCompile does is kept and runs first: dress a material
+ * after any patch that adds to its light. A material is hazed once and laid on once: one hazed already (a man's in
+ * the open air, baked still where he fell) takes only what is laid on it. A material marked userData.envOwn does all
+ * of this itself and is left alone, as is one the renderer's fog is off for (a sky, a glow), one whose own patch has
+ * taken the renderer's fog over (it hazes itself), and any other kind (a shader of the place's own, a sprite).
+ * Returns the material.
  */
 // New snow settled on a thing lying out in it, by its depth (cm): only on what faces up (the face's normal over
 // `faces`: shoulders, a back, the top of a limb, a helmet's crown, the flat of a blade; not a side or an underside),
@@ -702,34 +705,52 @@ float envGust(vec2 xz) {
 const ENV_SETTLED = { faces: [0.4, 0.85], speck: 0.09, white: 2 };
 
 export function envDress(material, { wet = 0, snow = 0 } = {}) {
-  if (material.userData.envOwn || material.userData.envDressed || !material.fog) return material;
+  if (material.userData.envOwn || !material.fog) return material;
   if (!(material.isMeshBasicMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial || material.isMeshStandardMaterial)) return material;
-  material.userData.envDressed = true;
-  const inner = material.onBeforeCompile;
-  const key = material.customProgramCacheKey();
   const live = typeof snow === 'object' && snow !== null;
   const lays = (wet > 0 || live || snow > 0) && !material.isMeshBasicMaterial;
+  // (The hook is the mark, as looks/kit.js shadeFigure's is: a clone keeps userData and not the hook. Where the hook is
+  // carried over with the clone, a man's baked still, so is what it does.)
+  let hazed = false;
+  let laid = false;
+  for (let hook = material.onBeforeCompile; hook; hook = hook.previous) {
+    hazed ||= Boolean(hook.envHazes);
+    laid ||= Boolean(hook.envLays);
+  }
+  const haze = !hazed;
+  const lay = lays && !laid;
+  if (!haze && !lay) return material;
+  const inner = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
   const corners = material.isMeshLambertMaterial;
-  material.customProgramCacheKey = () => `${key}|env|${lays ? [wet, live ? 'live' : snow] : ''}`;
-  material.onBeforeCompile = (shader, renderer) => {
+  material.customProgramCacheKey = () => `${key}|${haze ? 'env' : 'envLaid'}|${lay ? [wet, live ? 'live' : snow] : ''}`;
+  const patched = (shader, renderer) => {
     inner.call(material, shader, renderer);
-    Object.assign(shader.uniforms, envUniforms());
-    if (live) shader.uniforms.uEnvLaid = snow;
-    shader.vertexShader = `varying vec3 vEnvWorld;\nvarying float vEnvUp;\n${live ? 'attribute float envBare;\nvarying float vEnvBare;\n' : ''}${shader.vertexShader}`.replace('#include <fog_vertex>', `#include <fog_vertex>
-      ${live ? 'vEnvBare = envBare;' : ''}
-      ${lays && corners ? 'vEnvUp = normalize( ( vec4( transformedNormal, 0.0 ) * viewMatrix ).xyz ).y;' : ''}
-      vec4 envAt = vec4( transformed, 1.0 );
+    // (A patch of the material's own that took the renderer's fog over hazes it itself. What is laid is laid where the
+    // open air hazes, here or by a dress before this one: its world point and its uniforms are the haze's.)
+    const hazes = haze && shader.fragmentShader.includes('#include <fog_fragment>');
+    const lies = lay && (hazes || shader.fragmentShader.includes('varying vec3 vEnvWorld;'));
+    if (hazes) Object.assign(shader.uniforms, envUniforms());
+    if (lies && live) shader.uniforms.uEnvLaid = snow;
+    const bare = lies && live;
+    shader.vertexShader = `${hazes ? 'varying vec3 vEnvWorld;\nvarying float vEnvUp;\n' : ''}${bare ? 'attribute float envBare;\nvarying float vEnvBare;\n' : ''}${shader.vertexShader}`.replace('#include <fog_vertex>', `#include <fog_vertex>
+      ${bare ? 'vEnvBare = envBare;' : ''}
+      ${lies && corners ? 'vEnvUp = normalize( ( vec4( transformedNormal, 0.0 ) * viewMatrix ).xyz ).y;' : ''}
+      ${hazes ? `vec4 envAt = vec4( transformed, 1.0 );
       #ifdef USE_INSTANCING
         envAt = instanceMatrix * envAt;
       #endif
-      vEnvWorld = ( modelMatrix * envAt ).xyz;`);
+      vEnvWorld = ( modelMatrix * envAt ).xyz;` : ''}`);
+    let fragment = `${hazes ? 'varying vec3 vEnvWorld;\nvarying float vEnvUp;\n' : ''}${bare ? 'uniform float uEnvLaid;\nvarying float vEnvBare;\n' : ''}${hazes ? `${ENV_GLSL}\n` : ''}${shader.fragmentShader}`;
     // (The renderer hazes after its tone curve; the open air's haze is light like the rest and goes before it.)
-    let fragment = `varying vec3 vEnvWorld;\nvarying float vEnvUp;\n${live ? 'uniform float uEnvLaid;\nvarying float vEnvBare;\n' : ''}${ENV_GLSL}\n${shader.fragmentShader}`
-      .replace('#include <tonemapping_fragment>', 'if ( uEnvOn > 0.5 ) gl_FragColor.rgb = envHazeGrain( gl_FragColor.rgb, cameraPosition, vEnvWorld, envGrain( gl_FragCoord.xy ) );\n#include <tonemapping_fragment>')
-      .replace('#include <fog_fragment>', 'if ( uEnvOn < 0.5 ) {\n#include <fog_fragment>\n}');
+    if (hazes) {
+      fragment = fragment
+        .replace('#include <tonemapping_fragment>', 'if ( uEnvOn > 0.5 ) gl_FragColor.rgb = envHazeGrain( gl_FragColor.rgb, cameraPosition, vEnvWorld, envGrain( gl_FragCoord.xy ) );\n#include <tonemapping_fragment>')
+        .replace('#include <fog_fragment>', 'if ( uEnvOn < 0.5 ) {\n#include <fog_fragment>\n}');
+    }
     // Snow lies on what faces up, first in the lee of the grain (as on the land: terrain.js); under it nothing is wet.
     const after = corners ? '#include <emissivemap_fragment>' : '#include <normal_fragment_maps>';
-    if (lays) fragment = fragment.replace(after, `${after}
+    if (lies) fragment = fragment.replace(after, `${after}
       if ( uEnvOn > 0.5 ) {
         float envUp = ${corners ? 'vEnvUp' : 'normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ).y'};
         float envGrain = texture2D( uEnvNoise, vEnvWorld.xz / 2.9 ).a;
@@ -746,8 +767,50 @@ export function envDress(material, { wet = 0, snow = 0 } = {}) {
       }`);
     shader.fragmentShader = fragment;
   };
+  patched.previous = inner;
+  patched.envHazes = haze;
+  patched.envLays = lay;
+  material.onBeforeCompile = patched;
   material.needsUpdate = true;
   return material;
+}
+
+/**
+ * Dress (envDress) every material under `root` but what is under `skip` (the place itself, dressed as it was built): what
+ * stands in an open-air place, the men and all they wear and carry, the batches far men are drawn in, what they drop and
+ * bleed, is hazed as the land is, by distance and by height, before the tone curve on every tier. The renderer's fog,
+ * exponential-squared and of one colour, agreed with the haze at one distance only (ENV.air.fogMatch): nearer it showed a
+ * man through mist a wall at his side was lost in. A merged mesh's stand-in reads the material of its pieces, which are
+ * dressed (rigidmerge.js). The sweep, made again every few frames, finds what is dressed already by its hook and passes over it.
+ */
+export function envDressAll(root, skip = null) {
+  const walk = (object) => {
+    if (object === skip || object.userData?.rigidMerge) return;
+    const material = object.material;
+    if (material) for (const each of Array.isArray(material) ? material : [material]) envDress(each);
+    for (const child of object.children) walk(child);
+  };
+  walk(root);
+}
+
+/**
+ * The share of a thing's own light that reaches the eye through the open air's haze (green, which the eye reads most of):
+ * envHazeWalk's `through` on the processor, for a sight line `distance` m long from `fromY` to `toY` m over the ground the
+ * haze lies on. `haze`: { extinction: the haze's per metre at the ground, rayleigh: the clear air's per metre, height: m
+ * the haze thins over } (envHazeNow).
+ */
+export function envHazeThrough(haze, distance, fromY, toY) {
+  const a = Math.max(fromY, 0) / haze.height;
+  const b = Math.max(toY, 0) / haze.height;
+  const column = Math.abs(b - a) < 1e-3 ? Math.exp(-a) : (Math.exp(-a) - Math.exp(-b)) / (b - a);
+  return Math.exp(-(haze.rayleigh + haze.extinction * column) * distance);
+}
+
+/** The haze this frame, as the materials have it (the weather's thickening in it: index.js envUpdate), or null while no open-air place is shown. */
+export function envHazeNow() {
+  const u = ENV_UNIFORMS;
+  if (!(u.uEnvOn.value > 0.5) || !u.uEnvHaze.value) return null;
+  return { extinction: u.uEnvHaze.value.y, rayleigh: u.uEnvRayleigh.value.y, height: 1 / u.uEnvHaze.value.w };
 }
 
 // ---- the curve, where the frame has no last pass ---------------------------------------------------------------------
