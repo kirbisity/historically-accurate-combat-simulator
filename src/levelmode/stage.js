@@ -33,6 +33,7 @@
 //       tier: 1,                          // strength of the garrison, for the AI to read (not used here)
 //       post: [x, y, z], facing: yaw,     // where he stands, on the floor at height y
 //       patrol: [[x, z], ...],            // optional: the path he walks when unaware (not used here)
+//       track: { pace, delay, from, behind, loiter },  // optional: a tracker, on the player's prints once let go (levelmode/awareness.js AWARE.track)
 //       hold: 'horde',                    // optional: held out of the world (dormant whatever is active) until released by name (releaseHeld)
 //       pen: { at: [x, z], size: [w, d] }, // optional: a box his own steps never take him out of, aware or not (physics.js keepToPen): a boss
 //                                         // who keeps to his hall, a gate's men who hold their line; shoved out, he steps back in
@@ -57,6 +58,8 @@
 //     // `activeOnly: true`: the drawing shows this section in detail only while it is active, not when it is merely seen through a portal.
 //     // A place to rest (not used here).
 //     rest: { at: [x, y, z] },
+//     // A rest that is a hiding place (`cover`, m: a cellar, the space under a floor): a man within it of `at`, still or low, is seen by no one (levelmode/awareness.js inHiding).
+//     rest: { at: [x, y, z], cover: 2 },
 //   }
 //
 //   region entry = { at: [x, z], size: [length, width], yaw: 0, y: [low, high] }   // a rectangle
