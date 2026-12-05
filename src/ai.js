@@ -4,7 +4,7 @@
 
 import { fitSense, moveFit } from './movefit.js';
 import { finishTarget, startFinisher, updateFinisher } from './finisher.js';
-import { lowMan, startLowStrike, updateLowStrike } from './lowstrike.js';
+import { startLowStrike, updateLowStrike } from './lowstrike.js';
 import { CROWD_GRID, crowdAnyAlong, crowdEach, crowdFirst, crowdNear, withCrowdGrid } from './crowdgrid.js';
 import { ghostStill, joinTable, keepTable, keptInFull, TABLE_DUEL, tableEligible, tableOn } from './tableduel.js';
 import { keepFearMap, nearestOnMap, readMap } from './fearmap.js';
@@ -3945,7 +3945,8 @@ export const relentless = (fighter) => Boolean(fighter.body.inputs?.relentless);
 /**
  * A merciless man (`inputs.merciless`: the Last Night's patrols, levelmode/presets.js demonOdachi and torchSamurai; the user's call,
  * 2026-12-04): he takes no one alive. He never kneels over a fallen man to finish him with a knife (finisher.js) nor holds him down
- * (holdDown): a man low before him (down, getting up, crawling: lowstrike.js lowMan) is struck where he lies (cutDown). In a chase he
+ * (holdDown): a man down, getting up or crawling is struck where he lies (cutDown), unless the stage spares a man on the floor (its rules'
+ * `noPins`, a man given quarter: sparedOnFloor), as it does from the finisher. In a chase he
  * runs his man down and strikes on the run (strikeOnRun; levelmode/awareness.js AWARE.mercilessAway). Behaviour only: nothing of his
  * body, his weapon or his blows is changed.
  */
@@ -3967,7 +3968,7 @@ function cutDown(world, fighter, opponent, style, plan, distance) {
   if (wanted && startLowStrike(world, fighter, opponent, wanted)) fighter.cooldown = restAfterAttack(fighter, style, world.random) * plan.tempo;
 }
 
-/** The blade or weapon a strike is made with, if he holds it and the limb is whole (strikeOnRun, runStrikeMove); null if he cannot make it. */
+/** The blade or weapon a strike is made with, if he holds it and the limb is whole (strikeOnRun, runStrikeMove, groundFight); null if he cannot make it. */
 function strikeHeld(fighter, name) {
   const spec = MOVES[name];
   if (spec?.kind !== 'strike' || spec.path === 'aim' || limbGone(fighter, spec.limb)) return null;
@@ -4597,12 +4598,9 @@ function groundFight(world, fighter, dt) {
   const distance = Math.hypot(his[0] - at[0], his[2] - at[2]);
   const choices = {};
   for (const [name, weight] of Object.entries(STYLES[fighter.style]?.attacks ?? {})) {
-    const spec = MOVES[name];
-    if (spec.kind !== 'strike' || !spec.limb?.endsWith('Hand') || spec.path === 'aim' || limbGone(fighter, spec.limb)) continue;
-    const blade = spec.path === 'blade' ? bladeFor(fighter, spec) : fighter.weapon;
-    const held = blade?.held ? blade.spec : null;
-    if (spec.reach === 'weapon' && !held) continue;
-    if (distance <= moveRange(spec, fighter.body, held) + opponent.body.lengths.headRadius) choices[name] = weight;
+    // (His hands only, from his knees.)
+    const making = MOVES[name]?.limb?.endsWith('Hand') ? strikeHeld(fighter, name) : null;
+    if (making && distance <= moveRange(making.spec, fighter.body, making.held) + opponent.body.lengths.headRadius) choices[name] = weight;
   }
   const move = pickWeighted(choices, world.random);
   if (move && throwPunch(world, fighter, move, 'legs')) fighter.cooldown = AI.restMin + world.random() * AI.restRange;
@@ -4892,14 +4890,17 @@ function decide(world, fighter, dt) {
   }
   const distance = vec.length(vec.sub(point(opponent.x, P.pelvis), point(fighter.x, P.pelvis)));
   // A man down or getting up is not hit. The last man of his side, down,
-  // is held down; anyone else is given room. A merciless man strikes him where he lies, and a man crawling as well (cutDown).
-  if (opponent.state !== 'up' || (merciless(fighter) && lowMan(fighter, opponent))) {
+  // is held down; anyone else is given room. A merciless man strikes him where he lies, and a man crawling as well (cutDown): by
+  // the man's own posture, not by how low he is to him (a man on his feet down a bank or a stair is fought as a man on his feet);
+  // never held down; not where the stage spares a man on the floor (`noPins`, sparedOnFloor), as from the finisher.
+  const cuts = merciless(fighter) && !world.rules?.noPins && (opponent.state !== 'up' || opponent.crawling) && !sparedOnFloor(world, fighter, opponent);
+  if (opponent.state !== 'up' || cuts) {
     fighter.aiCombo = null;
-    if (merciless(fighter)) {
+    if (cuts) {
       cutDown(world, fighter, opponent, style, plan, distance);
       return;
     }
-    if (holdDown(world, fighter, opponent)) return;
+    if (!merciless(fighter) && holdDown(world, fighter, opponent)) return;
     fighter.move = distance < AI.neutralDistance && !relentless(fighter) ? -0.8 : 0;
     return;
   }

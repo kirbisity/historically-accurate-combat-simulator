@@ -208,7 +208,7 @@ export const LEVEL_PRESETS = {
   // black (outfits.js samuraiTosei's last design: black lacquer, black lacing, black buffalo horns, the menpō in the bowl's
   // black; its red eyes a switch, helmstyle.js `eyes`, dark by default). The kit's own skill, courage and protection; nothing
   // here makes him a monster but his size and what he meets.
-  // Merciless (`merciless`, ai.js AI.merciless; the user's call, 2026-12-04: the sword or the torch, not holding a man down): in
+  // Merciless (`merciless`, ai.js merciless; the user's call, 2026-12-04: the sword or the torch, not holding a man down): in
   // a sacked town the rounds take no one alive, so he never kneels with a knife over a fallen man or holds him down; he cuts him
   // where he lies, and runs a man who flees down and strikes on the run (levelmode/awareness.js AWARE.mercilessAway). Behaviour
   // only: his body, his speed and his blows are his own.

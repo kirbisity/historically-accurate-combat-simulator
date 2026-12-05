@@ -1,4 +1,4 @@
-// A merciless man (`inputs.merciless`, ai.js AI.merciless: the Last Night's patrols, levelmode/presets.js demonOdachi and torchSamurai):
+// A merciless man (`inputs.merciless`, ai.js merciless: the Last Night's patrols, levelmode/presets.js demonOdachi and torchSamurai):
 // he never kneels over a man to finish him with a knife and never holds him down; a man low before him (down, getting up, crawling) within
 // reach is struck where he lies, the low strike the player has (lowstrike.js), the torch held on him setting him alight by its touch. In a
 // chase he runs his man down (levelmode/awareness.js AWARE.mercilessAway): no stopping short at his reach to walk and run again, and he
@@ -16,13 +16,21 @@ import { createStageWorld, stageThink } from '../src/levelmode/stage.js';
 
 const STEP = 1 / 60;
 
-/** The father lying 1.4 m before the samurai `preset` (merciless as the preset says, or as `merciless`), stepped `seconds`; what was done to him. */
-function overFallen(preset, { seconds = 6, merciless, seed = 2 } = {}) {
+/**
+ * The father lying 1.4 m before the samurai `preset` (merciless as the preset says, or as `merciless`), stepped `seconds`; what was done
+ * to him. `rules`: the world's (a bout's `noPins`); `spared`: he gave himself up and was granted quarter (ai.js sparedOnFloor).
+ */
+function overFallen(preset, { seconds = 6, merciless, seed = 2, rules, spared = false } = {}) {
   const samurai = levelPreset(preset);
   if (merciless !== undefined) samurai.merciless = merciless;
   const world = createWorld([{ inputs: levelPreset('pyFather'), corner: 'red' }, { inputs: samurai, corner: 'blue' }], { seed });
   world.armed = true;
+  if (rules) world.rules = rules;
   const [me, him] = world.fighters;
+  if (spared) {
+    me.yielded = true;
+    me.spared = true;
+  }
   placeFighter(him, me.root[0] + 1.4, me.root[1]);
   const step = (span) => advance(world, span, (w, dt) => thinkAll(w, dt, new Set([0])));
   me.state = 'down';
@@ -59,6 +67,11 @@ test('a merciless samurai never kneels with a knife over a man lying before him,
   // (The same man not merciless kneels and finishes him, as before.)
   const before = overFallen('demonOdachi', { merciless: false });
   assert.ok(before.finishers >= 1, 'not merciless: the finisher');
+});
+
+test('a stage whose rules spare a man on the floor holds a merciless man too: not under `noPins`, and not a man spared', () => {
+  assert.deepEqual(overFallen('demonOdachi', { seconds: 4, rules: { noPins: true } }).low, [], 'a bout of rules');
+  assert.deepEqual(overFallen('demonOdachi', { seconds: 4, spared: true }).low, [], 'quarter granted');
 });
 
 test('the merciless torch-bearer thrusts his torch at a man down, and its touch sets him alight', () => {
