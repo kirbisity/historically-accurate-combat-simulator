@@ -1819,6 +1819,20 @@ function heaviness(striker, incoming, defender = null) {
   return Math.min(1, Math.max(weapon, incoming.heavy ? spec.loaded : 0, overrun));
 }
 
+/**
+ * Whether he checks this kick: a round kick (low or to the body) that a lifted lead shin meets, answered by a man whose style
+ * trains the check (its weight among his style's defences, against its first answer) as often as he reads it (readingOf: his
+ * skill, his fitness, his wind), the less reeling. Seen in time is the caller's (his reaction time, reactionTime). The check
+ * costs what lifting a leg costs: 0.45 s on one foot (MOVES.check), no blow of his own, his balance on the standing leg.
+ */
+function checksKick(fighter, style, incoming, reeling, random) {
+  const spec = incoming.spec;
+  const weight = style.defences?.check ?? 0;
+  if (!(weight > 0) || spec.path !== 'roundhouse' || !(incoming.zone === 'legs' || incoming.zone === 'body') || fighter.weapon?.held || fighter.clinch) return false;
+  const trained = weight / Math.max(...Object.values(style.defences));
+  return random() < Math.min(0.97, trained * readingOf(fighter) * reeling);
+}
+
 function pickDefence(style, incoming, random, heavy = 0, long = false, beats = false, willing = 1) {
   const answers = { ...style.defences };
   // (A blade that parries well is put in the way the more readily: parrykeen.js parryWilling.)
@@ -5008,6 +5022,11 @@ function decide(world, fighter, dt) {
     // Reeling from a blow, he is slow to cover up.
     // Flinching from a near miss (physics/suppression.js): his guard comes up the less, at its start most.
     const reeling = staggerShare(fighter, WORLD.stagger.defend) * (1 - NEAR_MISS.defend * flinchShare(fighter));
+    // A round kick at his legs or his body, seen in time: a man trained to it lifts his lead shin into its line (the check).
+    if (checksKick(fighter, style, incoming, reeling, random)) {
+      perform(world, fighter, 'check', { from: striker.id });
+      return;
+    }
     // A heavy blow is watched for, and got out of the way of, more than a light one.
     const heavy = 1 + AI.evadeHeavy.defend * heaviness(striker, incoming, fighter);
     // An enemy's wolf-brush between his eyes and the striker: he sees the blow late (physics/brush.js BRUSH.screen).
