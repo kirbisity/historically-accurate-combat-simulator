@@ -161,9 +161,10 @@ const NIGHT_YARD = { at: [23, 21], size: [15.4, 21.4] };
  * waits at a corner for a round to pass is come up on from behind.
  *   from, delay   let go a minute after the player is out of the yard: the time for a man of the patrol the screams drew off (NIGHT_DECOY:
  *                 94 m at 4 m/s and the silence after, about half a minute) to walk back to the house and find the prints;
- *   behind        where the prints go into a hiding place, or at a rest or a retry with him near, he comes on from there once the player is
- *                 40 m on: past twice the smoke's sight (PY_NIGHT, 16 m), so he comes on out of sight and out of hearing, and near enough
- *                 that a player who stops to wait out a round has him at his back within the minute (36 s at his pace);
+ *   behind        where the prints go into a hiding place, or after a rest or a retry there, he comes on from it once the player is 40 m
+ *                 on (after a rest, as far on as he was behind, if farther): past twice the smoke's sight (PY_NIGHT, 16 m), so he comes on out
+ *                 of sight and out of hearing, and near enough that a player who stops to wait out a round has him at his back within the
+ *                 minute (36 s at his pace);
  *   pace          the lead's pick, 1.1 m/s over the ground: a little faster than the starved father's walk (1.0 measured) and well under his
  *                 fast walk (1.4). Asked of his gait 1.2: in his kit his body makes 0.91 of the pace asked over the ground (measured on the
  *                 ice: 1.2 asked, 1.10 made; the father's makes 0.97 of his).

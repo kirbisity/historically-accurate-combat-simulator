@@ -1,8 +1,8 @@
 // Level mode, the tracker (src/levelmode/awareness.js AWARE.track, a spawn's `track`): a man set on the player's way by his prints, let go a
 // while after the player leaves the start, walking it in order at his own pace. He knows where the player has been, never where he is,
 // and finds him only by the ordinary watch. Where the prints go into a hiding place (a rest with `cover`) he looks about at its mouth,
-// loiters, walks back down them and is gone till they go on a set distance past it, then comes on from there; a rest or a retry with him
-// nearer than that has him gone in the same way, and one farther back leaves him where he was.
+// loiters, walks back down them and is gone till they go on a set distance past it, then comes on from there; a rest or a retry has him
+// gone in the same way, to come on once the player is as far past the rest as he was behind it, and no less than that distance.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,7 +149,7 @@ test('drawn off the trail by a noise, he looks, gives it up and goes back to the
   assert.ok(Math.abs(hips(tracker)[1]) < 1.5, 'on the trail');
 });
 
-test('a rest close to him has him gone till the player is `behind` m on past the hiding place, then on the prints there; a retry the same; never nearer', () => {
+test('a rest has him gone till the player is `behind` m on past the hiding place, or as far as he was behind if farther, then on the prints there; a retry the same', () => {
   const behind = 12;
   const rest = { id: 'h', at: [20, 0, 0], cover: 2 };
   const world = field({ track: { delay: 10, behind }, rest });
@@ -181,13 +181,20 @@ test('a rest close to him has him gone till the player is `behind` m on past the
   assert.equal(tracker.dormant, true, 'gone again');
   const second = comesOn(60);
   assert.ok(second > behind - 0.5 && second < behind + 2.5, `after the retry ${second.toFixed(1)} m back`);
-  // Farther back than `behind` at a rest, he is left where he was.
+  // Farther back than `behind` at a rest, he comes on as far behind as he was: never nearer.
   const far = field({ track: { delay: 10, behind }, rest });
   const late = trackerOf(far);
+  const farBack = () => {
+    const nearest = far.stage.tracks.way.reduce((best, point) => (apart([point.x, point.z], hips(late)) < apart([best.x, best.z], hips(late)) ? point : best));
+    return far.stage.tracks.way.at(-1).s - nearest.s;
+  };
   play(far, 15, { route: [[20, 0]] });
-  const was = hips(late);
+  const was = farBack();
+  assert.ok(was > behind + 3, `far back: ${was.toFixed(1)} m`);
   restAtPoint(far, rest);
-  assert.ok(!late.dormant && apart(hips(late), was) < 0.8, 'where he was');
+  assert.equal(late.dormant, true, 'gone');
+  for (let t = 0; t < 40 && late.dormant; t += 0.5) play(far, 0.5, { route: [[80, 0]] });
+  assert.ok(farBack() > was - 2.5, `on again ${farBack().toFixed(1)} m back, was ${was.toFixed(1)}`);
   // A retry from the start: held again, and let go only once the player is away again and the delay is over.
   const fresh = field({ track: { delay: 3, behind } });
   const second2 = trackerOf(fresh);

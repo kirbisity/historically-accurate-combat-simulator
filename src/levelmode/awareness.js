@@ -210,8 +210,10 @@ export const AWARE = {
   //           world till then (`spawn.hold`) or at his post; then to the prints at the point of them nearest him, and on along them;
   //   behind  m along the prints: where they end and he does not find the man (gone into a hiding place) he looks about, loiters, walks
   //           back down them this far (his steps going away) and is gone till they go on this far past where they ended, then comes on
-  //           from there; a rest or a retry (levelmode/checkpoints.js) leaves him where he was if that is this far back or more, and
-  //           otherwise has him gone in the same way (so a rest or a retry never puts him nearer, nor ahead of the player);
+  //           from there; a rest or a retry (levelmode/checkpoints.js) has him gone in the same way, to come on from the rest once the
+  //           player is as far past it as he was behind it, and never less than this (so a rest or a retry never puts him nearer, nor
+  //           on the way on ahead of the player, as his own place on the prints would be when a hiding place is reached by a side way
+  //           and left by it);
   //   loiter  s he stays where they end, looking about, after a search's look (`lookSeconds`) there;
   //   ahead   prints ahead of the last he has passed that he walks toward, where the line to them is open (he reads the ground a
   //           stride or three ahead of him, not each print in turn);
@@ -925,33 +927,33 @@ function trackPut(world, aware, mind, fighter, index) {
   mind.phase = 'follow';
 }
 
-/** Gone (out of the world, held) where the prints went cold at point `index`: back on them there once they go on his `behind` past it (trackStep). */
-function trackAway(world, mind, fighter, index) {
+/** Gone (out of the world, held) where the prints went cold at point `index`: back on them there once they go on `lead` m past it (trackStep). */
+function trackAway(world, mind, fighter, index, lead) {
   mind.man.cold = index;
+  mind.man.lead = lead;
   fighter.spawn.held = 'tracks';
   fighter.dormant = true;
 }
 
 /**
  * The trackers' minds made anew (createAwareness: the stage's start, a rest, a retry), with their record (world.stage.tracks.men, kept
- * through it all, put back by a retry: tracksRewind). One let go before stays where he was on the prints if that is his `behind` or more
- * back from their end; nearer, he is gone, to come on from their end once they go on his `behind` past it. So a rest or a retry never
- * puts him nearer than he was, nor on the way on of a hiding place reached by a side way and left by it (the Last Night's cellar), as
- * his place `behind` back down the prints would be.
+ * through it all, put back by a retry: tracksRewind). One let go before is gone, to come on from the end of the prints (the rest) once
+ * they go on past it as far as he was back from it, and no less than his `behind`. So a rest or a retry never puts him nearer than he
+ * was, nor on the way on ahead of the player: his own place on the prints would be, on a hiding place reached by a side way and left by
+ * it (the Last Night's cellar, where the player walking out met him coming in).
  */
 function trackResume(world, aware) {
   const tracks = (world.stage.tracks ??= { way: [], men: {} });
   for (const mind of aware.minds) {
     if (!mind?.track) continue;
     const fighter = world.fighters[mind.id];
-    const man = (tracks.men[fighter.spawn.id] ??= { leftAt: null, released: false, index: 0, cold: null });
+    const man = (tracks.men[fighter.spawn.id] ??= { leftAt: null, released: false, index: 0, cold: null, lead: 0 });
     mind.man = man;
     if (!man.released || !tracks.way.length || fighter.state === 'out') continue;
     const way = tracks.way;
     const end = trackEnd(world, way, 0);
-    const at = Math.min(man.index, end);
-    if (man.cold === null && way[end].s - way[at].s >= mind.track.behind) trackPut(world, aware, mind, fighter, at);
-    else trackAway(world, mind, fighter, man.cold === null ? end : Math.min(man.cold, end));
+    if (man.cold !== null) trackAway(world, mind, fighter, Math.min(man.cold, end), Math.max(man.lead, mind.track.behind));
+    else trackAway(world, mind, fighter, end, Math.max(mind.track.behind, way[end].s - way[Math.min(man.index, end)].s));
   }
 }
 
@@ -969,7 +971,7 @@ function trackStep(world, aware) {
     const man = mind.man;
     if (fighter.state === 'out' || (man.released && man.cold === null)) continue;
     if (man.released) {
-      if (tracks.way.at(-1).s - tracks.way[man.cold].s >= mind.track.behind) trackPut(world, aware, mind, fighter, man.cold);
+      if (tracks.way.at(-1).s - tracks.way[man.cold].s >= man.lead) trackPut(world, aware, mind, fighter, man.cold);
       continue;
     }
     if (man.leftAt === null) {
@@ -1059,8 +1061,8 @@ function trackGo(world, mind, fighter, way, to, step) {
 /**
  * A tracker on the prints (`track`), each look: on along them to the newest he can read (`follow`). Where they end and he has not found the
  * man (gone in under a hiding place's floor, or on where he cannot read them), he looks about there as a search does and loiters
- * (`loiter`), walks back down them his `behind` (`back`: his steps going away), and is gone (trackAway) till they go on. Whenever they go
- * on past where they ended, on he goes.
+ * (`loiter`), walks back down them his `behind` (`back`: his steps going away), and is gone (trackAway) till they go on his `behind` past
+ * where they ended. Whenever they go on past where they ended while he is still there, on he goes.
  */
 function trackLook(world, aware, mind, fighter) {
   const way = world.stage.tracks.way;
@@ -1086,7 +1088,7 @@ function trackLook(world, aware, mind, fighter) {
   }
   if (trackGo(world, mind, fighter, way, mind.backTo, -1)) return;
   stand(fighter, fighter.yaw);
-  trackAway(world, mind, fighter, mind.endAt);
+  trackAway(world, mind, fighter, mind.endAt, spec.behind);
 }
 
 /** What the trackers have of the player's way now, for a checkpoint to go back to (levelmode/checkpoints.js): null on a stage with none. */
