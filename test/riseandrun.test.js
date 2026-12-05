@@ -56,16 +56,10 @@ test('getting up starving: slow, but up (the night\'s father and daughter, their
     assert.ok(run.stood && run.tries === 1 && run.fromFall < 9.5, `the father, seed ${seed}: ${run.tries} tries, ${run.fromFall?.toFixed(1)} s`);
   }
   // The daughter (30 kg): up from every fall, in about 12 s (she was never up in 40 s: every try sank back at the stand,
-  // and she crawled). Her arms held whole: the elbows her falls break are the bone model's (WORLD.impact), not the rise's.
-  const fracture = WORLD.impact.fractureSpeed;
-  WORLD.impact.fractureSpeed = Infinity;
-  try {
-    const runs = [0, 1, 2, 3, 4, 5].map((seed) => riseAlone(levelPreset('pyDaughter'), seed, 40));
-    for (const run of runs) assert.ok(run.stood && run.fromFall < 20, `the daughter: ${run.stood ? `${run.fromFall.toFixed(1)} s` : `not up (${JSON.stringify(run.stalls)})`}`);
-    assert.ok(mean(runs.map((run) => run.fromFall)) < 16, `the daughter's mean ${mean(runs.map((run) => run.fromFall)).toFixed(1)} s`);
-  } finally {
-    WORLD.impact.fractureSpeed = fracture;
-  }
+  // and she crawled; and most of these falls broke an elbow, before a landing was weighed by the mass behind it).
+  const runs = [0, 1, 2, 3, 4, 5].map((seed) => riseAlone(levelPreset('pyDaughter'), seed, 40));
+  for (const run of runs) assert.ok(run.stood && run.fromFall < 20, `the daughter: ${run.stood ? `${run.fromFall.toFixed(1)} s` : `not up (${JSON.stringify(run.stalls)})`}`);
+  assert.ok(mean(runs.map((run) => run.fromFall)) < 16, `the daughter's mean ${mean(runs.map((run) => run.fromFall)).toFixed(1)} s`);
 });
 
 test('a fall breaks an arm by the load behind the landing, not its speed alone: a 30 kg body\'s elbows hold where a heavy man\'s would give', () => {
