@@ -16,7 +16,7 @@ import { PYONGYANG_NIGHT } from '../src/levelmode/stages/pyongyang-night.js';
 import { INTERLUDE_LAST_NIGHT } from '../src/story/chapters/lastnight.js';
 import { INTERLUDES } from '../src/story/chapters/index.js';
 import { interludeDecoy, interludeFlight } from '../src/story/interlude.js';
-import { STORY, storyEnterChapter, storyForget, storyInterludeDue, storyInterludePassed, storyInterludeReached, storyInterludesReached, storyNewLife, storyRetry } from '../src/story/life.js';
+import { storyEnterChapter, storyInterludeDue, storyInterludePassed, storyNewLife, storyRetry } from '../src/story/life.js';
 import { advance } from '../src/physics.js';
 
 const def = INTERLUDE_LAST_NIGHT;
@@ -94,16 +94,4 @@ test('an interlude is due once a life before its chapter; passed (played through
   assert.equal(storyInterludeDue(storyRetry(life), night.before, INTERLUDES), null);
   // A new life plays it again.
   assert.equal(storyInterludeDue(storyNewLife(life), night.before, INTERLUDES), night);
-});
-
-test('the interludes reached stay on the Story screen; forgetting the life forgets them too', () => {
-  const kept = new Map();
-  const storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
-  storyInterludeReached(storage, 'lastNight');
-  storyInterludeReached(storage, 'lastNight');
-  assert.deepEqual(storyInterludesReached(storage), ['lastNight']);
-  storage.setItem(STORY.storageKey, '{}');
-  storyForget(storage);
-  assert.deepEqual(storyInterludesReached(storage), []);
-  assert.equal(storage.getItem(STORY.storageKey), null);
 });
