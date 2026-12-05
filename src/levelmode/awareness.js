@@ -574,32 +574,54 @@ function lightOf(source, config) {
   return { radius: (source.radius ?? kind.radius ?? 0) * (source.scale ?? 1), strength: source.strength ?? kind.strength ?? 0 };
 }
 
-/** The lights now: the stage's fixed ones (`stage.lights`) and every man awake carrying one (`fighter.carriesLight`), at his hand. Once a step. */
-function lightsNow(world, aware) {
-  if (aware.lightsAt === world.time) return aware.lights;
-  aware.lightsAt = world.time;
+/** The lights as they stand: the stage's fixed ones (`stage.lights`) and every man awake carrying one (`fighter.carriesLight`), at his hand. */
+function lightsOf(world, config) {
   const lights = [];
-  for (const source of world.stage.def.lights ?? []) lights.push({ at: source.at, ...lightOf(source, aware.config) });
+  for (const source of world.stage.def.lights ?? []) lights.push({ at: source.at, ...lightOf(source, config) });
   for (const fighter of world.fighters) {
     const carried = fighter.carriesLight;
     if (!carried || fighter.dormant) continue;
     const hand = P[carried.hand ?? 'lHand'] * 3;
-    lights.push({ at: [fighter.x[hand], fighter.x[hand + 1], fighter.x[hand + 2]], ...lightOf(carried, aware.config) });
+    lights.push({ at: [fighter.x[hand], fighter.x[hand + 1], fighter.x[hand + 2]], ...lightOf(carried, config) });
   }
-  aware.lights = lights;
   return lights;
 }
 
-/** How lit a point is now (AWARE.light): 0 dark .. 1 lit, every light within its reach added. 0 off a stage. */
-export function lightAt(world, x, y, z, aware = world.stage?.aware) {
-  if (!aware) return 0;
+/** The lights now (lightsOf), kept for the rest of the step: worked once a step. */
+function lightsNow(world, aware) {
+  if (aware.lightsAt === world.time) return aware.lights;
+  aware.lightsAt = world.time;
+  aware.lights = lightsOf(world, aware.config);
+  return aware.lights;
+}
+
+/** How lit a point is among `lights` (AWARE.light): 0 dark .. 1 lit, every light within its reach added. */
+function litAmong(lights, x, y, z) {
   let light = 0;
-  for (const source of lightsNow(world, aware)) {
+  for (const source of lights) {
     const reach = source.radius * source.radius;
     const apart = (x - source.at[0]) ** 2 + (y - source.at[1]) ** 2 + (z - source.at[2]) ** 2;
     if (apart < reach) light += source.strength * (1 - apart / reach);
   }
   return Math.min(1, light);
+}
+
+/** How lit a point is now (AWARE.light): 0 dark .. 1 lit, every light within its reach added. 0 off a stage. */
+export function lightAt(world, x, y, z, aware = world.stage?.aware) {
+  return aware ? litAmong(lightsNow(world, aware), x, y, z) : 0;
+}
+
+/**
+ * How lit each man is at his hips, as the guards read it (lightAt), for what only looks on (the drawing's draw range:
+ * levelmode/terrainview.js): (fighter) => 0..1, the lights worked afresh from the stage and the men as they stand when it is
+ * asked. It never fills the step's own list (lightsNow): a frame drawn between two steps would otherwise keep the lights of
+ * the step before for the next one, past the men it wakes, puts to sleep or moves before its guards look, and what they saw
+ * would hang on when the frames fell. 0 for every man off a stage.
+ */
+export function lightOnMen(world, aware = world.stage?.aware) {
+  if (!aware) return () => 0;
+  const lights = lightsOf(world, aware.config);
+  return (fighter) => litAmong(lights, hipX(fighter), fighter.x[P.pelvis * 3 + 1], hipZ(fighter));
 }
 
 /** Whether this man makes `target` out now, not having him yet: ahead of him in `cone` within `range` (or the stage's sight by stance), or close by any way he faces. */

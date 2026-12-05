@@ -5040,7 +5040,7 @@ export const CROWD_BATCH_PAINT = {
   shade(view, materials) {
     if (!view.env?.on || view.env.place !== view.place) return;
     for (const material of materials) {
-      envDress(material);
+      envDress(material, { walk: false });
       sweepFigureShade({ traverse: (visit) => visit({ isMesh: true, castShadow: true, receiveShadow: false, material }) });
     }
   },

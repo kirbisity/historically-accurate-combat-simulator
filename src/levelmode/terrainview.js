@@ -8,8 +8,7 @@
 // (render.js setPlace 'stage'); `view.group.parent` is that place while it is there.
 
 import { envHazeNow } from '../env/air.js';
-import { P } from '../body.js';
-import { lightAt } from './awareness.js';
+import { lightOnMen } from './awareness.js';
 import { createCastleViewSteps } from './kit.js';
 import { hazedMen } from './visibility.js';
 
@@ -138,11 +137,13 @@ export function updateStageView(view, world, camera = null) {
   view.extras?.(world);
 }
 
-/** The men the open air's haze has taken this frame (`view.hazed`): levelmode/visibility.js hazedMen, each lit as the guards see him lit (awareness.js lightAt). */
+/**
+ * The men the open air's haze has taken this frame (`view.hazed`): levelmode/visibility.js hazedMen, each lit as the guards see him
+ * lit (awareness.js lightOnMen: read afresh, never through the step's own lights, so drawing a frame changes nothing the step sees).
+ */
 function hazeHidden(view, world, camera) {
   const eye = camera?.position;
-  const hip = P.pelvis * 3;
-  view.hazed = hazedMen(world.fighters, eye ? [eye.x, eye.y, eye.z] : null, envHazeNow(), (fighter) => lightAt(world, fighter.x[hip], fighter.x[hip + 1], fighter.x[hip + 2]), view.hazed);
+  view.hazed = hazedMen(world.fighters, eye ? [eye.x, eye.y, eye.z] : null, envHazeNow(), lightOnMen(world), view.hazed);
 }
 
 /** Put a stage's sea at its level, in the place that holds it (render.js buildStageSky). */
